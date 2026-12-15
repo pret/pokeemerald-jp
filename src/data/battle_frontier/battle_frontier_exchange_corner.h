@@ -1,4 +1,4 @@
-static const u16 sFrontierExchangeCorner_Decor1[] __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Decor1[] =
 {
     DECOR_KISS_POSTER,
     DECOR_KISS_CUSHION,
@@ -10,20 +10,20 @@ static const u16 sFrontierExchangeCorner_Decor1[] __attribute__((aligned(2))) =
     DECOR_CYNDAQUIL_DOLL,
     DECOR_CHIKORITA_DOLL,
     DECOR_TOTODILE_DOLL,
-    ITEM_LIST_END,
+    ITEM_LIST_END
 };
 
-static const u16 sFrontierExchangeCorner_Decor2[] __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Decor2[] =
 {
     DECOR_LAPRAS_DOLL,
     DECOR_SNORLAX_DOLL,
     DECOR_VENUSAUR_DOLL,
     DECOR_CHARIZARD_DOLL,
     DECOR_BLASTOISE_DOLL,
-    ITEM_LIST_END,
+    ITEM_LIST_END
 };
 
-static const u16 sFrontierExchangeCorner_Vitamins[] __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Vitamins[] =
 {
     ITEM_PROTEIN,
     ITEM_CALCIUM,
@@ -31,10 +31,10 @@ static const u16 sFrontierExchangeCorner_Vitamins[] __attribute__((aligned(2))) 
     ITEM_ZINC,
     ITEM_CARBOS,
     ITEM_HP_UP,
-    ITEM_LIST_END,
+    ITEM_LIST_END
 };
 
-static const u16 sFrontierExchangeCorner_HoldItems[] __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_HoldItems[] =
 {
     ITEM_LEFTOVERS,
     ITEM_WHITE_HERB,
@@ -45,10 +45,10 @@ static const u16 sFrontierExchangeCorner_HoldItems[] __attribute__((aligned(2)))
     ITEM_KINGS_ROCK,
     ITEM_FOCUS_BAND,
     ITEM_SCOPE_LENS,
-    ITEM_LIST_END,
+    ITEM_LIST_END
 };
 
-static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] =
 {
     BattleFrontier_ExchangeServiceCorner_Text_KissPosterDesc,
     BattleFrontier_ExchangeServiceCorner_Text_KissCushionDesc,
@@ -63,17 +63,17 @@ static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] __attribute_
     gText_Cancel2,
 };
 
-static const u8 *const sFrontierExchangeCorner_Decor2Descriptions[] __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_Decor2Descriptions[] =
 {
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
-    gText_Cancel2,
+    gText_Cancel2
 };
 
-static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] =
 {
     BattleFrontier_ExchangeServiceCorner_Text_ProteinDesc,
     BattleFrontier_ExchangeServiceCorner_Text_CalciumDesc,
@@ -81,10 +81,10 @@ static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] __attribut
     BattleFrontier_ExchangeServiceCorner_Text_ZincDesc,
     BattleFrontier_ExchangeServiceCorner_Text_CarbosDesc,
     BattleFrontier_ExchangeServiceCorner_Text_HPUpDesc,
-    gText_Cancel2,
+    gText_Cancel2
 };
 
-static const u8 *const sFrontierExchangeCorner_HoldItemsDescriptions[] __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_HoldItemsDescriptions[] =
 {
     BattleFrontier_ExchangeServiceCorner_Text_LeftoversDesc,
     BattleFrontier_ExchangeServiceCorner_Text_WhiteHerbDesc,
@@ -95,5 +95,5 @@ static const u8 *const sFrontierExchangeCorner_HoldItemsDescriptions[] __attribu
     BattleFrontier_ExchangeServiceCorner_Text_KingsRockDesc,
     BattleFrontier_ExchangeServiceCorner_Text_FocusBandDesc,
     BattleFrontier_ExchangeServiceCorner_Text_ScopeLensDesc,
-    gText_Cancel2,
+    gText_Cancel2
 };

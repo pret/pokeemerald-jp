@@ -93,12 +93,12 @@ static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] =
     [FRONTIER_FACILITY_PYRAMID] = {21, 70, 35, 0},
 };
 
-static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES][2][FRONTIER_PARTY_SIZE] =
+static const struct FrontierBrainMon sFrontierBrainsMons[][2][FRONTIER_PARTY_SIZE] =
 {
     [FRONTIER_FACILITY_TOWER] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_ALAKAZAM,
                 .heldItem = ITEM_BRIGHT_POWDER,
@@ -124,12 +124,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_BODY_SLAM, MOVE_BELLY_DRUM, MOVE_YAWN, MOVE_SHADOW_BALL},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_RAIKOU,
                 .heldItem = ITEM_LUM_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MODEST,
                 .evs = {158, 0, 252, 100, 0, 0},
                 .moves = {MOVE_THUNDERBOLT, MOVE_CALM_MIND, MOVE_REFLECT, MOVE_REST},
@@ -137,7 +137,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_LATIOS,
                 .heldItem = ITEM_BRIGHT_POWDER,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MODEST,
                 .evs = {252, 0, 252, 6, 0, 0},
                 .moves = {MOVE_PSYCHIC, MOVE_CALM_MIND, MOVE_RECOVER, MOVE_DRAGON_CLAW},
@@ -145,7 +145,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_SNORLAX,
                 .heldItem = ITEM_CHESTO_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_ADAMANT,
                 .evs = {252, 252, 0, 0, 6, 0},
                 .moves = {MOVE_CURSE, MOVE_RETURN, MOVE_REST, MOVE_SHADOW_BALL},
@@ -154,8 +154,8 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_DOME] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_SWAMPERT,
                 .heldItem = ITEM_FOCUS_BAND,
@@ -181,12 +181,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_OVERHEAT, MOVE_ROCK_SLIDE, MOVE_AERIAL_ACE, MOVE_EARTHQUAKE},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_SWAMPERT,
                 .heldItem = ITEM_LEFTOVERS,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BRAVE,
                 .evs = {252, 252, 6, 0, 0, 0},
                 .moves = {MOVE_SURF, MOVE_EARTHQUAKE, MOVE_ICE_BEAM, MOVE_MIRROR_COAT},
@@ -194,7 +194,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_METAGROSS,
                 .heldItem = ITEM_QUICK_CLAW,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BRAVE,
                 .evs = {252, 252, 6, 0, 0, 0},
                 .moves = {MOVE_PSYCHIC, MOVE_METEOR_MASH, MOVE_EARTHQUAKE, MOVE_PROTECT},
@@ -202,7 +202,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_LATIAS,
                 .heldItem = ITEM_CHESTO_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MODEST,
                 .evs = {252, 0, 252, 6, 0, 0},
                 .moves = {MOVE_THUNDERBOLT, MOVE_PSYCHIC, MOVE_CALM_MIND, MOVE_REST},
@@ -211,8 +211,8 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_PALACE] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_CROBAT,
                 .heldItem = ITEM_BRIGHT_POWDER,
@@ -238,12 +238,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_ICE_BEAM, MOVE_HORN_DRILL, MOVE_CONFUSE_RAY, MOVE_PROTECT},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_ARCANINE,
                 .heldItem = ITEM_WHITE_HERB,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_HASTY,
                 .evs = {6, 252, 252, 0, 0, 0},
                 .moves = {MOVE_OVERHEAT, MOVE_EXTREME_SPEED, MOVE_ROAR, MOVE_PROTECT},
@@ -251,7 +251,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_SLAKING,
                 .heldItem = ITEM_SCOPE_LENS,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_HARDY,
                 .evs = {6, 252, 0, 252, 0, 0},
                 .moves = {MOVE_HYPER_BEAM, MOVE_EARTHQUAKE, MOVE_SHADOW_BALL, MOVE_YAWN},
@@ -259,7 +259,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_SUICUNE,
                 .heldItem = ITEM_KINGS_ROCK,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_HASTY,
                 .evs = {252, 0, 252, 6, 0, 0},
                 .moves = {MOVE_BLIZZARD, MOVE_SURF, MOVE_BITE, MOVE_CALM_MIND},
@@ -268,8 +268,8 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_ARENA] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_HERACROSS,
                 .heldItem = ITEM_SALAC_BERRY,
@@ -295,12 +295,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_SHADOW_BALL, MOVE_RETURN, MOVE_CONFUSE_RAY, MOVE_AERIAL_ACE},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_UMBREON,
                 .heldItem = ITEM_CHESTO_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_CALM,
                 .evs = {252, 0, 0, 0, 252, 6},
                 .moves = {MOVE_DOUBLE_EDGE, MOVE_CONFUSE_RAY, MOVE_REST, MOVE_PSYCHIC},
@@ -308,7 +308,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_GENGAR,
                 .heldItem = ITEM_LEFTOVERS,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MODEST,
                 .evs = {252, 0, 252, 0, 6, 0},
                 .moves = {MOVE_PSYCHIC, MOVE_HYPNOSIS, MOVE_DREAM_EATER, MOVE_DESTINY_BOND},
@@ -316,7 +316,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_BRELOOM,
                 .heldItem = ITEM_LUM_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_JOLLY,
                 .evs = {6, 252, 0, 252, 0, 0},
                 .moves = {MOVE_SPORE, MOVE_FOCUS_PUNCH, MOVE_GIGA_DRAIN, MOVE_HEADBUTT},
@@ -325,12 +325,13 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_FACTORY] =
     {
+        // Because Factory's Pokémon are random, this facility's Brain also uses random Pokémon.
+        // What is interesting, this team is actually the one Steven uses in the multi tag battle alongside the player.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_METANG,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BRAVE,
                 .evs = {0, 252, 252, 0, 6, 0},
                 .moves = {MOVE_LIGHT_SCREEN, MOVE_PSYCHIC, MOVE_REFLECT, MOVE_METAL_CLAW},
@@ -338,7 +339,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_SKARMORY,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_IMPISH,
                 .evs = {252, 0, 0, 0, 6, 252},
                 .moves = {MOVE_TOXIC, MOVE_AERIAL_ACE, MOVE_PROTECT, MOVE_STEEL_WING},
@@ -346,18 +347,17 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_AGGRON,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_ADAMANT,
                 .evs = {0, 252, 0, 0, 252, 6},
                 .moves = {MOVE_THUNDERBOLT, MOVE_PROTECT, MOVE_SOLAR_BEAM, MOVE_DRAGON_CLAW},
             },
         },
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_METANG,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BRAVE,
                 .evs = {0, 252, 252, 0, 6, 0},
                 .moves = {MOVE_LIGHT_SCREEN, MOVE_PSYCHIC, MOVE_REFLECT, MOVE_METAL_CLAW},
@@ -365,7 +365,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_SKARMORY,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_IMPISH,
                 .evs = {252, 0, 0, 0, 6, 252},
                 .moves = {MOVE_TOXIC, MOVE_AERIAL_ACE, MOVE_PROTECT, MOVE_STEEL_WING},
@@ -373,7 +373,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_AGGRON,
                 .heldItem = ITEM_SITRUS_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_ADAMANT,
                 .evs = {0, 252, 0, 0, 252, 6},
                 .moves = {MOVE_THUNDERBOLT, MOVE_PROTECT, MOVE_SOLAR_BEAM, MOVE_DRAGON_CLAW},
@@ -382,8 +382,8 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_PIKE] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_SEVIPER,
                 .heldItem = ITEM_QUICK_CLAW,
@@ -409,12 +409,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_ICE_BEAM, MOVE_MIRROR_COAT, MOVE_SURF, MOVE_RECOVER},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_SEVIPER,
                 .heldItem = ITEM_FOCUS_BAND,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BOLD,
                 .evs = {252, 0, 0, 0, 252, 6},
                 .moves = {MOVE_SWAGGER, MOVE_CRUNCH, MOVE_SLUDGE_BOMB, MOVE_GIGA_DRAIN},
@@ -422,7 +422,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_STEELIX,
                 .heldItem = ITEM_BRIGHT_POWDER,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_BRAVE,
                 .evs = {252, 0, 0, 0, 6, 252},
                 .moves = {MOVE_EARTHQUAKE, MOVE_ROCK_SLIDE, MOVE_EXPLOSION, MOVE_SCREECH},
@@ -430,7 +430,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_GYARADOS,
                 .heldItem = ITEM_CHESTO_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_ADAMANT,
                 .evs = {252, 6, 0, 0, 0, 252},
                 .moves = {MOVE_DRAGON_DANCE, MOVE_RETURN, MOVE_ROAR, MOVE_REST},
@@ -439,8 +439,8 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
     [FRONTIER_FACILITY_PYRAMID] =
     {
+        // Silver Symbol.
         {
-            // Silver Symbol.
             {
                 .species = SPECIES_REGIROCK,
                 .heldItem = ITEM_QUICK_CLAW,
@@ -466,12 +466,12 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
                 .moves = {MOVE_ICE_BEAM, MOVE_AMNESIA, MOVE_THUNDER, MOVE_REST},
             },
         },
+        // Gold Symbol.
         {
-            // Gold Symbol.
             {
                 .species = SPECIES_ARTICUNO,
                 .heldItem = ITEM_SCOPE_LENS,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MILD,
                 .evs = {6, 0, 252, 252, 0, 0},
                 .moves = {MOVE_BLIZZARD, MOVE_WATER_PULSE, MOVE_AERIAL_ACE, MOVE_REFLECT},
@@ -479,7 +479,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_ZAPDOS,
                 .heldItem = ITEM_LUM_BERRY,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MILD,
                 .evs = {6, 0, 252, 252, 0, 0},
                 .moves = {MOVE_THUNDER, MOVE_DETECT, MOVE_DRILL_PECK, MOVE_LIGHT_SCREEN},
@@ -487,7 +487,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
             {
                 .species = SPECIES_MOLTRES,
                 .heldItem = ITEM_BRIGHT_POWDER,
-                .fixedIV = 31,
+                .fixedIV = MAX_PER_STAT_IVS,
                 .nature = NATURE_MILD,
                 .evs = {6, 0, 252, 252, 0, 0},
                 .moves = {MOVE_FIRE_BLAST, MOVE_HYPER_BEAM, MOVE_AERIAL_ACE, MOVE_SAFEGUARD},
@@ -496,280 +496,102 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
 };
 
-static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] =
+static const u8 sBattlePointAwards[][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] =
 {
     {
-        [FRONTIER_FACILITY_TOWER] = {1, 2, 3, 3},
-        [FRONTIER_FACILITY_DOME] = {1, 1, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {4, 5, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {1, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {3, 4, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {1, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {5, 0, 0, 0},
+        {1, 2, 3, 3}, {1, 1}, {4, 5}, {1}, {3, 4}, {1}, {5}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {2, 3, 4, 4},
-        [FRONTIER_FACILITY_DOME] = {1, 1, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {4, 5, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {1, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {3, 4, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {1, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {5, 0, 0, 0},
+        {2, 3, 4, 4}, {1, 1}, {4, 5}, {1}, {3, 4}, {1}, {5}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {3, 4, 5, 5},
-        [FRONTIER_FACILITY_DOME] = {2, 2, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {5, 6, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {1, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {4, 5, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {6, 0, 0, 0},
+        {3, 4, 5, 5}, {2, 2}, {5, 6}, {1}, {4, 5}, {2}, {6}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {4, 5, 6, 6},
-        [FRONTIER_FACILITY_DOME] = {2, 2, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {5, 6, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {4, 5, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {6, 0, 0, 0},
+        {4, 5, 6, 6}, {2, 2}, {5, 6}, {2}, {4, 5}, {2}, {6}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {5, 6, 7, 7},
-        [FRONTIER_FACILITY_DOME] = {3, 3, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {6, 7, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {5, 6, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {7, 0, 0, 0},
+        {5, 6, 7, 7}, {3, 3}, {6, 7}, {2}, {5, 6}, {2}, {7}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {6, 7, 8, 8},
-        [FRONTIER_FACILITY_DOME] = {3, 3, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {6, 7, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {2, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {5, 6, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {4, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {7, 0, 0, 0},
+        {6, 7, 8, 8}, {3, 3}, {6, 7}, {2}, {5, 6}, {4}, {7}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {7, 8, 9, 9},
-        [FRONTIER_FACILITY_DOME] = {4, 4, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {7, 8, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {3, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {6, 7, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {4, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {8, 0, 0, 0},
+        {7, 8, 9, 9}, {4, 4}, {7, 8}, {3}, {6, 7}, {4}, {8}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {8, 9, 10, 10},
-        [FRONTIER_FACILITY_DOME] = {4, 4, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {7, 8, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {3, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {6, 7, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {4, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {8, 0, 0, 0},
+        {8, 9, 10, 10}, {4, 4}, {7, 8}, {3},{6, 7}, {4}, {8}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {9, 10, 11, 11},
-        [FRONTIER_FACILITY_DOME] = {5, 5, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {8, 9, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {4, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {7, 8, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {8, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {9, 0, 0, 0},
+        {9, 10, 11, 11}, {5, 5}, {8, 9}, {4}, {7, 8}, {8}, {9}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {10, 11, 12, 12},
-        [FRONTIER_FACILITY_DOME] = {5, 5, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {8, 9, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {4, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {7, 8, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {8, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {9, 0, 0, 0},
+        {10, 11, 12, 12}, {5, 5}, {8, 9}, {4}, {7, 8}, {8}, {9}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {11, 12, 13, 13},
-        [FRONTIER_FACILITY_DOME] = {6, 6, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {9, 10, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {5, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {8, 9, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {8, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {10, 0, 0, 0},
+        {11, 12, 13, 13}, {6, 6}, {9, 10}, {5,0}, {8, 9}, {8}, {10}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {12, 13, 14, 14},
-        [FRONTIER_FACILITY_DOME] = {6, 6, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {9, 10, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {6, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {8, 9, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {8, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {10, 0, 0, 0},
+        {12, 13, 14, 14}, {6, 6}, {9, 10}, {6,0}, {8, 9}, {8}, {10}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {13, 14, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {7, 7, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {10, 11, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {7, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {9, 10, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {10, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {11, 0, 0, 0},
+        {13, 14, 15, 15}, {7, 7}, {10, 11}, {7}, {9, 10}, {10}, {11}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {14, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {7, 7, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {10, 11, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {8, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {9, 10, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {10, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {11, 0, 0, 0},
+        {14, 15, 15, 15}, {7, 7}, {10, 11}, {8}, {9, 10}, {10}, {11}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {8, 8, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {11, 12, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {9, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {10, 11, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {10, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {12, 0, 0, 0},
+        {15, 15, 15, 15}, {8, 8}, {11, 12}, {9}, {10, 11}, {10}, {12}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {8, 8, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {11, 12, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {10, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {10, 11, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {10, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {12, 0, 0, 0},
+        {15, 15, 15, 15}, {8, 8}, {11, 12}, {10}, {10, 11}, {10}, {12}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {9, 9, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {12, 13, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {11, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {11, 12, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {13, 0, 0, 0},
+        {15, 15, 15, 15}, {9, 9}, {12, 13}, {11}, {11, 12}, {12}, {13}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {9, 9, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {12, 13, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {11, 12, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {13, 0, 0, 0},
+        {15, 15, 15, 15}, {9, 9}, {12, 13}, {12}, {11, 12}, {12}, {13}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {10, 10, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {13, 14, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {13, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {12, 13, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {14, 0, 0, 0},
+        {15, 15, 15, 15}, {10, 10}, {13, 14}, {13}, {12, 13}, {12}, {14}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {10, 10, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {13, 14, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {14, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {12, 13, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {14, 0, 0, 0},
+        {15, 15, 15, 15}, {10, 10}, {13, 14}, {14}, {12, 13}, {12}, {14}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {11, 11, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {14, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {13, 14, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {12, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {11, 11}, {14, 15}, {15}, {13, 14}, {12}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {11, 11, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {14, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {13, 14, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {14, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {11, 11}, {14, 15}, {15}, {13, 14}, {14}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {12, 12, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {14, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {14, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {12, 12}, {15, 15}, {15}, {14, 15}, {14}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {12, 12, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {14, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {14, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {12, 12}, {15, 15}, {15}, {14, 15}, {14}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {13, 13, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {14, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {13, 13}, {15, 15}, {15}, {15, 15}, {14}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {13, 13, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {13, 13}, {15, 15}, {15}, {15, 15}, {15}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {14, 14, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {14, 14}, {15, 15}, {15}, {15, 15}, {15}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {14, 14, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {14, 14}, {15, 15}, {15}, {15, 15}, {15}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {15, 15}, {15, 15}, {15}, {15, 15}, {15}, {15}
     },
     {
-        [FRONTIER_FACILITY_TOWER] = {15, 15, 15, 15},
-        [FRONTIER_FACILITY_DOME] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PALACE] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_ARENA] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_FACTORY] = {15, 15, 0, 0},
-        [FRONTIER_FACILITY_PIKE] = {15, 0, 0, 0},
-        [FRONTIER_FACILITY_PYRAMID] = {15, 0, 0, 0},
+        {15, 15, 15, 15}, {15, 15}, {15, 15}, {15}, {15, 15}, {15}, {15}
     },
 };
 
+// Flags to change the conversation when the Frontier Brain is encountered for a battle
+// First bit is has battled them before and not won yet, second bit is has battled them and won (obtained a Symbol)
 static const u16 sBattledBrainBitFlags[NUM_FRONTIER_FACILITIES][2] =
 {
     [FRONTIER_FACILITY_TOWER] = {1 << 0, 1 << 1},
@@ -816,7 +638,7 @@ static const struct WindowTemplate sTowerResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sDomeResultsWindowTemplate =
@@ -827,7 +649,7 @@ static const struct WindowTemplate sDomeResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sPalaceResultsWindowTemplate =
@@ -838,7 +660,7 @@ static const struct WindowTemplate sPalaceResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sPikeResultsWindowTemplate =
@@ -849,7 +671,7 @@ static const struct WindowTemplate sPikeResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sArenaResultsWindowTemplate =
@@ -860,7 +682,7 @@ static const struct WindowTemplate sArenaResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sFactoryResultsWindowTemplate =
@@ -871,7 +693,7 @@ static const struct WindowTemplate sFactoryResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sPyramidResultsWindowTemplate =
@@ -882,7 +704,7 @@ static const struct WindowTemplate sPyramidResultsWindowTemplate =
     .width = 28,
     .height = 18,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sLinkContestResultsWindowTemplate =
@@ -893,7 +715,7 @@ static const struct WindowTemplate sLinkContestResultsWindowTemplate =
     .width = 27,
     .height = 16,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 static const struct WindowTemplate sRankingHallRecordsWindowTemplate =
@@ -904,7 +726,7 @@ static const struct WindowTemplate sRankingHallRecordsWindowTemplate =
     .width = 26,
     .height = 17,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 1
 };
 
 const u8 gText_3Dashes[] = _("ーーー");
@@ -2912,7 +2734,12 @@ void CopyFrontierBrainTrainerName(u8 *dst)
         facility = VarGet(VAR_FRONTIER_FACILITY);
 
     for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+#ifdef UBFIX
+        // The seventh byte in JP is the low byte of items[0].
+        dst[i] = ((const u8 *)&gTrainers[sFrontierBrainTrainerIds[facility]])[offsetof(struct Trainer, trainerName) + i];
+#else
         dst[i] = gTrainers[sFrontierBrainTrainerIds[facility]].trainerName[i];
+#endif
 
     dst[i] = EOS;
 }

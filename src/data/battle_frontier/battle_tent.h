@@ -515,7 +515,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HIGHS, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_TOMORROW, EC_WORD_OF, EC_WORD_I},
         .speechWin = {EC_WORD_TICKLISH, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_FRIDAY, EC_WORD_IS, EC_WORD_NONE},
         .speechLose = {EC_WORD_AWFUL, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_MONDAY, EC_WORD_AROUND, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Jolie,
+        .monSet = gSlateportBattleTentTrainerMons_Jolie
     },
     [SLATEPORT_TENT_TRAINER_MALACHI] = {
         .facilityClass = FACILITY_CLASS_RUIN_MANIAC,
@@ -523,7 +523,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_DARN, EC_WORD_QUES_EXCL, EC_EMPTY_WORD, EC_WORD_ARENA_TRAP, EC_WORD_IS, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_ALL_RIGHT, EC_WORD_IS, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_IMPOSSIBLE, EC_WORD_OR, EC_WORD_ELLIPSIS, EC_WORD_ELLIPSIS, EC_WORD_SILKY, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Malachi,
+        .monSet = gSlateportBattleTentTrainerMons_Malachi
     },
     [SLATEPORT_TENT_TRAINER_KELSIE] = {
         .facilityClass = FACILITY_CLASS_TUBER_F,
@@ -531,7 +531,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_GO, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_BATH, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_YAHOO, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_BATH, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_TIGHT, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_BATH, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Kelsie,
+        .monSet = gSlateportBattleTentTrainerMons_Kelsie
     },
     [SLATEPORT_TENT_TRAINER_DAVON] = {
         .facilityClass = FACILITY_CLASS_TUBER_M,
@@ -539,7 +539,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_WOW, EC_WORD_DASH_DASH_DASH, EC_WORD_EXCL_EXCL, EC_WORD_GOOD, EC_MOVE(WHIRLPOOL), EC_WORD_CAN_T},
         .speechWin = {EC_WORD_AS_IF, EC_MOVE(WHIRLPOOL), EC_WORD_SEE, EC_WORD_WON_T, EC_WORD_HOO_HAH, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_MOVE(WHIRLPOOL), EC_WORD_TRY, EC_WORD_EXCL_EXCL, EC_WORD_LOSS, EC_WORD_NONE, EC_WORD_WHILE},
-        .monSet = gSlateportBattleTentTrainerMons_Davon,
+        .monSet = gSlateportBattleTentTrainerMons_Davon
     },
     [SLATEPORT_TENT_TRAINER_GLENDA] = {
         .facilityClass = FACILITY_CLASS_LADY,
@@ -547,7 +547,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_CONVERSATION, EC_WORD_QUES, EC_EMPTY_WORD, EC_WORD_IF_I_WIN, EC_WORD_WILL, EC_WORD_GWAH},
         .speechWin = {EC_WORD_EXCELLENT, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_TOMORROW, EC_MOVE(THRASH), EC_WORD_BE},
         .speechLose = {EC_WORD_USELESS, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SERIOUS, EC_WORD_IS, EC_WORD_NOTHING},
-        .monSet = gSlateportBattleTentTrainerMons_Glenda,
+        .monSet = gSlateportBattleTentTrainerMons_Glenda
     },
     [SLATEPORT_TENT_TRAINER_HELENA] = {
         .facilityClass = FACILITY_CLASS_BEAUTY,
@@ -555,7 +555,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_WHY, EC_WORD_GIVES, EC_WORD_BELONGS_TO, EC_WORD_BEAUTIFUL, EC_WORD_FROM, EC_WORD_QUES},
         .speechWin = {EC_WORD_FORGIVE, EC_WORD_DASH, EC_EMPTY_WORD, EC_WORD_YOU, EC_WORD_BORING, EC_WORD_WITHOUT},
         .speechLose = {EC_WORD_LIKES, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_ADORE, EC_WORD_FOR, EC_WORD_EXCL_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Helena,
+        .monSet = gSlateportBattleTentTrainerMons_Helena
     },
     [SLATEPORT_TENT_TRAINER_RODOLFO] = {
         .facilityClass = FACILITY_CLASS_RICH_BOY,
@@ -563,7 +563,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_POKEMON(WHISCASH), EC_WORD_SEARCH, EC_WORD_ALL, EC_WORD_TO_THEM, EC_WORD_GIVE_ME, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_POKEMON(WHISCASH), EC_WORD_OWN, EC_WORD_NONE, EC_WORD_IS, EC_WORD_NONE, EC_WORD_OR},
         .speechLose = {EC_WORD_SOMEONE, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_POKEMON(WHISCASH), EC_WORD_LATE, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Rodolfo,
+        .monSet = gSlateportBattleTentTrainerMons_Rodolfo
     },
     [SLATEPORT_TENT_TRAINER_DAVION] = {
         .facilityClass = FACILITY_CLASS_POKEMANIAC,
@@ -571,7 +571,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_GRAAAH, EC_WORD_GRAAAH, EC_WORD_EXCL_EXCL, EC_WORD_GRAAAH, EC_WORD_GRAAAH, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_POKEMON_NATIONAL(WOOPER), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_POKEMON_NATIONAL(WOOPER), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechLose = {EC_POKEMON_NATIONAL(MAGBY), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Davion,
+        .monSet = gSlateportBattleTentTrainerMons_Davion
     },
     [SLATEPORT_TENT_TRAINER_KENDALL] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_M,
@@ -579,7 +579,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SERVICE, EC_WORD_SLIDE, EC_WORD_OTHER, EC_MOVE2(PETAL_DANCE), EC_WORD_ISN_T, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_SERVICE, EC_WORD_END, EC_WORD_EXCL_EXCL, EC_WORD_CHORES, EC_WORD_A, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_MEETS, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_MOVE2(POUND), EC_WORD_JOKING, EC_WORD_EXCL_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Kendall,
+        .monSet = gSlateportBattleTentTrainerMons_Kendall
     },
     [SLATEPORT_TENT_TRAINER_COLTEN] = {
         .facilityClass = FACILITY_CLASS_CAMPER,
@@ -587,7 +587,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_UH_OH, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SHADOW_TAG, EC_WORD_GETS, EC_WORD_OTHER},
         .speechWin = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SHADOW_TAG, EC_WORD_REFUSE, EC_WORD_QUES},
         .speechLose = {EC_MOVE2(DIVE), EC_WORD_EVEN_SO, EC_EMPTY_WORD, EC_WORD_GOOD, EC_WORD_HEY_QUES, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Colten,
+        .monSet = gSlateportBattleTentTrainerMons_Colten
     },
     [SLATEPORT_TENT_TRAINER_IRVIN] = {
         .facilityClass = FACILITY_CLASS_BUG_MANIAC,
@@ -595,7 +595,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_TAKE_THAT, EC_WORD_EXCL_EXCL, EC_WORD_THEIR, EC_MOVE(CONFUSE_RAY), EC_WORD_DASH_DASH_DASH, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_YAHOO, EC_WORD_EXCL_EXCL, EC_WORD_THEIR, EC_MOVE(CONFUSE_RAY), EC_WORD_EXCELLENT, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_WAY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_APOLOGIZE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Irvin,
+        .monSet = gSlateportBattleTentTrainerMons_Irvin
     },
     [SLATEPORT_TENT_TRAINER_SHAUN] = {
         .facilityClass = FACILITY_CLASS_GENTLEMAN,
@@ -603,7 +603,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_LISTEN, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_YOU_RE, EC_WORD_IMPOSSIBLE, EC_WORD_WERE},
         .speechWin = {EC_WORD_UH_HUH, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_ANY, EC_WORD_HUH_QUES, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_YEAH_YEAH, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_FABULOUS, EC_WORD_FABULOUS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Shaun,
+        .monSet = gSlateportBattleTentTrainerMons_Shaun
     },
     [SLATEPORT_TENT_TRAINER_KYLER] = {
         .facilityClass = FACILITY_CLASS_GUITARIST,
@@ -611,7 +611,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_QUES},
         .speechWin = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_YEEHAW_EXCL, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
         .speechLose = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_WOWEE, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Kyler,
+        .monSet = gSlateportBattleTentTrainerMons_Kyler
     },
     [SLATEPORT_TENT_TRAINER_MAGGIE] = {
         .facilityClass = FACILITY_CLASS_SCHOOL_KID_F,
@@ -619,7 +619,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_POKEMON_NATIONAL(SUDOWOODO), EC_POKEMON(SHROOMISH), EC_POKEMON_NATIONAL(RATTATA), EC_WORD_ELLIPSIS, EC_WORD_WAS, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_ELLIPSIS_EXCL, EC_POKEMON(SHIFTRY), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_ELLIPSIS_EXCL, EC_MOVE2(BULLET_SEED), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Maggie,
+        .monSet = gSlateportBattleTentTrainerMons_Maggie
     },
     [SLATEPORT_TENT_TRAINER_STEPHON] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_M,
@@ -627,7 +627,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_EATS, EC_WORD_OTHER, EC_EMPTY_WORD, EC_WORD_EXCELLENT, EC_WORD_EGG, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_THIS, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_MOVE(CONSTRICT), EC_WORD_WITHOUT, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_AIYEEH, EC_WORD_DASH, EC_WORD_EXCL_EXCL, EC_WORD_SHALLOW, EC_WORD_OUTSIDE, EC_WORD_EXCL_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Stephon,
+        .monSet = gSlateportBattleTentTrainerMons_Stephon
     },
     [SLATEPORT_TENT_TRAINER_REBECCA] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_F,
@@ -635,7 +635,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_EATS, EC_WORD_GWAH, EC_EMPTY_WORD, EC_WORD_SHINE, EC_WORD_EGG, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ANY, EC_WORD_IMPOSSIBLE, EC_WORD_EXCL_EXCL, EC_WORD_DEEP, EC_WORD_GRASS, EC_WORD_BEING},
         .speechLose = {EC_WORD_OH_DEAR, EC_WORD_MUCH, EC_WORD_ELLIPSIS, EC_WORD_SHE, EC_WORD_NON_STOP, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Rebecca,
+        .monSet = gSlateportBattleTentTrainerMons_Rebecca
     },
     [SLATEPORT_TENT_TRAINER_REGGIE] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_M,
@@ -643,7 +643,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_MONEY, EC_WORD_INSTEAD, EC_WORD_POKEMON, EC_WORD_FAMILY, EC_WORD_INSTEAD, EC_WORD_POKEMON},
         .speechWin = {EC_WORD_ELLIPSIS, EC_WORD_THOSE, EC_EMPTY_WORD, EC_WORD_SHE_IS, EC_WORD_STRONG, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_THOSE, EC_EMPTY_WORD, EC_WORD_SHE_IS, EC_WORD_OBLIVIOUS, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Reggie,
+        .monSet = gSlateportBattleTentTrainerMons_Reggie
     },
     [SLATEPORT_TENT_TRAINER_JANAE] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_F,
@@ -651,7 +651,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_OH_QUES, EC_WORD_TOUGH, EC_WORD_EXCL_EXCL, EC_WORD_FABULOUS, EC_WORD_HUH_QUES, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_GIGGLE, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_CUTE, EC_MOVE2(STRUGGLE), EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_HUMPH, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_POKEMON_NATIONAL(PRIMEAPE), EC_WORD_TRAINER, EC_WORD_EXCL_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Janae,
+        .monSet = gSlateportBattleTentTrainerMons_Janae
     },
     [SLATEPORT_TENT_TRAINER_CAIDEN] = {
         .facilityClass = FACILITY_CLASS_EXPERT_M,
@@ -659,7 +659,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_WE_VE, EC_WORD_OF, EC_MOVE(GRUDGE), EC_WORD_MISS, EC_WORD_TAKE_THAT, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_MOVE(GRUDGE), EC_WORD_QUES, EC_EMPTY_WORD, EC_WORD_HIGHS, EC_WORD_LIE, EC_WORD_IS},
         .speechLose = {EC_MOVE(SPITE), EC_MOVE(GRUDGE), EC_WORD_ELLIPSIS, EC_WORD_FORGET, EC_WORD_NONE, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Caiden,
+        .monSet = gSlateportBattleTentTrainerMons_Caiden
     },
     [SLATEPORT_TENT_TRAINER_KIRSTEN] = {
         .facilityClass = FACILITY_CLASS_EXPERT_F,
@@ -667,7 +667,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_HAH, EC_WORD_QUES, EC_WORD_BATTLE, EC_WORD_TIMES, EC_WORD_QUES},
         .speechWin = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_HAH, EC_WORD_DASH, EC_WORD_STRONG, EC_WORD_OF, EC_WORD_DASH},
         .speechLose = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_HAH, EC_WORD_DASH, EC_WORD_GIVE_UP, EC_WORD_OF, EC_WORD_DASH},
-        .monSet = gSlateportBattleTentTrainerMons_Kirsten,
+        .monSet = gSlateportBattleTentTrainerMons_Kirsten
     },
     [SLATEPORT_TENT_TRAINER_KURTIS] = {
         .facilityClass = FACILITY_CLASS_YOUNGSTER,
@@ -675,7 +675,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HE, EC_WORD_SORRY, EC_WORD_EXCL_EXCL, EC_MOVE2(BEAT_UP), EC_WORD_THOSE, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SHREDDED, EC_WORD_CAN_T, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_WHY, EC_WORD_THEY_WERE, EC_EMPTY_WORD, EC_MOVE2(BEAT_UP), EC_WORD_SHALLOW, EC_WORD_WITHOUT},
-        .monSet = gSlateportBattleTentTrainerMons_Kurtis,
+        .monSet = gSlateportBattleTentTrainerMons_Kurtis
     },
     [SLATEPORT_TENT_TRAINER_STEFAN] = {
         .facilityClass = FACILITY_CLASS_FISHERMAN,
@@ -683,7 +683,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_GIRL, EC_WORD_POKEMON, EC_WORD_ONLY, EC_WORD_WANT, EC_WORD_HEY_QUES, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_MAN, EC_WORD_WERE, EC_WORD_EXCL_EXCL, EC_WORD_BADLY, EC_WORD_OR, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_YOU, EC_WORD_CUTE, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Stefan,
+        .monSet = gSlateportBattleTentTrainerMons_Stefan
     },
     [SLATEPORT_TENT_TRAINER_AVERY] = {
         .facilityClass = FACILITY_CLASS_BIRD_KEEPER,
@@ -691,7 +691,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_BIG, EC_WORD_TOYS, EC_WORD_EXCL_EXCL, EC_WORD_SMALL, EC_WORD_TOYS, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ALLOWANCE, EC_WORD_LACKING, EC_WORD_EXCL_EXCL, EC_MOVE2(WISH), EC_WORD_SLIDE, EC_WORD_ARE},
         .speechLose = {EC_WORD_ALLOWANCE, EC_WORD_LACKING, EC_WORD_EXCL_EXCL, EC_WORD_CHORES, EC_WORD_SLIDE, EC_WORD_ARE},
-        .monSet = gSlateportBattleTentTrainerMons_Avery,
+        .monSet = gSlateportBattleTentTrainerMons_Avery
     },
     [SLATEPORT_TENT_TRAINER_DWANE] = {
         .facilityClass = FACILITY_CLASS_NINJA_BOY,
@@ -699,7 +699,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_VORACIOUS, EC_WORD_VORACIOUS, EC_WORD_ELLIPSIS, EC_WORD_WANTS, EC_WORD_QUES, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_VORACIOUS, EC_WORD_VORACIOUS, EC_WORD_ELLIPSIS, EC_WORD_TEACH, EC_WORD_NONE, EC_WORD_AFTER},
         .speechLose = {EC_WORD_VORACIOUS, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_HIGHS, EC_WORD_EXCELLENT, EC_WORD_EXCL},
-        .monSet = gSlateportBattleTentTrainerMons_Dwane,
+        .monSet = gSlateportBattleTentTrainerMons_Dwane
     },
     [SLATEPORT_TENT_TRAINER_MCKENNA] = {
         .facilityClass = FACILITY_CLASS_PARASOL_LADY,
@@ -707,7 +707,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_CHAT, EC_WORD_DISLIKE, EC_WORD_EXCL_EXCL, EC_WORD_MISS, EC_WORD_GO_AHEAD, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ANY, EC_WORD_EVER, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_WELL_THEN, EC_WORD_BYE_BYE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Mckenna,
+        .monSet = gSlateportBattleTentTrainerMons_Mckenna
     },
     [SLATEPORT_TENT_TRAINER_CAMRYN] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_F,
@@ -715,7 +715,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_JUDGE, EC_WORD_MRS, EC_WORD_EXCL_EXCL, EC_WORD_COUNT_ON, EC_WORD_PLEASE, EC_WORD_WOULD},
         .speechWin = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_CONTEST, EC_WORD_NO_1, EC_WORD_WERE},
         .speechLose = {EC_WORD_IDOL, EC_WORD_OF, EC_WORD_DREAM, EC_WORD_ELLIPSIS, EC_WORD_LOSS, EC_WORD_NONE},
-        .monSet = gSlateportBattleTentTrainerMons_Camryn,
+        .monSet = gSlateportBattleTentTrainerMons_Camryn
     },
     [SLATEPORT_TENT_TRAINER_NATASHA] = {
         .facilityClass = FACILITY_CLASS_PICNICKER,
@@ -723,7 +723,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HEHEHE, EC_WORD_DASH, EC_WORD_EXCL_EXCL, EC_WORD_HOME, EC_WORD_COME, EC_WORD_QUES_EXCL},
         .speechWin = {EC_WORD_WELCOME, EC_WORD_WITHOUT, EC_EMPTY_WORD, EC_WORD_ENJOY, EC_WORD_FROM, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_CAME, EC_WORD_BELONGS_TO, EC_EMPTY_WORD, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Natasha,
+        .monSet = gSlateportBattleTentTrainerMons_Natasha
     },
     [SLATEPORT_TENT_TRAINER_AUSTYN] = {
         .facilityClass = FACILITY_CLASS_SAILOR,
@@ -731,7 +731,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_MATCH_UP, EC_WORD_QUES, EC_EMPTY_WORD, EC_WORD_IGNORANT, EC_WORD_EVER, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_GIVE_UP, EC_WORD_OR, EC_WORD_EXCL_EXCL, EC_WORD_LOST, EC_WORD_STUDY, EC_WORD_WERE},
         .speechLose = {EC_WORD_THIN, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_STUDY, EC_WORD_SLIDE, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Austyn,
+        .monSet = gSlateportBattleTentTrainerMons_Austyn
     },
     [SLATEPORT_TENT_TRAINER_DONOVAN] = {
         .facilityClass = FACILITY_CLASS_COLLECTOR,
@@ -739,7 +739,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SLIMY, EC_WORD_SLIDE, EC_WORD_HEY_QUES, EC_WORD_WHY, EC_WORD_WERE, EC_WORD_QUES},
         .speechWin = {EC_MOVE2(ACID_ARMOR), EC_MOVE2(ACID_ARMOR), EC_WORD_EXCL_EXCL, EC_WORD_NON_STOP, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_THEY_WERE, EC_WORD_STICKY_HOLD, EC_WORD_THOSE, EC_WORD_UNAVOIDABLE, EC_WORD_OR, EC_WORD_ELLIPSIS},
-        .monSet = gSlateportBattleTentTrainerMons_Donovan,
+        .monSet = gSlateportBattleTentTrainerMons_Donovan
     },
     [SLATEPORT_TENT_TRAINER_TAMIA] = {
         .facilityClass = FACILITY_CLASS_LASS,
@@ -747,8 +747,8 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_ELLIPSIS, EC_WORD_FATHER, EC_WORD_ELLIPSIS, EC_WORD_ELLIPSIS, EC_WORD_WHY, EC_WORD_QUES},
         .speechWin = {EC_WORD_FATHER, EC_WORD_JOKING, EC_EMPTY_WORD, EC_WORD_DISLIKES, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_FATHER, EC_WORD_OF, EC_WORD_CASE, EC_WORD_ADORE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
-        .monSet = gSlateportBattleTentTrainerMons_Tamia,
-    },
+        .monSet = gSlateportBattleTentTrainerMons_Tamia
+    }
 };
 
 const struct FacilityMon gSlateportBattleTentMons[NUM_SLATEPORT_TENT_MONS] =
@@ -1568,7 +1568,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_ANGRY, EC_WORD_ANGRY, EC_WORD_EXCL_EXCL, EC_WORD_DAILY, EC_MOVE(FAKE_TEARS), EC_WORD_JOKING},
         .speechWin = {EC_WORD_HAH, EC_WORD_DASH, EC_EMPTY_WORD, EC_MOVE2(REFRESH), EC_WORD_THESE, EC_WORD_ANYWHERE},
         .speechLose = {EC_WORD_AWFUL, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_WHY, EC_WORD_SHE, EC_WORD_ONLY},
-        .monSet = gVerdanturfBattleTentTrainerMons_Brenna,
+        .monSet = gVerdanturfBattleTentTrainerMons_Brenna
     },
     [VERDANTURF_TENT_TRAINER_DILAN] = {
         .facilityClass = FACILITY_CLASS_RUIN_MANIAC,
@@ -1576,7 +1576,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_HIGHS, EC_WORD_DASH, EC_EMPTY_WORD, EC_WORD_DEEP, EC_WORD_BORING, EC_WORD_WERE},
         .speechWin = {EC_WORD_ENTERTAINING, EC_WORD_NONE, EC_WORD_HEY_QUES, EC_WORD_ANTICIPATION, EC_WORD_JOKING, EC_WORD_NONE},
         .speechLose = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_EXCITE, EC_WORD_THESE, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Dilan,
+        .monSet = gVerdanturfBattleTentTrainerMons_Dilan
     },
     [VERDANTURF_TENT_TRAINER_ELIANA] = {
         .facilityClass = FACILITY_CLASS_TUBER_F,
@@ -1584,7 +1584,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_WEEK, EC_WORD_VACATION, EC_WORD_EXCL_EXCL, EC_WORD_SHINE, EC_MOVE2(SURF), EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_WANT, EC_WORD_HEY_QUES, EC_WORD_DASH, EC_WORD_ALLOWANCE, EC_WORD_DASH, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_DAILY, EC_WORD_INSOMNIA, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Eliana,
+        .monSet = gVerdanturfBattleTentTrainerMons_Eliana
     },
     [VERDANTURF_TENT_TRAINER_MARKUS] = {
         .facilityClass = FACILITY_CLASS_TUBER_M,
@@ -1592,7 +1592,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_SMART, EC_WORD_THEY, EC_WORD_ISN_T, EC_WORD_IF_I_LOSE, EC_MOVE(SELF_DESTRUCT), EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_HAPPINESS, EC_MOVE2(EXPLOSION), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_LOSS, EC_WORD_WAS, EC_WORD_WITHOUT, EC_MOVE(SELF_DESTRUCT), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Markus,
+        .monSet = gVerdanturfBattleTentTrainerMons_Markus
     },
     [VERDANTURF_TENT_TRAINER_CAITLYN] = {
         .facilityClass = FACILITY_CLASS_LADY,
@@ -1600,7 +1600,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_IDOL, EC_WORD_ALMOST, EC_WORD_BORING, EC_WORD_HOLIDAY, EC_WORD_WANT, EC_WORD_HEY_QUES},
         .speechWin = {EC_WORD_ANY, EC_WORD_POKEMON, EC_WORD_BATTLE, EC_WORD_EXCELLENT, EC_WORD_HUH_QUES, EC_WORD_DASH},
         .speechLose = {EC_WORD_LOSS, EC_WORD_EVEN_SO, EC_WORD_ENJOY, EC_WORD_POKEMON, EC_WORD_BATTLE, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Caitlyn,
+        .monSet = gVerdanturfBattleTentTrainerMons_Caitlyn
     },
     [VERDANTURF_TENT_TRAINER_DESIREE] = {
         .facilityClass = FACILITY_CLASS_BEAUTY,
@@ -1608,7 +1608,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_I, EC_WORD_OF, EC_WORD_CUTE_CHARM, EC_WORD_BEEN, EC_WORD_HEART, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_OH_DEAR, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_YOU, EC_WORD_DISASTER, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_IMMUNITY, EC_WORD_HAS, EC_WORD_BELONGS_TO, EC_WORD_COOL, EC_WORD_HEY_QUES, EC_WORD_DASH},
-        .monSet = gVerdanturfBattleTentTrainerMons_Desiree,
+        .monSet = gVerdanturfBattleTentTrainerMons_Desiree
     },
     [VERDANTURF_TENT_TRAINER_RONALD] = {
         .facilityClass = FACILITY_CLASS_RICH_BOY,
@@ -1616,7 +1616,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_TRY, EC_WORD_EVER, EC_WORD_DASH, EC_WORD_THEY, EC_WORD_SERIOUS, EC_WORD_THOSE},
         .speechWin = {EC_WORD_GIVE_UP, EC_WORD_QUES_EXCL, EC_EMPTY_WORD, EC_WORD_USELESS, EC_WORD_WON_T, EC_WORD_EVER},
         .speechLose = {EC_MOVE2(BATON_PASS), EC_WORD_WERE, EC_WORD_EXCL_EXCL, EC_WORD_SOMEONE, EC_WORD_DASH, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Ronald,
+        .monSet = gVerdanturfBattleTentTrainerMons_Ronald
     },
     [VERDANTURF_TENT_TRAINER_ASHTEN] = {
         .facilityClass = FACILITY_CLASS_POKEMANIAC,
@@ -1624,7 +1624,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_BATTLE, EC_WORD_BATTLE, EC_WORD_EXCL_EXCL, EC_WORD_ANTICIPATION, EC_WORD_ANTICIPATION, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ELSE, EC_WORD_ATTACK, EC_WORD_NOTHING, EC_WORD_BORING, EC_WORD_ELLIPSIS, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_BEAT, EC_WORD_PERFECT, EC_WORD_EXCL_EXCL, EC_WORD_YAHOO, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Ashten,
+        .monSet = gVerdanturfBattleTentTrainerMons_Ashten
     },
     [VERDANTURF_TENT_TRAINER_GERARD] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_M,
@@ -1632,7 +1632,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_SOMEONE, EC_WORD_THEIR, EC_MOVE2(TEETER_DANCE), EC_WORD_LOOKS, EC_WORD_GIMME, EC_WORD_AFTER},
         .speechWin = {EC_MOVE(ENDEAVOR), EC_WORD_WON_T, EC_WORD_ELLIPSIS, EC_WORD_ALL_RIGHT, EC_WORD_OR, EC_WORD_ME},
         .speechLose = {EC_WORD_COLD, EC_WORD_AROUND, EC_WORD_QUES_EXCL, EC_WORD_FORGET, EC_WORD_NONE, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Gerard,
+        .monSet = gVerdanturfBattleTentTrainerMons_Gerard
     },
     [VERDANTURF_TENT_TRAINER_BRADLY] = {
         .facilityClass = FACILITY_CLASS_CAMPER,
@@ -1640,7 +1640,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_LONESOME, EC_WORD_BUT, EC_WORD_ALONE, EC_WORD_VACATION, EC_WORD_WENT, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_DAILY, EC_WORD_ALONE, EC_MOVE(WITHDRAW), EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_HIGHS, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_SMELL, EC_WORD_ELLIPSIS, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Bradly,
+        .monSet = gVerdanturfBattleTentTrainerMons_Bradly
     },
     [VERDANTURF_TENT_TRAINER_DENNIS] = {
         .facilityClass = FACILITY_CLASS_BUG_MANIAC,
@@ -1648,7 +1648,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_YOURS, EC_WORD_HEY_QUES, EC_WORD_ELLIPSIS, EC_WORD_REALLY, EC_WORD_STRONG, EC_WORD_QUES},
         .speechWin = {EC_WORD_WAHAHAHA, EC_WORD_WAHAHAHA, EC_WORD_WAHAHAHA, EC_WORD_WAHAHAHA, EC_WORD_WAHAHAHA, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_NICE, EC_WORD_SO, EC_WORD_EXCL_EXCL, EC_WORD_WOMAN, EC_WORD_WIMPY, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Dennis,
+        .monSet = gVerdanturfBattleTentTrainerMons_Dennis
     },
     [VERDANTURF_TENT_TRAINER_PRESTIN] = {
         .facilityClass = FACILITY_CLASS_GENTLEMAN,
@@ -1656,7 +1656,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_MOVE(NIGHTMARE), EC_WORD_WERE, EC_WORD_EXCL_EXCL, EC_WORD_TRULY, EC_MOVE(NIGHTMARE), EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ROMANTIC, EC_WORD_WERE, EC_WORD_WITHOUT, EC_WORD_FORGET, EC_WORD_WITHOUT, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_PLANS, EC_WORD_ALTHOUGH, EC_EMPTY_WORD, EC_WORD_NONE, EC_WORD_ELLIPSIS, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Prestin,
+        .monSet = gVerdanturfBattleTentTrainerMons_Prestin
     },
     [VERDANTURF_TENT_TRAINER_ERNESTO] = {
         .facilityClass = FACILITY_CLASS_GUITARIST,
@@ -1664,7 +1664,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_FOREVER, EC_WORD_OFF, EC_EMPTY_WORD, EC_WORD_PARTY, EC_WORD_HAH, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_YET, EC_WORD_MUSIC, EC_WORD_WERE, EC_WORD_DAILY, EC_WORD_MUSIC, EC_WORD_WERE},
         .speechLose = {EC_WORD_DANGER, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_MUSIC, EC_WORD_HEAR, EC_WORD_ELLIPSIS},
-        .monSet = gVerdanturfBattleTentTrainerMons_Ernesto,
+        .monSet = gVerdanturfBattleTentTrainerMons_Ernesto
     },
     [VERDANTURF_TENT_TRAINER_NALA] = {
         .facilityClass = FACILITY_CLASS_SCHOOL_KID_F,
@@ -1672,7 +1672,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_WORLD, EC_WORD_MOVIE, EC_WORD_COLLECTION, EC_WORD_DID, EC_WORD_DASH, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_RADIO, EC_WORD_HAH, EC_EMPTY_WORD, EC_WORD_DISLIKE, EC_WORD_WERE, EC_WORD_FROM},
         .speechLose = {EC_WORD_INCREDIBLE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_GO_HOME, EC_WORD_EXCL, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Nala,
+        .monSet = gVerdanturfBattleTentTrainerMons_Nala
     },
     [VERDANTURF_TENT_TRAINER_DARNELL] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_M,
@@ -1680,7 +1680,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_LAVISH, EC_WORD_GIVE, EC_WORD_WITHOUT, EC_WORD_ANTICIPATION, EC_WORD_GETS, EC_WORD_EVER},
         .speechWin = {EC_MOVE2(FRUSTRATION), EC_WORD_OR, EC_WORD_QUES, EC_WORD_ANY, EC_WORD_IMPOSSIBLE, EC_WORD_CAN_T},
         .speechLose = {EC_WORD_MMM, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_OVERWHELMING, EC_WORD_WERE, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Darnell,
+        .monSet = gVerdanturfBattleTentTrainerMons_Darnell
     },
     [VERDANTURF_TENT_TRAINER_ASHLYN] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_F,
@@ -1688,7 +1688,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_SHE_WAS, EC_WORD_TOUGH, EC_WORD_QUES, EC_WORD_OH_DEAR, EC_WORD_AWFUL, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_YET, EC_WORD_FORGET, EC_WORD_NONE, EC_MOVE2(COMET_PUNCH), EC_WORD_THOSE, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_MEAN, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Ashlyn,
+        .monSet = gVerdanturfBattleTentTrainerMons_Ashlyn
     },
     [VERDANTURF_TENT_TRAINER_ADDISON] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_M,
@@ -1696,7 +1696,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_GWAHAHAHA, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_HERS, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_PUSHOVER, EC_WORD_WON_T, EC_WORD_TIMES, EC_WORD_LAY, EC_WORD_LAY, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_GWAH, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_WORD_WHY, EC_WORD_ELLIPSIS, EC_WORD_QUES},
-        .monSet = gVerdanturfBattleTentTrainerMons_Addison,
+        .monSet = gVerdanturfBattleTentTrainerMons_Addison
     },
     [VERDANTURF_TENT_TRAINER_JUSTINE] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_F,
@@ -1704,7 +1704,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_YES, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_THICK, EC_WORD_WELCOME, EC_WORD_AFTER},
         .speechWin = {EC_WORD_SERVICE, EC_WORD_THESE, EC_WORD_ANYWHERE, EC_WORD_USELESS, EC_WORD_DO, EC_WORD_YOU_RE},
         .speechLose = {EC_WORD_WOWEE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Justine,
+        .monSet = gVerdanturfBattleTentTrainerMons_Justine
     },
     [VERDANTURF_TENT_TRAINER_TYSON] = {
         .facilityClass = FACILITY_CLASS_EXPERT_M,
@@ -1712,7 +1712,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_MEETS, EC_WORD_QUES_EXCL, EC_EMPTY_WORD, EC_WORD_PRESSURE, EC_WORD_OR, EC_WORD_QUES},
         .speechWin = {EC_WORD_WHAT_S_UP_QUES, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_TOO_WEAK, EC_WORD_THAN, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_WHAT_S_UP_QUES, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_ENTERTAINING, EC_WORD_NONE, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Tyson,
+        .monSet = gVerdanturfBattleTentTrainerMons_Tyson
     },
     [VERDANTURF_TENT_TRAINER_LAILA] = {
         .facilityClass = FACILITY_CLASS_EXPERT_F,
@@ -1720,7 +1720,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_MOVE2(STRUGGLE), EC_WORD_HAH, EC_EMPTY_WORD, EC_WORD_LOSER, EC_WORD_OF, EC_WORD_DASH},
         .speechWin = {EC_WORD_UH_OH, EC_WORD_LOSER, EC_WORD_OF, EC_WORD_REALLY, EC_WORD_LOSER, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_EXCUSE_ME, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_LOSER, EC_WORD_CHILDREN, EC_WORD_WITHOUT},
-        .monSet = gVerdanturfBattleTentTrainerMons_Laila,
+        .monSet = gVerdanturfBattleTentTrainerMons_Laila
     },
     [VERDANTURF_TENT_TRAINER_WAREN] = {
         .facilityClass = FACILITY_CLASS_YOUNGSTER,
@@ -1728,7 +1728,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_DANGER, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_DANGER, EC_WORD_WITHOUT, EC_EMPTY_WORD},
         .speechWin = {EC_MOVE2(FAINT_ATTACK), EC_WORD_THOSE, EC_WORD_EXCL_EXCL, EC_WORD_EXCELLENT, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_REALLY, EC_WORD_DANGER, EC_WORD_EXCL_EXCL, EC_WORD_DANGER, EC_WORD_WITHOUT, EC_EMPTY_WORD},
-        .monSet = gVerdanturfBattleTentTrainerMons_Waren,
+        .monSet = gVerdanturfBattleTentTrainerMons_Waren
     },
     [VERDANTURF_TENT_TRAINER_TOBIAS] = {
         .facilityClass = FACILITY_CLASS_FISHERMAN,
@@ -1736,7 +1736,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_MOVE2(BARRIER), EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_MISS, EC_WORD_COME_ON, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_REAR, EC_WORD_QUES_EXCL, EC_EMPTY_WORD, EC_WORD_WE_VE, EC_WORD_WON, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_MMM, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_MOVE2(SUBSTITUTE), EC_WORD_WON_T, EC_WORD_IS_IT_QUES},
-        .monSet = gVerdanturfBattleTentTrainerMons_Tobias,
+        .monSet = gVerdanturfBattleTentTrainerMons_Tobias
     },
     [VERDANTURF_TENT_TRAINER_JOSIAH] = {
         .facilityClass = FACILITY_CLASS_BIRD_KEEPER,
@@ -1744,7 +1744,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_PROMISE, EC_WORD_WERE, EC_WORD_ELLIPSIS, EC_WORD_IF_I_LOSE, EC_MOVE(FLY), EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_DISAPPOINT, EC_WORD_WERE, EC_WORD_ELLIPSIS, EC_WORD_PLACE, EC_MOVE(FLY), EC_WORD_QUES},
         .speechLose = {EC_WORD_OKAY, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_WORD_SOMETIME, EC_WORD_EVER, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Josiah,
+        .monSet = gVerdanturfBattleTentTrainerMons_Josiah
     },
     [VERDANTURF_TENT_TRAINER_DION] = {
         .facilityClass = FACILITY_CLASS_NINJA_BOY,
@@ -1752,7 +1752,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_TRENDY, EC_WORD_THOSE, EC_WORD_DASH, EC_WORD_BATTLE, EC_WORD_SOMETHING, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_EH_QUES, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_BATTLE, EC_WORD_DATE, EC_WORD_QUES},
         .speechLose = {EC_WORD_EH_QUES, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_BATTLE, EC_WORD_GOURMET, EC_WORD_QUES},
-        .monSet = gVerdanturfBattleTentTrainerMons_Dion,
+        .monSet = gVerdanturfBattleTentTrainerMons_Dion
     },
     [VERDANTURF_TENT_TRAINER_KENZIE] = {
         .facilityClass = FACILITY_CLASS_PARASOL_LADY,
@@ -1760,7 +1760,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_HIGHS, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_MOVE(MORNING_SUN), EC_WORD_EXCELLENT, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_EVEN_SO, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_MOVE2(MOONLIGHT), EC_WORD_AROUND, EC_WORD_ADORE},
         .speechLose = {EC_WORD_YOU_RE, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_WORD_AS_IF, EC_MOVE(SANDSTORM), EC_WORD_EVER},
-        .monSet = gVerdanturfBattleTentTrainerMons_Kenzie,
+        .monSet = gVerdanturfBattleTentTrainerMons_Kenzie
     },
     [VERDANTURF_TENT_TRAINER_LILLIAN] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_F,
@@ -1768,7 +1768,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_OWN_TEMPO, EC_WORD_AS, EC_EMPTY_WORD, EC_WORD_I, EC_WORD_THAT_S, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_SURPRISE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_WIN, EC_WORD_JOKING, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_ANY, EC_WORD_HEY_QUES, EC_WORD_DASH, EC_WORD_NAP, EC_WORD_GETS, EC_WORD_HOO_HAH},
-        .monSet = gVerdanturfBattleTentTrainerMons_Lillian,
+        .monSet = gVerdanturfBattleTentTrainerMons_Lillian
     },
     [VERDANTURF_TENT_TRAINER_LESLEY] = {
         .facilityClass = FACILITY_CLASS_PICNICKER,
@@ -1776,7 +1776,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_YOU, EC_WORD_MINUS, EC_WORD_EXCL_EXCL, EC_MOVE2(SLACK_OFF), EC_WORD_JOKING, EC_WORD_IMPOSSIBLE},
         .speechWin = {EC_WORD_EARLY_BIRD, EC_WORD_LET_S, EC_WORD_EVER, EC_WORD_PROMISE, EC_WORD_THOSE, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_NEGATIVE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_FUNNY, EC_WORD_HEY_QUES, EC_WORD_EXCL_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Lesley,
+        .monSet = gVerdanturfBattleTentTrainerMons_Lesley
     },
     [VERDANTURF_TENT_TRAINER_MARQUIS] = {
         .facilityClass = FACILITY_CLASS_SAILOR,
@@ -1784,7 +1784,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_RANK, EC_WORD_SEE_YA, EC_WORD_WITHOUT, EC_WORD_TOTALLY, EC_WORD_WITHOUT, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_UH_HUH, EC_WORD_HEY_QUES, EC_WORD_EXCL_EXCL, EC_WORD_QUESTION, EC_WORD_WERE, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_MOVE(THRASH), EC_WORD_OR, EC_WORD_QUES, EC_MOVE(THRASH), EC_WORD_OR, EC_WORD_QUES_EXCL},
-        .monSet = gVerdanturfBattleTentTrainerMons_Marquis,
+        .monSet = gVerdanturfBattleTentTrainerMons_Marquis
     },
     [VERDANTURF_TENT_TRAINER_FREDDY] = {
         .facilityClass = FACILITY_CLASS_COLLECTOR,
@@ -1792,7 +1792,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_NIGHTTIME, EC_WORD_ANIME, EC_WORD_ELLIPSIS, EC_WORD_NIGHTTIME, EC_WORD_IDOL, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_LOL, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_NITWIT, EC_WORD_ELLIPSIS, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_NIGHTTIME, EC_WORD_WAIT, EC_WORD_HARD, EC_WORD_YO, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gVerdanturfBattleTentTrainerMons_Freddy,
+        .monSet = gVerdanturfBattleTentTrainerMons_Freddy
     },
     [VERDANTURF_TENT_TRAINER_CECILIA] = {
         .facilityClass = FACILITY_CLASS_LASS,
@@ -1800,8 +1800,8 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
         .speechBefore = {EC_WORD_CUTE, EC_WORD_FASHION, EC_WORD_EXCL_EXCL, EC_WORD_CUTE, EC_WORD_SHE, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_NO_MATCH, EC_WORD_WHILE, EC_WORD_QUES, EC_WORD_CUTE, EC_WORD_SHE, EC_WORD_ALTHOUGH},
         .speechLose = {EC_WORD_THICK_FAT, EC_WORD_THAT_S, EC_WORD_QUES_EXCL, EC_WORD_YOU, EC_MOVE2(BEAT_UP), EC_WORD_WITHOUT},
-        .monSet = gVerdanturfBattleTentTrainerMons_Cecilia,
-    },
+        .monSet = gVerdanturfBattleTentTrainerMons_Cecilia
+    }
 };
 
 const struct FacilityMon gVerdanturfBattleTentMons[NUM_VERDANTURF_TENT_MONS] =
@@ -2449,7 +2449,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SHOCKED, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_DAILY, EC_WORD_DIET, EC_WORD_QUES},
         .speechWin = {EC_WORD_HIGHS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_SWEETS, EC_WORD_SWEETS, EC_WORD_OF, EC_MOVE(NIGHTMARE)},
         .speechLose = {EC_WORD_CONCEDE, EC_WORD_IF, EC_EMPTY_WORD, EC_WORD_LOSS, EC_WORD_AS, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Amber,
+        .monSet = gFallarborBattleTentTrainerMons_Amber
     },
     [FALLARBOR_TENT_TRAINER_JAVIER] = {
         .facilityClass = FACILITY_CLASS_RUIN_MANIAC,
@@ -2457,7 +2457,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_LACKING, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_MONEY, EC_WORD_LACKING, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
         .speechWin = {EC_WORD_BATTLE, EC_WORD_WON, EC_WORD_BUT, EC_WORD_ALLOWANCE, EC_WORD_NONE, EC_WORD_HEY_QUES},
         .speechLose = {EC_WORD_SHOULD, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_BIKE, EC_WORD_WANT, EC_WORD_ELLIPSIS},
-        .monSet = gFallarborBattleTentTrainerMons_Javier,
+        .monSet = gFallarborBattleTentTrainerMons_Javier
     },
     [FALLARBOR_TENT_TRAINER_NATALIA] = {
         .facilityClass = FACILITY_CLASS_TUBER_F,
@@ -2465,7 +2465,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SEES, EC_WORD_SEES, EC_WORD_QUES, EC_WORD_HERS, EC_WORD_MYSTERY, EC_WORD_BATTLE},
         .speechWin = {EC_WORD_WHY, EC_WORD_DASH, EC_WORD_QUES, EC_WORD_YOU, EC_WORD_TOO_WEAK, EC_WORD_DASH},
         .speechLose = {EC_WORD_NEXT, EC_WORD_HAH, EC_EMPTY_WORD, EC_WORD_TRUANT, EC_WORD_BATTLE, EC_WORD_IS_IT_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Natalie,
+        .monSet = gFallarborBattleTentTrainerMons_Natalie
     },
     [FALLARBOR_TENT_TRAINER_TREVE] = {
         .facilityClass = FACILITY_CLASS_TUBER_M,
@@ -2473,7 +2473,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_MISS, EC_MOVE2(METRONOME), EC_WORD_WITHOUT, EC_WORD_HE_S, EC_MOVE2(REST), EC_WORD_IS_IT_QUES},
         .speechWin = {EC_WORD_YAY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_MOVE(HYPNOSIS), EC_WORD_EXCELLENT, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_IMPOSSIBLE, EC_WORD_OR, EC_WORD_DASH, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
-        .monSet = gFallarborBattleTentTrainerMons_Treve,
+        .monSet = gFallarborBattleTentTrainerMons_Treve
     },
     [FALLARBOR_TENT_TRAINER_ARIANNA] = {
         .facilityClass = FACILITY_CLASS_LADY,
@@ -2481,7 +2481,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_IF_I_LOSE, EC_WORD_COLLECTION, EC_WORD_EVER, EC_WORD_WOMAN, EC_WORD_OF, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_WEAK, EC_WORD_ANYWHERE, EC_EMPTY_WORD, EC_WORD_COLLECTION, EC_WORD_ALTHOUGH, EC_WORD_USELESS},
         .speechLose = {EC_WORD_OH_QUES, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_ELSE, EC_WORD_POWER, EC_WORD_HUH_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Arianna,
+        .monSet = gFallarborBattleTentTrainerMons_Arianna
     },
     [FALLARBOR_TENT_TRAINER_JADYN] = {
         .facilityClass = FACILITY_CLASS_BEAUTY,
@@ -2489,7 +2489,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_REALLY, EC_WORD_OF, EC_WORD_NAME, EC_WORD_HAH, EC_WORD_IF_I_WIN, EC_WORD_SINCE},
         .speechWin = {EC_WORD_NAME, EC_WORD_HAH, EC_WORD_SECRET, EC_WORD_CONCEDE, EC_WORD_ALL, EC_WORD_DASH},
         .speechLose = {EC_WORD_HERS, EC_WORD_NAME, EC_WORD_QUES, EC_WORD_YOUR, EC_WORD_MOTHER, EC_WORD_WITHOUT},
-        .monSet = gFallarborBattleTentTrainerMons_Jadyn,
+        .monSet = gFallarborBattleTentTrainerMons_Jadyn
     },
     [FALLARBOR_TENT_TRAINER_GERARDO] = {
         .facilityClass = FACILITY_CLASS_RICH_BOY,
@@ -2497,7 +2497,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_THEY_WERE, EC_WORD_EXCELLENT, EC_WORD_OF, EC_WORD_HERO, EC_WORD_SHALLOW, EC_WORD_ARE},
         .speechWin = {EC_WORD_HAHAHA, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_UH_HUH, EC_WORD_HEY_QUES, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_THINGS, EC_WORD_QUES, EC_EMPTY_WORD, EC_WORD_PLACE, EC_WORD_CORRECT, EC_WORD_BELONGS_TO},
-        .monSet = gFallarborBattleTentTrainerMons_Gerardo,
+        .monSet = gFallarborBattleTentTrainerMons_Gerardo
     },
     [FALLARBOR_TENT_TRAINER_JONN] = {
         .facilityClass = FACILITY_CLASS_POKEMANIAC,
@@ -2505,7 +2505,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_THE, EC_WORD_WORLD, EC_MOVE(THRASH), EC_WORD_CONTEST, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_ME, EC_WORD_NO_1, EC_WORD_EXCL_EXCL, EC_WORD_WHOAH, EC_WORD_WHOAH, EC_WORD_WHOAH},
         .speechLose = {EC_WORD_GIVE_UP, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_YOURS, EC_WORD_NO_1, EC_WORD_WERE},
-        .monSet = gFallarborBattleTentTrainerMons_Jonn,
+        .monSet = gFallarborBattleTentTrainerMons_Jonn
     },
     [FALLARBOR_TENT_TRAINER_ESTEBAN] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_M,
@@ -2513,7 +2513,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HAH, EC_WORD_TRAINER, EC_WORD_QUES, EC_WORD_INCREDIBLE, EC_WORD_HEY_QUES, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_1_HIT_KO_EXCL, EC_WORD_OR, EC_WORD_EXCL_EXCL, EC_WORD_LOSER, EC_WORD_TRAINER, EC_WORD_WERE},
         .speechLose = {EC_WORD_MUCH, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_YOU, EC_WORD_OVERWHELMING, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Esteban,
+        .monSet = gFallarborBattleTentTrainerMons_Esteban
     },
     [FALLARBOR_TENT_TRAINER_JAMESON] = {
         .facilityClass = FACILITY_CLASS_CAMPER,
@@ -2521,7 +2521,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SILKY, EC_WORD_OFF, EC_WORD_EXCL_EXCL, EC_WORD_THEIR, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_YAY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SILKY, EC_WORD_POKEMON, EC_WORD_DONE},
         .speechLose = {EC_WORD_OH, EC_WORD_QUES_EXCL, EC_EMPTY_WORD, EC_POKEMON_NATIONAL(GRIMER), EC_WORD_OR, EC_WORD_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Jameson,
+        .monSet = gFallarborBattleTentTrainerMons_Jameson
     },
     [FALLARBOR_TENT_TRAINER_ALANZO] = {
         .facilityClass = FACILITY_CLASS_BUG_MANIAC,
@@ -2529,7 +2529,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SWARM, EC_WORD_PRETTY, EC_WORD_HAS, EC_WORD_BUT, EC_WORD_YOU_RE, EC_WORD_QUES},
         .speechWin = {EC_WORD_NONE, EC_WORD_OF, EC_WORD_EVER, EC_WORD_YOU_RE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_NOISY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_SWARM, EC_WORD_SHALLOW, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Alanzo,
+        .monSet = gFallarborBattleTentTrainerMons_Alanzo
     },
     [FALLARBOR_TENT_TRAINER_HOWARD] = {
         .facilityClass = FACILITY_CLASS_GENTLEMAN,
@@ -2537,7 +2537,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_TO_HER, EC_WORD_NO_MATCH, EC_WORD_WITHOUT, EC_WORD_YOUR, EC_WORD_POKEMON, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_HOHOHO, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_ANY, EC_WORD_HEY_QUES, EC_WORD_ELLIPSIS},
         .speechLose = {EC_WORD_TOTALLY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_GO_EASY, EC_WORD_REFUSE, EC_WORD_OR},
-        .monSet = gFallarborBattleTentTrainerMons_Howard,
+        .monSet = gFallarborBattleTentTrainerMons_Howard
     },
     [FALLARBOR_TENT_TRAINER_CONRAD] = {
         .facilityClass = FACILITY_CLASS_GUITARIST,
@@ -2545,7 +2545,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_GOOD, EC_WORD_ISN_T_IT_QUES, EC_EMPTY_WORD, EC_WORD_THAT, EC_WORD_POKEMON, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_WOWEE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_DANCE, EC_WORD_DANCE, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_THEIR, EC_WORD_SONG, EC_WORD_ELLIPSIS, EC_WORD_YET, EC_WORD_NON_STOP, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gFallarborBattleTentTrainerMons_Conrad,
+        .monSet = gFallarborBattleTentTrainerMons_Conrad
     },
     [FALLARBOR_TENT_TRAINER_MAKENNA] = {
         .facilityClass = FACILITY_CLASS_SCHOOL_KID_F,
@@ -2553,7 +2553,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_VITAL_SPIRIT, EC_WORD_SHOW, EC_WORD_EXCL_EXCL, EC_WORD_SHE, EC_WORD_DEEP, EC_WORD_TOO_STRONG},
         .speechWin = {EC_WORD_DAILY, EC_WORD_STUDY, EC_WORD_THESE, EC_WORD_FROM, EC_WORD_IS_IT_QUES, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_DAILY, EC_WORD_STUDY, EC_WORD_THESE, EC_WORD_BUT, EC_WORD_HEY_QUES, EC_WORD_ELLIPSIS},
-        .monSet = gFallarborBattleTentTrainerMons_Makenna,
+        .monSet = gFallarborBattleTentTrainerMons_Makenna
     },
     [FALLARBOR_TENT_TRAINER_BRAYAN] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_M,
@@ -2561,7 +2561,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_FAINT, EC_WORD_OR, EC_WORD_QUES, EC_WORD_HERS, EC_WORD_POWER, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_BORING, EC_WORD_CAN_T, EC_EMPTY_WORD, EC_WORD_GOOD_BYE, EC_WORD_WERE, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_WEAK, EC_WORD_OF, EC_WORD_OR, EC_WORD_SHE_WAS, EC_WORD_ELLIPSIS, EC_WORD_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Brayan,
+        .monSet = gFallarborBattleTentTrainerMons_Brayan
     },
     [FALLARBOR_TENT_TRAINER_MARIANA] = {
         .facilityClass = FACILITY_CLASS_COOLTRAINER_F,
@@ -2569,7 +2569,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_KIND, EC_WORD_LIE, EC_WORD_ELLIPSIS, EC_WORD_SAD, EC_WORD_LIE, EC_WORD_ELLIPSIS},
         .speechWin = {EC_WORD_WE, EC_WORD_LIE, EC_WORD_ELLIPSIS, EC_WORD_AS_IF, EC_WORD_COMICS, EC_WORD_WITHOUT},
         .speechLose = {EC_WORD_WE, EC_WORD_LIE, EC_WORD_ELLIPSIS, EC_WORD_AS_IF, EC_WORD_MOVIE, EC_WORD_HUH_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Mariana,
+        .monSet = gFallarborBattleTentTrainerMons_Mariana
     },
     [FALLARBOR_TENT_TRAINER_SHELDON] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_M,
@@ -2577,7 +2577,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_WOMAN, EC_WORD_POKEMON, EC_WORD_TEACHER, EC_WORD_HOLIDAY, EC_WORD_NONE, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_LALALA, EC_WORD_SMARTNESS, EC_WORD_DASH, EC_WORD_LALALA, EC_WORD_PUSHOVER, EC_WORD_DASH},
         .speechLose = {EC_WORD_HIT, EC_WORD_CHANGE, EC_WORD_OR, EC_WORD_WORK, EC_WORD_WERE, EC_WORD_FROM},
-        .monSet = gFallarborBattleTentTrainerMons_Sheldon,
+        .monSet = gFallarborBattleTentTrainerMons_Sheldon
     },
     [FALLARBOR_TENT_TRAINER_GIANNA] = {
         .facilityClass = FACILITY_CLASS_POKEFAN_F,
@@ -2585,7 +2585,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HAH, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_LOVEY_DOVEY, EC_WORD_POKEMON, EC_WORD_WORLD},
         .speechWin = {EC_WORD_ILLUMINATE, EC_WORD_SLIDE, EC_WORD_WOMAN, EC_WORD_SNORT, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_YOU_RE, EC_WORD_POKEMON, EC_EMPTY_WORD, EC_WORD_DISLIKE, EC_WORD_FOR, EC_WORD_QUES_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Gianna,
+        .monSet = gFallarborBattleTentTrainerMons_Gianna
     },
     [FALLARBOR_TENT_TRAINER_YAHIR] = {
         .facilityClass = FACILITY_CLASS_EXPERT_M,
@@ -2593,7 +2593,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HE_S, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_COME_ON},
         .speechWin = {EC_WORD_YET, EC_WORD_OR, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_WORD_MORE, EC_WORD_BATTLE, EC_WORD_IS},
         .speechLose = {EC_WORD_YET, EC_WORD_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_YET, EC_WORD_IS, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS},
-        .monSet = gFallarborBattleTentTrainerMons_Yahir,
+        .monSet = gFallarborBattleTentTrainerMons_Yahir
     },
     [FALLARBOR_TENT_TRAINER_BRITNEY] = {
         .facilityClass = FACILITY_CLASS_EXPERT_F,
@@ -2601,7 +2601,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_HIGHS, EC_WORD_QUITE, EC_WORD_STRONG, EC_WORD_TRAINER, EC_WORD_SEEMS, EC_WORD_OF},
         .speechWin = {EC_WORD_WHAT_S_UP_QUES, EC_WORD_DASH, EC_EMPTY_WORD, EC_WORD_LUKEWARM, EC_WORD_OF, EC_EMPTY_WORD},
         .speechLose = {EC_WORD_COOL, EC_WORD_OF, EC_WORD_DASH_DASH_DASH, EC_WORD_MISS, EC_WORD_GOTCHA, EC_WORD_IS},
-        .monSet = gFallarborBattleTentTrainerMons_Britney,
+        .monSet = gFallarborBattleTentTrainerMons_Britney
     },
     [FALLARBOR_TENT_TRAINER_HECTER] = {
         .facilityClass = FACILITY_CLASS_YOUNGSTER,
@@ -2609,7 +2609,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_DESTROYED, EC_WORD_VITAL_SPIRIT, EC_WORD_WERE, EC_WORD_A_LOT, EC_MOVE2(HIDDEN_POWER), EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_MOVE2(HIDDEN_POWER), EC_WORD_FESTIVAL, EC_WORD_WERE},
         .speechLose = {EC_WORD_AWW, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_WORD_HE_S, EC_MOVE2(MIMIC), EC_WORD_WERE},
-        .monSet = gFallarborBattleTentTrainerMons_Hecter,
+        .monSet = gFallarborBattleTentTrainerMons_Hecter
     },
     [FALLARBOR_TENT_TRAINER_TANNOR] = {
         .facilityClass = FACILITY_CLASS_FISHERMAN,
@@ -2617,7 +2617,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_LOL, EC_WORD_DASH_DASH_DASH, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_EMPTY_WORD, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_GOOD, EC_WORD_DISAPPEAR, EC_WORD_OR, EC_WORD_EXCELLENT, EC_WORD_HOO_HAH, EC_WORD_DASH_DASH_DASH},
         .speechLose = {EC_WORD_LOL, EC_WORD_LOL, EC_WORD_DASH_DASH_DASH, EC_WORD_IDOL, EC_WORD_OR, EC_WORD_QUES},
-        .monSet = gFallarborBattleTentTrainerMons_Tannor,
+        .monSet = gFallarborBattleTentTrainerMons_Tannor
     },
     [FALLARBOR_TENT_TRAINER_BENJI] = {
         .facilityClass = FACILITY_CLASS_BIRD_KEEPER,
@@ -2625,7 +2625,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_OBLIVIOUS, EC_WORD_TO, EC_EMPTY_WORD, EC_WORD_SCARY, EC_WORD_HEY_QUES, EC_WORD_DASH_DASH_DASH},
         .speechWin = {EC_WORD_SORRY, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_PERSON, EC_WORD_MISTAKE, EC_WORD_WAS},
         .speechLose = {EC_WORD_AWFUL, EC_WORD_HEY_QUES, EC_EMPTY_WORD, EC_WORD_SAD, EC_WORD_HEY_QUES, EC_EMPTY_WORD},
-        .monSet = gFallarborBattleTentTrainerMons_Benji,
+        .monSet = gFallarborBattleTentTrainerMons_Benji
     },
     [FALLARBOR_TENT_TRAINER_RORY] = {
         .facilityClass = FACILITY_CLASS_NINJA_BOY,
@@ -2633,7 +2633,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_MOVE(UPROAR), EC_WORD_HEY_QUES, EC_WORD_EXCL_EXCL, EC_MOVE2(SPIKES), EC_WORD_WERE, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_THOSE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_A_LITTLE, EC_MOVE(UPROAR), EC_WORD_HEY_QUES},
         .speechLose = {EC_WORD_GIVE_UP, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_CAUSE, EC_WORD_IN, EC_EMPTY_WORD},
-        .monSet = gFallarborBattleTentTrainerMons_Rory,
+        .monSet = gFallarborBattleTentTrainerMons_Rory
     },
     [FALLARBOR_TENT_TRAINER_ELEANOR] = {
         .facilityClass = FACILITY_CLASS_PARASOL_LADY,
@@ -2641,7 +2641,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_GOES, EC_WORD_OF, EC_WORD_EXCL_EXCL, EC_WORD_TOUGH, EC_WORD_PARTY, EC_EMPTY_WORD},
         .speechWin = {EC_MOVE2(REFRESH), EC_WORD_TRENDY, EC_WORD_EVEN_SO, EC_WORD_GOOD, EC_WORD_AFTER, EC_WORD_SINCE},
         .speechLose = {EC_WORD_NONE, EC_WORD_BELONGS_TO, EC_EMPTY_WORD, EC_WORD_TOUGH, EC_WORD_PARTY, EC_EMPTY_WORD},
-        .monSet = gFallarborBattleTentTrainerMons_Eleanor,
+        .monSet = gFallarborBattleTentTrainerMons_Eleanor
     },
     [FALLARBOR_TENT_TRAINER_EVELYN] = {
         .facilityClass = FACILITY_CLASS_SWIMMER_F,
@@ -2649,7 +2649,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_UNCLE, EC_WORD_OF, EC_WORD_PC, EC_WORD_SECRET, EC_WORD_FULL, EC_WORD_AROUND},
         .speechWin = {EC_WORD_FULL, EC_WORD_LINK, EC_WORD_EXCL_EXCL, EC_WORD_SECRET, EC_WORD_LINK, EC_WORD_WITHOUT},
         .speechLose = {EC_WORD_NEGATIVE, EC_WORD_NEGATIVE, EC_WORD_EXCL_EXCL, EC_WORD_UNCLE, EC_WORD_DISLIKE, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Evelyn,
+        .monSet = gFallarborBattleTentTrainerMons_Evelyn
     },
     [FALLARBOR_TENT_TRAINER_ARIELLE] = {
         .facilityClass = FACILITY_CLASS_PICNICKER,
@@ -2657,7 +2657,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_SHREDDED, EC_WORD_AROUND, EC_EMPTY_WORD, EC_WORD_TRIES, EC_WORD_WITHOUT, EC_EMPTY_WORD},
         .speechWin = {EC_WORD_SHREDDED, EC_WORD_AROUND, EC_EMPTY_WORD, EC_WORD_EXCELLENT, EC_WORD_WITH, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_FORGET, EC_WORD_NONE, EC_WORD_EXCL_EXCL, EC_WORD_SHREDDED, EC_WORD_AS, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Arielle,
+        .monSet = gFallarborBattleTentTrainerMons_Arielle
     },
     [FALLARBOR_TENT_TRAINER_CONNAR] = {
         .facilityClass = FACILITY_CLASS_SAILOR,
@@ -2665,7 +2665,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_REALLY, EC_WORD_NEGATIVE, EC_WORD_WITHOUT, EC_WORD_TOUGHNESS, EC_WORD_NONE, EC_WORD_FROM},
         .speechWin = {EC_WORD_HIGHS, EC_WORD_ELLIPSIS, EC_WORD_HE_S, EC_WORD_ALL_RIGHT, EC_WORD_OR, EC_WORD_HEY_QUES},
         .speechLose = {EC_WORD_GOOD_BYE, EC_WORD_DASH_DASH_DASH, EC_EMPTY_WORD, EC_WORD_THANKS, EC_WORD_DASH_DASH_DASH, EC_EMPTY_WORD},
-        .monSet = gFallarborBattleTentTrainerMons_Connar,
+        .monSet = gFallarborBattleTentTrainerMons_Connar
     },
     [FALLARBOR_TENT_TRAINER_MAURICE] = {
         .facilityClass = FACILITY_CLASS_COLLECTOR,
@@ -2673,7 +2673,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_RADIO, EC_WORD_NONE, EC_WORD_EXCL_EXCL, EC_WORD_TELEVISION, EC_WORD_NONE, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_POKEMON, EC_WORD_ONLY, EC_EMPTY_WORD, EC_WORD_FULL, EC_WORD_HAS, EC_WORD_EXCL_EXCL},
         .speechLose = {EC_WORD_ALLOWANCE, EC_WORD_NONE, EC_WORD_EXCL_EXCL, EC_WORD_ENTERTAINING, EC_WORD_NONE, EC_WORD_EXCL_EXCL},
-        .monSet = gFallarborBattleTentTrainerMons_Maurice,
+        .monSet = gFallarborBattleTentTrainerMons_Maurice
     },
     [FALLARBOR_TENT_TRAINER_KIANNA] = {
         .facilityClass = FACILITY_CLASS_LASS,
@@ -2681,8 +2681,8 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
         .speechBefore = {EC_WORD_DEPT_STORE, EC_WORD_QUES, EC_EMPTY_WORD, EC_WORD_ALONE, EC_WORD_HERE_I_COME, EC_WORD_EXCL_EXCL},
         .speechWin = {EC_WORD_ALONE, EC_WORD_SHOPPING, EC_WORD_HAH, EC_WORD_NEGATIVE, EC_WORD_HEY_QUES, EC_WORD_DASH_DASH_DASH},
         .speechLose = {EC_WORD_COOL, EC_WORD_ELLIPSIS, EC_WORD_SOMETIME, EC_WORD_TOGETHER, EC_WORD_DEPT_STORE, EC_WORD_GOES},
-        .monSet = gFallarborBattleTentTrainerMons_Kianna,
-    },
+        .monSet = gFallarborBattleTentTrainerMons_Kianna
+    }
 };
 
 const struct FacilityMon gFallarborBattleTentMons[NUM_FALLARBOR_TENT_MONS] =

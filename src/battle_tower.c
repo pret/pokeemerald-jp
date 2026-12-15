@@ -879,17 +879,14 @@ static const u16 sFrontierTrainerIdRangesHard[][2] =
 // Unknown, unused data
 static const u16 sUnused[] = { 179, 141, 200, 183 };
 
-// Easy Chat IDs are JP-specific; retain their exact encoded group/index pairs.
 static const u16 sRecordTrainerSpeechWon[] =
 {
-    EC_WORD(9, 60), EC_WORD(6, 1), EC_EMPTY_WORD,
-    EC_WORD(3, 7), EC_WORD(3, 7), EC_WORD(6, 1)
+    EC_WORD_DONE, EC_WORD_EXCL_EXCL, EC_EMPTY_WORD, EC_WORD_WON, EC_WORD_WON, EC_WORD_EXCL_EXCL
 };
 
 static const u16 sRecordTrainerSpeechLost[] =
 {
-    EC_WORD(9, 27), EC_WORD(6, 6), EC_EMPTY_WORD,
-    EC_WORD(3, 48), EC_WORD(9, 31), EC_WORD(6, 6)
+    EC_WORD_DISAPPOINT, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS, EC_EMPTY_WORD, EC_WORD_LOST, EC_WORD_DARN, EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS
 };
 
 // code
@@ -1524,7 +1521,12 @@ void GetFrontierTrainerName(u8 *dst, u16 trainerId)
     else if (trainerId == TRAINER_STEVEN_PARTNER)
     {
         for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+#ifdef UBFIX
+            // The seventh byte in JP is the low byte of items[0].
+            dst[i] = ((const u8 *)&gTrainers[TRAINER_STEVEN])[offsetof(struct Trainer, trainerName) + i];
+#else
             dst[i] = gTrainers[TRAINER_STEVEN].trainerName[i];
+#endif
     }
     else if (trainerId < FRONTIER_TRAINERS_COUNT)
     {

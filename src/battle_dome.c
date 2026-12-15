@@ -722,7 +722,6 @@ static const struct WindowTemplate sTourneyTreeWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 272,
     },
-    // Present in the JP ROM regardless of the US UBFIX conditional.
     DUMMY_WIN_TEMPLATE,
 };
 
@@ -6664,6 +6663,11 @@ static void CopyDomeBrainTrainerName(u8 *str)
     int i;
 
     for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+#ifdef UBFIX
+        // The seventh byte in JP is the low byte of items[0].
+        str[i] = ((const u8 *)&gTrainers[TRAINER_TUCKER])[offsetof(struct Trainer, trainerName) + i];
+#else
         str[i] = gTrainers[TRAINER_TUCKER].trainerName[i];
+#endif
     str[i] = EOS;
 }
