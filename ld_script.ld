@@ -10,10 +10,12 @@ INCLUDE "memory.ld"
 
 __anim_mon_load_address = 0x8b00000;
 __gfx_load_address = 0x8c00000;
+__ewram_load_address = 0x8e00000;
+__unused_tail_load_address = 0x8f00000;
 
 SECTIONS {
 
-    ewram 0x2000000 : AT(0x8e00000)
+    ewram 0x2000000 : AT(__ewram_load_address)
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
@@ -1260,7 +1262,9 @@ SECTIONS {
         src/graphics.o(.rodata);
     } > ROM =0
 
-    unused_tail 0x8f00000 :
+    /* 0x08E00000: EWRAM initialization data, defined above. */
+
+    unused_tail __unused_tail_load_address :
     {
         src/unused_tail.o(.rodata);
     } > ROM =0
