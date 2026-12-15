@@ -8,15 +8,22 @@
 #include "graphics.h"
 #include "constants/rgb.h"
 
-EWRAM_DATA u16 gIntroCredits_MovingSceneryVBase = 0;
-EWRAM_DATA s16 gIntroCredits_MovingSceneryVOffset = 0;
-EWRAM_DATA s16 gIntroCredits_MovingSceneryState = 0;
+/*
+    The graphics here are used by both the second scene of the intro
+    and the credit sequence, where the player bikes along a grassy path.
+
+    These graphics are placed in graphics/intro/scene_2 to keep
+    all of the intro graphics files together, though it includes
+    the related graphics that are used only by the credits.
+*/
 
 #define TAG_BICYCLE 1001
 #define TAG_BRENDAN 1002
-#define TAG_MAY 1003
-#define TAG_FLYGON_LATIOS 1004
-#define TAG_FLYGON_LATIAS 1005
+#define TAG_MAY     1003
+#define TAG_FLYGON_LATIOS  1004
+#define TAG_FLYGON_LATIAS  1005
+
+// Used for the Clouds/Trees/Houses sprites that pass by in the background
 #define TAG_MOVING_SCENERY 2000
 
 struct IntroCreditsSpriteMetadata
@@ -30,39 +37,39 @@ struct IntroCreditsSpriteMetadata
     u16 xOff;
 };
 
-static const u16 sGrass_Pal[] = INCGFX_U16("graphics/intro/scene_2/grass.png", ".gbapal");
-static const u16 sGrassSunset_Pal[] = INCGFX_U16("graphics/intro/scene_2/grass_sunset.pal", ".gbapal");
-static const u16 sGrassNight_Pal[] = INCGFX_U16("graphics/intro/scene_2/grass_night.pal", ".gbapal");
-static const u32 sGrass_Gfx[] = INCGFX_U32("graphics/intro/scene_2/grass.png", ".4bpp.lz");
-static const u32 sGrass_Tilemap[] = INCGFX_U32("graphics/intro/scene_2/grass_map.bin", ".lz");
-static const u16 sCloudsBg_Pal[] = INCGFX_U16("graphics/intro/scene_2/clouds_bg.pal", ".gbapal");
-static const u16 sCloudsBgSunset_Pal[] = INCGFX_U16("graphics/intro/scene_2/clouds_bg_sunset.pal", ".gbapal");
-static const u32 sCloudsBg_Gfx[] = INCGFX_U32("graphics/intro/scene_2/clouds_bg.png", ".4bpp.lz");
-static const u32 sCloudsBg_Tilemap[] = INCGFX_U32("graphics/intro/scene_2/clouds_bg_map.bin", ".lz");
-static const u16 sClouds_Pal[] = INCGFX_U16("graphics/intro/scene_2/clouds.png", ".gbapal");
-static const u16 sCloudsSunset_Pal[] = INCGFX_U16("graphics/intro/scene_2/clouds_sunset.pal", ".gbapal");
-static const u32 sClouds_Gfx[] = INCGFX_U32("graphics/intro/scene_2/clouds.png", ".4bpp.lz");
-static const u16 sTrees_Pal[] = INCGFX_U16("graphics/intro/scene_2/trees.png", ".gbapal");
-static const u16 sTreesSunset_Pal[] = INCGFX_U16("graphics/intro/scene_2/trees_sunset.pal", ".gbapal");
-static const u32 sTrees_Gfx[] = INCGFX_U32("graphics/intro/scene_2/trees.png", ".4bpp.lz");
-static const u32 sTrees_Tilemap[] = INCGFX_U32("graphics/intro/scene_2/trees_map.bin", ".lz");
-static const u16 sTreesSmall_Pal[] = INCGFX_U16("graphics/intro/scene_2/trees_small.png", ".gbapal");
-static const u32 sTreesSmall_Gfx[] = INCGFX_U32("graphics/intro/scene_2/trees_small.png", ".4bpp.lz");
-static const u16 sHouses_Pal[] = INCGFX_U16("graphics/intro/scene_2/houses.pal", ".gbapal");
-static const u32 sHouses_Gfx[] = INCGFX_U32("graphics/intro/scene_2/houses.png", ".4bpp.lz");
-static const u16 sHouseSilhouette_Pal[] = INCGFX_U16("graphics/intro/scene_2/house_silhouette.png", ".gbapal");
-static const u32 sHouses_Tilemap[] = INCGFX_U32("graphics/intro/scene_2/houses_map.bin", ".lz");
-static const u32 sHouseSilhouette_Gfx[] = INCGFX_U32("graphics/intro/scene_2/house_silhouette.png", ".4bpp.lz");
-static const u16 sBrendanCredits_Pal[] = INCGFX_U16("graphics/intro/scene_2/brendan_credits.png", ".gbapal");
-static const u32 sBrendanCredits_Gfx[] = INCGFX_U32("graphics/intro/scene_2/brendan_credits.png", ".4bpp.lz");
-static const u16 sMayCredits_Pal[] = INCGFX_U16("graphics/intro/scene_2/may_credits.png", ".gbapal");
-static const u16 sUnused[0xF0] = {0};
-static const u32 sMayCredits_Gfx[] = INCGFX_U32("graphics/intro/scene_2/may_credits.png", ".4bpp.lz");
-static const u32 sBicycle_Gfx[] = INCGFX_U32("graphics/intro/scene_2/bicycle.png", ".4bpp.lz");
-static const u16 sLatios_Pal[] = INCGFX_U16("graphics/intro/scene_2/latios.png", ".gbapal");
-static const u32 sLatios_Gfx[] = INCGFX_U32("graphics/intro/scene_2/latios.png", ".4bpp.lz");
-static const u16 sLatias_Pal[] = INCGFX_U16("graphics/intro/scene_2/latias.png", ".gbapal");
-static const u32 sLatias_Gfx[] = INCGFX_U32("graphics/intro/scene_2/latias.png", ".4bpp.lz");
+static const u16 sGrass_Pal[]             = INCGFX_U16("graphics/intro/scene_2/grass.png", ".gbapal");
+static const u16 sGrassSunset_Pal[]       = INCGFX_U16("graphics/intro/scene_2/grass_sunset.pal", ".gbapal");
+static const u16 sGrassNight_Pal[]        = INCGFX_U16("graphics/intro/scene_2/grass_night.pal", ".gbapal");
+static const u32 sGrass_Gfx[]             = INCGFX_U32("graphics/intro/scene_2/grass.png", ".4bpp.lz");
+static const u32 sGrass_Tilemap[]         = INCGFX_U32("graphics/intro/scene_2/grass_map.bin", ".lz");
+static const u16 sCloudsBg_Pal[]          = INCGFX_U16("graphics/intro/scene_2/clouds_bg.pal", ".gbapal");
+static const u16 sCloudsBgSunset_Pal[]    = INCGFX_U16("graphics/intro/scene_2/clouds_bg_sunset.pal", ".gbapal");
+static const u32 sCloudsBg_Gfx[]          = INCGFX_U32("graphics/intro/scene_2/clouds_bg.png", ".4bpp.lz");
+static const u32 sCloudsBg_Tilemap[]      = INCGFX_U32("graphics/intro/scene_2/clouds_bg_map.bin", ".lz");
+static const u16 sClouds_Pal[]            = INCGFX_U16("graphics/intro/scene_2/clouds.png", ".gbapal");
+static const u16 sCloudsSunset_Pal[]      = INCGFX_U16("graphics/intro/scene_2/clouds_sunset.pal", ".gbapal");
+static const u32 sClouds_Gfx[]            = INCGFX_U32("graphics/intro/scene_2/clouds.png", ".4bpp.lz");
+static const u16 sTrees_Pal[]             = INCGFX_U16("graphics/intro/scene_2/trees.png", ".gbapal");
+static const u16 sTreesSunset_Pal[]       = INCGFX_U16("graphics/intro/scene_2/trees_sunset.pal", ".gbapal");
+static const u32 sTrees_Gfx[]             = INCGFX_U32("graphics/intro/scene_2/trees.png", ".4bpp.lz");
+static const u32 sTrees_Tilemap[]         = INCGFX_U32("graphics/intro/scene_2/trees_map.bin", ".lz");
+static const u16 sTreesSmall_Pal[]        = INCGFX_U16("graphics/intro/scene_2/trees_small.png", ".gbapal");
+static const u32 sTreesSmall_Gfx[]        = INCGFX_U32("graphics/intro/scene_2/trees_small.png", ".4bpp.lz");
+static const u16 sHouses_Pal[]            = INCGFX_U16("graphics/intro/scene_2/houses.pal", ".gbapal");
+static const u32 sHouses_Gfx[]            = INCGFX_U32("graphics/intro/scene_2/houses.png", ".4bpp.lz");
+static const u16 sHouseSilhouette_Pal[]   = INCGFX_U16("graphics/intro/scene_2/house_silhouette.png", ".gbapal");
+static const u32 sHouses_Tilemap[]        = INCGFX_U32("graphics/intro/scene_2/houses_map.bin", ".lz");
+static const u32 sHouseSilhouette_Gfx[]   = INCGFX_U32("graphics/intro/scene_2/house_silhouette.png", ".4bpp.lz");
+static const u16 sBrendanCredits_Pal[]    = INCGFX_U16("graphics/intro/scene_2/brendan_credits.png", ".gbapal");
+static const u32 sBrendanCredits_Gfx[]    = INCGFX_U32("graphics/intro/scene_2/brendan_credits.png", ".4bpp.lz");
+static const u16 sMayCredits_Pal[]        = INCGFX_U16("graphics/intro/scene_2/may_credits.png", ".gbapal");
+static const u16 sUnused[0xF0]            = {0};
+static const u32 sMayCredits_Gfx[]        = INCGFX_U32("graphics/intro/scene_2/may_credits.png", ".4bpp.lz");
+static const u32 sBicycle_Gfx[]           = INCGFX_U32("graphics/intro/scene_2/bicycle.png", ".4bpp.lz");
+static const u16 sLatios_Pal[]            = INCGFX_U16("graphics/intro/scene_2/latios.png", ".gbapal");
+static const u32 sLatios_Gfx[]            = INCGFX_U32("graphics/intro/scene_2/latios.png", ".4bpp.lz");
+static const u16 sLatias_Pal[]            = INCGFX_U16("graphics/intro/scene_2/latias.png", ".gbapal");
+static const u32 sLatias_Gfx[]            = INCGFX_U32("graphics/intro/scene_2/latias.png", ".4bpp.lz");
 
 static void SpriteCB_MovingScenery(struct Sprite *sprite);
 static void SpriteCB_Player(struct Sprite *sprite);
@@ -710,36 +717,39 @@ const struct CompressedSpriteSheet gSpriteSheet_CreditsRivalMay[] =
     {}
 };
 
+EWRAM_DATA u16 gIntroCredits_MovingSceneryVBase = 0;
+EWRAM_DATA s16 gIntroCredits_MovingSceneryVOffset = 0;
+EWRAM_DATA s16 gIntroCredits_MovingSceneryState = 0;
 
 static void CreateCloudSprites(void);
 static void CreateTreeSprites(void);
 static void CreateHouseSprites(void);
-static void Task_BicycleBgAnimation(u8 taskId);
-static void SpriteCB_FlygonRightHalf(struct Sprite *sprite);
-static u8 UNUSED CreateIntroFlygonSprite_Unused(s16 x, s16 y);
+static void Task_BicycleBgAnimation(u8);
 
 void LoadIntroPart2Graphics(u8 scenery)
 {
     LZ77UnCompVram(sGrass_Gfx, (void *)(BG_CHAR_ADDR(1)));
     LZ77UnCompVram(sGrass_Tilemap, (void *)(BG_SCREEN_ADDR(15)));
-    LoadPalette(sGrass_Pal, BG_PLTT_ID(15), sizeof(sGrass_Pal));
+    LoadPalette(&sGrass_Pal, BG_PLTT_ID(15), sizeof(sGrass_Pal));
     switch (scenery)
     {
     case 0:
     default:
+        // Never reached, only called with an argument of 1
+        // Clouds are never used in this part of the intro
         LZ77UnCompVram(sCloudsBg_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sCloudsBg_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sCloudsBg_Pal, BG_PLTT_ID(0), sizeof(sCloudsBg_Pal));
+        LoadPalette(&sCloudsBg_Pal, BG_PLTT_ID(0), sizeof(sCloudsBg_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_Clouds);
-        LoadPalette(sClouds_Pal, OBJ_PLTT_ID(0), sizeof(sClouds_Pal));
+        LoadPalette(&sClouds_Pal, OBJ_PLTT_ID(0), sizeof(sClouds_Pal));
         CreateCloudSprites();
         break;
     case 1:
         LZ77UnCompVram(sTrees_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sTrees_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sTrees_Pal, BG_PLTT_ID(0), sizeof(sTrees_Pal));
+        LoadPalette(&sTrees_Pal, BG_PLTT_ID(0), sizeof(sTrees_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_TreesSmall);
-        LoadPalette(sTreesSmall_Pal, OBJ_PLTT_ID(0), sizeof(sTreesSmall_Pal));
+        LoadPalette(&sTreesSmall_Pal, OBJ_PLTT_ID(0), sizeof(sTreesSmall_Pal));
         CreateTreeSprites();
         break;
     }
@@ -747,6 +757,7 @@ void LoadIntroPart2Graphics(u8 scenery)
     gReservedSpritePaletteCount = 8;
 }
 
+// Note: This is only called with scenery=1.
 void SetIntroPart2BgCnt(u8 scenery)
 {
     switch (scenery)
@@ -832,42 +843,42 @@ void LoadCreditsSceneGraphics(u8 scene)
     {
     case SCENE_OCEAN_MORNING:
     default:
-        LoadPalette(sGrass_Pal, BG_PLTT_ID(15), sizeof(sGrass_Pal));
+        LoadPalette(&sGrass_Pal, BG_PLTT_ID(15), sizeof(sGrass_Pal));
         LZ77UnCompVram(sCloudsBg_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sCloudsBg_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sCloudsBg_Pal, BG_PLTT_ID(0), sizeof(sCloudsBg_Pal));
+        LoadPalette(&sCloudsBg_Pal, BG_PLTT_ID(0), sizeof(sCloudsBg_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_Clouds);
         LZ77UnCompVram(sClouds_Gfx, (void *)(OBJ_VRAM0));
-        LoadPalette(sClouds_Pal, OBJ_PLTT_ID(0), sizeof(sClouds_Pal));
+        LoadPalette(&sClouds_Pal, OBJ_PLTT_ID(0), sizeof(sClouds_Pal));
         CreateCloudSprites();
         break;
     case SCENE_OCEAN_SUNSET:
-        LoadPalette(sGrassSunset_Pal, BG_PLTT_ID(15), sizeof(sGrassSunset_Pal));
+        LoadPalette(&sGrassSunset_Pal, BG_PLTT_ID(15), sizeof(sGrassSunset_Pal));
         LZ77UnCompVram(sCloudsBg_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sCloudsBg_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sCloudsBgSunset_Pal, BG_PLTT_ID(0), sizeof(sCloudsBgSunset_Pal));
+        LoadPalette(&sCloudsBgSunset_Pal, BG_PLTT_ID(0), sizeof(sCloudsBgSunset_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_Clouds);
         LZ77UnCompVram(sClouds_Gfx, (void *)(OBJ_VRAM0));
-        LoadPalette(sCloudsSunset_Pal, OBJ_PLTT_ID(0), sizeof(sCloudsSunset_Pal));
+        LoadPalette(&sCloudsSunset_Pal, OBJ_PLTT_ID(0), sizeof(sCloudsSunset_Pal));
         CreateCloudSprites();
         break;
     case SCENE_FOREST_RIVAL_ARRIVE:
     case SCENE_FOREST_CATCH_RIVAL:
-        LoadPalette(sGrassSunset_Pal, BG_PLTT_ID(15), sizeof(sGrassSunset_Pal));
+        LoadPalette(&sGrassSunset_Pal, BG_PLTT_ID(15), sizeof(sGrassSunset_Pal));
         LZ77UnCompVram(sTrees_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sTrees_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sTreesSunset_Pal, BG_PLTT_ID(0), sizeof(sTreesSunset_Pal));
+        LoadPalette(&sTreesSunset_Pal, BG_PLTT_ID(0), sizeof(sTreesSunset_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_TreesSmall);
-        LoadPalette(sTreesSunset_Pal, OBJ_PLTT_ID(0), sizeof(sTreesSunset_Pal));
+        LoadPalette(&sTreesSunset_Pal, OBJ_PLTT_ID(0), sizeof(sTreesSunset_Pal));
         CreateTreeSprites();
         break;
     case SCENE_CITY_NIGHT:
-        LoadPalette(sGrassNight_Pal, BG_PLTT_ID(15), sizeof(sGrassNight_Pal));
+        LoadPalette(&sGrassNight_Pal, BG_PLTT_ID(15), sizeof(sGrassNight_Pal));
         LZ77UnCompVram(sHouses_Gfx, (void *)(VRAM));
         LZ77UnCompVram(sHouses_Tilemap, (void *)(BG_SCREEN_ADDR(6)));
-        LoadPalette(sHouses_Pal, BG_PLTT_ID(0), sizeof(sHouses_Pal));
+        LoadPalette(&sHouses_Pal, BG_PLTT_ID(0), sizeof(sHouses_Pal));
         LoadCompressedSpriteSheet(sSpriteSheet_HouseSilhouette);
-        LoadPalette(sHouseSilhouette_Pal, OBJ_PLTT_ID(0), sizeof(sHouseSilhouette_Pal));
+        LoadPalette(&sHouseSilhouette_Pal, OBJ_PLTT_ID(0), sizeof(sHouseSilhouette_Pal));
         CreateHouseSprites();
         break;
     }
@@ -898,7 +909,7 @@ void SetCreditsSceneBgCnt(u8 scene)
                                 | DISPCNT_OBJ_ON);
 }
 
-#define tMode data[0]
+#define tMode     data[0] // Can be 0-2, but only != 0 matters. Determines vertical movement for bg2
 #define tBg1Speed data[1]
 #define tBg1PosHi data[2]
 #define tBg1PosLo data[3]
@@ -909,6 +920,7 @@ void SetCreditsSceneBgCnt(u8 scene)
 #define tBg3PosHi data[8]
 #define tBg3PosLo data[9]
 
+// Create task that manages the moving backgrounds during the bicycle ride
 u8 CreateBicycleBgAnimationTask(u8 mode, u16 bg1Speed, u16 bg2Speed, u16 bg3Speed)
 {
     u8 taskId = CreateTask(Task_BicycleBgAnimation, 0);
@@ -934,6 +946,7 @@ static void Task_BicycleBgAnimation(u8 taskId)
     s16 bg3Speed;
     s32 offset;
 
+    // Move BG1
     bg1Speed = gTasks[taskId].tBg1Speed;
     if (bg1Speed != 0)
     {
@@ -945,6 +958,7 @@ static void Task_BicycleBgAnimation(u8 taskId)
         SetGpuReg(REG_OFFSET_BG1VOFS, gIntroCredits_MovingSceneryVBase + gIntroCredits_MovingSceneryVOffset);
     }
 
+    // Move BG2
     bg2Speed = gTasks[taskId].tBg2Speed;
     if (bg2Speed != 0)
     {
@@ -959,6 +973,7 @@ static void Task_BicycleBgAnimation(u8 taskId)
             SetGpuReg(REG_OFFSET_BG2VOFS, gIntroCredits_MovingSceneryVBase);
     }
 
+    // Move BG3
     bg3Speed = gTasks[taskId].tBg3Speed;
     if (bg3Speed != 0)
     {
@@ -975,50 +990,49 @@ void CycleSceneryPalette(u8 mode)
 {
     u16 x;
     u16 y;
-
     switch (mode)
     {
-    case 0:
-    default:
-        if (gMain.vblankCounter1 & 3 || gPaletteFade.active)
+        case 0:
+        default:
+            if (gMain.vblankCounter1 & 3 || gPaletteFade.active)
+                break;
+            if (gMain.vblankCounter1 & 4)
+            {
+                x = gPlttBufferUnfaded[BG_PLTT_ID(0) + 9];
+                y = gPlttBufferUnfaded[BG_PLTT_ID(0) + 10];
+            }
+            else
+            {
+                x = gPlttBufferUnfaded[BG_PLTT_ID(0) + 10];
+                y = gPlttBufferUnfaded[BG_PLTT_ID(0) + 9];
+            }
+            LoadPalette(&x, BG_PLTT_ID(0) + 9, sizeof(x));
+            LoadPalette(&y, BG_PLTT_ID(0) + 10, sizeof(y));
             break;
-        if (gMain.vblankCounter1 & 4)
-        {
-            x = gPlttBufferUnfaded[BG_PLTT_ID(0) + 9];
-            y = gPlttBufferUnfaded[BG_PLTT_ID(0) + 10];
-        }
-        else
-        {
-            x = gPlttBufferUnfaded[BG_PLTT_ID(0) + 10];
-            y = gPlttBufferUnfaded[BG_PLTT_ID(0) + 9];
-        }
-        LoadPalette(&x, BG_PLTT_ID(0) + 9, sizeof(x));
-        LoadPalette(&y, BG_PLTT_ID(0) + 10, sizeof(y));
-        break;
-    case 2:
-        if (gMain.vblankCounter1 & 3 || gPaletteFade.active)
+        case 2:
+            if (gMain.vblankCounter1 & 3 || gPaletteFade.active)
+                break;
+            if (gMain.vblankCounter1 & 4)
+            {
+                x = RGB(7, 9, 15);
+                y = RGB(21, 20, 0);
+            }
+            else
+            {
+                x = RGB(28, 24, 0);
+                y = RGB(7, 9, 15);
+            }
+            LoadPalette(&x, BG_PLTT_ID(0) + 12, sizeof(x));
+            LoadPalette(&y, BG_PLTT_ID(0) + 13, sizeof(y));
             break;
-        if (gMain.vblankCounter1 & 4)
-        {
-            x = RGB(7, 9, 15);
-            y = RGB(21, 20, 0);
-        }
-        else
-        {
-            x = RGB(28, 24, 0);
-            y = RGB(7, 9, 15);
-        }
-        LoadPalette(&x, BG_PLTT_ID(0) + 12, sizeof(x));
-        LoadPalette(&y, BG_PLTT_ID(0) + 13, sizeof(y));
-        break;
-    case 1:
-        break;
+        case 1:
+            break;
     }
 }
 
 #define tHasVerticalMove data[0]
-#define tXOffset data[1]
-#define tXPos data[2]
+#define tXOffset         data[1]
+#define tXPos            data[2]
 
 static void SpriteCB_MovingScenery(struct Sprite *sprite)
 {
@@ -1029,7 +1043,7 @@ static void SpriteCB_MovingScenery(struct Sprite *sprite)
     {
         switch (state)
         {
-        default:
+        default: // INTROCRED_SCENERY_DESTROY
             DestroySprite(sprite);
             break;
         case INTROCRED_SCENERY_NORMAL:
@@ -1051,7 +1065,7 @@ static void CreateMovingScenerySprites(bool8 hasVerticalMove, const struct Intro
 {
     u8 i;
 
-    for (i = 0; i < numSprites; i++)
+    for(i = 0; i < numSprites; i++)
     {
         u8 sprite = CreateSprite(&sSpriteTemplate_MovingScenery, metadata[i].x, metadata[i].y, metadata[i].subpriority);
         CalcCenterToCornerVec(&gSprites[sprite], metadata[i].shape, metadata[i].size, ST_OAM_AFFINE_OFF);
@@ -1133,15 +1147,17 @@ static void SpriteCB_FlygonRightHalf(struct Sprite *sprite)
     sprite->y2 = gSprites[sprite->sLeftSpriteId].y2;
 }
 
+// In RS these were for Latios/Latias. In Emerald both are replaced with Flygon and now only 1 is used
 static u8 UNUSED CreateIntroFlygonSprite_Unused(s16 x, s16 y)
 {
     u8 leftSpriteId = CreateSprite(&sSpriteTemplate_FlygonLatios, x - 32, y, 5);
     u8 rightSpriteId = CreateSprite(&sSpriteTemplate_FlygonLatios, x + 32, y, 6);
     gSprites[rightSpriteId].sLeftSpriteId = leftSpriteId;
     StartSpriteAnim(&gSprites[rightSpriteId], 1);
-    gSprites[rightSpriteId].callback = SpriteCB_FlygonRightHalf;
+    gSprites[rightSpriteId].callback = &SpriteCB_FlygonRightHalf;
     return leftSpriteId;
 }
+
 
 u8 CreateIntroFlygonSprite(s16 x, s16 y)
 {
@@ -1149,18 +1165,8 @@ u8 CreateIntroFlygonSprite(s16 x, s16 y)
     u8 rightSpriteId = CreateSprite(&sSpriteTemplate_FlygonLatias, x + 32, y, 6);
     gSprites[rightSpriteId].sLeftSpriteId = leftSpriteId;
     StartSpriteAnim(&gSprites[rightSpriteId], 1);
-    gSprites[rightSpriteId].callback = SpriteCB_FlygonRightHalf;
+    gSprites[rightSpriteId].callback = &SpriteCB_FlygonRightHalf;
     return leftSpriteId;
 }
 
 #undef sLeftSpriteId
-#undef tMode
-#undef tBg1Speed
-#undef tBg1PosHi
-#undef tBg1PosLo
-#undef tBg2Speed
-#undef tBg2PosHi
-#undef tBg2PosLo
-#undef tBg3Speed
-#undef tBg3PosHi
-#undef tBg3PosLo
