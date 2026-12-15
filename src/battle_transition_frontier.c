@@ -12,9 +12,6 @@
 
 typedef bool8 (*TransitionStateFunc)(struct Task *task);
 
-// The JP implementation in battle_transition.c still exports this original symbol.
-void sub_0814A018(u16 **tilemap, u16 **tileset);
-
 static void SpriteCB_LogoCircleSlide(struct Sprite *sprite);
 static void SpriteCB_LogoCircleSpiral(struct Sprite *sprite);
 static bool8 WaitForLogoCirclesAnim(struct Task *task);
@@ -133,7 +130,7 @@ static void LoadLogoGfx(void)
 {
     u16 *tilemap, *tileset;
 
-    sub_0814A018(&tilemap, &tileset);
+    GetBg0TilesDst(&tilemap, &tileset);
     LZ77UnCompVram(sLogoCenter_Gfx, tileset);
     LZ77UnCompVram(sLogoCenter_Tilemap, tilemap);
     LoadPalette(sLogo_Pal, BG_PLTT_ID(15), sizeof(sLogo_Pal));
