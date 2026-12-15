@@ -1,13 +1,25 @@
 #include "global.h"
 #include "bg.h"
 #include "window.h"
-#include "gba/m4a_internal.h"
+#include "gpu_regs.h"
+#include "m4a.h"
+#include "main.h"
+#include "menu.h"
+#include "palette.h"
+#include "scanline_effect.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "title_screen.h"
+#include "trainer_pokemon_sprites.h"
+#include "constants/rgb.h"
+#include "constants/characters.h"
 #include "constants/songs.h"
 
 // Fixed JP Sound Check literals emitted through inline assembly.
 #define SOUND_CHECK_MUSIC_ID_BASE 0x15D
 #define SOUND_CHECK_MAX_SE_ID 0x10D
-#define SOUND_CHECK_WINOUT_VALUE 0x11F
 #define SOUND_CHECK_ASM_STRINGIFY_(value) #value
 #define SOUND_CHECK_ASM_STRINGIFY(value) SOUND_CHECK_ASM_STRINGIFY_(value)
 
@@ -19,224 +31,120 @@ static EWRAM_DATA bool8 sSoundCheckReverseCry = FALSE;
 static EWRAM_DATA bool8 sSoundCheckStereoState = FALSE;
 COMMON_DATA struct MusicPlayerInfo *sSoundCheckCryPlayer = NULL;
 
+static void CB2_SoundCheck(void);
+static void VBlankCB_SoundCheck(void);
+static void Task_SoundCheck(u8 taskId);
+static void Task_SoundCheckDrawSelection(u8 taskId);
+static bool8 SoundCheck_HandleInput(u8 taskId);
+static void Task_SoundCheckInput(u8 taskId);
+static void Task_ExitSoundCheck(u8 taskId);
+static void SoundCheck_SetHighlight(u8 row);
+static void SoundCheck_PrintId(u16 id, u8 windowId);
+static void SoundCheck_PrintName(const u8 *name, u8 windowId);
+static void Task_InitSoundCheckTest(u8 taskId);
+static void Task_InitCryDriverTest(u8 taskId);
+static void Task_CryDriverTest(u8 taskId);
+static void SoundCheck_AdjustCryParameter(s8 delta);
+static void SoundCheck_DrawCryParameters(void);
+static void SoundCheck_PrintNumber(s32 value, u16 x, u16 y, u8 digits);
+static void Task_InitStereoTest(u8 taskId);
+static void Task_StereoTest(u8 taskId);
+static void Task_ReturnToSoundCheck(u8 taskId);
+static void SoundCheck_DrawStereoSettings(void);
+static void SoundCheck_ResetGpuAndVram(void);
+static void SoundCheck_ResetTasksAndSprites(void);
+static void SoundCheck_EnableDisplay(void);
+static void SoundCheck_ResetBgPositions(void);
+static void SoundCheck_PutWindowTilemapAndCopy(u8 windowId);
+static void SoundCheck_ClearAndRemoveWindow(u8 windowId);
+
 #include "data/sound_check.h"
 
-__attribute__((naked)) void CB2_SoundCheck(void)
+static void CB2_SoundCheck(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void VBlankCB_SoundCheck(void)
+static void VBlankCB_SoundCheck(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	ldr r0, _080E831C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E8316\n\t"
-        "	bl m4aSoundMain\n\t"
-        "	bl m4aSoundMain\n\t"
-        "	bl m4aSoundMain\n\t"
-        "_080E8316:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E831C: .4byte sSoundCheckAudioUpdateEnabled\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    if (sSoundCheckAudioUpdateEnabled)
+    {
+        m4aSoundMain();
+        m4aSoundMain();
+        m4aSoundMain();
+    }
 }
 
-__attribute__((naked)) void CB2_InitSoundCheck(void)
+void CB2_InitSoundCheck(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _080E8340\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _080E8336\n\t"
-        "	b _080E8480\n\t"
-        "_080E8336:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080E8344\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8340: .4byte gMain\n\t"
-        "_080E8344: .4byte _080E8348\n\t"
-        "_080E8348:\n\t"
-        "	.4byte _080E8368\n\t"
-        "	.4byte _080E8380\n\t"
-        "	.4byte _080E8386\n\t"
-        "	.4byte _080E83AC\n\t"
-        "	.4byte _080E83B4\n\t"
-        "	.4byte _080E83C8\n\t"
-        "	.4byte _080E83E8\n\t"
-        "	.4byte _080E840C\n\t"
-        "_080E8368:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl sub_080E9560\n\t"
-        "	ldr r1, _080E837C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080E8400\n\t"
-        "	.align 2, 0\n\t"
-        "_080E837C: .4byte gMain\n\t"
-        "_080E8380:\n\t"
-        "	bl sub_080E96A8\n\t"
-        "	b _080E83F8\n\t"
-        "_080E8386:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080E83A4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	bl sub_080E96DC\n\t"
-        "	ldr r1, _080E83A8\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080E8400\n\t"
-        "	.align 2, 0\n\t"
-        "_080E83A4: .4byte sBgTemplates\n\t"
-        "_080E83A8: .4byte gMain\n\t"
-        "_080E83AC:\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	b _080E8400\n\t"
-        "_080E83B4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E8480\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	b _080E83F8\n\t"
-        "_080E83C8:\n\t"
-        "	ldr r0, _080E83E0\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	ldr r1, _080E83E4\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080E8400\n\t"
-        "	.align 2, 0\n\t"
-        "_080E83E0: .4byte sMainWindowTemplates\n\t"
-        "_080E83E4: .4byte gMain\n\t"
-        "_080E83E8:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_080E83F8:\n\t"
-        "	ldr r1, _080E8408\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080E8400:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080E8480\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8408: .4byte gMain\n\t"
-        "_080E840C:\n\t"
-        "	bl sub_080E96C8\n\t"
-        "	ldr r1, _080E8488\n\t"
-        "	movs r0, #0x48\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x31\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0xe1\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #7\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	ldr r0, _080E848C\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _080E8490\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, _080E8494\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080E8498\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "	strh r0, [r1, #0x10]\n\t"
-        "	ldr r0, _080E849C\n\t"
-        "	strb r4, [r0]\n\t"
-        "	bl m4aSoundInit\n\t"
-        "	ldr r0, _080E84A0\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "_080E8480:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8488: .4byte 0x00001111\n\t"
-        "_080E848C: .4byte VBlankCB_SoundCheck + 1\n\t"
-        "_080E8490: .4byte CB2_SoundCheck + 1\n\t"
-        "_080E8494: .4byte Task_SoundCheck + 1\n\t"
-        "_080E8498: .4byte gTasks\n\t"
-        "_080E849C: .4byte sSoundCheckAudioUpdateEnabled\n\t"
-        "_080E84A0: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        SoundCheck_ResetGpuAndVram();
+        gMain.state++;
+        break;
+    case 1:
+        SoundCheck_ResetTasksAndSprites();
+        gMain.state++;
+        break;
+    case 2:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+        SoundCheck_ResetBgPositions();
+        gMain.state++;
+        break;
+    case 3:
+        gMain.state++;
+        break;
+    case 4:
+        if (IsDma3ManagerBusyWithBgCopy() == TRUE)
+            break;
+        ShowBg(0);
+        gMain.state++;
+        break;
+    case 5:
+        InitWindows(sMainWindowTemplates);
+        DeactivateAllTextPrinters();
+        LoadMessageBoxAndBorderGfx();
+        gMain.state++;
+        break;
+    case 6:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        gMain.state++;
+        break;
+    case 7:
+        SoundCheck_EnableDisplay();
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 | WININ_WIN0_OBJ | WININ_WIN1_BG0 | WININ_WIN1_OBJ);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG0 | BLDCNT_TGT1_BD | BLDCNT_EFFECT_DARKEN);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 7);
+        EnableInterrupts(INTR_FLAG_VBLANK);
+        SetVBlankCallback(VBlankCB_SoundCheck);
+        SetMainCallback2(CB2_SoundCheck);
+        taskId = CreateTask(Task_SoundCheck, 0);
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].data[2] = 0;
+        gTasks[taskId].data[3] = 0;
+        gTasks[taskId].data[4] = 0;
+        sSoundCheckAudioUpdateEnabled = FALSE;
+        m4aSoundInit();
+        gMain.state = 0;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_SoundCheck(void)
+static __attribute__((naked)) void Task_SoundCheck(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -354,7 +262,7 @@ __attribute__((naked)) void Task_SoundCheck(void)
         "	movs r1, #0x30\n\t"
         "	bl SetGpuReg\n\t"
         "	movs r0, #0\n\t"
-        "	bl sub_080E88E8\n\t"
+        "	bl SoundCheck_SetHighlight\n\t"
         "	ldr r1, _080E85EC\n\t"
         "	mov r2, sl\n\t"
         "	lsls r0, r2, #2\n\t"
@@ -380,84 +288,25 @@ __attribute__((naked)) void Task_SoundCheck(void)
         "_080E85E4: .4byte sText_DriverTestControls\n\t"
         "_080E85E8: .4byte gPaletteFade\n\t"
         "_080E85EC: .4byte gTasks\n\t"
-        "_080E85F0: .4byte sub_080E85F4 + 1\n\t"
+        "_080E85F0: .4byte Task_SoundCheckDrawSelection + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080E85F4(void)
+static void Task_SoundCheckDrawSelection(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080E8674\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r6, #0xe0\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r5, #0xc\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	ldr r1, _080E8678\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrh r2, [r4, #0xa]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080E8928\n\t"
-        "	ldr r1, _080E867C\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080E8978\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl sub_080E8928\n\t"
-        "	ldr r1, _080E8680\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl sub_080E8978\n\t"
-        "	ldr r0, _080E8684\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8674: .4byte gTasks\n\t"
-        "_080E8678: .4byte " SOUND_CHECK_ASM_STRINGIFY(SOUND_CHECK_MUSIC_ID_BASE) "\n\t"
-        "_080E867C: .4byte sMusicNames\n\t"
-        "_080E8680: .4byte sSoundEffectNames\n\t"
-        "_080E8684: .4byte sub_080E8878 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    FillWindowPixelRect(1, PIXEL_FILL(1), 0, 14, 224, 12);
+    SoundCheck_PrintId(task->data[1] + SOUND_CHECK_MUSIC_ID_BASE, 1);
+    SoundCheck_PrintName(sMusicNames[task->data[1]], 1);
+    FillWindowPixelRect(2, PIXEL_FILL(1), 0, 14, 224, 12);
+    SoundCheck_PrintId(task->data[2], 2);
+    SoundCheck_PrintName(sSoundEffectNames[task->data[2]], 2);
+    task->func = Task_SoundCheckInput;
 }
 
-__attribute__((naked)) void sub_080E8688(void)
+static __attribute__((naked)) bool8 SoundCheck_HandleInput(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -490,7 +339,7 @@ __attribute__((naked)) void sub_080E8688(void)
         "	.align 2, 0\n\t"
         "_080E86BC: .4byte gTasks\n\t"
         "_080E86C0: .4byte gMain\n\t"
-        "_080E86C4: .4byte sub_080E89EC + 1\n\t"
+        "_080E86C4: .4byte Task_InitSoundCheckTest + 1\n\t"
         "_080E86C8:\n\t"
         "	movs r0, #0x80\n\t"
         "	lsls r0, r0, #2\n\t"
@@ -609,7 +458,7 @@ __attribute__((naked)) void sub_080E8688(void)
         "	str r0, [r5]\n\t"
         "	b _080E8868\n\t"
         "	.align 2, 0\n\t"
-        "_080E87B0: .4byte sub_080E88A8 + 1\n\t"
+        "_080E87B0: .4byte Task_ExitSoundCheck + 1\n\t"
         "_080E87B4:\n\t"
         "	ldrh r1, [r6, #0x30]\n\t"
         "	movs r0, #0xc0\n\t"
@@ -621,7 +470,7 @@ __attribute__((naked)) void sub_080E8688(void)
         "	strh r0, [r5, #8]\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080E88E8\n\t"
+        "	bl SoundCheck_SetHighlight\n\t"
         "	b _080E8868\n\t"
         "_080E87CE:\n\t"
         "	movs r0, #0x10\n\t"
@@ -725,318 +574,97 @@ __attribute__((naked)) void sub_080E8688(void)
     );
 }
 
-__attribute__((naked)) void sub_080E8878(void)
+static void Task_SoundCheckInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080E8688\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E8898\n\t"
-        "	ldr r0, _080E88A0\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E88A4\n\t"
-        "	str r0, [r1]\n\t"
-        "_080E8898:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E88A0: .4byte gTasks\n\t"
-        "_080E88A4: .4byte sub_080E85F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (SoundCheck_HandleInput(taskId))
+        gTasks[taskId].func = Task_SoundCheckDrawSelection;
 }
 
-__attribute__((naked)) void sub_080E88A8(void)
+static void Task_ExitSoundCheck(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080E88E0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E88D8\n\t"
-        "	movs r4, #0\n\t"
-        "_080E88BC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SoundCheck_ClearAndRemoveWindow\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080E88BC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080E88E4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080E88D8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E88E0: .4byte gPaletteFade\n\t"
-        "_080E88E4: .4byte CB2_InitTitleScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    if (!gPaletteFade.active)
+    {
+        for (i = 0; i < 3; i++)
+            SoundCheck_ClearAndRemoveWindow(i);
+        DestroyTask(taskId);
+        SetMainCallback2(CB2_InitTitleScreen);
+    }
 }
 
-__attribute__((naked)) void sub_080E88E8(void)
+static void SoundCheck_SetHighlight(u8 row)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E88F8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E8910\n\t"
-        "	b _080E8920\n\t"
-        "_080E88F8:\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0xef\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080E890C\n\t"
-        "	movs r0, #0x46\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _080E8920\n\t"
-        "	.align 2, 0\n\t"
-        "_080E890C: .4byte 0x00003868\n\t"
-        "_080E8910:\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0xef\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080E8924\n\t"
-        "	movs r0, #0x46\n\t"
-        "	bl SetGpuReg\n\t"
-        "_080E8920:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8924: .4byte 0x000070A0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (row)
+    {
+    case 0:
+        SetGpuReg(REG_OFFSET_WIN1H, WIN_RANGE(0, DISPLAY_WIDTH - 1));
+        SetGpuReg(REG_OFFSET_WIN1V, WIN_RANGE(56, 104));
+        break;
+    case 1:
+        SetGpuReg(REG_OFFSET_WIN1H, WIN_RANGE(0, DISPLAY_WIDTH - 1));
+        SetGpuReg(REG_OFFSET_WIN1V, WIN_RANGE(112, DISPLAY_HEIGHT));
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080E8928(void)
+static void SoundCheck_PrintId(u16 id, u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r4, _080E8974\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xb0\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SoundCheck_PutWindowTilemapAndCopy\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8974: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    ConvertIntToDecimalStringN(gStringVar1, id, STR_CONV_MODE_RIGHT_ALIGN, 3);
+    gStringVar1[3] = CHAR_ELLIPSIS;
+    gStringVar1[4] = EOS;
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, 0, 14, TEXT_SKIP_DRAW, NULL);
+    SoundCheck_PutWindowTilemapAndCopy(windowId);
 }
 
-__attribute__((naked)) void sub_080E8978(void)
+static void SoundCheck_PrintName(const u8 *name, u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080E8986:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080E8986\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0, #0xf]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080E89C4\n\t"
-        "_080E89A6:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080E89C4\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	bls _080E89A6\n\t"
-        "_080E89C4:\n\t"
-        "	movs r0, #0xe\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	movs r3, #0x28\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SoundCheck_PutWindowTilemapAndCopy\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 text[16];
+    u8 i;
+
+    for (i = 0; i < sizeof(text); i++)
+        text[i] = CHAR_SPACE;
+    text[sizeof(text) - 1] = EOS;
+    for (i = 0; name[i] != EOS && i < sizeof(text) - 1; i++)
+        text[i] = name[i];
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, text, 40, 14, TEXT_SKIP_DRAW, NULL);
+    SoundCheck_PutWindowTilemapAndCopy(windowId);
 }
 
-__attribute__((naked)) void sub_080E89EC(void)
+static void Task_InitSoundCheckTest(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080E8A10\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r1, #0x26\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E8A48\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080E8A14\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E8A1A\n\t"
-        "	b _080E8A94\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8A10: .4byte gTasks\n\t"
-        "_080E8A14:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080E8A70\n\t"
-        "	b _080E8A94\n\t"
-        "_080E8A1A:\n\t"
-        "	movs r4, #0\n\t"
-        "_080E8A1C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SoundCheck_ClearAndRemoveWindow\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080E8A1C\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080E8A44\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	b _080E8A62\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8A44: .4byte sBgTemplates\n\t"
-        "_080E8A48:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E8A94\n\t"
-        "	ldr r0, _080E8A6C\n\t"
-        "	bl InitWindows\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "_080E8A62:\n\t"
-        "	ldrh r0, [r5, #0x26]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x26]\n\t"
-        "	b _080E8A94\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8A6C: .4byte sDriverWindowTemplates\n\t"
-        "_080E8A70:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r1, #0xc5\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x24\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E8A90\n\t"
-        "	ldr r0, _080E8A8C\n\t"
-        "	b _080E8A92\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8A8C: .4byte sub_080E91E4 + 1\n\t"
-        "_080E8A90:\n\t"
-        "	ldr r0, _080E8A9C\n\t"
-        "_080E8A92:\n\t"
-        "	str r0, [r5]\n\t"
-        "_080E8A94:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8A9C: .4byte sub_080E8AA0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+    u8 i;
+
+    switch (task->data[15])
+    {
+    case 0:
+        for (i = 0; i < 3; i++)
+            SoundCheck_ClearAndRemoveWindow(i);
+        FreeAllWindowBuffers();
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+        task->data[15]++;
+        break;
+    case 1:
+        if (IsDma3ManagerBusyWithBgCopy() == TRUE)
+            break;
+        InitWindows(sDriverWindowTemplates);
+        SetStandardWindowBorderStyle(0, TRUE);
+        task->data[15]++;
+        break;
+    case 2:
+        ShowBg(0);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON);
+        if (task->data[14] == 0)
+            task->func = Task_InitStereoTest;
+        else
+            task->func = Task_InitCryDriverTest;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080E8AA0(void)
+static __attribute__((naked)) void Task_InitCryDriverTest(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1293,7 +921,7 @@ __attribute__((naked)) void sub_080E8AA0(void)
         "	str r4, [r0, #0x1c]\n\t"
         "	movs r1, #2\n\t"
         "	str r1, [r0, #0x20]\n\t"
-        "	bl sub_080E900C\n\t"
+        "	bl SoundCheck_DrawCryParameters\n\t"
         "	movs r0, #9\n\t"
         "	str r0, [sp]\n\t"
         "	str r4, [sp, #4]\n\t"
@@ -1301,7 +929,7 @@ __attribute__((naked)) void sub_080E8AA0(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #0\n\t"
-        "	bl sub_081984F0\n\t"
+        "	bl InitMenuDefaultCursorHeight\n\t"
         "	ldr r1, _080E8D60\n\t"
         "	ldr r2, [sp, #0xb4]\n\t"
         "	lsls r0, r2, #2\n\t"
@@ -1340,12 +968,12 @@ __attribute__((naked)) void sub_080E8AA0(void)
         "_080E8D58: .4byte sSoundCheckStereoState\n\t"
         "_080E8D5C: .4byte sSoundCheckState\n\t"
         "_080E8D60: .4byte gTasks\n\t"
-        "_080E8D64: .4byte sub_080E8D68 + 1\n\t"
+        "_080E8D64: .4byte Task_CryDriverTest + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080E8D68(void)
+static __attribute__((naked)) void Task_CryDriverTest(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1371,7 +999,7 @@ __attribute__((naked)) void sub_080E8D68(void)
         "	.align 2, 0\n\t"
         "_080E8D90: .4byte gMain\n\t"
         "_080E8D94: .4byte gTasks\n\t"
-        "_080E8D98: .4byte sub_080E9410 + 1\n\t"
+        "_080E8D98: .4byte Task_ReturnToSoundCheck + 1\n\t"
         "_080E8D9C:\n\t"
         "	ldrh r1, [r1, #0x30]\n\t"
         "	movs r0, #0x40\n\t"
@@ -1400,7 +1028,7 @@ __attribute__((naked)) void sub_080E8D68(void)
         "	movs r2, #1\n\t"
         "	eors r1, r2\n\t"
         "	strb r1, [r0]\n\t"
-        "	bl sub_080E900C\n\t"
+        "	bl SoundCheck_DrawCryParameters\n\t"
         "	b _080E8F8E\n\t"
         "	.align 2, 0\n\t"
         "_080E8DD8: .4byte sSoundCheckReverseCry\n\t"
@@ -1414,7 +1042,7 @@ __attribute__((naked)) void sub_080E8D68(void)
         "	movs r1, #1\n\t"
         "	eors r0, r1\n\t"
         "	strb r0, [r4]\n\t"
-        "	bl sub_080E900C\n\t"
+        "	bl SoundCheck_DrawCryParameters\n\t"
         "	ldrb r0, [r4]\n\t"
         "	bl SetPokemonCryStereo\n\t"
         "	b _080E8F8E\n\t"
@@ -1452,8 +1080,8 @@ __attribute__((naked)) void sub_080E8D68(void)
         "	beq _080E8E40\n\t"
         "	movs r0, #1\n\t"
         "_080E8E36:\n\t"
-        "	bl sub_080E8FA4\n\t"
-        "	bl sub_080E900C\n\t"
+        "	bl SoundCheck_AdjustCryParameter\n\t"
+        "	bl SoundCheck_DrawCryParameters\n\t"
         "	b _080E8F8E\n\t"
         "_080E8E40:\n\t"
         "	movs r0, #1\n\t"
@@ -1612,7 +1240,7 @@ __attribute__((naked)) void sub_080E8D68(void)
         "	ldrb r1, [r4]\n\t"
         "	cmp r0, r1\n\t"
         "	beq _080E8F8A\n\t"
-        "	bl sub_080E900C\n\t"
+        "	bl SoundCheck_DrawCryParameters\n\t"
         "_080E8F8A:\n\t"
         "	ldrb r0, [r5]\n\t"
         "	strb r0, [r4]\n\t"
@@ -1629,7 +1257,7 @@ __attribute__((naked)) void sub_080E8D68(void)
     );
 }
 
-__attribute__((naked)) void sub_080E8FA4(void)
+static __attribute__((naked)) void SoundCheck_AdjustCryParameter(s8 delta)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1687,89 +1315,23 @@ __attribute__((naked)) void sub_080E8FA4(void)
     );
 }
 
-__attribute__((naked)) void sub_080E900C(void)
+static void SoundCheck_DrawCryParameters(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080E90B0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x20\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0xc]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0x14]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x60\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0x1c]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x80\n\t"
-        "	movs r3, #5\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, _080E90B4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, _080E90B8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x60\n\t"
-        "	movs r3, #1\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	ldr r0, _080E90BC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #1\n\t"
-        "	bl sub_080E90C0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E90B0: .4byte sSoundCheckState\n\t"
-        "_080E90B4: .4byte sSoundCheckCryPlaying\n\t"
-        "_080E90B8: .4byte sSoundCheckReverseCry\n\t"
-        "_080E90BC: .4byte sSoundCheckStereoState\n\t"
-        ".syntax divided\n\t"
-    );
+    SoundCheck_PrintNumber(sSoundCheckState[0] + 1, 80, 0, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[1], 80, 16, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[2], 80, 32, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[3], 80, 48, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[4], 80, 64, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[5], 80, 80, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[6], 80, 96, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[7], 80, 112, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[8], 80, 128, 5);
+    SoundCheck_PrintNumber(sSoundCheckCryPlaying, 200, 80, 1);
+    SoundCheck_PrintNumber(sSoundCheckReverseCry, 200, 96, 1);
+    SoundCheck_PrintNumber(sSoundCheckStereoState, 200, 112, 1);
 }
 
-__attribute__((naked)) void sub_080E90C0(void)
+static __attribute__((naked)) void SoundCheck_PrintNumber(s32 value, u16 x, u16 y, u8 digits)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1927,7 +1489,7 @@ __attribute__((naked)) void sub_080E90C0(void)
     );
 }
 
-__attribute__((naked)) void sub_080E91E4(void)
+static __attribute__((naked)) void Task_InitStereoTest(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1980,7 +1542,7 @@ __attribute__((naked)) void sub_080E91E4(void)
         "	str r4, [r0, #0x1c]\n\t"
         "	str r4, [r0, #0x18]\n\t"
         "	str r4, [r0, #0x14]\n\t"
-        "	bl sub_080E94B8\n\t"
+        "	bl SoundCheck_DrawStereoSettings\n\t"
         "	ldr r1, _080E927C\n\t"
         "	lsls r0, r5, #2\n\t"
         "	adds r0, r0, r5\n\t"
@@ -1999,12 +1561,12 @@ __attribute__((naked)) void sub_080E91E4(void)
         "_080E9274: .4byte sText_StereoPan\n\t"
         "_080E9278: .4byte sSoundCheckState\n\t"
         "_080E927C: .4byte gTasks\n\t"
-        "_080E9280: .4byte sub_080E9284 + 1\n\t"
+        "_080E9280: .4byte Task_StereoTest + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080E9284(void)
+static __attribute__((naked)) void Task_StereoTest(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2080,7 +1642,7 @@ __attribute__((naked)) void sub_080E9284(void)
         "	.align 2, 0\n\t"
         "_080E9310: .4byte gMain\n\t"
         "_080E9314: .4byte gTasks\n\t"
-        "_080E9318: .4byte sub_080E9410 + 1\n\t"
+        "_080E9318: .4byte Task_ReturnToSoundCheck + 1\n\t"
         "_080E931C:\n\t"
         "	movs r6, #1\n\t"
         "	adds r2, r6, #0\n\t"
@@ -2140,7 +1702,7 @@ __attribute__((naked)) void sub_080E9284(void)
         "	ble _080E938E\n\t"
         "	str r2, [r1, #8]\n\t"
         "_080E938E:\n\t"
-        "	bl sub_080E94B8\n\t"
+        "	bl SoundCheck_DrawStereoSettings\n\t"
         "_080E9392:\n\t"
         "	ldr r0, _080E93DC\n\t"
         "	ldrh r1, [r0, #0x2e]\n\t"
@@ -2158,7 +1720,7 @@ __attribute__((naked)) void sub_080E9284(void)
         "	movs r0, #4\n\t"
         "	str r0, [r1, #8]\n\t"
         "_080E93B0:\n\t"
-        "	bl sub_080E94B8\n\t"
+        "	bl SoundCheck_DrawStereoSettings\n\t"
         "_080E93B4:\n\t"
         "	ldr r0, _080E93DC\n\t"
         "	ldrh r1, [r0, #0x30]\n\t"
@@ -2176,7 +1738,7 @@ __attribute__((naked)) void sub_080E9284(void)
         "	movs r0, #0\n\t"
         "	str r0, [r2]\n\t"
         "_080E93D2:\n\t"
-        "	bl sub_080E94B8\n\t"
+        "	bl SoundCheck_DrawStereoSettings\n\t"
         "	b _080E9400\n\t"
         "	.align 2, 0\n\t"
         "_080E93D8: .4byte sSoundCheckState\n\t"
@@ -2196,7 +1758,7 @@ __attribute__((naked)) void sub_080E9284(void)
         "	ldr r0, _080E940C\n\t"
         "	str r0, [r1]\n\t"
         "_080E93FC:\n\t"
-        "	bl sub_080E94B8\n\t"
+        "	bl SoundCheck_DrawStereoSettings\n\t"
         "_080E9400:\n\t"
         "	pop {r4, r5, r6}\n\t"
         "	pop {r0}\n\t"
@@ -2208,89 +1770,36 @@ __attribute__((naked)) void sub_080E9284(void)
     );
 }
 
-__attribute__((naked)) void sub_080E9410(void)
+static void Task_ReturnToSoundCheck(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080E9434\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #0x26\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E9460\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080E9438\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E943E\n\t"
-        "	b _080E94A2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9434: .4byte gTasks\n\t"
-        "_080E9438:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080E9480\n\t"
-        "	b _080E94A2\n\t"
-        "_080E943E:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SoundCheck_ClearAndRemoveWindow\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080E945C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	b _080E9472\n\t"
-        "	.align 2, 0\n\t"
-        "_080E945C: .4byte sBgTemplates\n\t"
-        "_080E9460:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E94A2\n\t"
-        "	ldr r0, _080E947C\n\t"
-        "	bl InitWindows\n\t"
-        "_080E9472:\n\t"
-        "	ldrh r0, [r4, #0x26]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	b _080E94A2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E947C: .4byte sMainWindowTemplates\n\t"
-        "_080E9480:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _080E94A8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080E94AC\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080E94B0\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080E94B4\n\t"
-        "	str r0, [r4]\n\t"
-        "_080E94A2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E94A8: .4byte 0x00007140\n\t"
-        "_080E94AC: .4byte 0x000011DF\n\t"
-        "_080E94B0: .4byte " SOUND_CHECK_ASM_STRINGIFY(SOUND_CHECK_WINOUT_VALUE) "\n\t"
-        "_080E94B4: .4byte Task_SoundCheck + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    switch (task->data[15])
+    {
+    case 0:
+        SoundCheck_ClearAndRemoveWindow(0);
+        FreeAllWindowBuffers();
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+        task->data[15]++;
+        break;
+    case 1:
+        if (IsDma3ManagerBusyWithBgCopy() == TRUE)
+            break;
+        InitWindows(sMainWindowTemplates);
+        task->data[15]++;
+        break;
+    case 2:
+        ShowBg(0);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(17, 223));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(1, 31));
+        task->func = Task_SoundCheck;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080E94B8(void)
+static __attribute__((naked)) void SoundCheck_DrawStereoSettings(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2319,7 +1828,7 @@ __attribute__((naked)) void sub_080E94B8(void)
         "	movs r1, #0x64\n\t"
         "	movs r2, #0xe\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080E90C0\n\t"
+        "	bl SoundCheck_PrintNumber\n\t"
         "	ldr r1, _080E9528\n\t"
         "	ldr r0, [r4, #8]\n\t"
         "	adds r0, r0, r1\n\t"
@@ -2365,7 +1874,7 @@ __attribute__((naked)) void sub_080E94B8(void)
         "	movs r1, #0x64\n\t"
         "	movs r2, #0x1c\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080E90C0\n\t"
+        "	bl SoundCheck_PrintNumber\n\t"
         "_080E9556:\n\t"
         "	add sp, #0x1c\n\t"
         "	pop {r4, r5}\n\t"
@@ -2376,276 +1885,73 @@ __attribute__((naked)) void sub_080E94B8(void)
     );
 }
 
-__attribute__((naked)) void sub_080E9560(void)
+static void SoundCheck_ResetGpuAndVram(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #0x13\n\t"
-        "	movs r4, #0xc0\n\t"
-        "	lsls r4, r4, #9\n\t"
-        "	add r0, sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _080E96A0\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	ldr r7, _080E96A4\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "_080E9586:\n\t"
-        "	strh r6, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	str r7, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	subs r4, r4, r5\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhi _080E9586\n\t"
-        "	strh r6, [r2]\n\t"
-        "	mov r2, sp\n\t"
-        "	str r2, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	lsrs r0, r4, #1\n\t"
-        "	mov r2, ip\n\t"
-        "	orrs r0, r2\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r2, _080E96A0\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [r2]\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	lsrs r0, r3, #2\n\t"
-        "	movs r1, #0x85\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2, #8]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r4, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	lsrs r3, r3, #1\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r3, r0\n\t"
-        "	str r3, [r2, #8]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E96A0: .4byte 0x040000D4\n\t"
-        "_080E96A4: .4byte 0x81000800\n\t"
-        ".syntax divided\n\t"
-    );
+    DmaClearLarge16(3, (void *)VRAM, VRAM_SIZE, 0x1000);
+    DmaClear32(3, (void *)OAM, OAM_SIZE);
+    DmaClear16(3, (void *)PLTT, PLTT_SIZE);
+
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    SetGpuReg(REG_OFFSET_BG0CNT, 0);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1CNT, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3CNT, 0);
+    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    SetGpuReg(REG_OFFSET_WIN0H, 0);
+    SetGpuReg(REG_OFFSET_WIN0V, 0);
+    SetGpuReg(REG_OFFSET_WIN1H, 0);
+    SetGpuReg(REG_OFFSET_WIN1V, 0);
+    SetGpuReg(REG_OFFSET_WININ, 0);
+    SetGpuReg(REG_OFFSET_WINOUT, 0);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
 }
 
-__attribute__((naked)) void sub_080E96A8(void)
+static void SoundCheck_ResetTasksAndSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetAllPicSprites\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ScanlineEffect_Stop();
+    ResetTasks();
+    ResetSpriteData();
+    ResetAllPicSprites();
+    ResetPaletteFade();
+    FreeAllSpritePalettes();
 }
 
-__attribute__((naked)) void sub_080E96C8(void)
+static void SoundCheck_EnableDisplay(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080E96D8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E96D8: .4byte 0x00007140\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
 }
 
-__attribute__((naked)) void sub_080E96DC(void)
+static void SoundCheck_ResetBgPositions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
 }
 
-__attribute__((naked)) void SoundCheck_PutWindowTilemapAndCopy(void)
+static void SoundCheck_PutWindowTilemapAndCopy(u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    PutWindowTilemap(windowId);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void SoundCheck_ClearAndRemoveWindow(void)
+static void SoundCheck_ClearAndRemoveWindow(u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl RemoveWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    ClearWindowTilemap(windowId);
+    CopyWindowToVram(windowId, COPYWIN_GFX);
+    RemoveWindow(windowId);
 }

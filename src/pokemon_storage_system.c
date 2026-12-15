@@ -584,7 +584,6 @@ struct RestrictedReleaseMove
     u16 move;
 };
 
-extern u8 sub_081984F0(u8 windowId, u8 fontId, u8 x, u8 y, u8 itemCount, u8 initialCursorPos);
 
 extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
 
@@ -7960,7 +7959,7 @@ static void AddMenu(void)
     ClearWindowTilemap(sStorage->menuWindowId);
     DrawStdFrameWithCustomTileAndPalette(sStorage->menuWindowId, FALSE, 11, 14);
     PrintMenuActionTextsAtPos(sStorage->menuWindowId, FONT_NORMAL, 8, 2, 16, sStorage->menuItemsCount, (void *)sStorage->menuItems);
-    sub_081984F0(sStorage->menuWindowId, 1, 0, 2, sStorage->menuItemsCount, 0);
+    InitMenuDefaultCursorHeight(sStorage->menuWindowId, 1, 0, 2, sStorage->menuItemsCount, 0);
     ScheduleBgCopyTilemapToVram(0);
     sStorage->menuUnusedField = 0;
 }
