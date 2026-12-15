@@ -332,134 +332,24 @@ static u32 RenderFont(struct TextPrinter *textPrinter)
     }
 }
 
-#ifndef NONMATCHING
-__attribute__((naked)) void GenerateFontHalfRowLookupTable(u8 fgColor, u8 bgColor, u8 shadowColor)
-{
-    __asm__(".syntax unified\n\t"
-            ".code 16\n\t"
-            "push {r4, r5, r6, r7, lr}\n\t"
-            "mov r7, sl\n\t"
-            "mov r6, sb\n\t"
-            "mov r5, r8\n\t"
-            "push {r5, r6, r7}\n\t"
-            "sub sp, #0x10\n\t"
-            "lsls r0, r0, #0x18\n\t"
-            "lsrs r0, r0, #0x18\n\t"
-            "lsls r1, r1, #0x18\n\t"
-            "lsrs r1, r1, #0x18\n\t"
-            "lsls r2, r2, #0x18\n\t"
-            "lsrs r2, r2, #0x18\n\t"
-            "str r1, [sp]\n\t"
-            "str r0, [sp, #4]\n\t"
-            "str r2, [sp, #8]\n\t"
-            "ldr r3, _08004788\n\t"
-            "strh r1, [r3]\n\t"
-            "ldr r1, _0800478C\n\t"
-            "strh r0, [r1]\n\t"
-            "ldr r0, _08004790\n\t"
-            "strh r2, [r0]\n\t"
-            "movs r0, #0\n\t"
-            "mov ip, r0\n\t"
-            "movs r1, #0\n\t"
-            "_08004714:\n\t"
-            "movs r2, #0\n\t"
-            "lsls r0, r1, #2\n\t"
-            "adds r1, #1\n\t"
-            "mov sl, r1\n\t"
-            "add r0, sp\n\t"
-            "mov r8, r0\n\t"
-            "_08004720:\n\t"
-            "movs r1, #0\n\t"
-            "lsls r0, r2, #2\n\t"
-            "adds r2, #1\n\t"
-            "mov sb, r2\n\t"
-            "add r0, sp\n\t"
-            "str r0, [sp, #0xc]\n\t"
-            "_0800472C:\n\t"
-            "lsls r0, r1, #2\n\t"
-            "adds r6, r1, #1\n\t"
-            "mov r1, sp\n\t"
-            "adds r4, r1, r0\n\t"
-            "mov r5, sp\n\t"
-            "mov r7, ip\n\t"
-            "lsls r0, r7, #1\n\t"
-            "ldr r1, _08004794\n\t"
-            "adds r2, r0, r1\n\t"
-            "movs r3, #2\n\t"
-            "_08004740:\n\t"
-            "ldm r5!, {r1}\n\t"
-            "lsls r1, r1, #0xc\n\t"
-            "ldr r0, [r4]\n\t"
-            "lsls r0, r0, #0x8\n\t"
-            "orrs r1, r0\n\t"
-            "ldr r7, [sp, #0xc]\n\t"
-            "ldr r0, [r7]\n\t"
-            "lsls r0, r0, #0x4\n\t"
-            "orrs r1, r0\n\t"
-            "mov r7, r8\n\t"
-            "ldr r0, [r7]\n\t"
-            "orrs r0, r1\n\t"
-            "strh r0, [r2]\n\t"
-            "adds r2, #2\n\t"
-            "movs r0, #1\n\t"
-            "add ip, r0\n\t"
-            "subs r3, #1\n\t"
-            "cmp r3, #0\n\t"
-            "bge _08004740\n\t"
-            "adds r1, r6, #0\n\t"
-            "cmp r1, #2\n\t"
-            "ble _0800472C\n\t"
-            "mov r2, sb\n\t"
-            "cmp r2, #2\n\t"
-            "ble _08004720\n\t"
-            "mov r1, sl\n\t"
-            "cmp r1, #2\n\t"
-            "ble _08004714\n\t"
-            "add sp, #0x10\n\t"
-            "pop {r3, r4, r5}\n\t"
-            "mov r8, r3\n\t"
-            "mov sb, r4\n\t"
-            "mov sl, r5\n\t"
-            "pop {r4, r5, r6, r7}\n\t"
-            "pop {r0}\n\t"
-            "bx r0\n\t"
-            ".align 2, 0\n\t"
-            "_08004788: .4byte sLastTextBgColor\n\t"
-            "_0800478C: .4byte sLastTextFgColor\n\t"
-            "_08004790: .4byte sLastTextShadowColor\n\t"
-            "_08004794: .4byte sFontHalfRowLookupTable\n\t"
-            ".syntax divided");
-}
-
-#else
 void GenerateFontHalfRowLookupTable(u8 fgColor, u8 bgColor, u8 shadowColor)
 {
-    u32 colors[3] = { bgColor, fgColor, shadowColor };
-    s32 i, j, k, count;
-    u32 *ptr;
-    u16 *lookup = sFontHalfRowLookupTable;
-    u32 ip = 0;
+    int lutIndex;
+    int i, j, k, l;
+    const u32 colors[] = {bgColor, fgColor, shadowColor};
 
     sLastTextBgColor = bgColor;
     sLastTextFgColor = fgColor;
     sLastTextShadowColor = shadowColor;
 
-    for (i = 0; i <= 2; i++)
-    {
-        for (j = 0; j <= 2; j++)
-        {
-            for (k = 0; k <= 2; k++)
-            {
-                ptr = colors;
-                for (count = 2; count >= 0; count--, ptr++)
-                {
-                    lookup[ip++] = (*ptr << 12) | (colors[k] << 8) | (colors[j] << 4) | colors[i];
-                }
-            }
-        }
-    }
+    lutIndex = 0;
+
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            for (k = 0; k < 3; k++)
+                for (l = 0; l < 3; l++)
+                    sFontHalfRowLookupTable[lutIndex++] = (colors[l] << 12) | (colors[k] << 8) | (colors[j] << 4) | colors[i];
 }
-#endif
 
 void SaveTextColors(u8 *fgColor, u8 *bgColor, u8 *shadowColor)
 {
