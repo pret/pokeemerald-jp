@@ -1,21 +1,38 @@
 #include "global.h"
+#include "berry_fix_program.h"
 #include "graphics.h"
 
 #include "data/graphics/berry_fix.h"
-
-static const struct
-{
+static const struct {
     const u32 *gfx;
     const u32 *tilemap;
     const u16 *pltt;
-} sBerryFixGraphics[] =
-{
-    {gBerryFixGbaConnect_Gfx, gBerryFixGbaConnect_Tilemap, gBerryFixGbaConnect_Pal},
-    {gBerryFixGameboyLogo_Gfx, gBerryFixGameboyLogo_Tilemap, gBerryFixGameboyLogo_Pal},
-    {gBerryFixGbaTransfer_Gfx, gBerryFixGbaTransfer_Tilemap, gBerryFixGbaTransfer_Pal},
-    {gBerryFixGbaTransferHighlight_Gfx, gBerryFixGbaTransferHighlight_Tilemap, gBerryFixGbaTransferHighlight_Pal},
-    {gBerryFixGbaTransferError_Gfx, gBerryFixGbaTransferError_Tilemap, gBerryFixGbaTransferError_Pal},
-    {gBerryFixWindow_Gfx, gBerryFixWindow_Tilemap, gBerryFixWindow_Pal},
+} sBerryFixGraphics[] = {
+    {
+        gBerryFixGbaConnect_Gfx,
+        gBerryFixGbaConnect_Tilemap,
+        gBerryFixGbaConnect_Pal
+    }, {
+        gBerryFixGameboyLogo_Gfx,
+        gBerryFixGameboyLogo_Tilemap,
+        gBerryFixGameboyLogo_Pal
+    }, {
+        gBerryFixGbaTransfer_Gfx,
+        gBerryFixGbaTransfer_Tilemap,
+        gBerryFixGbaTransfer_Pal
+    }, {
+        gBerryFixGbaTransferHighlight_Gfx,
+        gBerryFixGbaTransferHighlight_Tilemap,
+        gBerryFixGbaTransferHighlight_Pal
+    }, {
+        gBerryFixGbaTransferError_Gfx,
+        gBerryFixGbaTransferError_Tilemap,
+        gBerryFixGbaTransferError_Pal
+    }, {
+        gBerryFixWindow_Gfx,
+        gBerryFixWindow_Tilemap,
+        gBerryFixWindow_Pal
+    }
 };
 
 void LoadBerryFixGraphics(u32 idx)

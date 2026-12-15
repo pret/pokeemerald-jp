@@ -8,7 +8,6 @@
 #include "sprite.h"
 #include "task.h"
 
-extern void LoadBerryFixGraphics(u32 idx);
 extern const u8 gMultiBootProgram_BerryGlitchFix_Start[];
 extern const u8 gMultiBootProgram_BerryGlitchFix_End[];
 

@@ -2,5 +2,6 @@
 #define GUARD_BERRY_FIX_PROGRAM_H
 
 void CB2_InitBerryFixProgram(void);
+void LoadBerryFixGraphics(u32 idx);
 
 #endif // GUARD_BERRY_FIX_PROGRAM_H
