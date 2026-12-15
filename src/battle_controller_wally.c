@@ -28,35 +28,143 @@
 #include "constants/battle_anim.h"
 #include "constants/items.h"
 #include "constants/moves.h"
-#include "constants/rgb.h"
 #include "constants/songs.h"
 #include "constants/trainers.h"
+#include "constants/rgb.h"
 
-void WallyBufferRunCommand(void);
-void WallyBufferExecCompleted(void);
-void WallyHandleCmd39(void);
-void WallyDoMoveAnimation(void);
-void sub_08168454(void);
-void sub_08168620(void);
-void sub_0816A888(u8 battler);
-void sub_0816AA0C(u8 taskId);
-u32 CopyWallyMonData(u8 monId, u8 *dst);
-void SetWallyMonData(u8 monId);
+// this file's functions
+static void WallyHandleGetMonData(void);
+static void WallyHandleGetRawMonData(void);
+static void WallyHandleSetMonData(void);
+static void WallyHandleSetRawMonData(void);
+static void WallyHandleLoadMonSprite(void);
+static void WallyHandleSwitchInAnim(void);
+static void WallyHandleReturnMonToBall(void);
+static void WallyHandleDrawTrainerPic(void);
+static void WallyHandleTrainerSlide(void);
+static void WallyHandleTrainerSlideBack(void);
+static void WallyHandleFaintAnimation(void);
+static void WallyHandlePaletteFade(void);
+static void WallyHandleSuccessBallThrowAnim(void);
+static void WallyHandleBallThrowAnim(void);
+static void WallyHandlePause(void);
+static void WallyHandleMoveAnimation(void);
+static void WallyHandlePrintString(void);
+static void WallyHandlePrintSelectionString(void);
+static void WallyHandleChooseAction(void);
+static void WallyHandleYesNoBox(void);
+static void WallyHandleChooseMove(void);
+static void WallyHandleChooseItem(void);
+static void WallyHandleChoosePokemon(void);
+static void WallyHandleCmd23(void);
+static void WallyHandleHealthBarUpdate(void);
+static void WallyHandleExpUpdate(void);
+static void WallyHandleStatusIconUpdate(void);
+static void WallyHandleStatusAnimation(void);
+static void WallyHandleStatusXor(void);
+static void WallyHandleDataTransfer(void);
+static void WallyHandleDMA3Transfer(void);
+static void WallyHandlePlayBGM(void);
+static void WallyHandleCmd32(void);
+static void WallyHandleTwoReturnValues(void);
+static void WallyHandleChosenMonReturnValue(void);
+static void WallyHandleOneReturnValue(void);
+static void WallyHandleOneReturnValue_Duplicate(void);
+static void WallyHandleClearUnkVar(void);
+static void WallyHandleSetUnkVar(void);
+static void WallyHandleClearUnkFlag(void);
+static void WallyHandleToggleUnkFlag(void);
+static void WallyHandleHitAnimation(void);
+static void WallyHandleCantSwitch(void);
+static void WallyHandlePlaySE(void);
+static void WallyHandlePlayFanfareOrBGM(void);
+static void WallyHandleFaintingCry(void);
+static void WallyHandleIntroSlide(void);
+static void WallyHandleIntroTrainerBallThrow(void);
+static void WallyHandleDrawPartyStatusSummary(void);
+static void WallyHandleHidePartyStatusSummary(void);
+static void WallyHandleEndBounceEffect(void);
+static void WallyHandleSpriteInvisibility(void);
+static void WallyHandleBattleAnimation(void);
+static void WallyHandleLinkStandbyMsg(void);
+static void WallyHandleResetActionMoveSelection(void);
+static void WallyHandleEndLinkBattle(void);
+static void WallyCmdEnd(void);
 
-extern void ReshowBattleScreenDummy(void);
-extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
-extern void SpriteCB_TrainerSlideIn(struct Sprite *sprite);
-extern void SetBattlerSpriteAffineMode(u8 affineMode);
-extern void TryShinyAnimation(u8 battler, struct Pokemon *mon);
-extern void StartHealthboxSlideIn(u8 battler);
-extern void Task_PlayerController_RestoreBgmAfterCry(u8 taskId);
-extern void SpriteCB_FreePlayerSpriteLoadMonSprite(struct Sprite *sprite);
-extern void SpriteCB_WaitForBattlerBallReleaseAnim(struct Sprite *sprite);
-extern void SetBattleEndCallbacks(void);
+static void WallyBufferRunCommand(void);
+static void WallyBufferExecCompleted(void);
+static void CompleteOnChosenItem(void);
+static void Intro_WaitForShinyAnimAndHealthbox(void);
+static u32 CopyWallyMonData(u8 monId, u8 *dst);
+static void SetWallyMonData(u8 monId);
+static void WallyDoMoveAnimation(void);
+static void Task_StartSendOutAnim(u8 taskId);
 
-static void (*const sWallyBufferCommands[CONTROLLER_CMDS_COUNT])(void);
+static void (*const sWallyBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
+{
+    [CONTROLLER_GETMONDATA]               = WallyHandleGetMonData,
+    [CONTROLLER_GETRAWMONDATA]            = WallyHandleGetRawMonData,
+    [CONTROLLER_SETMONDATA]               = WallyHandleSetMonData,
+    [CONTROLLER_SETRAWMONDATA]            = WallyHandleSetRawMonData,
+    [CONTROLLER_LOADMONSPRITE]            = WallyHandleLoadMonSprite,
+    [CONTROLLER_SWITCHINANIM]             = WallyHandleSwitchInAnim,
+    [CONTROLLER_RETURNMONTOBALL]          = WallyHandleReturnMonToBall,
+    [CONTROLLER_DRAWTRAINERPIC]           = WallyHandleDrawTrainerPic,
+    [CONTROLLER_TRAINERSLIDE]             = WallyHandleTrainerSlide,
+    [CONTROLLER_TRAINERSLIDEBACK]         = WallyHandleTrainerSlideBack,
+    [CONTROLLER_FAINTANIMATION]           = WallyHandleFaintAnimation,
+    [CONTROLLER_PALETTEFADE]              = WallyHandlePaletteFade,
+    [CONTROLLER_SUCCESSBALLTHROWANIM]     = WallyHandleSuccessBallThrowAnim,
+    [CONTROLLER_BALLTHROWANIM]            = WallyHandleBallThrowAnim,
+    [CONTROLLER_PAUSE]                    = WallyHandlePause,
+    [CONTROLLER_MOVEANIMATION]            = WallyHandleMoveAnimation,
+    [CONTROLLER_PRINTSTRING]              = WallyHandlePrintString,
+    [CONTROLLER_PRINTSTRINGPLAYERONLY]    = WallyHandlePrintSelectionString,
+    [CONTROLLER_CHOOSEACTION]             = WallyHandleChooseAction,
+    [CONTROLLER_YESNOBOX]                 = WallyHandleYesNoBox,
+    [CONTROLLER_CHOOSEMOVE]               = WallyHandleChooseMove,
+    [CONTROLLER_OPENBAG]                  = WallyHandleChooseItem,
+    [CONTROLLER_CHOOSEPOKEMON]            = WallyHandleChoosePokemon,
+    [CONTROLLER_23]                       = WallyHandleCmd23,
+    [CONTROLLER_HEALTHBARUPDATE]          = WallyHandleHealthBarUpdate,
+    [CONTROLLER_EXPUPDATE]                = WallyHandleExpUpdate,
+    [CONTROLLER_STATUSICONUPDATE]         = WallyHandleStatusIconUpdate,
+    [CONTROLLER_STATUSANIMATION]          = WallyHandleStatusAnimation,
+    [CONTROLLER_STATUSXOR]                = WallyHandleStatusXor,
+    [CONTROLLER_DATATRANSFER]             = WallyHandleDataTransfer,
+    [CONTROLLER_DMA3TRANSFER]             = WallyHandleDMA3Transfer,
+    [CONTROLLER_PLAYBGM]                  = WallyHandlePlayBGM,
+    [CONTROLLER_32]                       = WallyHandleCmd32,
+    [CONTROLLER_TWORETURNVALUES]          = WallyHandleTwoReturnValues,
+    [CONTROLLER_CHOSENMONRETURNVALUE]     = WallyHandleChosenMonReturnValue,
+    [CONTROLLER_ONERETURNVALUE]           = WallyHandleOneReturnValue,
+    [CONTROLLER_ONERETURNVALUE_DUPLICATE] = WallyHandleOneReturnValue_Duplicate,
+    [CONTROLLER_CLEARUNKVAR]              = WallyHandleClearUnkVar,
+    [CONTROLLER_SETUNKVAR]                = WallyHandleSetUnkVar,
+    [CONTROLLER_CLEARUNKFLAG]             = WallyHandleClearUnkFlag,
+    [CONTROLLER_TOGGLEUNKFLAG]            = WallyHandleToggleUnkFlag,
+    [CONTROLLER_HITANIMATION]             = WallyHandleHitAnimation,
+    [CONTROLLER_CANTSWITCH]               = WallyHandleCantSwitch,
+    [CONTROLLER_PLAYSE]                   = WallyHandlePlaySE,
+    [CONTROLLER_PLAYFANFAREORBGM]         = WallyHandlePlayFanfareOrBGM,
+    [CONTROLLER_FAINTINGCRY]              = WallyHandleFaintingCry,
+    [CONTROLLER_INTROSLIDE]               = WallyHandleIntroSlide,
+    [CONTROLLER_INTROTRAINERBALLTHROW]    = WallyHandleIntroTrainerBallThrow,
+    [CONTROLLER_DRAWPARTYSTATUSSUMMARY]   = WallyHandleDrawPartyStatusSummary,
+    [CONTROLLER_HIDEPARTYSTATUSSUMMARY]   = WallyHandleHidePartyStatusSummary,
+    [CONTROLLER_ENDBOUNCE]                = WallyHandleEndBounceEffect,
+    [CONTROLLER_SPRITEINVISIBILITY]       = WallyHandleSpriteInvisibility,
+    [CONTROLLER_BATTLEANIMATION]          = WallyHandleBattleAnimation,
+    [CONTROLLER_LINKSTANDBYMSG]           = WallyHandleLinkStandbyMsg,
+    [CONTROLLER_RESETACTIONMOVESELECTION] = WallyHandleResetActionMoveSelection,
+    [CONTROLLER_ENDLINKBATTLE]            = WallyHandleEndLinkBattle,
+    [CONTROLLER_TERMINATOR_NOP]           = WallyCmdEnd
+};
 
-void WallyCmdEnd(void) {}
+static void UNUSED SpriteCB_Null7(void)
+{
+}
+
 void SetControllerToWally(void)
 {
     gBattlerControllerFuncs[gActiveBattler] = WallyBufferRunCommand;
@@ -66,7 +174,7 @@ void SetControllerToWally(void)
     gBattleStruct->wallyMoveFrames = 0;
 }
 
-void WallyBufferRunCommand(void)
+static void WallyBufferRunCommand(void)
 {
     if (gBattleControllerExecFlags & gBitTable[gActiveBattler])
     {
@@ -77,7 +185,7 @@ void WallyBufferRunCommand(void)
     }
 }
 
-void WallyHandleActions(void)
+static void WallyHandleActions(void)
 {
     switch (gBattleStruct->wallyBattleState)
     {
@@ -137,36 +245,36 @@ void WallyHandleActions(void)
     }
 }
 
-void CompleteOnChosenItem(void)
+static void CompleteOnBattlerSpriteCallbackDummy(void)
 {
     if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
         WallyBufferExecCompleted();
 }
 
-void WallyHandleChosenMonReturnValue(void)
+static void CompleteOnInactiveTextPrinter(void)
 {
-    if (!IsTextPrinterActive(0))
+    if (!IsTextPrinterActive(B_WIN_MSG))
         WallyBufferExecCompleted();
 }
 
-void CompleteOnFinishedAnimation(void)
+static void CompleteOnFinishedAnimation(void)
 {
     if (!gDoingBattleAnim)
         WallyBufferExecCompleted();
 }
 
-void OpenBagAfterPaletteFade(void)
+static void OpenBagAfterPaletteFade(void)
 {
     if (!gPaletteFade.active)
     {
-        gBattlerControllerFuncs[gActiveBattler] = WallyHandleCmd39;
+        gBattlerControllerFuncs[gActiveBattler] = CompleteOnChosenItem;
         ReshowBattleScreenDummy();
         FreeAllWindowBuffers();
         DoWallyTutorialBagMenu();
     }
 }
 
-void WallyHandleCmd39(void)
+static void CompleteOnChosenItem(void)
 {
     if (gMain.callback2 == BattleMainCB2 && !gPaletteFade.active)
     {
@@ -175,7 +283,7 @@ void WallyHandleCmd39(void)
     }
 }
 
-void sub_08168454(void)
+static void Intro_TryShinyAnimShowHealthbox(void)
 {
     if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim
      && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].ballAnimActive)
@@ -203,12 +311,12 @@ void sub_08168454(void)
         SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
 
         gBattleSpritesDataPtr->animationData->introAnimActive = FALSE;
-        gBattlerControllerFuncs[gActiveBattler] = sub_08168620;
+        gBattlerControllerFuncs[gActiveBattler] = Intro_WaitForShinyAnimAndHealthbox;
     }
 
 }
 
-void sub_08168620(void)
+static void Intro_WaitForShinyAnimAndHealthbox(void)
 {
     bool32 healthboxAnimDone = FALSE;
 
@@ -234,11 +342,12 @@ void sub_08168620(void)
     }
 }
 
-void sub_0816873C(void)
+static void CompleteOnHealthbarDone(void)
 {
     s16 hpValue = MoveBattleBar(gActiveBattler, gHealthboxSpriteIds[gActiveBattler], HEALTH_BAR, 0);
 
     SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
+
     if (hpValue != -1)
     {
         UpdateHpTextInHealthbox(gHealthboxSpriteIds[gActiveBattler], hpValue, HP_CURRENT);
@@ -250,7 +359,7 @@ void sub_0816873C(void)
     }
 }
 
-void WallyHandleGetRawMonData(void)
+static void DoHitAnimBlinkSpriteEffect(void)
 {
     u8 spriteId = gBattlerSpriteIds[gActiveBattler];
 
@@ -269,7 +378,7 @@ void WallyHandleGetRawMonData(void)
     }
 }
 
-void sub_08168828(void)
+static void DoSwitchOutAnimation(void)
 {
     if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
     {
@@ -280,19 +389,19 @@ void sub_08168828(void)
     }
 }
 
-void WallyHandleOneReturnValue(void)
+static void CompleteOnBankSpriteCallbackDummy2(void)
 {
     if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
         WallyBufferExecCompleted();
 }
 
-void sub_081688D0(void)
+static void CompleteOnFinishedBattleAnimation(void)
 {
     if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animFromTableActive)
         WallyBufferExecCompleted();
 }
 
-void WallyBufferExecCompleted(void)
+static void WallyBufferExecCompleted(void)
 {
     gBattlerControllerFuncs[gActiveBattler] = WallyBufferRunCommand;
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
@@ -308,13 +417,13 @@ void WallyBufferExecCompleted(void)
     }
 }
 
-void sub_08168978(void)
+static void UNUSED CompleteOnFinishedStatusAnimation(void)
 {
     if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].statusAnimActive)
         WallyBufferExecCompleted();
 }
 
-void WallyHandleGetMonData(void)
+static void WallyHandleGetMonData(void)
 {
     u8 monData[sizeof(struct Pokemon) * 2 + 56]; // this allows to get full data of two Pokémon, trying to get more will result in overwriting data
     u32 size = 0;
@@ -339,7 +448,7 @@ void WallyHandleGetMonData(void)
     WallyBufferExecCompleted();
 }
 
-u32 CopyWallyMonData(u8 monId, u8 *dst)
+static u32 CopyWallyMonData(u8 monId, u8 *dst)
 {
     struct BattlePokemon battleMon;
     struct MovePPInfo moveData;
@@ -645,12 +754,12 @@ u32 CopyWallyMonData(u8 monId, u8 *dst)
     return size;
 }
 
-void sub_081691C8(void)
+static void WallyHandleGetRawMonData(void)
 {
     PlayerHandleGetRawMonData();
 }
 
-void WallyHandleSetMonData(void)
+static void WallyHandleSetMonData(void)
 {
     u8 monToCheck;
     u8 i;
@@ -672,7 +781,7 @@ void WallyHandleSetMonData(void)
     WallyBufferExecCompleted();
 }
 
-void SetWallyMonData(u8 monId)
+static void SetWallyMonData(u8 monId)
 {
     struct BattlePokemon *battlePokemon = (struct BattlePokemon *)&gBattleBufferA[gActiveBattler][3];
     struct MovePPInfo *moveData = (struct MovePPInfo *)&gBattleBufferA[gActiveBattler][3];
@@ -890,30 +999,27 @@ void SetWallyMonData(u8 monId)
     HandleLowHpMusicChange(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], gActiveBattler);
 }
 
-void WallyHandleSetRawMonData(void)
+static void WallyHandleSetRawMonData(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleLoadMonSprite(void)
+static void WallyHandleLoadMonSprite(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleSwitchInAnim(void)
+static void WallyHandleSwitchInAnim(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleReturnMonToBall(void)
+static void WallyHandleReturnMonToBall(void)
 {
     if (gBattleBufferA[gActiveBattler][1] == 0)
     {
         InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_SWITCH_OUT_PLAYER_MON);
-        gBattlerControllerFuncs[gActiveBattler] = sub_08168828;
+        gBattlerControllerFuncs[gActiveBattler] = DoSwitchOutAnimation;
     }
     else
     {
@@ -924,7 +1030,9 @@ void WallyHandleReturnMonToBall(void)
     }
 }
 
-void WallyHandleDrawTrainerPic(void)
+#define sSpeedX data[0]
+
+static void WallyHandleDrawTrainerPic(void)
 {
     DecompressTrainerBackPic(TRAINER_BACK_PIC_WALLY, gActiveBattler);
     SetMultiuseSpriteTemplateToTrainerBack(TRAINER_BACK_PIC_WALLY, GetBattlerPosition(gActiveBattler));
@@ -934,12 +1042,12 @@ void WallyHandleDrawTrainerPic(void)
                                                30);
     gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = gActiveBattler;
     gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = DISPLAY_WIDTH;
-    gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = -2;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].sSpeedX = -2;
     gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
-    gBattlerControllerFuncs[gActiveBattler] = CompleteOnChosenItem;
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnBattlerSpriteCallbackDummy;
 }
 
-void WallyHandleTrainerSlide(void)
+static void WallyHandleTrainerSlide(void)
 {
     DecompressTrainerBackPic(TRAINER_BACK_PIC_WALLY, gActiveBattler);
     SetMultiuseSpriteTemplateToTrainerBack(TRAINER_BACK_PIC_WALLY, GetBattlerPosition(gActiveBattler));
@@ -949,28 +1057,29 @@ void WallyHandleTrainerSlide(void)
                                                30);
     gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = gActiveBattler;
     gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = -96;
-    gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = 2;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].sSpeedX = 2;
     gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
-    gBattlerControllerFuncs[gActiveBattler] = WallyHandleOneReturnValue;
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnBankSpriteCallbackDummy2;
 }
 
+#undef sSpeedX
 
-void WallyHandleTrainerSlideBack(void)
+static void WallyHandleTrainerSlideBack(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleFaintAnimation(void)
+static void WallyHandleFaintAnimation(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandlePaletteFade(void)
+static void WallyHandlePaletteFade(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleSuccessBallThrowAnim(void)
+static void WallyHandleSuccessBallThrowAnim(void)
 {
     gBattleSpritesDataPtr->animationData->ballThrowCaseId = BALL_3_SHAKES_SUCCESS;
     gDoingBattleAnim = TRUE;
@@ -978,7 +1087,7 @@ void WallyHandleSuccessBallThrowAnim(void)
     gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedAnimation;
 }
 
-void WallyHandleBallThrowAnim(void)
+static void WallyHandleBallThrowAnim(void)
 {
     u8 ballThrowCaseId = gBattleBufferA[gActiveBattler][1];
 
@@ -988,13 +1097,12 @@ void WallyHandleBallThrowAnim(void)
     gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedAnimation;
 }
 
-
-void WallyHandlePause(void)
+static void WallyHandlePause(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleMoveAnimation(void)
+static void WallyHandleMoveAnimation(void)
 {
     u16 move = gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8);
 
@@ -1017,7 +1125,7 @@ void WallyHandleMoveAnimation(void)
 
 }
 
-void WallyDoMoveAnimation(void)
+static void WallyDoMoveAnimation(void)
 {
     u16 move = gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8);
 
@@ -1062,19 +1170,19 @@ void WallyDoMoveAnimation(void)
     }
 }
 
-void WallyHandlePrintString(void)
+static void WallyHandlePrintString(void)
 {
     u16 *stringId;
 
     gBattle_BG0_X = 0;
     gBattle_BG0_Y = 0;
-    stringId = (u16 *)&gBattleBufferA[gActiveBattler][2];
+    stringId = (u16 *)(&gBattleBufferA[gActiveBattler][2]);
     BufferStringBattle(*stringId);
-    BattlePutTextOnWindow(gDisplayedStringBattle, 0);
-    gBattlerControllerFuncs[gActiveBattler] = WallyHandleChosenMonReturnValue;
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
 }
 
-void WallyHandlePrintSelectionString(void)
+static void WallyHandlePrintSelectionString(void)
 {
     if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         WallyHandlePrintString();
@@ -1082,7 +1190,7 @@ void WallyHandlePrintSelectionString(void)
         WallyBufferExecCompleted();
 }
 
-void HandleChooseActionAfterDma3(void)
+static void HandleChooseActionAfterDma3(void)
 {
     if (!IsDma3ManagerBusyWithBgCopy())
     {
@@ -1092,27 +1200,27 @@ void HandleChooseActionAfterDma3(void)
     }
 }
 
-void WallyHandleChooseAction(void)
+static void WallyHandleChooseAction(void)
 {
     s32 i;
 
     gBattlerControllerFuncs[gActiveBattler] = HandleChooseActionAfterDma3;
-    BattlePutTextOnWindow(gText_BattleMenu, 2);
+    BattlePutTextOnWindow(gText_BattleMenu, B_WIN_ACTION_MENU);
 
     for (i = 0; i < 4; i++)
         ActionSelectionDestroyCursorAt(i);
 
     ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
     BattleStringExpandPlaceholdersToDisplayedString(gText_WhatWillWallyDo);
-    BattlePutTextOnWindow(gDisplayedStringBattle, 1);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_ACTION_PROMPT);
 }
 
-void WallyHandleUnknownYesNoBox(void)
+static void WallyHandleYesNoBox(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleChooseMove(void)
+static void WallyHandleChooseMove(void)
 {
     switch (gBattleStruct->wallyMovesState)
     {
@@ -1140,26 +1248,24 @@ void WallyHandleChooseMove(void)
     }
 }
 
-void WallyHandleChooseItem(void)
+static void WallyHandleChooseItem(void)
 {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
     gBattlerControllerFuncs[gActiveBattler] = OpenBagAfterPaletteFade;
     gBattlerInMenuId = gActiveBattler;
 }
 
-void WallyHandleChoosePokemon(void)
+static void WallyHandleChoosePokemon(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleCmd23(void)
+static void WallyHandleCmd23(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleHealthBarUpdate(void)
+static void WallyHandleHealthBarUpdate(void)
 {
     s16 hpVal;
 
@@ -1181,100 +1287,90 @@ void WallyHandleHealthBarUpdate(void)
         UpdateHpTextInHealthbox(gHealthboxSpriteIds[gActiveBattler], 0, HP_CURRENT);
     }
 
-    gBattlerControllerFuncs[gActiveBattler] = sub_0816873C;
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnHealthbarDone;
 }
 
-void WallyHandleExpUpdate(void)
+static void WallyHandleExpUpdate(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleStatusIconUpdate(void)
+static void WallyHandleStatusIconUpdate(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleStatusAnimation(void)
+static void WallyHandleStatusAnimation(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleStatusXor(void)
+static void WallyHandleStatusXor(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleDataTransfer(void)
+static void WallyHandleDataTransfer(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleDMA3Transfer(void)
+static void WallyHandleDMA3Transfer(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandlePlayBGM(void)
+static void WallyHandlePlayBGM(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleCmd32(void)
+static void WallyHandleCmd32(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleTwoReturnValues(void)
+static void WallyHandleTwoReturnValues(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void sub_0816A548(void)
+static void WallyHandleChosenMonReturnValue(void)
 {
     WallyBufferExecCompleted();
 }
 
-void sub_0816A554(void)
+static void WallyHandleOneReturnValue(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleOneReturnValue_Duplicate(void)
+static void WallyHandleOneReturnValue_Duplicate(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleCmd37(void)
+static void WallyHandleClearUnkVar(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleCmd38(void)
+static void WallyHandleSetUnkVar(void)
 {
     WallyBufferExecCompleted();
 }
 
-void sub_0816A584(void)
+static void WallyHandleClearUnkFlag(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleCmd40(void)
+static void WallyHandleToggleUnkFlag(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandleHitAnimation(void)
+static void WallyHandleHitAnimation(void)
 {
     if (gSprites[gBattlerSpriteIds[gActiveBattler]].invisible == TRUE)
     {
@@ -1285,22 +1381,22 @@ void WallyHandleHitAnimation(void)
         gDoingBattleAnim = TRUE;
         gSprites[gBattlerSpriteIds[gActiveBattler]].data[1] = 0;
         DoHitAnimHealthboxEffect(gActiveBattler);
-        gBattlerControllerFuncs[gActiveBattler] = WallyHandleGetRawMonData;
+        gBattlerControllerFuncs[gActiveBattler] = DoHitAnimBlinkSpriteEffect;
     }
 }
 
-void WallyHandleCmd42(void)
+static void WallyHandleCantSwitch(void)
 {
     WallyBufferExecCompleted();
 }
 
-void WallyHandlePlaySE(void)
+static void WallyHandlePlaySE(void)
 {
     PlaySE(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
     WallyBufferExecCompleted();
 }
 
-void WallyHandlePlayFanfareOrBGM(void)
+static void WallyHandlePlayFanfareOrBGM(void)
 {
     if (gBattleBufferA[gActiveBattler][3])
     {
@@ -1315,7 +1411,7 @@ void WallyHandlePlayFanfareOrBGM(void)
     WallyBufferExecCompleted();
 }
 
-void WallyHandleFaintingCry(void)
+static void WallyHandleFaintingCry(void)
 {
     u16 species = GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES);
 
@@ -1325,14 +1421,14 @@ void WallyHandleFaintingCry(void)
     WallyBufferExecCompleted();
 }
 
-void WallyHandleIntroSlide(void)
+static void WallyHandleIntroSlide(void)
 {
     HandleIntroSlide(gBattleBufferA[gActiveBattler][1]);
     gIntroSlideFlags |= 1;
     WallyBufferExecCompleted();
 }
 
-void WallyHandleIntroTrainerBallThrow(void)
+static void WallyHandleIntroTrainerBallThrow(void)
 {
     u8 paletteNum;
     u8 taskId;
@@ -1352,7 +1448,7 @@ void WallyHandleIntroTrainerBallThrow(void)
     LoadCompressedPalette(gTrainerBackPicPaletteTable[TRAINER_BACK_PIC_WALLY].data, OBJ_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
     gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = paletteNum;
 
-    taskId = CreateTask(sub_0816AA0C, 5);
+    taskId = CreateTask(Task_StartSendOutAnim, 5);
     gTasks[taskId].data[0] = gActiveBattler;
 
     if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusSummaryShown)
@@ -1362,7 +1458,7 @@ void WallyHandleIntroTrainerBallThrow(void)
     gBattlerControllerFuncs[gActiveBattler] = BattleControllerDummy;
 }
 
-void sub_0816A888(u8 battler)
+static void StartSendOutAnim(u8 battler)
 {
     u16 species;
 
@@ -1389,7 +1485,7 @@ void sub_0816A888(u8 battler)
     gSprites[gBattleControllerData[battler]].data[0] = DoPokeballSendOutAnimation(0, POKEBALL_PLAYER_SENDOUT);
 }
 
-void sub_0816AA0C(u8 taskId)
+static void Task_StartSendOutAnim(u8 taskId)
 {
     if (gTasks[taskId].data[1] < 31)
     {
@@ -1401,17 +1497,15 @@ void sub_0816AA0C(u8 taskId)
 
         gActiveBattler = gTasks[taskId].data[0];
         gBattleBufferA[gActiveBattler][1] = gBattlerPartyIndexes[gActiveBattler];
-        sub_0816A888(gActiveBattler);
-        gBattlerControllerFuncs[gActiveBattler] = sub_08168454;
+        StartSendOutAnim(gActiveBattler);
+        gBattlerControllerFuncs[gActiveBattler] = Intro_TryShinyAnimShowHealthbox;
         gActiveBattler = savedActiveBank;
         DestroyTask(taskId);
     }
 }
 
-void WallyHandleDrawPartyStatusSummary(void)
+static void WallyHandleDrawPartyStatusSummary(void)
 {
-    u32 bufferOffset;
-
     if (gBattleBufferA[gActiveBattler][1] != 0 && GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
     {
         WallyBufferExecCompleted();
@@ -1419,31 +1513,27 @@ void WallyHandleDrawPartyStatusSummary(void)
     else
     {
         gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusSummaryShown = 1;
-        bufferOffset = gActiveBattler << 9;
-        gBattlerStatusSummaryTaskId[gActiveBattler] = CreatePartyStatusSummarySprites(gActiveBattler, (struct HpAndStatus *)(((u8 *)gBattleBufferA + 4) + bufferOffset), ((u8 *)gBattleBufferA + 4)[bufferOffset - 3], ((u8 *)gBattleBufferA + 4)[bufferOffset - 2]);
+        gBattlerStatusSummaryTaskId[gActiveBattler] = CreatePartyStatusSummarySprites(gActiveBattler, (struct HpAndStatus *)&gBattleBufferA[gActiveBattler][4], gBattleBufferA[gActiveBattler][1], gBattleBufferA[gActiveBattler][2]);
         WallyBufferExecCompleted();
     }
 }
 
-void WallyHandleHidePartyStatusSummary(void)
+static void WallyHandleHidePartyStatusSummary(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleEndBounceEffect(void)
+static void WallyHandleEndBounceEffect(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleSpriteInvisibility(void)
+static void WallyHandleSpriteInvisibility(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleBattleAnimation(void)
+static void WallyHandleBattleAnimation(void)
 {
     u8 animationId = gBattleBufferA[gActiveBattler][1];
     u16 argument = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);
@@ -1451,22 +1541,20 @@ void WallyHandleBattleAnimation(void)
     if (TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, animationId, argument))
         WallyBufferExecCompleted();
     else
-        gBattlerControllerFuncs[gActiveBattler] = sub_081688D0;
+        gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;
 }
 
-void WallyHandleLinkStandbyMsg(void)
+static void WallyHandleLinkStandbyMsg(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleResetActionMoveSelection(void)
+static void WallyHandleResetActionMoveSelection(void)
 {
     WallyBufferExecCompleted();
 }
 
-
-void WallyHandleCmd55(void)
+static void WallyHandleEndLinkBattle(void)
 {
     gBattleOutcome = gBattleBufferA[gActiveBattler][1];
     FadeOutMapMusic(5);
@@ -1477,65 +1565,6 @@ void WallyHandleCmd55(void)
         gBattlerControllerFuncs[gActiveBattler] = SetBattleEndCallbacks;
 }
 
-void SpriteCB_Null7(void) {}
-
-static void (*const sWallyBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
+static void WallyCmdEnd(void)
 {
-    [CONTROLLER_GETMONDATA]               = WallyHandleGetMonData,
-    [CONTROLLER_GETRAWMONDATA]            = sub_081691C8,
-    [CONTROLLER_SETMONDATA]               = WallyHandleSetMonData,
-    [CONTROLLER_SETRAWMONDATA]            = WallyHandleSetRawMonData,
-    [CONTROLLER_LOADMONSPRITE]            = WallyHandleLoadMonSprite,
-    [CONTROLLER_SWITCHINANIM]             = WallyHandleSwitchInAnim,
-    [CONTROLLER_RETURNMONTOBALL]          = WallyHandleReturnMonToBall,
-    [CONTROLLER_DRAWTRAINERPIC]           = WallyHandleDrawTrainerPic,
-    [CONTROLLER_TRAINERSLIDE]             = WallyHandleTrainerSlide,
-    [CONTROLLER_TRAINERSLIDEBACK]         = WallyHandleTrainerSlideBack,
-    [CONTROLLER_FAINTANIMATION]           = WallyHandleFaintAnimation,
-    [CONTROLLER_PALETTEFADE]              = WallyHandlePaletteFade,
-    [CONTROLLER_SUCCESSBALLTHROWANIM]     = WallyHandleSuccessBallThrowAnim,
-    [CONTROLLER_BALLTHROWANIM]            = WallyHandleBallThrowAnim,
-    [CONTROLLER_PAUSE]                    = WallyHandlePause,
-    [CONTROLLER_MOVEANIMATION]            = WallyHandleMoveAnimation,
-    [CONTROLLER_PRINTSTRING]              = WallyHandlePrintString,
-    [CONTROLLER_PRINTSTRINGPLAYERONLY]    = WallyHandlePrintSelectionString,
-    [CONTROLLER_CHOOSEACTION]             = WallyHandleChooseAction,
-    [CONTROLLER_YESNOBOX]                 = WallyHandleUnknownYesNoBox,
-    [CONTROLLER_CHOOSEMOVE]               = WallyHandleChooseMove,
-    [CONTROLLER_OPENBAG]                  = WallyHandleChooseItem,
-    [CONTROLLER_CHOOSEPOKEMON]            = WallyHandleChoosePokemon,
-    [CONTROLLER_23]                       = WallyHandleCmd23,
-    [CONTROLLER_HEALTHBARUPDATE]          = WallyHandleHealthBarUpdate,
-    [CONTROLLER_EXPUPDATE]                = WallyHandleExpUpdate,
-    [CONTROLLER_STATUSICONUPDATE]         = WallyHandleStatusIconUpdate,
-    [CONTROLLER_STATUSANIMATION]          = WallyHandleStatusAnimation,
-    [CONTROLLER_STATUSXOR]                = WallyHandleStatusXor,
-    [CONTROLLER_DATATRANSFER]             = WallyHandleDataTransfer,
-    [CONTROLLER_DMA3TRANSFER]             = WallyHandleDMA3Transfer,
-    [CONTROLLER_PLAYBGM]                  = WallyHandlePlayBGM,
-    [CONTROLLER_32]                       = WallyHandleCmd32,
-    [CONTROLLER_TWORETURNVALUES]          = WallyHandleTwoReturnValues,
-    [CONTROLLER_CHOSENMONRETURNVALUE]     = sub_0816A548,
-    [CONTROLLER_ONERETURNVALUE]           = sub_0816A554,
-    [CONTROLLER_ONERETURNVALUE_DUPLICATE] = WallyHandleOneReturnValue_Duplicate,
-    [CONTROLLER_CLEARUNKVAR]              = WallyHandleCmd37,
-    [CONTROLLER_SETUNKVAR]                = WallyHandleCmd38,
-    [CONTROLLER_CLEARUNKFLAG]             = sub_0816A584,
-    [CONTROLLER_TOGGLEUNKFLAG]            = WallyHandleCmd40,
-    [CONTROLLER_HITANIMATION]             = WallyHandleHitAnimation,
-    [CONTROLLER_CANTSWITCH]               = WallyHandleCmd42,
-    [CONTROLLER_PLAYSE]                   = WallyHandlePlaySE,
-    [CONTROLLER_PLAYFANFAREORBGM]         = WallyHandlePlayFanfareOrBGM,
-    [CONTROLLER_FAINTINGCRY]              = WallyHandleFaintingCry,
-    [CONTROLLER_INTROSLIDE]               = WallyHandleIntroSlide,
-    [CONTROLLER_INTROTRAINERBALLTHROW]    = WallyHandleIntroTrainerBallThrow,
-    [CONTROLLER_DRAWPARTYSTATUSSUMMARY]   = WallyHandleDrawPartyStatusSummary,
-    [CONTROLLER_HIDEPARTYSTATUSSUMMARY]   = WallyHandleHidePartyStatusSummary,
-    [CONTROLLER_ENDBOUNCE]                = WallyHandleEndBounceEffect,
-    [CONTROLLER_SPRITEINVISIBILITY]       = WallyHandleSpriteInvisibility,
-    [CONTROLLER_BATTLEANIMATION]          = WallyHandleBattleAnimation,
-    [CONTROLLER_LINKSTANDBYMSG]           = WallyHandleLinkStandbyMsg,
-    [CONTROLLER_RESETACTIONMOVESELECTION] = WallyHandleResetActionMoveSelection,
-    [CONTROLLER_ENDLINKBATTLE]            = WallyHandleCmd55,
-    [CONTROLLER_TERMINATOR_NOP]           = SpriteCB_Null7,
-};
+}
