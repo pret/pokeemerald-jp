@@ -11,10 +11,10 @@
 #include "random.h"
 #include "string_util.h"
 #include "text.h"
-#include "constants/berry.h"
 #include "constants/event_object_movement.h"
 #include "constants/items.h"
 
+static u32 GetEnigmaBerryChecksum(struct EnigmaBerry *enigmaBerry);
 static bool32 BerryTreeGrow(struct BerryTree *tree);
 static u16 BerryTypeToItemId(u16 berry);
 static u8 BerryTreeGetNumStagesWatered(struct BerryTree *tree);
@@ -22,9 +22,7 @@ static u8 GetNumStagesWateredByBerryTreeId(u8 id);
 static u8 CalcBerryYieldInternal(u16 max, u16 min, u8 water);
 static u8 CalcBerryYield(struct BerryTree *tree);
 static u8 GetBerryCountByBerryTreeId(u8 id);
-static u16 GetStageDurationByBerryType(u8 berry);
-
-// BEGIN JP BERRY DATA (generated; do not edit by hand)
+static u16 GetStageDurationByBerryType(u8);
 
 static const u8 sBerryDescriptionPart1_Cheri[] = _("とても　かわいい　はなが　さく。");
 static const u8 sBerryDescriptionPart2_Cheri[] = _("まっかな　みは　とても　からい。");
@@ -941,8 +939,7 @@ const struct BerryCrushBerryData gBerryCrush_BerryData[] = {
 
 const struct BerryTree gBlankBerryTree = {};
 
-// END JP BERRY DATA
-
+// unused
 void ClearEnigmaBerries(void)
 {
     CpuFill16(0, &gSaveBlock1Ptr->enigmaBerry, sizeof(gSaveBlock1Ptr->enigmaBerry));
@@ -986,7 +983,7 @@ const struct Berry *GetBerryInfo(u8 berry)
 {
     if (berry == ITEM_TO_BERRY(ITEM_ENIGMA_BERRY) && IsEnigmaBerryValid())
     {
-        return (struct Berry *)&gSaveBlock1Ptr->enigmaBerry.berry;
+        return (struct Berry *)(&gSaveBlock1Ptr->enigmaBerry.berry);
     }
     else
     {
@@ -1131,6 +1128,9 @@ void PlantBerryTree(u8 id, u8 berry, u8 stage, bool8 allowGrowth)
         tree->berryYield = CalcBerryYield(tree);
         tree->minutesUntilNextStage *= 4;
     }
+
+    // Stop growth, to keep tree at this stage until the player has seen it
+    // allowGrowth is always true for berry trees the player has planted
     if (!allowGrowth)
         tree->stopGrowth = TRUE;
 }
@@ -1173,10 +1173,10 @@ static u16 BerryTypeToItemId(u16 berry)
 void GetBerryNameByBerryType(u8 berry, u8 *string)
 {
     memcpy(string, GetBerryInfo(berry)->name, BERRY_NAME_LENGTH);
-    string[BERRY_NAME_LENGTH] = 0xFF;
+    string[BERRY_NAME_LENGTH] = EOS;
 }
 
-static void ResetBerryTreeSparkleFlag(u8 id)
+void AllowBerryTreeGrowth(u8 id)
 {
     GetBerryTreeInfo(id)->stopGrowth = FALSE;
 }
@@ -1201,13 +1201,15 @@ static u8 GetNumStagesWateredByBerryTreeId(u8 id)
     return BerryTreeGetNumStagesWatered(GetBerryTreeInfo(id));
 }
 
+// Berries can be watered at 4 stages of growth. The distribution is largely
+// even but slightly prefers middle berry yields, since it uniformly draws from
+// a subset of the total yield range.
 static u8 CalcBerryYieldInternal(u16 max, u16 min, u8 water)
 {
     u32 randMin;
     u32 randMax;
     u32 rand;
     u32 extraYield;
-    u16 random;
 
     if (water == 0)
     {
@@ -1216,10 +1218,10 @@ static u8 CalcBerryYieldInternal(u16 max, u16 min, u8 water)
     else
     {
         randMin = (max - min) * (water - 1);
-        randMax = (max - min) * water;
-        random = Random();
-        rand = randMin + random % (randMax - randMin + 1);
+        randMax = (max - min) * (water);
+        rand = randMin + Random() % (randMax - randMin + 1);
 
+        // Round upwards
         if ((rand % NUM_WATER_STAGES) >= NUM_WATER_STAGES / 2)
             extraYield = rand / NUM_WATER_STAGES + 1;
         else
@@ -1257,7 +1259,7 @@ void ObjectEventInteractionGetBerryTreeData(void)
 
     id = GetObjectEventBerryTreeId(gSelectedObjectEvent);
     berry = GetBerryTypeByBerryTreeId(id);
-    ResetBerryTreeSparkleFlag(id);
+    AllowBerryTreeGrowth(id);
     localId = gSpecialVar_LastTalked;
     num = gSaveBlock1Ptr->location.mapNum;
     group = gSaveBlock1Ptr->location.mapGroup;
@@ -1302,6 +1304,8 @@ bool8 PlayerHasBerries(void)
     return IsBagPocketNonEmpty(POCKET_BERRIES);
 }
 
+// Berry tree growth is frozen at their initial stage (usually, fully grown) until the player has seen the tree
+// For all berry trees on screen, allow normal growth
 void SetBerryTreesSeen(void)
 {
     s16 cam_left;
@@ -1324,7 +1328,7 @@ void SetBerryTreesSeen(void)
             cam_left = gObjectEvents[i].currentCoords.x;
             cam_top = gObjectEvents[i].currentCoords.y;
             if (left <= cam_left && cam_left <= right && top <= cam_top && cam_top <= bottom)
-                ResetBerryTreeSparkleFlag(gObjectEvents[i].trainerRange_berryTreeId);
+                AllowBerryTreeGrowth(gObjectEvents[i].trainerRange_berryTreeId);
         }
     }
 }
