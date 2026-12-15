@@ -25,6 +25,92 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
+/*
+ * Move relearner state machine
+ * ------------------------
+ *
+ * Entry point: TeachMoveRelearnerMove
+ *
+ * TeachMoveRelearnerMove
+ * Task_WaitForFadeOut
+ * CB2_InitLearnMove
+ *   - Creates moveDisplayArrowTask to listen to right/left buttons.
+ *   - Creates moveListScrollArrowTask to listen to up/down buttons.
+ *   - Whenever the selected move changes (and once on init), the MoveRelearnerCursorCallback
+ *     is called (see sMoveRelearnerMovesListTemplate). That callback will reload the contest
+ *     display and battle display windows for the new move. Both are always loaded in
+ *     memory, but only the currently active one is copied to VRAM. The exception to this
+ *     is the appeal and jam hearts, which are sprites. MoveRelearnerShowHideHearts is called
+ *     while reloading the contest display to control them.
+ * DoMoveRelearnerMain: MENU_STATE_FADE_TO_BLACK
+ * DoMoveRelearnerMain: MENU_STATE_WAIT_FOR_FADE
+ *   - Go to MENU_STATE_IDLE_BATTLE_MODE
+ *
+ * DoMoveRelearnerMain: MENU_STATE_SETUP_BATTLE_MODE
+ * DoMoveRelearnerMain: MENU_STATE_IDLE_BATTLE_MODE
+ *   - If the player selected a move (pressed A), go to MENU_STATE_PRINT_TEACH_MOVE_PROMPT.
+ *   - If the player cancelled (pressed B), go to MENU_STATE_PRINT_GIVE_UP_PROMPT.
+ *   - If the player pressed left or right, swap the move display window to contest mode,
+ *     and go to MENU_STATE_SETUP_CONTEST_MODE.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_SETUP_CONTEST_MODE
+ * DoMoveRelearnerMain: MENU_STATE_IDLE_CONTEST_MODE
+ *   - If the player selected a move, go to MENU_STATE_PRINT_TEACH_MOVE_PROMPT.
+ *   - If the player cancelled, go to MENU_STATE_PRINT_GIVE_UP_PROMPT
+ *   - If the player pressed left or right, swap the move display window to battle mode,
+ *     and go to MENU_STATE_SETUP_BATTLE_MODE.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_TEACH_MOVE_PROMPT
+ * DoMoveRelearnerMain: MENU_STATE_TEACH_MOVE_CONFIRM
+ *   - Wait for the player to confirm.
+ *   - If cancelled, go to either MENU_STATE_SETUP_BATTLE_MODE or MENU_STATE_SETUP_CONTEST_MODE.
+ *   - If confirmed and the pokemon had an empty move slot, set VAR_0x8004 to TRUE and go to
+ *     MENU_STATE_PRINT_TEXT_THEN_FANFARE.
+ *   - If confirmed and the pokemon doesn't have an empty move slot, go to
+ *     MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT
+ * DoMoveRelearnerMain: MENU_STATE_WAIT_FOR_TRYING_TO_LEARN
+ * DoMoveRelearnerMain: MENU_STATE_CONFIRM_DELETE_OLD_MOVE
+ *   - If the player confirms, go to MENU_STATE_PRINT_WHICH_MOVE_PROMPT.
+ *   - If the player cancels, go to MENU_STATE_PRINT_STOP_TEACHING
+ *
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_STOP_TEACHING
+ * DoMoveRelearnerMain: MENU_STATE_WAIT_FOR_STOP_TEACHING
+ * DoMoveRelearnerMain: MENU_STATE_CONFIRM_STOP_TEACHING
+ *   - If the player confirms, go to MENU_STATE_CHOOSE_SETUP_STATE.
+ *   - If the player cancels, go back to MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_WHICH_MOVE_PROMPT
+ * DoMoveRelearnerMain: MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN
+ *   - Go to ShowSelectMovePokemonSummaryScreen. When done, control returns to
+ *     CB2_InitLearnMoveReturnFromSelectMove.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_TEXT_THEN_FANFARE
+ * DoMoveRelearnerMain: MENU_STATE_WAIT_FOR_FANFARE
+ * DoMoveRelearnerMain: MENU_STATE_WAIT_FOR_A_BUTTON
+ * DoMoveRelearnerMain: MENU_STATE_FADE_AND_RETURN
+ * DoMoveRelearnerMain: MENU_STATE_RETURN_TO_FIELD
+ *   - Clean up and go to CB2_ReturnToField.
+ *
+ * DoMoveRelearnerMain: MENU_STATE_PRINT_GIVE_UP_PROMPT
+ * DoMoveRelearnerMain: MENU_STATE_GIVE_UP_CONFIRM
+ *   - If the player confirms, go to MENU_STATE_FADE_AND_RETURN, and set VAR_0x8004 to FALSE.
+ *   - If the player cancels, go to either MENU_STATE_SETUP_BATTLE_MODE or
+ *     MENU_STATE_SETUP_CONTEST_MODE.
+ *
+ * CB2_InitLearnMoveReturnFromSelectMove:
+ *   - Do most of the same stuff as CB2_InitLearnMove.
+ * DoMoveRelearnerMain: MENU_STATE_FADE_FROM_SUMMARY_SCREEN
+ * DoMoveRelearnerMain: MENU_STATE_TRY_OVERWRITE_MOVE
+ *   - If any of the pokemon's existing moves were chosen, overwrite the move and
+ *     go to MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE and set VAR_0x8004 to TRUE.
+ *   - If the chosen move is the one the player selected before the summary screen,
+ *     go to MENU_STATE_PRINT_STOP_TEACHING.
+ *
+ */
+
 #define MENU_STATE_FADE_TO_BLACK 0
 #define MENU_STATE_WAIT_FOR_FADE 1
 #define MENU_STATE_UNREACHABLE 2
@@ -73,93 +159,6 @@ enum {
 
 #define MAX_RELEARNER_MOVES max(MAX_LEVEL_UP_MOVES, 25)
 
-// The UI art is byte-identical to pokeemerald's graphics/interface asset.
-static const u16 sUI_Pal[16] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
-static const u8 sUI_Tiles[0x180] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
-
-const u8 gText_TeachWhichMoveToPkmn[] __attribute__((used)) = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
-const u8 gText_MoveRelearnerTeachMoveConfirm[] __attribute__((used)) = _("{STR_VAR_2}を　おぼえさせますか？");
-const u8 gText_MoveRelearnerPkmnLearnedMove[] __attribute__((used)) = _(
-    "{STR_VAR_1}は　あたらしく\n"
-    "{STR_VAR_2}を　おぼえた！");
-const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] __attribute__((used)) = _(
-    "{STR_VAR_1}は　あたらしく　\n"
-    "{STR_VAR_2}を　おぼえたい⋯！\p"
-    "しかし　{STR_VAR_1}は　わざを　4つ\n"
-    "おぼえているので　せいいっぱいだ！\p"
-    "{STR_VAR_2}の　かわりに　ほかの　わざを\n"
-    "わすれさせますか？");
-const u8 gText_MoveRelearnerStopTryingToTeachMove[] __attribute__((used)) = _(
-    "それでは⋯⋯　{STR_VAR_2}を\n"
-    "おぼえるのを　あきらめますか？");
-const u8 gText_MoveRelearnerAndPoof[] __attribute__((used)) = _(
-    "{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　"
-    "{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
-const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] __attribute__((used)) = _(
-    "{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\n"
-    "きれいに　わすれた！\p"
-    "そして⋯！\p"
-    "{STR_VAR_1}は　あたらしく\n"
-    "{STR_VAR_2}を　おぼえた！");
-const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] __attribute__((used)) = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
-const u8 gText_MoveRelearnerGiveUp[] __attribute__((used)) = _(
-    "{STR_VAR_1}に　わざを　おぼえさせるのを\n"
-    "あきらめますか？");
-const u8 gText_MoveRelearnerWhichMoveToForget[] __attribute__((used)) = _(
-    "どの　わざを\n"
-    "わすれさせたい？\p");
-
-static const struct OamData sHeartSpriteOamData __attribute__((aligned(4), used)) =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sUnusedOam1 __attribute__((aligned(4), used)) =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sUnusedOam2 __attribute__((aligned(4), used)) =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
 static EWRAM_DATA struct
 {
     u8 state;
@@ -182,17 +181,107 @@ static EWRAM_DATA struct {
     bool8 showContestInfo;
 } sMoveRelearnerMenuState = {0};
 
+static const u16 sUI_Pal[] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
+
+// The arrow sprites in this spritesheet aren't used. The scroll-arrow system provides its own
+// arrow sprites.
+static const u8 sUI_Tiles[] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
+
+// JP stores these prompts between the menu tiles and heart sprites.
+const u8 gText_TeachWhichMoveToPkmn[] = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
+const u8 gText_MoveRelearnerTeachMoveConfirm[] = _("{STR_VAR_2}を　おぼえさせますか？");
+const u8 gText_MoveRelearnerPkmnLearnedMove[] = _(
+    "{STR_VAR_1}は　あたらしく\n"
+    "{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] = _(
+    "{STR_VAR_1}は　あたらしく　\n"
+    "{STR_VAR_2}を　おぼえたい⋯！\p"
+    "しかし　{STR_VAR_1}は　わざを　4つ\n"
+    "おぼえているので　せいいっぱいだ！\p"
+    "{STR_VAR_2}の　かわりに　ほかの　わざを\n"
+    "わすれさせますか？");
+const u8 gText_MoveRelearnerStopTryingToTeachMove[] = _(
+    "それでは⋯⋯　{STR_VAR_2}を\n"
+    "おぼえるのを　あきらめますか？");
+const u8 gText_MoveRelearnerAndPoof[] = _(
+    "{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　"
+    "{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
+const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] = _(
+    "{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\n"
+    "きれいに　わすれた！\p"
+    "そして⋯！\p"
+    "{STR_VAR_1}は　あたらしく\n"
+    "{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
+const u8 gText_MoveRelearnerGiveUp[] = _(
+    "{STR_VAR_1}に　わざを　おぼえさせるのを\n"
+    "あきらめますか？");
+const u8 gText_MoveRelearnerWhichMoveToForget[] = _(
+    "どの　わざを\n"
+    "わすれさせたい？\p");
+
+static const struct OamData sHeartSpriteOamData =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x8),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
+static const struct OamData sUnusedOam1 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
+static const struct OamData sUnusedOam2 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
 static const struct SpriteSheet sMoveRelearnerSpriteSheet =
 {
     .data = sUI_Tiles,
     .size = sizeof(sUI_Tiles),
-    .tag = GFXTAG_UI,
+    .tag = GFXTAG_UI
 };
 
 static const struct SpritePalette sMoveRelearnerPalette =
 {
     .data = sUI_Pal,
-    .tag = PALTAG_UI,
+    .tag = PALTAG_UI
 };
 
 static const struct ScrollArrowsTemplate sDisplayModeArrowsTemplate =
@@ -228,25 +317,25 @@ static const struct ScrollArrowsTemplate sMoveListScrollArrowsTemplate =
 static const union AnimCmd sHeartSprite_AppealEmptyFrame[] =
 {
     ANIMCMD_FRAME(8, 5, FALSE, FALSE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sHeartSprite_AppealFullFrame[] =
 {
     ANIMCMD_FRAME(9, 5, FALSE, FALSE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sHeartSprite_JamEmptyFrame[] =
 {
     ANIMCMD_FRAME(10, 5, FALSE, FALSE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sHeartSprite_JamFullFrame[] =
 {
     ANIMCMD_FRAME(11, 5, FALSE, FALSE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sHeartSpriteAnimationCommands[] =
@@ -265,7 +354,7 @@ static const struct SpriteTemplate sConstestMoveHeartSprite =
     .anims = sHeartSpriteAnimationCommands,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
 static const struct BgTemplate sMoveRelearnerMenuBackgroundTemplates[] =
@@ -290,10 +379,6 @@ static const struct BgTemplate sMoveRelearnerMenuBackgroundTemplates[] =
     },
 };
 
-// JP note: the JP move-name table stores 8 bytes per move (7 kana + EOS),
-// unlike US pokeemerald's MOVE_NAME_LENGTH+1 (13) layout (0x082EACC4).
-extern const u8 gMoveNames[][MOVE_NAME_LENGTH + 1];
-
 static void DoMoveRelearnerMain(void);
 static void CreateLearnableMovesList(void);
 static void CreateUISprites(void);
@@ -317,7 +402,7 @@ static void VBlankCB_MoveRelearner(void)
     TransferPlttBuffer();
 }
 
-// Script arguments: The PokÃ©mon to teach is in VAR_0x8004
+// Script arguments: The Pokémon to teach is in VAR_0x8004
 void TeachMoveRelearnerMove(void)
 {
     LockPlayerFieldControls();
@@ -360,7 +445,7 @@ static void CB2_InitLearnMove(void)
     CreateUISprites();
 
     sMoveRelearnerStruct->moveListMenuTask = ListMenuInit(&gMultiuseListMenuTemplate, sMoveRelearnerMenuState.listOffset, sMoveRelearnerMenuState.listRow);
-    FillPalette(0, RGB_BLACK, 2);
+    SetBackdropFromColor(RGB_BLACK);
     SetMainCallback2(CB2_MoveRelearnerMain);
 }
 
@@ -385,7 +470,7 @@ static void CB2_InitLearnMoveReturnFromSelectMove(void)
     CreateUISprites();
 
     sMoveRelearnerStruct->moveListMenuTask = ListMenuInit(&gMultiuseListMenuTemplate, sMoveRelearnerMenuState.listOffset, sMoveRelearnerMenuState.listRow);
-    FillPalette(0, RGB_BLACK, 2);
+    SetBackdropFromColor(RGB_BLACK);
     SetMainCallback2(CB2_MoveRelearnerMain);
 }
 
@@ -393,7 +478,7 @@ static void InitMoveRelearnerBackgroundLayers(void)
 {
     ResetVramOamAndBgCntRegs();
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sMoveRelearnerMenuBackgroundTemplates, 2);
+    InitBgsFromTemplates(0, sMoveRelearnerMenuBackgroundTemplates, ARRAY_COUNT(sMoveRelearnerMenuBackgroundTemplates));
     ResetAllBgsCoordinates();
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 |
                                   DISPCNT_OBJ_1D_MAP |
@@ -439,6 +524,7 @@ static void DoMoveRelearnerMain(void)
         sMoveRelearnerStruct->state++;
         break;
     case MENU_STATE_SETUP_BATTLE_MODE:
+
         HideHeartSpritesAndShowTeachMoveText(FALSE);
         sMoveRelearnerStruct->state++;
         AddScrollArrows();
@@ -568,6 +654,7 @@ static void DoMoveRelearnerMain(void)
             }
             else if (selection == MENU_B_PRESSED || selection == 1)
             {
+                // What's the point? It gets set to MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT, anyway.
                 if (sMoveRelearnerMenuState.showContestInfo == FALSE)
                 {
                     sMoveRelearnerStruct->state = MENU_STATE_SETUP_BATTLE_MODE;
@@ -772,6 +859,12 @@ static s32 GetCurrentSelectedMove(void)
     return sMoveRelearnerStruct->menuItems[sMoveRelearnerMenuState.listRow + sMoveRelearnerMenuState.listOffset].id;
 }
 
+// Theory: This used to make the heart sprites visible again (i.e.
+// this was the inverse of HideHeartsAndShowTeachMoveText), but the
+// code was commented out. The bool argument would have been named
+// "justShowHearts." The code for showing/hiding the heards was moved
+// to MoveRelearnerShowHideHearts, which is called whenever a new move is
+// selected and whenever the display mode changes.
 static void ShowTeachMoveText(bool8 shouldDoNothingInstead)
 {
     if (shouldDoNothingInstead == FALSE)
@@ -789,11 +882,12 @@ static void CreateUISprites(void)
     sMoveRelearnerStruct->moveListScrollArrowTask = TASK_NONE;
     AddScrollArrows();
 
-    // These are the appeal hearts (JP lays them out on the left).
+    // These are the appeal hearts.
     for (i = 0; i < 8; i++)
         sMoveRelearnerStruct->heartSpriteIds[i] = CreateSprite(&sConstestMoveHeartSprite, (i - (i / 4) * 4) * 8 + 44, (i / 4) * 8 + 52, 0);
 
-    // These are the jam hearts (JP lays them out on the right).
+    // These are the jam harts.
+    // The animation is used to toggle between full/empty heart sprites.
     for (i = 0; i < 8; i++)
     {
         sMoveRelearnerStruct->heartSpriteIds[i + 8] = CreateSprite(&sConstestMoveHeartSprite, (i - (i / 4) * 4) * 8 + 124, (i / 4) * 8 + 52, 0);
