@@ -16010,15 +16010,15 @@ src/librfu_sio32id.c
 0829541c Sio32IDMain Sio32IDMain
 08295510 Sio32IDIntr Sio32IDIntr
 src/libisagbprn.c
-08295600 libisagbprn.s AGBPrintInit
-08295688 libisagbprn.s AGBPutcInternal
-08295774 libisagbprn.s AGBPutc
-082957d4 libisagbprn.s AGBPrint
-08295830 libisagbprn.s AGBPrintf
-08295874 libisagbprn.s AGBPrintTransferDataInternal
-0829594c libisagbprn.s AGBPrintFlush1Block
-0829595c libisagbprn.s AGBPrintFlush
-0829596c libisagbprn.s AGBAssert
+08295600 AGBPrintInit AGBPrintInit
+08295688 AGBPutcInternal AGBPutcInternal
+08295774 AGBPutc AGBPutc
+082957d4 AGBPrint AGBPrint
+08295830 AGBPrintf AGBPrintf
+08295874 AGBPrintTransferDataInternal AGBPrintTransferDataInternal
+0829594c AGBPrintFlush1Block AGBPrintFlush1Block
+0829595c AGBPrintFlush AGBPrintFlush
+0829596c AGBAssert AGBAssert
 libagbsyscall.a:ArcTan2.o
 082959b0 ArcTan2 ArcTan2
 libagbsyscall.a:BgAffineSet.o
