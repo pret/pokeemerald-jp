@@ -12,6 +12,10 @@ SECTIONS {
     {
         INCLUDE "sym_ewram.ld"
         src/*.o(ewram_data);
+
+        *libc.a:impure.o(.data);
+        *libc.a:locale.o(.data);
+        *libc.a:mallocr.o(.data);
     } > EWRAM
 
     iwram 0x3000000 (NOLOAD) :
@@ -435,6 +439,7 @@ SECTIONS {
         src/io_reg.o(.rodata);
         src/string_util.o(.rodata);
         src/link.o(.rodata);
+        src/AgbRfu_LinkManager.o(.rodata);
         src/link_rfu_3.o(.rodata);
         src/link_rfu_2.o(.rodata);
         src/union_room.o(.rodata);
@@ -649,9 +654,11 @@ SECTIONS {
         src/party_menu.o(.rodata);
         src/battle_tent.o(.rodata);
         src/braille.o(.rodata);
+        src/multiboot.o(.rodata);
         src/berry_fix_graphics.o(.rodata);
         src/battle_controller_player_partner.o(.rodata);
         src/mirage_tower.o(.rodata);
+        src/berry_fix_program.o(.rodata);
         src/pokemon_summary_screen.o(.rodata);
         src/pokedex_area_region_map.o(.rodata);
         src/battle_pyramid_bag.o(.rodata);
@@ -671,6 +678,7 @@ SECTIONS {
         src/menu_specialized.o(.rodata);
         src/ereader_helpers.o(.rodata);
         src/faraway_island.o(.rodata);
+        src/ereader_screen.o(.rodata);
         src/trainer_hill.o(.rodata);
         src/rayquaza_scene.o(.rodata);
         src/walda_phrase.o(.rodata);
@@ -1239,18 +1247,18 @@ SECTIONS {
 
     ASSERT(gBattleTextboxTiles == 0x08C00000, "BATTLE_TEXTBOX_TILES must match gBattleTextboxTiles")
 
-    /* Store the initialized newlib data once, with its original EWRAM addresses. */
-    .data ADDR(ewram) + SIZEOF(ewram) : AT(LOADADDR(ewram) + SIZEOF(ewram))
-    {
-        *libc.a:impure.o(.data);
-        *libc.a:locale.o(.data);
-        *libc.a:mallocr.o(.data);
-    } > EWRAM
-
     unused_rom_data 0x8f00000 :
     {
         src/unused_rom_data.o(.rodata);
     } > ROM =0
+
+    extra :
+    ALIGN(4)
+    {
+        src/*.o(.text);
+        src/*.o(.rodata);
+        data/*.o(.rodata);
+    } > ROM = 0
 
     /* DWARF debug sections.
     Symbols in the DWARF debugging sections are relative to the beginning
