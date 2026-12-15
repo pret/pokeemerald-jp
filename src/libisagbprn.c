@@ -21,87 +21,9 @@ typedef void (*LPFN_PRINT_FLUSH)(void);
 
 void AGBPrintFlush1Block(void);
 
-#define AGB_PRINT_STRINGIFY_(value) #value
-#define AGB_PRINT_STRINGIFY(value) AGB_PRINT_STRINGIFY_(value)
-
-#ifndef NONMATCHING
-// At -O0 agbcc allocates different registers for the JP initializer.
-__attribute__((naked)) void AGBPrintInit(void)
-{
-    __asm__(".syntax unified\n\t"
-            ".code 16\n\t"
-            "push {r4, r7, lr}\n\t"
-            "sub sp, #0x10\n\t"
-            "mov r7, sp\n\t"
-            "ldr r0, _0829567C\n\t"
-            "str r0, [r7]\n\t"
-            "ldr r0, _08295680\n\t"
-            "str r0, [r7, #4]\n\t"
-            "ldr r0, _08295684\n\t"
-            "str r0, [r7, #8]\n\t"
-            "adds r0, r7, #0\n\t"
-            "adds r0, #0xc\n\t"
-            "ldr r1, [r7, #4]\n\t"
-            "ldrh r2, [r1]\n\t"
-            "strh r2, [r0]\n\t"
-            "ldr r0, [r7, #4]\n\t"
-            "movs r2, #0xc0\n\t"
-            "lsls r2, r2, #5\n\t"
-            "adds r1, r2, #0\n\t"
-            "strh r1, [r0]\n\t"
-            "ldr r0, [r7, #8]\n\t"
-            "movs r1, #0x20\n\t"
-            "strh r1, [r0]\n\t"
-            "ldr r0, [r7]\n\t"
-            "ldr r1, [r7]\n\t"
-            "ldr r2, [r7]\n\t"
-            "ldrh r3, [r2, #6]\n\t"
-            "movs r4, #0\n\t"
-            "ands r3, r4\n\t"
-            "adds r4, r3, #0\n\t"
-            "strh r4, [r2, #6]\n\t"
-            "ldrh r2, [r1, #4]\n\t"
-            "movs r3, #0\n\t"
-            "ands r2, r3\n\t"
-            "adds r3, r2, #0\n\t"
-            "strh r3, [r1, #4]\n\t"
-            "ldrh r1, [r0]\n\t"
-            "movs r2, #0\n\t"
-            "ands r1, r2\n\t"
-            "adds r2, r1, #0\n\t"
-            "strh r2, [r0]\n\t"
-            "ldr r0, [r7]\n\t"
-            "ldrh r1, [r0, #2]\n\t"
-            "movs r2, #0\n\t"
-            "ands r1, r2\n\t"
-            "adds r2, r1, #0\n\t"
-            "movs r3, #0xfd\n\t"
-            "adds r1, r2, #0\n\t"
-            "orrs r1, r3\n\t"
-            "adds r2, r1, #0\n\t"
-            "strh r2, [r0, #2]\n\t"
-            "ldr r0, [r7, #8]\n\t"
-            "movs r1, #0\n\t"
-            "strh r1, [r0]\n\t"
-            "ldr r0, [r7, #4]\n\t"
-            "adds r1, r7, #0\n\t"
-            "adds r1, #0xc\n\t"
-            "ldrh r2, [r1]\n\t"
-            "strh r2, [r0]\n\t"
-            "add sp, #0x10\n\t"
-            "pop {r4, r7}\n\t"
-            "pop {r0}\n\t"
-            "bx r0\n\t"
-            ".align 2, 0\n\t"
-            "_0829567C: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_STRUCT_ADDR) "\n\t"
-            "_08295680: .4byte " AGB_PRINT_STRINGIFY(REG_ADDR_WAITCNT) "\n\t"
-            "_08295684: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_PROTECT_ADDR) "\n\t"
-            ".syntax divided\n");
-}
-#else
 void AGBPrintInit(void)
 {
-    volatile struct AGBPrintStruct *pPrint = (struct AGBPrintStruct *)AGB_PRINT_STRUCT_ADDR;
+    struct AGBPrintStruct *pPrint = (struct AGBPrintStruct *)AGB_PRINT_STRUCT_ADDR;
     vu16 *pWSCNT = &REG_WAITCNT;
     u16 *pProtect = (u16 *)AGB_PRINT_PROTECT_ADDR;
     u16 nOldWSCNT = *pWSCNT;
@@ -112,7 +34,6 @@ void AGBPrintInit(void)
     *pProtect = 0;
     *pWSCNT = nOldWSCNT;
 }
-#endif
 
 static void AGBPutcInternal(const char cChr)
 {
@@ -127,66 +48,18 @@ static void AGBPutcInternal(const char cChr)
     *pProtect = 0;
 }
 
-// JP AGBPutc needs its original stack frame. At -O0 agbcc spills the
-// argument before a naked function's assembly, so define the entry here.
-void AGBPutc(const char cChr);
-
-__asm__(".text\n\t"
-        ".syntax unified\n\t"
-        ".code 16\n\t"
-        ".align 2, 0\n\t"
-        ".global AGBPutc\n\t"
-        ".type AGBPutc, %function\n\t"
-        ".thumb_func\n"
-        "AGBPutc:\n\t"
-        "push {r7, lr}\n\t"
-        "sub sp, #0x10\n\t"
-        "mov r7, sp\n\t"
-        "adds r1, r7, #0\n\t"
-        "strb r0, [r1]\n\t"
-        "ldr r0, _082957CC\n\t"
-        "str r0, [r7, #4]\n\t"
-        "adds r0, r7, #0\n\t"
-        "adds r0, #8\n\t"
-        "ldr r1, [r7, #4]\n\t"
-        "ldrh r2, [r1]\n\t"
-        "strh r2, [r0]\n\t"
-        "ldr r0, [r7, #4]\n\t"
-        "movs r2, #0xc0\n\t"
-        "lsls r2, r2, #5\n\t"
-        "adds r1, r2, #0\n\t"
-        "strh r1, [r0]\n\t"
-        "adds r0, r7, #0\n\t"
-        "ldrb r1, [r0]\n\t"
-        "adds r0, r1, #0\n\t"
-        "bl AGBPutcInternal\n\t"
-        "ldr r0, [r7, #4]\n\t"
-        "adds r1, r7, #0\n\t"
-        "adds r1, #8\n\t"
-        "ldrh r2, [r1]\n\t"
-        "strh r2, [r0]\n\t"
-        "ldr r0, _082957D0\n\t"
-        "str r0, [r7, #0xc]\n\t"
-        "ldr r1, [r7, #0xc]\n\t"
-        "ldrh r0, [r1, #6]\n\t"
-        "ldr r1, [r7, #0xc]\n\t"
-        "ldrh r2, [r1, #4]\n\t"
-        "subs r1, r2, #1\n\t"
-        "lsls r2, r1, #0x10\n\t"
-        "lsrs r1, r2, #0x10\n\t"
-        "cmp r0, r1\n\t"
-        "bne _082957C4\n\t"
-        "bl AGBPrintFlush1Block\n\t"
-        "_082957C4:\n\t"
-        "add sp, #0x10\n\t"
-        "pop {r7}\n\t"
-        "pop {r0}\n\t"
-        "bx r0\n\t"
-        ".align 2, 0\n\t"
-        "_082957CC: .4byte " AGB_PRINT_STRINGIFY(REG_ADDR_WAITCNT) "\n\t"
-        "_082957D0: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_STRUCT_ADDR) "\n\t"
-        ".size AGBPutc, .-AGBPutc\n\t"
-        ".syntax divided\n");
+void AGBPutc(const char cChr)
+{
+    vu16 *pWSCNT = &REG_WAITCNT;
+    u16 nOldWSCNT = *pWSCNT;
+    struct AGBPrintStruct *pPrint;
+    *pWSCNT = WSCNT_DATA;
+    AGBPutcInternal(cChr);
+    *pWSCNT = nOldWSCNT;
+    pPrint = (struct AGBPrintStruct *)AGB_PRINT_STRUCT_ADDR;
+    if (pPrint->m_nPut == ((pPrint->m_nGet - 1) & 0xFFFF))
+        AGBPrintFlush1Block();
+}
 
 void AGBPrint(const char *pBuf)
 {
