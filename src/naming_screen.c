@@ -712,44 +712,44 @@ static const u8 sTextColor_Title[] =
 static const struct NamingScreenTemplate sPlayerNamingScreenTemplate =
 {
     .copyExistingString = FALSE,
-    .maxChars = 5,
+    .maxChars = PLAYER_NAME_INPUT_LENGTH,
     .iconFunction = 1,
     .addGenderIcon = FALSE,
-    .initialPage = 1,
-    .unused = 0x23,
+    .initialPage = KBPAGE_SECOND,
+    .unused = 35,
     .title = gText_YourName,
 };
 
 static const struct NamingScreenTemplate sPCBoxNamingTemplate =
 {
     .copyExistingString = FALSE,
-    .maxChars = 8,
+    .maxChars = BOX_NAME_LENGTH,
     .iconFunction = 2,
     .addGenderIcon = FALSE,
-    .initialPage = 0,
-    .unused = 0x13,
+    .initialPage = KBPAGE_FIRST,
+    .unused = 19,
     .title = gText_BoxName,
 };
 
 static const struct NamingScreenTemplate sMonNamingScreenTemplate =
 {
     .copyExistingString = FALSE,
-    .maxChars = 5,
+    .maxChars = POKEMON_NAME_LENGTH,
     .iconFunction = 3,
     .addGenderIcon = TRUE,
-    .initialPage = 0,
-    .unused = 0x23,
+    .initialPage = KBPAGE_FIRST,
+    .unused = 35,
     .title = gText_PkmnsNickname,
 };
 
 static const struct NamingScreenTemplate sWaldaWordsScreenTemplate =
 {
     .copyExistingString = TRUE,
-    .maxChars = 12,
+    .maxChars = WALDA_PHRASE_LENGTH,
     .iconFunction = 4,
     .addGenderIcon = FALSE,
-    .initialPage = 1,
-    .unused = 0x0B,
+    .initialPage = KBPAGE_SECOND,
+    .unused = 11,
     .title = gText_TellHimTheWords,
 };
 

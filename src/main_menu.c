@@ -464,8 +464,7 @@ static const struct MenuAction sMenuActions_Gender[] = {
     {gText_BirchGirl, {NULL}}
 };
 
-static const u8 *const sMalePresetNames[] =
-{
+static const u8 *const sMalePresetNames[] = {
     gText_DefaultNameItsuo,
     gText_DefaultNameGyoku,
     gText_DefaultNameKei,
@@ -488,8 +487,7 @@ static const u8 *const sMalePresetNames[] =
     gText_DefaultNameRyouta,
 };
 
-static const u8 *const sFemalePresetNames[] =
-{
+static const u8 *const sFemalePresetNames[] = {
     gText_DefaultNameAiko,
     gText_DefaultNameAyana,
     gText_DefaultNameAnn,
@@ -1407,7 +1405,7 @@ static void Task_NewGameBirchSpeech_WaitForSpriteFadeInWelcome(u8 taskId)
         {
             InitWindows(sNewGameBirchSpeechTextWindows);
             LoadMainMenuWindowFrameTiles(0, 0xDB);
-            LoadMessageBoxGfx(0, 0xE4, BG_PLTT_ID(15));
+            LoadMessageBoxGfx(0, BIRCH_DLG_BASE_TILE_NUM, BG_PLTT_ID(15));
             NewGameBirchSpeech_ShowDialogueWindow(0, 1);
             PutWindowTilemap(0);
             CopyWindowToVram(0, COPYWIN_GFX);
@@ -1929,7 +1927,7 @@ static void CB2_NewGameBirchSpeech_ReturnFromNamingScreen(void)
     SetMainCallback2(CB2_MainMenu);
     InitWindows(sNewGameBirchSpeechTextWindows);
     LoadMainMenuWindowFrameTiles(0, 0xDB);
-    LoadMessageBoxGfx(0, 0xE4, BG_PLTT_ID(15));
+    LoadMessageBoxGfx(0, BIRCH_DLG_BASE_TILE_NUM, BG_PLTT_ID(15));
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
 }
@@ -1980,6 +1978,14 @@ static void AddBirchSpeechObjects(u8 taskId)
     gSprites[maySpriteId].oam.priority = 0;
     gTasks[taskId].tMaySpriteId = maySpriteId;
 }
+
+#undef tPlayerSpriteId
+#undef tBG1HOFS
+#undef tPlayerGender
+#undef tBirchSpriteId
+#undef tLotadSpriteId
+#undef tBrendanSpriteId
+#undef tMaySpriteId
 
 #define tMainTask data[0]
 #define tAlphaCoeff1 data[1]
@@ -2065,11 +2071,19 @@ static void NewGameBirchSpeech_StartFadeInTarget1OutTarget2(u8 taskId, u8 delay)
     gTasks[taskId2].tDelayTimer = delay;
 }
 
+#undef tMainTask
 #undef tAlphaCoeff1
 #undef tAlphaCoeff2
+#undef tDelay
+#undef tDelayTimer
 
+#undef tIsDoneFadingSprites
+
+#define tMainTask data[0]
 #define tPalIndex data[1]
 #define tDelayBefore data[2]
+#define tDelay data[3]
+#define tDelayTimer data[4]
 
 static void Task_NewGameBirchSpeech_FadePlatformIn(u8 taskId)
 {
@@ -2139,6 +2153,12 @@ static void NewGameBirchSpeech_StartFadePlatformOut(u8 taskId, u8 delay)
     gTasks[taskId2].tDelayTimer = delay;
 }
 
+#undef tMainTask
+#undef tPalIndex
+#undef tDelayBefore
+#undef tDelay
+#undef tDelayTimer
+
 static void NewGameBirchSpeech_ShowGenderMenu(void)
 {
     DrawMainMenuWindowBorder(&sNewGameBirchSpeechTextWindows[1], 0xDB);
@@ -2163,9 +2183,11 @@ static void NewGameBirchSpeech_SetDefaultPlayerName(u8 nameId)
         name = sMalePresetNames[nameId];
     else
         name = sFemalePresetNames[nameId];
-    for (i = 0; i <= 4; i++)
+
+    // In JP, Emii has no padding after EOS. The fifth byte comes from Kaori.
+    for (i = 0; i < PLAYER_NAME_INPUT_LENGTH; i++)
         gSaveBlock2Ptr->playerName[i] = name[i];
-    gSaveBlock2Ptr->playerName[5] = EOS;
+    gSaveBlock2Ptr->playerName[PLAYER_NAME_INPUT_LENGTH] = EOS;
 }
 
 static void CreateMainMenuErrorWindow(const u8 *str)
@@ -2191,46 +2213,46 @@ static void MainMenu_FormatSavegamePlayer(void)
 {
     StringCopy(gStringVar1, gSaveBlock2Ptr->playerName);
     StringExpandPlaceholders(gStringVar4, gText_ContinueMenuPlayer);
-    AddTextPrinterParameterized3(2, FONT_NORMAL, 0, 0x11, sTextColor_MenuInfo, -1, gStringVar4);
+    AddTextPrinterParameterized3(2, FONT_NORMAL, 0, 0x11, sTextColor_MenuInfo, TEXT_SKIP_DRAW, gStringVar4);
 }
 
 static void MainMenu_FormatSavegameTime(void)
 {
-    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock2Ptr->playTimeHours, 0, 3);
-    ConvertIntToDecimalStringN(gStringVar2, gSaveBlock2Ptr->playTimeMinutes, 2, 2);
+    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock2Ptr->playTimeHours, STR_CONV_MODE_LEFT_ALIGN, 3);
+    ConvertIntToDecimalStringN(gStringVar2, gSaveBlock2Ptr->playTimeMinutes, STR_CONV_MODE_LEADING_ZEROS, 2);
     StringExpandPlaceholders(gStringVar4, gText_ContinueMenuTime);
-    AddTextPrinterParameterized3(2, FONT_NORMAL, 0x67, 0x11, sTextColor_MenuInfo, -1, gStringVar4);
+    AddTextPrinterParameterized3(2, FONT_NORMAL, 0x67, 0x11, sTextColor_MenuInfo, TEXT_SKIP_DRAW, gStringVar4);
 }
 
 static void MainMenu_FormatSavegamePokedex(void)
 {
-    u16 count;
+    u16 dexCount;
 
     if (FlagGet(FLAG_SYS_POKEDEX_GET) == TRUE)
     {
         if (IsNationalPokedexEnabled())
-            count = GetNationalPokedexCount(1);
+            dexCount = GetNationalPokedexCount(FLAG_GET_CAUGHT);
         else
-            count = GetHoennPokedexCount(1);
-        ConvertIntToDecimalStringN(gStringVar1, count, 0, 3);
+            dexCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
+        ConvertIntToDecimalStringN(gStringVar1, dexCount, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringExpandPlaceholders(gStringVar4, gText_ContinueMenuPokedex);
-        AddTextPrinterParameterized3(2, FONT_NORMAL, 0, 0x21, sTextColor_MenuInfo, -1, gStringVar4);
+        AddTextPrinterParameterized3(2, FONT_NORMAL, 0, 0x21, sTextColor_MenuInfo, TEXT_SKIP_DRAW, gStringVar4);
     }
 }
 
 static void MainMenu_FormatSavegameBadges(void)
 {
     u8 badgeCount = 0;
-    u32 badge;
+    u32 i;
 
-    for (badge = FLAG_BADGE01_GET; badge <= FLAG_BADGE08_GET; badge++)
+    for (i = FLAG_BADGE01_GET; i < FLAG_BADGE01_GET + NUM_BADGES; i++)
     {
-        if (FlagGet(badge))
+        if (FlagGet(i))
             badgeCount++;
     }
-    ConvertIntToDecimalStringN(gStringVar1, badgeCount, 2, 1);
+    ConvertIntToDecimalStringN(gStringVar1, badgeCount, STR_CONV_MODE_LEADING_ZEROS, 1);
     StringExpandPlaceholders(gStringVar4, gText_ContinueMenuBadges);
-    AddTextPrinterParameterized3(2, FONT_NORMAL, 0x6F, 0x21, sTextColor_MenuInfo, -1, gStringVar4);
+    AddTextPrinterParameterized3(2, FONT_NORMAL, 0x6F, 0x21, sTextColor_MenuInfo, TEXT_SKIP_DRAW, gStringVar4);
 }
 
 static void LoadMainMenuWindowFrameTiles(u8 bgId, u16 tileOffset)
@@ -2370,8 +2392,4 @@ static void Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox(u8 taskId)
     }
 }
 
-#undef tMainTask
-#undef tPalIndex
-#undef tDelayBefore
-#undef tDelay
-#undef tDelayTimer
+#undef tTimer
