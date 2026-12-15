@@ -208,8 +208,6 @@ static u32 CB2_HandleCallExitInput(struct Pokenav_MatchCallMenu *state)
     return POKENAV_MC_FUNC_NONE;
 }
 
-// agbcc assigns the JP loop counters (r5/r6) differently from this C form;
-// kept as naked asm to preserve the exact byte layout.
 static u32 LoopedTask_BuildMatchCallList(s32 taskState)
 {
     int i, j;

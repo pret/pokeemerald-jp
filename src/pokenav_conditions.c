@@ -1,30 +1,17 @@
 #include "global.h"
-#include "bg.h"
 #include "data.h"
 #include "decompress.h"
-#include "dynamic_placeholder_text_util.h"
-#include "gpu_regs.h"
-#include "graphics.h"
-#include "international_string_util.h"
 #include "main.h"
-#include "menu.h"
 #include "menu_specialized.h"
 #include "mon_markings.h"
-#include "palette.h"
 #include "pokenav.h"
 #include "pokemon.h"
 #include "pokemon_storage_system.h"
-#include "scanline_effect.h"
 #include "sound.h"
 #include "string_util.h"
 #include "strings.h"
 #include "text.h"
-#include "window.h"
 #include "constants/songs.h"
-
-// Palette memory alias for use inside inline asm strings (OBJ_PLTT is a C
-// macro and cannot be expanded in asm text).
-__asm__(".equ OBJ_PLTT, 0x05000200");
 
 #define CONDITION_MONS_LOADED 3
 
@@ -59,28 +46,6 @@ static u8 SwitchConditionSummaryIndex(bool8);
 static void CopyMonNameGenderLocation(s16, u8);
 static void GetMonConditionGraphData(s16, u8);
 static void ConditionGraphDrawMonPic(s16, u8);
-
-
-
-extern const u32 gPokenavCondition_Gfx[];
-extern const u32 gPokenavCondition_Tilemap[];
-extern const u16 gPokenavOptions_Tilemap[];
-extern const u16 gPokenavCondition_Pal[];
-extern const u16 gConditionText_Pal[];
-extern const u16 gConditionGraphData_Pal[];
-void VBlankCB_PokenavConditionGraph(void);
-
-
-struct Pokenav_SearchResultsGfx
-{
-    bool32 (*callback)(void);
-    u32 loopedTaskId;
-    u16 winid;
-    bool32 fromGraph;
-    u8 buff[BG_SCREEN_SIZE];
-};
-
-bool32 IsSearchResultLoopedTaskActive(void);
 
 bool32 PokenavCallback_Init_ConditionGraph_Party(void)
 {
@@ -355,7 +320,6 @@ bool32 LoadNextConditionMenuMonData(u8 mode)
     return FALSE;
 }
 
-// The signed post-decrement preserves JP's halfword wrap and stopping rule.
 u8 *CopyStringLeftAlignedToConditionData(u8 *dst, const u8 *src, s16 n)
 {
     while (*src != EOS)
@@ -368,8 +332,7 @@ u8 *CopyStringLeftAlignedToConditionData(u8 *dst, const u8 *src, s16 n)
     return dst;
 }
 
-// JP pads the five-character nickname instead of using US's pixel skip code.
-u8 *CopyConditionMonNameGender(u8 *str, u16 listId, bool8 skipPadding)
+static u8 *CopyConditionMonNameGender(u8 *str, u16 listId, bool8 skipPadding)
 {
     u16 boxId, monId, gender, species, level, lvlDigits;
     struct BoxPokemon *boxMon;
@@ -656,6 +619,7 @@ bool32 IsConditionMenuSearchMode(void)
         return FALSE;
 }
 
+// Markings are only shown in search mode
 u8 TryGetMonMarkId(void)
 {
     struct Pokenav_ConditionMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU);

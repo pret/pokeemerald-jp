@@ -1,70 +1,25 @@
 #include "global.h"
-#include "bg.h"
-#include "decompress.h"
-#include "dynamic_placeholder_text_util.h"
-#include "gpu_regs.h"
-#include "graphics.h"
-#include "international_string_util.h"
-#include "main.h"
-#include "menu.h"
-#include "menu_specialized.h"
-#include "mon_markings.h"
-#include "palette.h"
 #include "pokenav.h"
-#include "scanline_effect.h"
+#include "bg.h"
+#include "menu.h"
+#include "palette.h"
+#include "window.h"
 #include "sound.h"
 #include "string_util.h"
-#include "strings.h"
-#include "text.h"
-#include "window.h"
+#include "international_string_util.h"
 #include "constants/songs.h"
 
-typedef u8 ALIGNED(4) TilemapBuffer[BG_SCREEN_SIZE];
-
-struct Pokenav_ConditionMenuGfx
+enum
 {
-    u32 loopedTaskId;
-    TilemapBuffer tilemapBuffers[3];
-    u8 filler[2];
-    u8 partyPokeballSpriteIds[PARTY_SIZE + 1];
-    u32 (*callback)(void);
-    s16 monTransitionX;
-    u8 monPicSpriteId;
-    u16 monPalIndex;
-    u16 monGfxTileStart;
-    void *monGfxPtr;
-    u8 nameGenderWindowId;
-    u8 listIndexWindowId;
-    u8 unusedWindowId1;
-    u8 unusedWindowId2;
-    struct MonMarkingsMenu marksMenu;
-    struct Sprite *monMarksSprite;
-    struct Sprite *conditionSparkleSprites[MAX_CONDITION_SPARKLES];
-    u8 windowModeState;
-    u8 filler2[0xFA3];
+    RIBBONS_MON_LIST_FUNC_NONE,
+    RIBBONS_MON_LIST_FUNC_MOVE_UP,
+    RIBBONS_MON_LIST_FUNC_MOVE_DOWN,
+    RIBBONS_MON_LIST_FUNC_PAGE_UP,
+    RIBBONS_MON_LIST_FUNC_PAGE_DOWN,
+    RIBBONS_MON_LIST_FUNC_EXIT,
+    RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY
 };
 
-struct Pokenav_SearchResultsGfx
-{
-    bool32 (*callback)(void);
-    u32 loopedTaskId;
-    u16 winid;
-    bool32 fromGraph;
-    u8 buff[BG_SCREEN_SIZE];
-};
-
-struct Pokenav_SearchResults
-{
-    u32 (*callback)(struct Pokenav_SearchResults *);
-    u32 loopedTaskId;
-    u8 fill1[4];
-    s32 boxId;
-    s32 monId;
-    u32 conditionDataId;
-    bool32 returnFromGraph;
-    bool32 saveResultsList;
-    struct PokenavMonList *monList;
-};
 
 struct Pokenav_RibbonsMonList
 {
@@ -87,129 +42,27 @@ struct Pokenav_RibbonsMonMenu
     u8 buff[BG_SCREEN_SIZE];
 };
 
-// Indices into sSearchResultLoopTaskFuncs, matching US pokeemerald.
-enum
-{
-    CONDITION_SEARCH_FUNC_NONE,
-    CONDITION_SEARCH_FUNC_MOVE_UP,
-    CONDITION_SEARCH_FUNC_MOVE_DOWN,
-    CONDITION_SEARCH_FUNC_PAGE_UP,
-    CONDITION_SEARCH_FUNC_PAGE_DOWN,
-    CONDITION_SEARCH_FUNC_EXIT,
-    CONDITION_SEARCH_FUNC_SELECT_MON
-};
-
-// Indices into sRibbonsMonMenuLoopTaskFuncs, matching US pokeemerald.
-enum
-{
-    RIBBONS_MON_LIST_FUNC_NONE,
-    RIBBONS_MON_LIST_FUNC_MOVE_UP,
-    RIBBONS_MON_LIST_FUNC_MOVE_DOWN,
-    RIBBONS_MON_LIST_FUNC_PAGE_UP,
-    RIBBONS_MON_LIST_FUNC_PAGE_DOWN,
-    RIBBONS_MON_LIST_FUNC_EXIT,
-    RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY
-};
-
-// JP sign-extends the u8 load id at call sites (pokeemerald gfx.c declared it s8).
-extern s8 GetConditionGraphMenuCurrentLoadIndex(void);
-
-// libgcc trampoline agbcc emits for indirect calls.
-void _call_via_r0(void);
-
-// Naked-function prototypes so C callers use the right argument types.
-void CreateConditionMonPic(u8 id);
-bool32 UpdateConditionGraphMenuWindows(u8 mode, u16 bufferIndex, bool8 winMode);
-static void PrintSearchResultListMenuItems(struct Pokenav_SearchResultsGfx *gfx);
-static void BufferSearchMonListItem(struct PokenavMonListItem *item, u8 *dest);
-static u32 LoopedTask_OpenConditionSearchResults(s32 state);
-static void CreateSearchResultsList(void);
-static u32 GetMonRibbonListLoopTaskFunc(s32 state);
-static u32 LoopedTask_OpenRibbonsMonList(s32 state);
-static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *menu);
-static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *menu);
-static void CreateRibbonMonsList(void);
-static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest);
-bool32 IsRibbonsMonListLoopedTaskActive(void);
-u32 LoopedTask_MoveSearchListCursorUp(s32 state);
-u32 LoopedTask_MoveSearchListCursorDown(s32 state);
-u32 LoopedTask_MoveSearchListPageUp(s32 state);
-u32 LoopedTask_MoveSearchListPageDown(s32 state);
-u32 LoopedTask_RibbonsListMoveCursorUp(s32 state);
-u32 LoopedTask_RibbonsListMoveCursorDown(s32 state);
-u32 LoopedTask_RibbonsListMovePageUp(s32 state);
-u32 LoopedTask_RibbonsListMovePageDown(s32 state);
-static void UpdateIndexNumberDisplay(u8 windowId, u16 index);
-
-u32 LoopedTask_TransitionMons(s32 state);
-u32 LoopedTask_MoveCursorNoTransition(s32 state);
-u32 LoopedTask_SlideMonOut(s32 state);
-u32 LoopedTask_OpenMonMarkingsWindow(s32 state);
-u32 LoopedTask_CloseMonMarkingsWindow(s32 state);
-void CopyUnusedConditionWindowsToVram(void);
-static void SpriteCB_PartyPokeball(struct Sprite *sprite);
-static void HighlightCurrentPartyIndexPokeball(struct Sprite *sprite);
-static void MonMarkingsCallback(struct Sprite *sprite);
-void CreateMonMarkingsOrPokeballIndicators(void);
-static void FreeConditionMenuGfx(struct Pokenav_ConditionMenuGfx *menu);
-void FreeConditionGraphMenuSubstruct2(void);
-static void MonPicGfxSpriteCallback(struct Sprite *sprite);
-void CreateConditionMonPic(u8 id);
-void VBlankCB_PokenavConditionGraph(void);
-static void SetExitVBlank(void);
-void ToggleGraphData(bool8 showBg);
-void DoConditionGraphEnterTransition(void);
-void DoConditionGraphExitTransition(void);
-u8 GetMonMarkingsData(void);
-bool32 PokenavCallback_Init_ConditionSearch(void);
-bool32 PokenavCallback_Init_ReturnToMonSearchList(void);
-u32 GetConditionSearchResultsCallback(void);
-void FreeSearchResultSubstruct1(void);
-static bool32 HandleConditionSearchInput_WaitSetup(struct Pokenav_SearchResults *menu);
-static u32 HandleConditionSearchInput(struct Pokenav_SearchResults *menu);
-static u32 ReturnToConditionSearchList(struct Pokenav_SearchResults *menu);
-static u32 OpenConditionGraphFromSearchList(struct Pokenav_SearchResults *menu);
-static u32 GetReturningFromGraph(void);
-static struct PokenavMonListItem * GetSearchResultsMonDataList(void);
-static u16 GetSearchResultsMonListCount(void);
-static s32 GetSearchResultsSelectedMonRank(void);
-static u16 GetSearchResultsCurrentListIndex(void);
-u32 BuildPartyMonSearchResults(s32 state);
-u32 InitBoxMonSearchResults(s32 state);
-u32 BuildBoxMonSearchResults(s32 state);
-u32 ConvertConditionsToListRanks(s32 state);
-static void InsertMonListItem(struct Pokenav_SearchResults *menu, struct PokenavMonListItem *item);
-static void InsertRibbonsMonListItem(struct Pokenav_RibbonsMonList *list, struct PokenavMonListItem *item);
-bool32 OpenConditionSearchResults(void);
-bool32 OpenConditionSearchListFromGraph(void);
-void CreateSearchResultsLoopedTask(s32 idx);
-static bool32 GetSearchResultCurrentLoopedTaskActive(void);
-void FreeSearchResultSubstruct2(void);
-u32 LoopedTask_ExitConditionSearchMenu(s32 state);
-u32 LoopedTask_SelectSearchResult(s32 state);
-static void AddSearchResultListMenuWindow(struct Pokenav_SearchResultsGfx *gfx);
-bool32 PokenavCallback_Init_MonRibbonList(void);
-bool32 PokenavCallback_Init_RibbonsMonListFromSummary(void);
-u32 GetRibbonsMonListCallback(void);
-void FreeRibbonsMonList(void);
-static u32 HandleRibbonsMonListInput_WaitListInit(struct Pokenav_RibbonsMonList *list);
-static u32 HandleRibbonsMonListInput(struct Pokenav_RibbonsMonList *list);
-static u32 RibbonsMonMenu_ReturnToMainMenu(struct Pokenav_RibbonsMonList *list);
-static u32 RibbonsMonMenu_ToSummaryScreen(struct Pokenav_RibbonsMonList *list);
-static u32 UpdateMonListBgs(void);
-static s32 GetRibbonsMonListCount(void);
-static s32 GetRibbonListMenuCurrIndex(void);
-static u32 GetConditionSearchLoopedTask(s32 state);
-u32 BuildPartyMonRibbonList(s32 state);
-u32 InitBoxMonRibbonList(s32 state);
-u32 BuildBoxMonRibbonList(s32 state);
-bool32 OpenRibbonsMonList(void);
-bool32 OpenRibbonsMonListFromRibbonsSummary(void);
-void CreateRibbonsMonListLoopedTask(s32 idx);
+static u32 HandleRibbonsMonListInput_WaitListInit(struct Pokenav_RibbonsMonList *);
+static u32 HandleRibbonsMonListInput(struct Pokenav_RibbonsMonList *);
+static u32 RibbonsMonMenu_ReturnToMainMenu(struct Pokenav_RibbonsMonList *);
+static u32 RibbonsMonMenu_ToSummaryScreen(struct Pokenav_RibbonsMonList *);
+static u32 BuildPartyMonRibbonList(s32);
+static u32 InitBoxMonRibbonList(s32);
+static u32 BuildBoxMonRibbonList(s32);
+static u32 GetMonRibbonListLoopTaskFunc(s32);
+static void InsertMonListItem(struct Pokenav_RibbonsMonList *, struct PokenavMonListItem *);
+static u32 LoopedTask_OpenRibbonsMonList(s32);
 static bool32 GetRibbonsMonCurrentLoopedTaskActive(void);
-void FreeRibbonsMonMenu(void);
-u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state);
-u32 LoopedTask_RibbonsListOpenSummary(s32 state);
+static u32 LoopedTask_RibbonsListMoveCursorUp(s32);
+static u32 LoopedTask_RibbonsListMoveCursorDown(s32);
+static u32 LoopedTask_RibbonsListMovePageUp(s32);
+static u32 LoopedTask_RibbonsListMovePageDown(s32);
+static u32 LoopedTask_RibbonsListReturnToMainMenu(s32);
+static u32 LoopedTask_RibbonsListOpenSummary(s32);
+static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *);
+static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *);
+static void CreateRibbonMonsList(void);
+static void BufferRibbonMonInfoText(struct PokenavListItem *, u8 *);
 
 static const LoopedTask sMonRibbonListLoopTaskFuncs[] =
 {
@@ -406,7 +259,7 @@ static u32 GetMonRibbonListLoopTaskFunc(s32 state)
     return sMonRibbonListLoopTaskFuncs[state](state);
 }
 
-u32 BuildPartyMonRibbonList(s32 state)
+static u32 BuildPartyMonRibbonList(s32 state)
 {
     s32 i;
     struct PokenavMonListItem item;
@@ -427,7 +280,7 @@ u32 BuildPartyMonRibbonList(s32 state)
             {
                 item.monId = i;
                 item.data = ribbonCount;
-                InsertRibbonsMonListItem(list, &item);
+                InsertMonListItem(list, &item);
             }
         }
     }
@@ -435,7 +288,7 @@ u32 BuildPartyMonRibbonList(s32 state)
     return LT_INC_AND_CONTINUE;
 }
 
-u32 InitBoxMonRibbonList(s32 state)
+static u32 InitBoxMonRibbonList(s32 state)
 {
     struct Pokenav_RibbonsMonList *list = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST);
     list->monId = 0;
@@ -443,7 +296,7 @@ u32 InitBoxMonRibbonList(s32 state)
     return LT_INC_AND_CONTINUE;
 }
 
-u32 BuildBoxMonRibbonList(s32 state)
+static u32 BuildBoxMonRibbonList(s32 state)
 {
     struct Pokenav_RibbonsMonList *list = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST);
     s32 boxId = list->boxId;
@@ -463,7 +316,7 @@ u32 BuildBoxMonRibbonList(s32 state)
                     item.boxId = boxId;
                     item.monId = monId;
                     item.data = ribbonCount;
-                    InsertRibbonsMonListItem(list, &item);
+                    InsertMonListItem(list, &item);
                 }
             }
             boxCount++;
@@ -483,7 +336,7 @@ u32 BuildBoxMonRibbonList(s32 state)
     return LT_FINISH;
 }
 
-static void InsertRibbonsMonListItem(struct Pokenav_RibbonsMonList *list, struct PokenavMonListItem *item)
+static void InsertMonListItem(struct Pokenav_RibbonsMonList *list, struct PokenavMonListItem *item)
 {
     u32 left = 0;
     u32 right = list->monList->listCount;
@@ -561,7 +414,7 @@ void CreateRibbonsMonListLoopedTask(s32 idx)
     menu->callback = GetRibbonsMonCurrentLoopedTaskActive;
 }
 
-bool32 IsRibbonsSummaryLoopedTaskActive(void)
+bool32 IsRibbonsMonListLoopedTaskActive(void)
 {
     struct Pokenav_RibbonsMonMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     return menu->callback();
@@ -637,7 +490,7 @@ static u32 LoopedTask_OpenRibbonsMonList(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
+static u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
 {
     struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
@@ -669,7 +522,7 @@ u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
+static u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
 {
     struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
@@ -701,7 +554,7 @@ u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListMovePageUp(s32 state)
+static u32 LoopedTask_RibbonsListMovePageUp(s32 state)
 {
     struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
@@ -733,7 +586,7 @@ u32 LoopedTask_RibbonsListMovePageUp(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListMovePageDown(s32 state)
+static u32 LoopedTask_RibbonsListMovePageDown(s32 state)
 {
     struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
@@ -765,7 +618,7 @@ u32 LoopedTask_RibbonsListMovePageDown(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state)
+static u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state)
 {
     switch (state)
     {
@@ -785,7 +638,7 @@ u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state)
     return LT_FINISH;
 }
 
-u32 LoopedTask_RibbonsListOpenSummary(s32 state)
+static u32 LoopedTask_RibbonsListOpenSummary(s32 state)
 {
     switch (state)
     {
@@ -826,7 +679,7 @@ static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *menu)
     CopyWindowToVram(menu->winid, COPYWIN_GFX);
 }
 
-void CreateRibbonMonsList(void)
+static void CreateRibbonMonsList(void)
 {
     struct PokenavListTemplate template;
 

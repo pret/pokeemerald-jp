@@ -295,7 +295,7 @@ struct Pokenav_RibbonsSummaryMenu
     u16 nameWindowId;
     u16 ribbonCountWindowId;
     u16 listIdxWindowId;
-    u16 unusedWindowId;
+    u16 listCountWindowId;
     u16 monSpriteId;
     struct Sprite *bigRibbonSprite;
     u32 unused;
@@ -311,6 +311,7 @@ static void ZoomOutSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
 static void UpdateAndZoomInSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
 static void PrintRibbonNameAndDescription(struct Pokenav_RibbonsSummaryMenu *);
 static void ResetSpritesAndDrawMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
+static void PrintRibbonsMonListCount(s32);
 static void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *);
 static void DestroyRibbonsMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
 static void SlideMonSpriteOff(struct Pokenav_RibbonsSummaryMenu *);
@@ -690,15 +691,11 @@ void CreateRibbonsSummaryLoopedTask(s32 id)
     menu->callback = GetCurrentLoopedTaskActive;
 }
 
-u32 sub_081D0090(void)
+u32 IsRibbonsSummaryLoopedTaskActive(void)
 {
     struct Pokenav_RibbonsSummaryMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_SUMMARY_MENU);
     return menu->callback();
 }
-
-// IsRibbonsSummaryLoopedTaskActive is defined in pokenav_conditions_tail.c
-// (JP 0x081CF544) as a naked function.
-extern bool32 IsRibbonsSummaryLoopedTaskActive(void);
 
 void FreeRibbonsSummaryScreen2(void)
 {
@@ -707,7 +704,7 @@ void FreeRibbonsSummaryScreen2(void)
     RemoveWindow(menu->nameWindowId);
     RemoveWindow(menu->listIdxWindowId);
 #ifndef BUGFIX
-    RemoveWindow(menu->unusedWindowId); // Removing window, but window id is never set
+    RemoveWindow(menu->listCountWindowId);
 #endif
     DestroyRibbonsMonFrontPic(menu);
     FreeSpriteTilesByTag(GFXTAG_RIBBON_ICONS_BIG);
@@ -1043,18 +1040,18 @@ void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *menu)
 void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     menu->listIdxWindowId = AddWindow(&sRibbonMonListIndexWindowTemplate[0]);
-    menu->unusedWindowId = AddWindow(&sRibbonMonListIndexWindowTemplate[1]);
+    menu->listCountWindowId = AddWindow(&sRibbonMonListIndexWindowTemplate[1]);
     FillWindowPixelBuffer(menu->listIdxWindowId, PIXEL_FILL(1));
-    FillWindowPixelBuffer(menu->unusedWindowId, PIXEL_FILL(1));
+    FillWindowPixelBuffer(menu->listCountWindowId, PIXEL_FILL(1));
     PutWindowTilemap(menu->listIdxWindowId);
-    PutWindowTilemap(menu->unusedWindowId);
-    sub_081D07B8(menu->unusedWindowId);
+    PutWindowTilemap(menu->listCountWindowId);
+    PrintRibbonsMonListCount(menu->listCountWindowId);
     PrintRibbonsMonListIndex(menu);
 }
 
-void sub_081D07B8(s32 state)
+static void PrintRibbonsMonListCount(s32 id)
 {
-    u8 windowId = state;
+    u8 windowId = id;
 
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
     gStringVar1[0] = 0xBA;

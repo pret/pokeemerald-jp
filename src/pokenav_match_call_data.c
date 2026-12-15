@@ -153,7 +153,7 @@ static void MatchCall_GetNameAndDesc_Wally(match_call_t, const u8 **, const u8 *
 static void MatchCall_GetNameAndDesc_Birch(match_call_t, const u8 **, const u8 **);
 static void MatchCall_GetNameAndDesc_Rival(match_call_t, const u8 **, const u8 **);
 
-static void sub_081D103C(const match_call_text_data_t *, u8 *);
+static void MatchCall_BufferCallMessageText(const match_call_text_data_t *, u8 *);
 static void MatchCall_BufferCallMessageTextByRematchTeam(const match_call_text_data_t *, u16, u8 *);
 static void MatchCall_GetNameAndDescByRematchIdx(u32, const u8 **, const u8 **);
 
@@ -740,9 +740,6 @@ static const struct MatchCallCheckPageOverride sCheckPageOverrides[] =
 
 extern void BufferPokedexRatingForMatchCall(u8 *dest);
 
-
-// JP builds this as a jump table with a trailing 2-byte .align that the
-// Makefile pipeline does not emit between functions; kept as naked asm.
 static u32 MatchCallGetFunctionIndex(match_call_t matchCall)
 {
     switch (matchCall.common->type)
@@ -971,28 +968,28 @@ void MatchCall_GetMessage(u32 idx, u8 *dest)
 }
 static void MatchCall_GetMessage_NPC(match_call_t matchCall, u8 *dest)
 {
-    sub_081D103C(matchCall.npc->textData, dest);
+    MatchCall_BufferCallMessageText(matchCall.npc->textData, dest);
 }
 static void MatchCall_GetMessage_Trainer(match_call_t matchCall, u8 *dest)
 {
     if (matchCall.common->type != MC_TYPE_LEADER)
-        sub_081D103C(matchCall.trainer->textData, dest);
+        MatchCall_BufferCallMessageText(matchCall.trainer->textData, dest);
     else
         MatchCall_BufferCallMessageTextByRematchTeam(matchCall.leader->textData, matchCall.leader->rematchTableIdx, dest);
 }
 static void MatchCall_GetMessage_Wally(match_call_t matchCall, u8 *dest)
 {
-    sub_081D103C(matchCall.wally->textData, dest);
+    MatchCall_BufferCallMessageText(matchCall.wally->textData, dest);
 }
 static void MatchCall_GetMessage_Rival(match_call_t matchCall, u8 *dest)
 {
-    sub_081D103C(matchCall.rival->textData, dest);
+    MatchCall_BufferCallMessageText(matchCall.rival->textData, dest);
 }
 static void MatchCall_GetMessage_Birch(match_call_t matchCall, u8 *dest)
 {
     BufferPokedexRatingForMatchCall(dest);
 }
-static void sub_081D103C(const match_call_text_data_t *textData, u8 *dest)
+static void MatchCall_BufferCallMessageText(const match_call_text_data_t *textData, u8 *dest)
 {
     u32 i;
 

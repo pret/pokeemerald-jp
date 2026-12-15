@@ -49,10 +49,6 @@ static void Task_RunLoopedTask(u8);
 static void Task_Pokenav(u8);
 static void CB2_InitPokenavForTutorial(void);
 
-// JP names for cross-module functions not yet converted to C.
-extern bool32 IsOverworldLinkActive(void);
-extern bool32 Overworld_IsRecvQueueAtMax(void);
-
 const struct PokenavCallbacks PokenavMenuCallbacks[15] =
 {
     [POKENAV_MAIN_MENU - POKENAV_MENU_IDS_START] =
@@ -131,7 +127,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetConditionGraphMenuCallback,
         .open = OpenConditionGraphMenu,
         .createLoopTask = CreateConditionGraphMenuLoopedTask,
-        .isLoopTaskActive = IsSearchResultLoopedTaskActive,
+        .isLoopTaskActive = IsConditionGraphMenuLoopedTaskActive,
         .free1 = FreeConditionGraphMenuSubstruct1,
         .free2 = FreeConditionGraphMenuSubstruct2,
     },
@@ -141,7 +137,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetConditionSearchResultsCallback,
         .open = OpenConditionSearchResults,
         .createLoopTask = CreateSearchResultsLoopedTask,
-        .isLoopTaskActive = IsRibbonsMonListLoopedTaskActive,
+        .isLoopTaskActive = IsSearchResultLoopedTaskActive,
         .free1 = FreeSearchResultSubstruct1,
         .free2 = FreeSearchResultSubstruct2,
     },
@@ -151,7 +147,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetConditionGraphMenuCallback,
         .open = OpenConditionGraphMenu,
         .createLoopTask = CreateConditionGraphMenuLoopedTask,
-        .isLoopTaskActive = IsSearchResultLoopedTaskActive,
+        .isLoopTaskActive = IsConditionGraphMenuLoopedTaskActive,
         .free1 = FreeConditionGraphMenuSubstruct1,
         .free2 = FreeConditionGraphMenuSubstruct2,
     },
@@ -161,7 +157,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetConditionSearchResultsCallback,
         .open = OpenConditionSearchListFromGraph,
         .createLoopTask = CreateSearchResultsLoopedTask,
-        .isLoopTaskActive = IsRibbonsMonListLoopedTaskActive,
+        .isLoopTaskActive = IsSearchResultLoopedTaskActive,
         .free1 = FreeSearchResultSubstruct1,
         .free2 = FreeSearchResultSubstruct2,
     },
@@ -181,7 +177,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetRibbonsMonListCallback,
         .open = OpenRibbonsMonList,
         .createLoopTask = CreateRibbonsMonListLoopedTask,
-        .isLoopTaskActive = IsRibbonsSummaryLoopedTaskActive,
+        .isLoopTaskActive = IsRibbonsMonListLoopedTaskActive,
         .free1 = FreeRibbonsMonList,
         .free2 = FreeRibbonsMonMenu,
     },
@@ -191,7 +187,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetRibbonsSummaryMenuCallback,
         .open = OpenRibbonsSummaryMenu,
         .createLoopTask = CreateRibbonsSummaryLoopedTask,
-        .isLoopTaskActive = sub_081D0090,
+        .isLoopTaskActive = IsRibbonsSummaryLoopedTaskActive,
         .free1 = FreeRibbonsSummaryScreen1,
         .free2 = FreeRibbonsSummaryScreen2,
     },
@@ -201,7 +197,7 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
         .callback = GetRibbonsMonListCallback,
         .open = OpenRibbonsMonListFromRibbonsSummary,
         .createLoopTask = CreateRibbonsMonListLoopedTask,
-        .isLoopTaskActive = IsRibbonsSummaryLoopedTaskActive,
+        .isLoopTaskActive = IsRibbonsMonListLoopedTaskActive,
         .free1 = FreeRibbonsMonList,
         .free2 = FreeRibbonsMonMenu,
     },
