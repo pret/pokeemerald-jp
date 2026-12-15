@@ -125,8 +125,8 @@ u16 ChooseMoveAndTargetInBattlePalace(void)
     #define numMultipleMoveGroups var2
     #define randSelectGroup var2
 
-    // If battler is < 50% HP and not asleep, use second set of move group likelihoods
-    // otherwise use first set
+    // Use the second set once the low HP flag is set for this battler.
+    // The flag is set at or below 50% HP while awake and not fainted.
     i = (gBattleStruct->palaceFlags & gBitTable[gActiveBattler]) ? 2 : 0;
     minGroupNum = i;
 

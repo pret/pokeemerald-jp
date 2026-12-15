@@ -1,3 +1,4 @@
+#include "config.h"
 #include "constants/battle.h"
 #include "constants/battle_anim.h"
 #include "constants/rgb.h"
@@ -3318,9 +3319,13 @@ Move_MILK_DRINK:
 Move_MAGNITUDE:
 	createvisualtask AnimTask_IsPowerOver99, 2
 	waitforvisualfinish
-	@ JP checks argument 15 for both Magnitude branches.
+#ifdef UBFIX
+	jumpretfalse MagnitudeRegular
+	jumprettrue MagnitudeIntense
+#else
 	jumpargeq 15, FALSE, MagnitudeRegular
 	jumpargeq 15, TRUE, MagnitudeIntense
+#endif
 
 MagnitudeEnd:
 	end

@@ -1117,7 +1117,7 @@ static void UpdateLvlInHealthbox(u8 healthboxSpriteId, u8 lvl)
     {
         CpuCopy32(GetHealthboxElementGfxPtr(HEALTHBOX_GFX_42),
                   (void *)(OBJ_VRAM0 + TILE_SIZE_4BPP * (gSprites[healthboxSpriteId].oam.tileNum + xPos)),
-                  0x20);
+                  TILE_SIZE_4BPP);
         ConvertIntToDecimalStringN(text + 6, lvl, STR_CONV_MODE_LEFT_ALIGN, 2);
         if (lvl <= 9)
             StringCopy(text + 7, gText_EmptySpace2); // blank tile + EOS
@@ -1130,7 +1130,7 @@ static void UpdateLvlInHealthbox(u8 healthboxSpriteId, u8 lvl)
     {
         CpuCopy32(&gMonSpritesGfxPtr->barFontGfx[i * 64] + 32,
                   (void *)(OBJ_VRAM0 + TILE_SIZE_4BPP * (gSprites[healthboxSpriteId].oam.tileNum + xPos + i)),
-                  0x20);
+                  TILE_SIZE_4BPP);
     }
 }
 
@@ -1221,7 +1221,7 @@ static void UpdateHpTextInHealthboxInDoubles(u8 healthboxSpriteId, s16 value, u8
             CpuCopy32(&gMonSpritesGfxPtr->barFontGfx[224],
                       (void *)((OBJ_VRAM0) + ((gSprites[healthBarSpriteId].oam.tileNum + 4) * TILE_SIZE_4BPP)),
                       TILE_SIZE_4BPP);
-            CpuFill32(0, (void *)((OBJ_VRAM0) + (gSprites[healthBarSpriteId].oam.tileNum * TILE_SIZE_4BPP)), 0x20);
+            CpuFill32(0, (void *)((OBJ_VRAM0) + (gSprites[healthBarSpriteId].oam.tileNum * TILE_SIZE_4BPP)), TILE_SIZE_4BPP);
         }
         else
         {
@@ -1241,38 +1241,40 @@ static void PrintSafariMonInfo(u8 healthboxSpriteId, struct Pokemon *mon)
     u8 text[20];
     s32 j, spriteTileNum;
     u8 *barFontGfx;
-    u8 i, var, nature, healthBarSpriteId;
+    u8 i, numChars, nature, healthBarSpriteId;
 
     memcpy(text, sEmptyWhiteText_GrayHighlight, sizeof(sEmptyWhiteText_GrayHighlight));
     barFontGfx = &gMonSpritesGfxPtr->barFontGfx[0x520 + (GetBattlerPosition(gSprites[healthboxSpriteId].hMain_Battler) * 384)];
-    var = 5;
+    numChars = 5;
     nature = GetNature(mon);
     StringCopy(&text[6], gNatureNamePointers[nature]);
     RenderTextHandleBold(barFontGfx, FONT_BOLD, text);
 
-    for (j = 6, i = 0; i < var; i++, j++)
+    for (j = 6, i = 0; i < numChars; i++, j++)
     {
         u8 elementId;
 
-        if ((text[j] >= 55 && text[j] <= 74) || (text[j] >= 135 && text[j] <= 154))
-            elementId = 44;
-        else if ((text[j] >= 75 && text[j] <= 79) || (text[j] >= 155 && text[j] <= 159))
-            elementId = 45;
+        if ((text[j] >= CHAR_HIRAGANA_GA && text[j] <= CHAR_HIRAGANA_BO)
+         || (text[j] >= CHAR_KATAKANA_GA && text[j] <= CHAR_KATAKANA_BO))
+            elementId = HEALTHBOX_GFX_44;
+        else if ((text[j] >= CHAR_HIRAGANA_PA && text[j] <= CHAR_HIRAGANA_PO)
+              || (text[j] >= CHAR_KATAKANA_PA && text[j] <= CHAR_KATAKANA_PO))
+            elementId = HEALTHBOX_GFX_45;
         else
-            elementId = 43;
+            elementId = HEALTHBOX_GFX_43;
 
-        CpuCopy32(GetHealthboxElementGfxPtr(elementId), barFontGfx + (i * 64), 0x20);
+        CpuCopy32(GetHealthboxElementGfxPtr(elementId), barFontGfx + (i * 64), TILE_SIZE_4BPP);
     }
 
-    for (j = 1; j < var + 1; j++)
+    for (j = 1; j < numChars + 1; j++)
     {
         spriteTileNum = (gSprites[healthboxSpriteId].oam.tileNum + (j - (j / 8 * 8)) + (j / 8 * 64)) * TILE_SIZE_4BPP;
-        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + (spriteTileNum), 0x20);
-        barFontGfx += 0x20;
+        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + (spriteTileNum), TILE_SIZE_4BPP);
+        barFontGfx += TILE_SIZE_4BPP;
 
         spriteTileNum = (8 + gSprites[healthboxSpriteId].oam.tileNum + (j - (j / 8 * 8)) + (j / 8 * 64)) * TILE_SIZE_4BPP;
-        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + (spriteTileNum), 0x20);
-        barFontGfx += 0x20;
+        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + (spriteTileNum), TILE_SIZE_4BPP);
+        barFontGfx += TILE_SIZE_4BPP;
     }
 
     healthBarSpriteId = gSprites[healthboxSpriteId].hMain_HealthBarSpriteId;
@@ -2348,18 +2350,18 @@ static void UpdateSafariBallsTextOnHealthbox(u8 healthboxSpriteId)
         else
             elementId = HEALTHBOX_GFX_43;
 
-        CpuCopy32(GetHealthboxElementGfxPtr(elementId), barFontGfx + (i * 64), 0x20);
+        CpuCopy32(GetHealthboxElementGfxPtr(elementId), barFontGfx + (i * 64), TILE_SIZE_4BPP);
     }
 
     for (j = 3; j < numChars + 3; j++)
     {
         spriteTileNum = (gSprites[healthboxSpriteId].oam.tileNum + (j - (j / 8 * 8)) + (j / 8 * 64)) * TILE_SIZE_4BPP;
-        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + spriteTileNum, 0x20);
-        barFontGfx += 0x20;
+        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + spriteTileNum, TILE_SIZE_4BPP);
+        barFontGfx += TILE_SIZE_4BPP;
 
         spriteTileNum = (8 + gSprites[healthboxSpriteId].oam.tileNum + (j - (j / 8 * 8)) + (j / 8 * 64)) * TILE_SIZE_4BPP;
-        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + spriteTileNum, 0x20);
-        barFontGfx += 0x20;
+        CpuCopy32(barFontGfx, (void *)(OBJ_VRAM0) + spriteTileNum, TILE_SIZE_4BPP);
+        barFontGfx += TILE_SIZE_4BPP;
     }
 }
 

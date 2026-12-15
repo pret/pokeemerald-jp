@@ -682,7 +682,7 @@ static const struct WindowTemplate sUnusedWinTemplate =
 static const u16 sLevelUpBanner_Pal[] = INCGFX_U16("graphics/battle_interface/level_up_banner.png", ".gbapal");
 static const u32 sLevelUpBanner_Gfx[] = INCGFX_U32("graphics/battle_interface/level_up_banner.png", ".4bpp.lz");
 
-// Unused.
+// unused
 static const u8 sRubyLevelUpStatBoxStats[] =
 {
     MON_DATA_MAX_HP, MON_DATA_SPATK, MON_DATA_ATK,
@@ -717,11 +717,11 @@ static const struct SpriteTemplate sSpriteTemplate_MonIconOnLvlUpBanner =
     .callback = SpriteCB_MonIconOnLvlUpBanner
 };
 
+static const u16 sProtectSuccessRates[] = {USHRT_MAX, USHRT_MAX / 2, USHRT_MAX / 4, USHRT_MAX / 8};
+
+#define MIMIC_FORBIDDEN_END             0xFFFE
 #define METRONOME_FORBIDDEN_END 0xFFFF
 #define ASSIST_FORBIDDEN_END    0xFFFF
-#define MIMIC_FORBIDDEN_END     0xFFFE
-
-static const u16 sProtectSuccessRates[] = {USHRT_MAX, USHRT_MAX / 2, USHRT_MAX / 4, USHRT_MAX / 8};
 
 static const u16 sMovesForbiddenToCopy[] =
 {
@@ -771,7 +771,7 @@ static const u16 sNaturePowerMoves[] =
     [BATTLE_ENVIRONMENT_PLAIN]      = MOVE_SWIFT
 };
 
-// Format: minimum weight (hectograms), base power.
+// format: min. weight (hectograms), base power
 static const u16 sWeightToDamageTable[] =
 {
     100, 20,
@@ -838,7 +838,7 @@ static const u8 sEnvironmentToType[] =
     [BATTLE_ENVIRONMENT_PLAIN]      = TYPE_NORMAL,
 };
 
-// ITEM_ULTRA_BALL skips Master Ball and ITEM_NONE.
+// - ITEM_ULTRA_BALL skips Master Ball and ITEM_NONE
 static const u8 sBallCatchBonuses[] =
 {
     [ITEM_ULTRA_BALL - ITEM_ULTRA_BALL]  = 20,
@@ -847,36 +847,41 @@ static const u8 sBallCatchBonuses[] =
     [ITEM_SAFARI_BALL - ITEM_ULTRA_BALL] = 15
 };
 
-// Battle Palace move-group thresholds, in nature order.
+// In Battle Palace, moves are chosen based on the pokemons nature rather than by the player
+// Moves are grouped into "Attack", "Defense", or "Support" (see PALACE_MOVE_GROUP_*)
+// Each nature has a certain percent chance of selecting a move from a particular group
+// and a separate percent chance for each group when at or below 50% HP
+// The table below doesn't list percentages for Support because you can subtract the other two
+// Support percentages are listed in comments off to the side instead
 #define PALACE_STYLE(atk, def, atkLow, defLow) {atk, atk + def, atkLow, atkLow + defLow}
 
 const ALIGNED(4) u8 gBattlePalaceNatureToMoveGroupLikelihood[NUM_NATURES][4] =
 {
-    [NATURE_HARDY]   = PALACE_STYLE(61,  7, 61,  7),
-    [NATURE_LONELY]  = PALACE_STYLE(20, 25, 84,  8),
-    [NATURE_BRAVE]   = PALACE_STYLE(70, 15, 32, 60),
-    [NATURE_ADAMANT] = PALACE_STYLE(38, 31, 70, 15),
-    [NATURE_NAUGHTY] = PALACE_STYLE(20, 70, 70, 22),
-    [NATURE_BOLD]    = PALACE_STYLE(30, 20, 32, 58),
-    [NATURE_DOCILE]  = PALACE_STYLE(56, 22, 56, 22),
-    [NATURE_RELAXED] = PALACE_STYLE(25, 15, 75, 15),
-    [NATURE_IMPISH]  = PALACE_STYLE(69,  6, 28, 55),
-    [NATURE_LAX]     = PALACE_STYLE(35, 10, 29,  6),
-    [NATURE_TIMID]   = PALACE_STYLE(62, 10, 30, 20),
-    [NATURE_HASTY]   = PALACE_STYLE(58, 37, 88,  6),
-    [NATURE_SERIOUS] = PALACE_STYLE(34, 11, 29, 11),
-    [NATURE_JOLLY]   = PALACE_STYLE(35,  5, 35, 60),
-    [NATURE_NAIVE]   = PALACE_STYLE(56, 22, 56, 22),
-    [NATURE_MODEST]  = PALACE_STYLE(35, 45, 34, 60),
-    [NATURE_MILD]    = PALACE_STYLE(44, 50, 34,  6),
-    [NATURE_QUIET]   = PALACE_STYLE(56, 22, 56, 22),
-    [NATURE_BASHFUL] = PALACE_STYLE(30, 58, 30, 58),
-    [NATURE_RASH]    = PALACE_STYLE(30, 13, 27,  6),
-    [NATURE_CALM]    = PALACE_STYLE(40, 50, 25, 62),
-    [NATURE_GENTLE]  = PALACE_STYLE(18, 70, 90,  5),
-    [NATURE_SASSY]   = PALACE_STYLE(88,  6, 22, 20),
-    [NATURE_CAREFUL] = PALACE_STYLE(42, 50, 42,  5),
-    [NATURE_QUIRKY]  = PALACE_STYLE(56, 22, 56, 22),
+    [NATURE_HARDY]   = PALACE_STYLE(61,  7, 61,  7), // 32% support before low HP flag, 32% after
+    [NATURE_LONELY]  = PALACE_STYLE(20, 25, 84,  8), // 55%,  8%
+    [NATURE_BRAVE]   = PALACE_STYLE(70, 15, 32, 60), // 15%,  8%
+    [NATURE_ADAMANT] = PALACE_STYLE(38, 31, 70, 15), // 31%, 15%
+    [NATURE_NAUGHTY] = PALACE_STYLE(20, 70, 70, 22), // 10%,  8%
+    [NATURE_BOLD]    = PALACE_STYLE(30, 20, 32, 58), // 50%, 10%
+    [NATURE_DOCILE]  = PALACE_STYLE(56, 22, 56, 22), // 22%, 22%
+    [NATURE_RELAXED] = PALACE_STYLE(25, 15, 75, 15), // 60%, 10%
+    [NATURE_IMPISH]  = PALACE_STYLE(69,  6, 28, 55), // 25%, 17%
+    [NATURE_LAX]     = PALACE_STYLE(35, 10, 29,  6), // 55%, 65%
+    [NATURE_TIMID]   = PALACE_STYLE(62, 10, 30, 20), // 28%, 50%
+    [NATURE_HASTY]   = PALACE_STYLE(58, 37, 88,  6), //  5%,  6%
+    [NATURE_SERIOUS] = PALACE_STYLE(34, 11, 29, 11), // 55%, 60%
+    [NATURE_JOLLY]   = PALACE_STYLE(35,  5, 35, 60), // 60%,  5%
+    [NATURE_NAIVE]   = PALACE_STYLE(56, 22, 56, 22), // 22%, 22%
+    [NATURE_MODEST]  = PALACE_STYLE(35, 45, 34, 60), // 20%,  6%
+    [NATURE_MILD]    = PALACE_STYLE(44, 50, 34,  6), //  6%, 60%
+    [NATURE_QUIET]   = PALACE_STYLE(56, 22, 56, 22), // 22%, 22%
+    [NATURE_BASHFUL] = PALACE_STYLE(30, 58, 30, 58), // 12%, 12%
+    [NATURE_RASH]    = PALACE_STYLE(30, 13, 27,  6), // 57%, 67%
+    [NATURE_CALM]    = PALACE_STYLE(40, 50, 25, 62), // 10%, 13%
+    [NATURE_GENTLE]  = PALACE_STYLE(18, 70, 90,  5), // 12%,  5%
+    [NATURE_SASSY]   = PALACE_STYLE(88,  6, 22, 20), //  6%, 58%
+    [NATURE_CAREFUL] = PALACE_STYLE(42, 50, 42,  5), //  8%, 53%
+    [NATURE_QUIRKY]  = PALACE_STYLE(56, 22, 56, 22)  // 22%, 22%
 };
 
 static const u8 sBattlePalaceNatureToFlavorTextId[NUM_NATURES] =
@@ -910,8 +915,6 @@ static const u8 sBattlePalaceNatureToFlavorTextId[NUM_NATURES] =
 
 // The Japanese ROM retains this unreferenced turn label after the Palace tables.
 static const u8 sUnusedTurnText[]  = _("ターン");
-
-#undef PALACE_STYLE
 
 static void Cmd_attackcanceler(void)
 {
@@ -1499,6 +1502,7 @@ static void CheckWonderGuardAndLevitate(void)
     }
 }
 
+// Same as ModulateDmgByType except different arguments
 static void ModulateDmgByType2(u8 multiplier, u16 move, u8 *flags)
 {
     gBattleMoveDamage = gBattleMoveDamage * multiplier / 10;
@@ -1697,6 +1701,7 @@ static void Cmd_adjustnormaldamage(void)
     gBattlescriptCurrInstr++;
 }
 
+// The same as adjustnormaldamage except it doesn't check for false swipe move effect.
 static void Cmd_adjustnormaldamage2(void)
 {
     u8 holdEffect, param;
@@ -1839,6 +1844,7 @@ static void Cmd_healthbarupdate(void)
     gBattlescriptCurrInstr += 2;
 }
 
+// Update the active battler's HP and various HP trackers (Substitute, Bide, etc.)
 static void Cmd_datahpupdate(void)
 {
     u32 moveType;
@@ -2902,9 +2908,6 @@ void SetMoveEffect(bool8 primary, u8 certain)
     gBattleCommunication[MOVE_EFFECT_BYTE] = 0;
 }
 
-#undef INCREMENT_RESET_RETURN
-#undef RESET_RETURN
-
 static void Cmd_seteffectwithchance(void)
 {
     u32 percentChance;
@@ -3380,7 +3383,7 @@ static void Cmd_getexp(void)
 
                     if (IsTradedMon(&gPlayerParty[gBattleStruct->expGetterMonId]))
                     {
-                        // check if the Pokemon doesn't belong to the player
+                        // check if the Pokémon doesn't belong to the player
                         if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER && gBattleStruct->expGetterMonId >= 3)
                         {
                             i = STRINGID_EMPTYSTRING4;
@@ -3493,7 +3496,11 @@ static void Cmd_getexp(void)
                     gBattleMons[2].defense = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_DEF);
                     gBattleMons[2].speed = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPEED);
                     // Speed is duplicated again, but Special Defense is missing.
+#ifdef BUGFIX
+                    gBattleMons[2].spDefense = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPDEF);
+#else
                     gBattleMons[2].speed = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPEED);
+#endif
                     gBattleMons[2].spAttack = GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_SPATK);
                 }
                 gBattleScripting.getexpState = 5;
@@ -3531,6 +3538,9 @@ static void Cmd_getexp(void)
     }
 }
 
+// For battles that aren't BATTLE_TYPE_LINK or BATTLE_TYPE_RECORDED_LINK, the only thing this
+// command does is check whether the player has won/lost by totaling each team's HP. It then
+// sets gBattleOutcome accordingly, if necessary.
 static void Cmd_checkteamslost(void)
 {
     u16 HP_count = 0;
@@ -3963,6 +3973,7 @@ static void Cmd_end2(void)
     gCurrentActionFuncId = B_ACTION_TRY_FINISH;
 }
 
+// Pops the main function stack
 static void Cmd_end3(void)
 {
     BattleScriptPop();
@@ -4041,6 +4052,7 @@ static void Cmd_playanimation(void)
     }
 }
 
+// Same as playanimation, except it takes a pointer to some animation id, instead of taking the value directly
 static void Cmd_playanimation_var(void)
 {
     const u16 *argumentPtr;
@@ -4847,6 +4859,9 @@ static void Cmd_jumpifcantswitch(void)
     }
 }
 
+// Opens the party screen to choose a new Pokémon to send out.
+// slotId is the Pokémon to replace.
+// Note that this is not used by the Switch action, only replacing fainted Pokémon or Baton Pass
 static void ChooseMonToSendOut(u8 slotId)
 {
     *(gBattleStruct->battlerPartyIndexes + gActiveBattler) = gBattlerPartyIndexes[gActiveBattler];
@@ -5639,6 +5654,7 @@ static void Cmd_getmoneyreward(void)
     gBattlescriptCurrInstr++;
 }
 
+// Command is never used
 static void Cmd_updatebattlermoves(void)
 {
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
@@ -5851,6 +5867,7 @@ static void Cmd_cancelallactions(void)
     gBattlescriptCurrInstr++;
 }
 
+// The same as adjustnormaldamage, except there's no random damage multiplier.
 static void Cmd_adjustsetdamage(void)
 {
     u8 holdEffect, param;
@@ -6218,7 +6235,12 @@ static void Cmd_recordlastability(void)
     gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);
     RecordAbilityBattle(gActiveBattler, gLastUsedAbility);
 
-    gBattlescriptCurrInstr++;
+#ifdef BUGFIX
+    // This command occupies two bytes (one for the command id, and one for the battler id parameter).
+    gBattlescriptCurrInstr += 2;
+#else
+    gBattlescriptCurrInstr += 1;
+#endif
 }
 
 void BufferMoveToLearnIntoBattleTextBuff2(void)
@@ -6484,6 +6506,7 @@ static void Cmd_various(void)
     gBattlescriptCurrInstr += 3;
 }
 
+ // Protect and Endure
 static void Cmd_setprotectlike(void)
 {
     bool8 notLastTurn = TRUE;
@@ -7209,8 +7232,6 @@ static u8 ChangeStatBuffs(s8 statValue, u8 statId, u8 flags, const u8 *BS_ptr)
     return STAT_CHANGE_WORKED;
 }
 
-#undef STAT_CHANGE_DIDNT_WORK
-
 static void Cmd_statbuffchange(void)
 {
     const u8 *jumpPtr = T1_READ_PTR(gBattlescriptCurrInstr + 2);
@@ -7218,8 +7239,7 @@ static void Cmd_statbuffchange(void)
         gBattlescriptCurrInstr += 6;
 }
 
-#undef STAT_CHANGE_WORKED
-
+// Haze
 static void Cmd_normalisebuffs(void)
 {
     s32 i, j;
@@ -7501,6 +7521,7 @@ static void Cmd_forcerandomswitch(void)
     }
 }
 
+// Randomly changes user's type to one of its moves' type
 static void Cmd_tryconversiontypechange(void)
 {
     u8 validMoves = 0;
@@ -7688,6 +7709,7 @@ static void Cmd_tryKO(void)
     }
 }
 
+// Super Fang
 static void Cmd_damagetohalftargethp(void)
 {
     gBattleMoveDamage = gBattleMons[gBattlerTarget].hp / 2;
@@ -8079,6 +8101,7 @@ static void Cmd_counterdamagecalculator(void)
     }
 }
 
+// A copy of Cmd with the physical -> special field changes
 static void Cmd_mirrorcoatdamagecalculator(void)
 {
     u8 sideAttacker = GetBattlerSide(gBattlerAttacker);
@@ -8183,6 +8206,7 @@ static void Cmd_painsplitdmgcalc(void)
     }
 }
 
+// Conversion 2
 static void Cmd_settypetorandomresistance(void)
 {
     if (gLastLandedMoves[gBattlerAttacker] == MOVE_NONE
@@ -8251,6 +8275,7 @@ static void Cmd_setalwayshitflag(void)
     gBattlescriptCurrInstr++;
 }
 
+// Sketch
 static void Cmd_copymovepermanently(void)
 {
     gChosenMove = MOVE_UNAVAILABLE;
@@ -8329,7 +8354,7 @@ static bool8 IsInvalidForSleepTalkOrAssist(u16 move)
         return FALSE;
 }
 
-static u8 AttacksThisTurn(u8 battler, u16 move)
+static u8 AttacksThisTurn(u8 battler, u16 move) // Note: returns 1 if it's a charging turn, otherwise 2
 {
     // first argument is unused
     if (gBattleMoves[move].effect == EFFECT_SOLAR_BEAM
@@ -8892,6 +8917,7 @@ static void Cmd_setsunny(void)
     gBattlescriptCurrInstr++;
 }
 
+// Belly Drum
 static void Cmd_maxattackhalvehp(void)
 {
     u32 halfHp = gBattleMons[gBattlerAttacker].maxHP / 2;
@@ -8915,6 +8941,7 @@ static void Cmd_maxattackhalvehp(void)
     }
 }
 
+// Psych Up
 static void Cmd_copyfoestats(void)
 {
     s32 i;
@@ -9198,6 +9225,7 @@ static void Cmd_trymemento(void)
     }
 }
 
+// Follow Me
 static void Cmd_setforcedtarget(void)
 {
     gSideTimers[GetBattlerSide(gBattlerAttacker)].followmeTimer = 1;
@@ -9213,6 +9241,7 @@ static void Cmd_setcharge(void)
     gBattlescriptCurrInstr++;
 }
 
+// Nature Power
 static void Cmd_callenvironmentattack(void)
 {
     gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
@@ -9222,6 +9251,7 @@ static void Cmd_callenvironmentattack(void)
     gBattlescriptCurrInstr++;
 }
 
+// Refresh
 static void Cmd_cureifburnedparalyzedorpoisoned(void)
 {
     if (gBattleMons[gBattlerAttacker].status1 & (STATUS1_POISON | STATUS1_BURN | STATUS1_PARALYSIS | STATUS1_TOXIC_POISON))
@@ -9291,6 +9321,7 @@ static void Cmd_trysethelpinghand(void)
     }
 }
 
+// Trick
 static void Cmd_tryswapitems(void)
 {
     // opponent can't swap items with player in regular battles
@@ -9378,6 +9409,7 @@ static void Cmd_tryswapitems(void)
     }
 }
 
+// Role Play
 static void Cmd_trycopyability(void)
 {
     if (gBattleMons[gBattlerTarget].ability != ABILITY_NONE
@@ -9426,6 +9458,7 @@ static void Cmd_trywish(void)
     }
 }
 
+// Ingrain
 static void Cmd_trysetroots(void)
 {
     if (gStatuses3[gBattlerAttacker] & STATUS3_ROOTED)
@@ -9491,6 +9524,7 @@ static void Cmd_scaledamagebyhealthratio(void)
     gBattlescriptCurrInstr++;
 }
 
+// Skill Swap
 static void Cmd_tryswapabilities(void)
 {
     if ((gBattleMons[gBattlerAttacker].ability == ABILITY_NONE
@@ -9651,6 +9685,7 @@ static void Cmd_trysetmagiccoat(void)
     }
 }
 
+// Snatch
 static void Cmd_trysetsnatch(void)
 {
     gSpecialStatuses[gBattlerAttacker].ppNotAffectedByPressure = 1;
@@ -9855,6 +9890,7 @@ static void Cmd_trycastformdatachange(void)
     }
 }
 
+// Water and Mud Sport
 static void Cmd_settypebasedhalvers(void)
 {
     bool8 worked = FALSE;
@@ -9943,6 +9979,7 @@ static void Cmd_settypetoenvironment(void)
     }
 }
 
+// Unused
 static void Cmd_pursuitdoubles(void)
 {
     gActiveBattler = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gBattlerAttacker)));
@@ -9978,6 +10015,7 @@ static void Cmd_snatchsetbattlers(void)
     gBattlescriptCurrInstr++;
 }
 
+// Brick Break
 static void Cmd_removelightscreenreflect(void)
 {
     u8 opposingSide = BATTLE_OPPOSITE(GetBattlerSide(gBattlerAttacker));

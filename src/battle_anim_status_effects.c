@@ -208,9 +208,7 @@ static const struct SpriteTemplate sFlickeringShrinkOrbSpriteTemplate =
 };
 
 // Unreferenced JP task-overflow text; the final slot byte is zero padding.
-static const u8 sText_UnusedTaskOverflow[24] = _(
-    "TASK　OVER\n"
-    "タスクがオーバーしました");
+static const u8 sText_UnusedTaskOverflow[24] = _("TASK　OVER\nタスクがオーバーしました");
 
 static const struct Subsprite sFrozenIceCubeSubsprites[] =
 {

@@ -136,7 +136,7 @@ EWRAM_DATA u8 gBattleTextBuff2[TEXT_BUFF_ARRAY_COUNT] = {0};
 EWRAM_DATA static u32 sFlickerArray[25] = {0};
 EWRAM_DATA u32 gBattleTypeFlags = 0;
 EWRAM_DATA u8 gBattleEnvironment = 0;
-EWRAM_DATA u32 gUnusedFirstBattleVar1 = 0;
+EWRAM_DATA u32 gUnusedFirstBattleVar1 = 0; // Never read
 EWRAM_DATA struct MultiPartnerMenuPokemon gMultiPartnerParty[MULTI_PARTY_SIZE] = {0};
 EWRAM_DATA static struct MultiPartnerMenuPokemon *sMultiPartnerPartyBuffer = NULL;
 EWRAM_DATA u8 *gBattleAnimBgTileBuffer = NULL;
@@ -189,7 +189,7 @@ EWRAM_DATA u8 gMoveResultFlags = 0;
 EWRAM_DATA u32 gHitMarker = 0;
 EWRAM_DATA static u8 sUnusedBattlersArray[MAX_BATTLERS_COUNT] = {0};
 EWRAM_DATA u8 gBideTarget[MAX_BATTLERS_COUNT] = {0};
-EWRAM_DATA u8 gUnusedFirstBattleVar2 = 0;
+EWRAM_DATA u8 gUnusedFirstBattleVar2 = 0; // Never read
 EWRAM_DATA u16 gSideStatuses[NUM_BATTLE_SIDES] = {0};
 EWRAM_DATA struct SideTimer gSideTimers[NUM_BATTLE_SIDES] = {0};
 EWRAM_DATA u32 gStatuses3[MAX_BATTLERS_COUNT] = {0};
@@ -222,8 +222,8 @@ EWRAM_DATA u32 gTransformedPersonalities[MAX_BATTLERS_COUNT] = {0};
 EWRAM_DATA u8 gPlayerDpadHoldFrames = 0;
 EWRAM_DATA struct BattleSpriteData *gBattleSpritesDataPtr = NULL;
 EWRAM_DATA struct MonSpritesGfx *gMonSpritesGfxPtr = NULL;
-EWRAM_DATA struct BattleHealthboxInfo *gBattleControllerOpponentHealthboxData = NULL;
-EWRAM_DATA struct BattleHealthboxInfo *gBattleControllerOpponentFlankHealthboxData = NULL;
+EWRAM_DATA struct BattleHealthboxInfo *gBattleControllerOpponentHealthboxData = NULL; // Never read
+EWRAM_DATA struct BattleHealthboxInfo *gBattleControllerOpponentFlankHealthboxData = NULL; // Never read
 EWRAM_DATA u16 gBattleMovePower = 0;
 EWRAM_DATA u16 gMoveToLearn = 0;
 EWRAM_DATA u8 gBattleMonForms[MAX_BATTLERS_COUNT] = {0};
@@ -315,6 +315,12 @@ static const union AffineAnimCmd *const sAffineAnims_Unused[] =
 
 static const s8 sCenterToCornerVecXs[8] ={-32, -16, -16, -32, -32};
 
+// format: attacking type, defending type, damage multiplier
+// the multiplier is a (decimal) fixed-point number:
+// 20 is ×2.0 TYPE_MUL_SUPER_EFFECTIVE
+// 10 is ×1.0 TYPE_MUL_NORMAL
+// 05 is ×0.5 TYPE_MUL_NOT_EFFECTIVE
+// 00 is ×0.0 TYPE_MUL_NO_EFFECT
 const u8 gTypeEffectiveness[336] =
 {
     TYPE_NORMAL, TYPE_ROCK, TYPE_MUL_NOT_EFFECTIVE,
@@ -452,6 +458,7 @@ const u8 gTypeNames[NUMBER_OF_MON_TYPES][TYPE_NAME_LENGTH + 1] = {
     [TYPE_DARK] = __("あく$$$"),
 };
 
+// This is a factor in how much money you get for beating a trainer.
 const struct TrainerMoney gTrainerMoneyTable[] =
 {
     {TRAINER_CLASS_TEAM_AQUA, 5},
@@ -700,6 +707,7 @@ static void CB2_InitBattleInternal(void)
             (flags) |= 3 << (i) * 2;                                        \
     }
 
+// For Vs Screen at link battle start
 static void BufferPartyVsScreenHealth_AtStart(void)
 {
     u16 flags = 0;
@@ -710,8 +718,6 @@ static void BufferPartyVsScreenHealth_AtStart(void)
     *(&gBattleStruct->multiBuffer.linkBattlerHeader.vsScreenHealthFlagsHi) = flags >> 8;
     gBattleStruct->multiBuffer.linkBattlerHeader.vsScreenHealthFlagsHi |= FlagGet(FLAG_SYS_FRONTIER_PASS) << 7;
 }
-
-#undef BUFFER_PARTY_VS_SCREEN_STATUS
 
 static void SetPlayerBerryDataInBattleStruct(void)
 {
@@ -856,6 +862,7 @@ static void SetAllPlayersBerryData(void)
     }
 }
 
+// This was inlined in Ruby/Sapphire
 static void FindLinkBattleMaster(u8 numPlayers, u8 multiPlayerId)
 {
     u8 found = 0;
@@ -995,10 +1002,10 @@ static void CB2_HandleStartBattle(void)
         }
         break;
     case 3:
-        // Link battle, send/receive party PokÃ©mon 2 at a time
+        // Link battle, send/receive party Pokémon 2 at a time
         if (IsLinkTaskFinished())
         {
-            // Send PokÃ©mon 1-2
+            // Send Pokémon 1-2
             SendBlock(BitmaskAllOtherLinkPlayers(), gPlayerParty, sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1006,7 +1013,7 @@ static void CB2_HandleStartBattle(void)
     case 4:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv PokÃ©mon 1-2
+            // Recv Pokémon 1-2
             ResetBlockReceivedFlags();
             memcpy(gEnemyParty, gBlockRecvBuffer[enemyMultiplayerId], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
@@ -1015,7 +1022,7 @@ static void CB2_HandleStartBattle(void)
     case 7:
         if (IsLinkTaskFinished())
         {
-            // Send PokÃ©mon 3-4
+            // Send Pokémon 3-4
             SendBlock(BitmaskAllOtherLinkPlayers(), &gPlayerParty[2], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1023,7 +1030,7 @@ static void CB2_HandleStartBattle(void)
     case 8:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv PokÃ©mon 3-4
+            // Recv Pokémon 3-4
             ResetBlockReceivedFlags();
             memcpy(&gEnemyParty[2], gBlockRecvBuffer[enemyMultiplayerId], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
@@ -1032,7 +1039,7 @@ static void CB2_HandleStartBattle(void)
     case 11:
         if (IsLinkTaskFinished())
         {
-            // Send PokÃ©mon 5-6
+            // Send Pokémon 5-6
             SendBlock(BitmaskAllOtherLinkPlayers(), &gPlayerParty[4], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1040,7 +1047,7 @@ static void CB2_HandleStartBattle(void)
     case 12:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv PokÃ©mon 5-6
+            // Recv Pokémon 5-6
             ResetBlockReceivedFlags();
             memcpy(&gEnemyParty[4], gBlockRecvBuffer[enemyMultiplayerId], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
@@ -1098,7 +1105,7 @@ static void CB2_HandleStartBattle(void)
                 gBattleTypeFlags |= BATTLE_TYPE_LINK_IN_BATTLE;
         }
         break;
-    // Introduce short delays between sending party PokÃ©mon for link
+    // Introduce short delays between sending party Pokémon for link
     case 5:
     case 9:
     case 13:
@@ -1194,10 +1201,10 @@ static void CB2_HandleStartMultiPartnerBattle(void)
         }
         break;
     case 3:
-        // Link battle, send/receive party PokÃ©mon in groups
+        // Link battle, send/receive party Pokémon in groups
         if (IsLinkTaskFinished())
         {
-            // Send PokÃ©mon 1-2
+            // Send Pokémon 1-2
             SendBlock(BitmaskAllOtherLinkPlayers(), gPlayerParty, sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1205,7 +1212,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 4:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv partner's PokÃ©mon 1-2, and copy partner's and own PokÃ©mon into party positions
+            // Recv partner's Pokémon 1-2, and copy partner's and own Pokémon into party positions
             ResetBlockReceivedFlags();
             if (gLinkPlayers[playerMultiplayerId].id != 0)
             {
@@ -1223,7 +1230,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 5:
         if (IsLinkTaskFinished())
         {
-            // Send PokÃ©mon 3
+            // Send Pokémon 3
             SendBlock(BitmaskAllOtherLinkPlayers(), &gPlayerParty[2], sizeof(struct Pokemon));
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1231,7 +1238,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 6:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv partner's PokÃ©mon 3, and copy partner's and own PokÃ©mon into party positions
+            // Recv partner's Pokémon 3, and copy partner's and own Pokémon into party positions
             ResetBlockReceivedFlags();
             if (gLinkPlayers[playerMultiplayerId].id != 0)
             {
@@ -1249,7 +1256,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 7:
         if (IsLinkTaskFinished())
         {
-            // Send enemy PokÃ©mon 1-2 to partner
+            // Send enemy Pokémon 1-2 to partner
             SendBlock(BitmaskAllOtherLinkPlayers(), gEnemyParty, sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1257,7 +1264,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 8:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv enemy PokÃ©mon 1-2 (if not master)
+            // Recv enemy Pokémon 1-2 (if not master)
             ResetBlockReceivedFlags();
             if (GetMultiplayerId() != 0)
                 memcpy(gEnemyParty, gBlockRecvBuffer[0], sizeof(struct Pokemon) * 2);
@@ -1267,7 +1274,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 9:
         if (IsLinkTaskFinished())
         {
-            // Send enemy PokÃ©mon 3-4 to partner
+            // Send enemy Pokémon 3-4 to partner
             SendBlock(BitmaskAllOtherLinkPlayers(), &gEnemyParty[2], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1275,7 +1282,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 10:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv enemy PokÃ©mon 3-4 (if not master)
+            // Recv enemy Pokémon 3-4 (if not master)
             ResetBlockReceivedFlags();
             if (GetMultiplayerId() != 0)
                 memcpy(&gEnemyParty[2], gBlockRecvBuffer[0], sizeof(struct Pokemon) * 2);
@@ -1285,7 +1292,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 11:
         if (IsLinkTaskFinished())
         {
-            // Send enemy PokÃ©mon 5-6 to partner
+            // Send enemy Pokémon 5-6 to partner
             SendBlock(BitmaskAllOtherLinkPlayers(), &gEnemyParty[4], sizeof(struct Pokemon) * 2);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -1293,7 +1300,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     case 12:
         if ((GetBlockReceivedStatus() & 3) == 3)
         {
-            // Recv enemy PokÃ©mon 5-6 (if not master)
+            // Recv enemy Pokémon 5-6 (if not master)
             ResetBlockReceivedFlags();
             if (GetMultiplayerId() != 0)
                 memcpy(&gEnemyParty[4], gBlockRecvBuffer[0], sizeof(struct Pokemon) * 2);
@@ -1343,7 +1350,7 @@ static void CB2_HandleStartMultiPartnerBattle(void)
     }
 }
 
-static __attribute__((naked)) void SetMultiPartnerMenuParty(u8 a)
+static __attribute__((naked)) void SetMultiPartnerMenuParty(u8 offset)
 {
     __asm__(".syntax unified\n\t"
         "	push {r4, r5, r6, r7, lr}\n\t"
@@ -1913,7 +1920,7 @@ static void CB2_HandleStartMultiBattle(void)
     case 5:
         if (IsLinkTaskFinished())
         {
-            SendBlock(BitmaskAllOtherLinkPlayers(), &gPlayerParty[2], sizeof(struct Pokemon));
+            SendBlock(BitmaskAllOtherLinkPlayers(), gPlayerParty + 2, sizeof(struct Pokemon));
             gBattleCommunication[MULTIUSE_STATE]++;
         }
         break;
@@ -1929,11 +1936,11 @@ static void CB2_HandleStartMultiBattle(void)
                     {
                     case 0:
                     case 3:
-                        memcpy(&gPlayerParty[2], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                        memcpy(gPlayerParty + 2, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                         break;
                     case 1:
                     case 2:
-                        memcpy(&gPlayerParty[2 + MULTI_PARTY_SIZE], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                        memcpy(gPlayerParty + 5, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                         break;
                     }
                 }
@@ -1946,11 +1953,11 @@ static void CB2_HandleStartMultiBattle(void)
                         {
                         case 0:
                         case 3:
-                            memcpy(&gPlayerParty[2], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                            memcpy(gPlayerParty + 2, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                             break;
                         case 1:
                         case 2:
-                            memcpy(&gPlayerParty[2 + MULTI_PARTY_SIZE], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                            memcpy(gPlayerParty + 5, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                             break;
                         }
                     }
@@ -1960,11 +1967,11 @@ static void CB2_HandleStartMultiBattle(void)
                         {
                         case 0:
                         case 3:
-                            memcpy(&gEnemyParty[2], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                            memcpy(gEnemyParty + 2, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                             break;
                         case 1:
                         case 2:
-                            memcpy(&gEnemyParty[2 + MULTI_PARTY_SIZE], gBlockRecvBuffer[id], sizeof(struct Pokemon));
+                            memcpy(gEnemyParty + 5, gBlockRecvBuffer[id], sizeof(struct Pokemon));
                             break;
                         }
                     }
@@ -2079,14 +2086,13 @@ void CB2_QuitRecordedBattle(void)
 }
 
 #define sState data[0]
+#define sDelay data[4]
 
 static void SpriteCB_UnusedBattleInit(struct Sprite *sprite)
 {
     sprite->sState = 0;
     sprite->callback = SpriteCB_UnusedBattleInit_Main;
 }
-
-#define sDelay data[4]
 
 static void SpriteCB_UnusedBattleInit_Main(struct Sprite *sprite)
 {
@@ -2132,9 +2138,6 @@ static void SpriteCB_UnusedBattleInit_Main(struct Sprite *sprite)
         break;
     }
 }
-
-#undef sState
-#undef sDelay
 
 static u8 CreateNPCTrainerParty(struct Pokemon *party, u16 trainerNum, bool8 firstTrainer)
 {
@@ -2314,35 +2317,6 @@ void SpriteCB_VsLetterInit(struct Sprite *sprite)
     PlaySE(SE_MUGSHOT);
 }
 
-#define BUFFER_PARTY_VS_SCREEN_STATUS(party, flags, i)                      \
-    for ((i) = 0; (i) < PARTY_SIZE; (i)++)                                  \
-    {                                                                       \
-        u16 species = GetMonData(&(party)[(i)], MON_DATA_SPECIES_OR_EGG);   \
-        u16 hp = GetMonData(&(party)[(i)], MON_DATA_HP);                    \
-        u32 status = GetMonData(&(party)[(i)], MON_DATA_STATUS);            \
-                                                                            \
-        if (species == SPECIES_NONE)                                        \
-            continue;                                                       \
-                                                                            \
-        /* Is healthy mon? */                                               \
-        if (species != SPECIES_EGG && hp != 0 && status == 0)               \
-            (flags) |= 1 << (i) * 2;                                        \
-                                                                            \
-        if (species == SPECIES_NONE) /* Redundant */                        \
-            continue;                                                       \
-                                                                            \
-        /* Is Egg or statused? */                                           \
-        if (hp != 0 && (species == SPECIES_EGG || status != 0))             \
-            (flags) |= 2 << (i) * 2;                                        \
-                                                                            \
-        if (species == SPECIES_NONE) /* Redundant */                        \
-            continue;                                                       \
-                                                                            \
-        /* Is fainted? */                                                   \
-        if (species != SPECIES_EGG && hp == 0)                              \
-            (flags) |= 3 << (i) * 2;                                        \
-    }
-
 static void BufferPartyVsScreenHealth_AtEnd(u8 taskId)
 {
     struct Pokemon *party1 = NULL;
@@ -2381,8 +2355,6 @@ static void BufferPartyVsScreenHealth_AtEnd(u8 taskId)
     BUFFER_PARTY_VS_SCREEN_STATUS(party2, flags, i);
     gTasks[taskId].data[4] = flags;
 }
-
-#undef BUFFER_PARTY_VS_SCREEN_STATUS
 
 void CB2_InitEndLinkBattle(void)
 {
@@ -2667,6 +2639,7 @@ static void CB2_AskRecordBattle(void)
     RunTasks();
 }
 
+// States for AskRecordBattle
 #define STATE_INIT             0
 #define STATE_LINK             1
 #define STATE_WAIT_LINK        2
@@ -2850,19 +2823,8 @@ static void AskRecordBattle(void)
     }
 }
 
-#undef STATE_INIT
-#undef STATE_LINK
-#undef STATE_WAIT_LINK
-#undef STATE_ASK_RECORD
-#undef STATE_PRINT_YES_NO
-#undef STATE_HANDLE_YES_NO
-#undef STATE_RECORD_NO
-#undef STATE_END_RECORD_NO
-#undef STATE_WAIT_END
-#undef STATE_END
-#undef STATE_RECORD_YES
-#undef STATE_RECORD_WAIT
-#undef STATE_END_RECORD_YES
+#define sBattler            data[0]
+#define sSpeciesId          data[2]
 
 void SpriteCB_WildMon(struct Sprite *sprite)
 {
@@ -2883,8 +2845,6 @@ static void SpriteCB_MoveWildMonToRight(struct Sprite *sprite)
     }
 }
 
-#define sBattler            data[0]
-
 static void SpriteCB_WildMonShowHealthbox(struct Sprite *sprite)
 {
     if (sprite->animEnded)
@@ -2897,9 +2857,6 @@ static void SpriteCB_WildMonShowHealthbox(struct Sprite *sprite)
     }
 }
 
-#undef sBattler
-#define sSpeciesId          data[2]
-
 static void SpriteCB_WildMonAnimate(struct Sprite *sprite)
 {
     if (!gPaletteFade.active)
@@ -2908,15 +2865,13 @@ static void SpriteCB_WildMonAnimate(struct Sprite *sprite)
     }
 }
 
-#undef sSpeciesId
-
 void SpriteCallbackDummy_2(struct Sprite *sprite)
 {
 
 }
 
-#define sDelay       data[4]
 #define sNumFlickers data[3]
+#define sDelay       data[4]
 
 static void UNUSED SpriteCB_InitFlicker(struct Sprite *sprite)
 {
@@ -2942,10 +2897,8 @@ static void SpriteCB_Flicker(struct Sprite *sprite)
     }
 }
 
-#undef sDelay
 #undef sNumFlickers
-#define sBattler            data[0]
-#define sSpeciesId          data[2]
+#undef sDelay
 
 extern const struct MonCoords gMonFrontPicCoords[];
 extern const struct MonCoords gCastformFrontSpriteCoords[];
@@ -2993,9 +2946,6 @@ void SpriteCB_FaintOpponentMon(struct Sprite *sprite)
     sprite->data[4] = 1;
     sprite->callback = SpriteCB_AnimFaintOpponent;
 }
-
-#undef sBattler
-#undef sSpeciesId
 
 static __attribute__((naked)) void SpriteCB_AnimFaintOpponent(struct Sprite *sprite)
 {
@@ -3073,6 +3023,7 @@ static __attribute__((naked)) void SpriteCB_AnimFaintOpponent(struct Sprite *spr
     );
 }
 
+// Used when selecting a move, which can hit multiple targets, in double battles.
 void SpriteCB_ShowAsMoveTarget(struct Sprite *sprite)
 {
     sprite->data[3] = 8;
@@ -3096,8 +3047,6 @@ void SpriteCB_HideAsMoveTarget(struct Sprite *sprite)
     sprite->callback = SpriteCallbackDummy_2;
 }
 
-#define sSpeciesId          data[2]
-
 void SpriteCB_OpponentMonFromBall(struct Sprite *sprite)
 {
     if (sprite->affineAnimEnded)
@@ -3111,8 +3060,7 @@ void SpriteCB_OpponentMonFromBall(struct Sprite *sprite)
     }
 }
 
-#undef sSpeciesId
-
+// This callback is frequently overwritten by SpriteCB_TrainerSlideIn
 void SpriteCB_BattleSpriteStartSlideLeft(struct Sprite *sprite)
 {
     sprite->callback = SpriteCB_BattleSpriteSlideLeft;
@@ -3202,11 +3150,6 @@ void DoBounceEffect(u8 battler, u8 which, s8 delta, s8 amplitude)
     gSprites[bouncerSpriteId].y2 = 0;
 }
 
-#undef sSinIndex
-#undef sDelta
-#undef sAmplitude
-#undef sWhich
-
 void EndBounceEffect(u8 battler, u8 which)
 {
     u8 bouncerSpriteId;
@@ -3233,8 +3176,6 @@ void EndBounceEffect(u8 battler, u8 which)
     gSprites[bouncerSpriteId].x2 = 0;
     gSprites[bouncerSpriteId].y2 = 0;
 }
-
-#undef sBouncerSpriteId
 
 static __attribute__((naked)) void SpriteCB_BounceEffect(struct Sprite *sprite)
 {
@@ -3281,15 +3222,17 @@ static __attribute__((naked)) void SpriteCB_BounceEffect(struct Sprite *sprite)
     );
 }
 
-#define sSpeciesId          data[2]
+#undef sSinIndex
+#undef sDelta
+#undef sAmplitude
+#undef sBouncerSpriteId
+#undef sWhich
 
 void SpriteCB_PlayerMonFromBall(struct Sprite *sprite)
 {
     if (sprite->affineAnimEnded)
         BattleAnimateBackSprite(sprite, sprite->sSpeciesId);
 }
-
-#undef sSpeciesId
 
 static void SpriteCB_TrainerThrowObject_Main(struct Sprite *sprite)
 {
@@ -3298,6 +3241,8 @@ static void SpriteCB_TrainerThrowObject_Main(struct Sprite *sprite)
         sprite->callback = SpriteCB_Idle;
 }
 
+// Sprite callback for a trainer back pic to throw an object
+// (Wally throwing a ball, throwing Pokéblocks/balls in the Safari Zone)
 void SpriteCB_TrainerThrowObject(struct Sprite *sprite)
 {
     StartSpriteAnim(sprite, 1);
@@ -5086,7 +5031,7 @@ static __attribute__((naked)) void BattleIntroPlayer1SendsOutMonAnimation(void)
     );
 }
 
-static __attribute__((naked)) void BattleIntroSwitchInPlayerMons(void)
+static __attribute__((naked)) void UNUSED BattleIntroSwitchInPlayerMons(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -8704,7 +8649,14 @@ static void ReturnFromBattleToOverworld(void)
     if (gBattleTypeFlags & BATTLE_TYPE_ROAMER)
     {
         UpdateRoamerHPStatus(&gEnemyParty[0]);
+#ifndef BUGFIX
+        // Bug: When Roar is used by a roamer, gBattleOutcome is B_OUTCOME_PLAYER_TELEPORTED (5),
+        // which deactivates the roamer.
         if ((gBattleOutcome & B_OUTCOME_WON) || gBattleOutcome == B_OUTCOME_CAUGHT)
+#else
+        if ((gBattleOutcome == B_OUTCOME_WON) || gBattleOutcome == B_OUTCOME_CAUGHT ||
+            gBattleOutcome == B_OUTCOME_DREW)
+#endif
             SetRoamerInactive();
     }
 

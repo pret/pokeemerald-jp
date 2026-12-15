@@ -844,7 +844,12 @@ void HandleAction_ThrowPokeblock(void)
         gBattleStruct->safariPkblThrowCounter++;
     if (gBattleStruct->safariEscapeFactor > 1)
     {
+        // BUG: safariEscapeFactor can become 0 below. This causes the pokeblock throw glitch.
+        #ifdef BUGFIX
+        if (gBattleStruct->safariEscapeFactor <= sPkblToEscapeFactor[gBattleStruct->safariPkblThrowCounter][gBattleCommunication[MULTISTRING_CHOOSER]])
+        #else
         if (gBattleStruct->safariEscapeFactor < sPkblToEscapeFactor[gBattleStruct->safariPkblThrowCounter][gBattleCommunication[MULTISTRING_CHOOSER]])
+        #endif
             gBattleStruct->safariEscapeFactor = 1;
         else
             gBattleStruct->safariEscapeFactor -= sPkblToEscapeFactor[gBattleStruct->safariPkblThrowCounter][gBattleCommunication[MULTISTRING_CHOOSER]];
@@ -955,7 +960,7 @@ void HandleAction_ActionFinished(void)
 static const u16 sSoundMovesTable[] =
 {
     MOVE_GROWL, MOVE_ROAR, MOVE_SING, MOVE_SUPERSONIC, MOVE_SCREECH, MOVE_SNORE,
-    MOVE_UPROAR, MOVE_METAL_SOUND, MOVE_GRASS_WHISTLE, MOVE_HYPER_VOICE, SOUND_MOVES_END, 0
+    MOVE_UPROAR, MOVE_METAL_SOUND, MOVE_GRASS_WHISTLE, MOVE_HYPER_VOICE, SOUND_MOVES_END
 };
 
 u8 GetBattlerForBattleScript(u8 caseId)
@@ -1094,6 +1099,7 @@ void PressurePPLoseOnUsingPerishSong(u8 attacker)
     }
 }
 
+// See comments for MarkBattlerForControllerExec.
 static void UNUSED MarkAllBattlersForControllerExec(void)
 {
     int i;
@@ -1110,6 +1116,15 @@ static void UNUSED MarkAllBattlersForControllerExec(void)
     }
 }
 
+// Called when the battle engine dispatches a message to a battle controller.
+//
+// During a singleplayer battle, we just immediately mark the controller as
+// active. During a multiplayer link, we do things a little differently. We
+// set a bit indicating that we're sending a message over the link. That
+// message will be received by all other players... *and* by us, the player
+// sending it, at which point we'll invoke MarkBattlerReceivedLinkData,
+// below, to clear the "we're sending a message" bit and set the "controller
+// is now active" bit.
 void MarkBattlerForControllerExec(u8 battler)
 {
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
@@ -1118,6 +1133,9 @@ void MarkBattlerForControllerExec(u8 battler)
         MARK_BATTLE_CONTROLLER_ACTIVE_ON_LOCAL(battler);
 }
 
+// Called when a message dispatched from the battle engine to a battle
+// controller is received over link communications. All players assume
+// that if they've received the message, everyone else has as well.
 void MarkBattlerReceivedLinkData(u8 battler)
 {
     s32 i;
@@ -2210,8 +2228,6 @@ bool8 HandleFaintedMonActions(void)
     return FALSE;
 }
 
-#undef FAINTED_ACTIONS_MAX_CASE
-
 void TryClearRageStatuses(void)
 {
     s32 i;
@@ -2732,8 +2748,7 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
             case ABILITYEFFECT_SWITCH_IN_WEATHER:
                 if (!(gBattleTypeFlags & BATTLE_TYPE_RECORDED))
                 {
-                    u8 weather = GetCurrentWeather();
-                    switch (weather)
+                    switch (GetCurrentWeather())
                     {
                     case WEATHER_RAIN:
                     case WEATHER_RAIN_THUNDERSTORM:
@@ -4055,9 +4070,6 @@ u8 ItemBattleEffects(u8 caseID, u8 battler, bool8 moveTurn)
     return effect;
 }
 
-#undef TRY_EAT_CONFUSE_BERRY
-#undef TRY_EAT_STAT_UP_BERRY
-
 void ClearFuryCutterDestinyBondGrudge(u8 battler)
 {
     gDisableStructs[battler].furyCutterCounter = 0;
@@ -4065,7 +4077,7 @@ void ClearFuryCutterDestinyBondGrudge(u8 battler)
     gStatuses3[battler] &= ~STATUS3_GRUDGE;
 }
 
-void HandleAction_RunBattleScript(void)
+void HandleAction_RunBattleScript(void) // identical to RunBattleScriptCommands
 {
     if (gBattleControllerExecFlags == 0)
         gBattleScriptingCommandsTable[*gBattlescriptCurrInstr]();

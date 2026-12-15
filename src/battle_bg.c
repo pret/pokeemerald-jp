@@ -16,6 +16,7 @@
 #include "palette.h"
 #include "sound.h"
 #include "sprite.h"
+#include "string_util.h"
 #include "task.h"
 #include "text_window.h"
 #include "trig.h"
@@ -35,7 +36,7 @@ struct BattleBackground
 };
 
 // .rodata
-static const u16 sUnrefArray[] = {0x0300, 0x0000};
+static const u16 sUnrefArray[] = {0x0300, 0x0000}; //OamData?
 
 static const struct OamData sVsLetter_V_OamData =
 {
@@ -178,7 +179,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 15,
         .height = 4,
         .paletteNum = 0,
-        .baseBlock = 0x01B8,
+        .baseBlock = 0x01b8,
     },
     [B_WIN_ACTION_MENU] = {
         .bg = 0,
@@ -205,7 +206,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x030E,
+        .baseBlock = 0x030e,
     },
     [B_WIN_MOVE_NAME_3] = {
         .bg = 0,
@@ -214,7 +215,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x031C,
+        .baseBlock = 0x031c,
     },
     [B_WIN_MOVE_NAME_4] = {
         .bg = 0,
@@ -223,7 +224,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x032A,
+        .baseBlock = 0x032a,
     },
     [B_WIN_PP] = {
         .bg = 0,
@@ -241,7 +242,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 6,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x029A,
+        .baseBlock = 0x029a,
     },
     [B_WIN_PP_REMAINING] = {
         .bg = 0,
@@ -250,7 +251,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 5,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x02A6,
+        .baseBlock = 0x02a6,
     },
     [B_WIN_MOVE_TYPE] = {
         .bg = 0,
@@ -259,7 +260,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x02B0,
+        .baseBlock = 0x02b0,
     },
     [B_WIN_SWITCH_PROMPT] = {
         .bg = 0,
@@ -268,7 +269,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 10,
         .height = 4,
         .paletteNum = 5,
-        .baseBlock = 0x02B8,
+        .baseBlock = 0x02b8,
     },
     [B_WIN_YESNO] = {
         .bg = 0,
@@ -295,7 +296,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 12,
         .height = 3,
         .paletteNum = 6,
-        .baseBlock = 0x016E,
+        .baseBlock = 0x016e,
     },
     [B_WIN_VS_PLAYER] = {
         .bg = 1,
@@ -358,7 +359,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 6,
         .height = 2,
         .paletteNum = 0,
-        .baseBlock = 0x00A0,
+        .baseBlock = 0x00a0,
     },
     [B_WIN_VS_OUTCOME_LEFT] = {
         .bg = 0,
@@ -367,7 +368,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 0,
-        .baseBlock = 0x00A0,
+        .baseBlock = 0x00a0,
     },
     [B_WIN_VS_OUTCOME_RIGHT] = {
         .bg = 0,
@@ -376,7 +377,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 0,
-        .baseBlock = 0x00A8,
+        .baseBlock = 0x00a8,
     },
     DUMMY_WIN_TEMPLATE
 };
@@ -399,7 +400,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 15,
         .height = 4,
         .paletteNum = 0,
-        .baseBlock = 0x01B8,
+        .baseBlock = 0x01b8,
     },
     [B_WIN_ACTION_MENU] = {
         .bg = 0,
@@ -426,7 +427,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x030E,
+        .baseBlock = 0x030e,
     },
     [B_WIN_MOVE_NAME_3] = {
         .bg = 0,
@@ -435,7 +436,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x031C,
+        .baseBlock = 0x031c,
     },
     [B_WIN_MOVE_NAME_4] = {
         .bg = 0,
@@ -444,7 +445,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 7,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x032A,
+        .baseBlock = 0x032a,
     },
     [B_WIN_PP] = {
         .bg = 0,
@@ -462,7 +463,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 6,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x029A,
+        .baseBlock = 0x029a,
     },
     [B_WIN_PP_REMAINING] = {
         .bg = 0,
@@ -471,7 +472,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 5,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x02A6,
+        .baseBlock = 0x02a6,
     },
     [B_WIN_MOVE_TYPE] = {
         .bg = 0,
@@ -480,7 +481,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x02B0,
+        .baseBlock = 0x02b0,
     },
     [B_WIN_SWITCH_PROMPT] = {
         .bg = 0,
@@ -489,7 +490,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 10,
         .height = 4,
         .paletteNum = 5,
-        .baseBlock = 0x02B8,
+        .baseBlock = 0x02b8,
     },
     [B_WIN_YESNO] = {
         .bg = 0,
@@ -516,7 +517,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 12,
         .height = 3,
         .paletteNum = 6,
-        .baseBlock = 0x016E,
+        .baseBlock = 0x016e,
     },
     [ARENA_WIN_PLAYER_NAME] = {
         .bg = 0,
@@ -534,7 +535,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x010A,
+        .baseBlock = 0x010a,
     },
     [ARENA_WIN_OPPONENT_NAME] = {
         .bg = 0,
@@ -552,7 +553,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x011C,
+        .baseBlock = 0x011c,
     },
     [ARENA_WIN_SKILL] = {
         .bg = 0,
@@ -570,7 +571,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 5,
-        .baseBlock = 0x012C,
+        .baseBlock = 0x012c,
     },
     [ARENA_WIN_JUDGMENT_TITLE] = {
         .bg = 0,
@@ -1019,6 +1020,7 @@ void InitLinkBattleVsScreen(u8 taskId)
     s32 i, palId;
     u8 buffer[PLAYER_NAME_LENGTH + 1];
     u32 taskData;
+    const u32 idOffset = offsetof(struct LinkPlayer, id) - offsetof(struct LinkPlayer, name);
 
     switch (gTasks[taskId].data[0])
     {
@@ -1026,29 +1028,29 @@ void InitLinkBattleVsScreen(u8 taskId)
         if (gBattleTypeFlags & BATTLE_TYPE_MULTI)
         {
             // JP iterates the name pointer (name is at offset 0x08 of LinkPlayer,
-            // id is a u16 at 0x18, so id sits at name + 0x10).
+            // id is a u16 at 0x18, so id sits at name + idOffset).
             taskData = taskId * 4;
             name = gLinkPlayers[0].name;
             for (i = MAX_LINK_PLAYERS - 1; i >= 0; i--)
             {
                 StringCopy_PlayerName(buffer, name);
-                switch (*(u16 *)(name + 0x10))
+                switch (*(u16 *)(name + idOffset))
                 {
                 case 0:
                     BattlePutTextOnWindow(buffer, B_WIN_VS_MULTI_PLAYER_1);
-                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + 0x10), 1, 2, 4);
+                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + idOffset), 1, 2, 4);
                     break;
                 case 1:
                     BattlePutTextOnWindow(buffer, B_WIN_VS_MULTI_PLAYER_2);
-                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + 0x10), 2, 2, 4);
+                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + idOffset), 2, 2, 4);
                     break;
                 case 2:
                     BattlePutTextOnWindow(buffer, B_WIN_VS_MULTI_PLAYER_3);
-                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + 0x10), 1, 2, 8);
+                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + idOffset), 1, 2, 8);
                     break;
                 case 3:
                     BattlePutTextOnWindow(buffer, B_WIN_VS_MULTI_PLAYER_4);
-                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + 0x10), 2, 2, 8);
+                    DrawLinkBattleParticipantPokeballs(taskId, *(u8 *)(name + idOffset), 2, 2, 8);
                     break;
                 }
                 name += sizeof(struct LinkPlayer);
@@ -1077,7 +1079,7 @@ void InitLinkBattleVsScreen(u8 taskId)
             // JP tail: gTasks[taskId].data[0]++, using taskData (r6) + taskId (r7).
             u8 *taskBase = (u8 *)gTasks;
             u8 *task = taskBase + ((taskData + taskId) << 3);
-            *(u16 *)(task + 8) += 1;
+            *(u16 *)(task + offsetof(struct Task, data)) += 1;
         }
         break;
     case 1:
