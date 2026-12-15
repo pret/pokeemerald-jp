@@ -4266,142 +4266,59 @@ static void UNUSED ContestDebugTogglePointTotal(void)
     }
 }
 
-// JP clears both name windows. The C debug loop still differs in register allocation.
-static __attribute__((naked)) void ContestDebugDoPrint(void)
+static void ContestDebugDoPrint(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080DC4D8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC5A6\n\t"
-        "	ldr r0, _080DC4DC\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC5A6\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DC4E0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _080DC4E0\n\t"
-        "	cmp r0, #2\n\t"
-        "	blt _080DC4E0\n\t"
-        "	bl ContestDebugPrintBitStrings\n\t"
-        "	b _080DC5A6\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC4D8: .4byte gEnableContestDebugging\n\t"
-        "_080DC4DC: .4byte gHeap\n\t"
-        "_080DC4E0:\n\t"
-        "	movs r4, #0\n\t"
-        "_080DC4E2:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080DC4E2\n\t"
-        "	movs r4, #0\n\t"
-        "_080DC502:\n\t"
-        "	ldr r0, _080DC5B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r5, [r0, #4]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DC52C\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080DC5B4\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_080DC52C:\n\t"
-        "	lsls r1, r5, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080DC5B8\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	mov r1, sp\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080DC502\n\t"
-        "	movs r4, #0\n\t"
-        "_080DC554:\n\t"
-        "	ldr r0, _080DC5B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r5, [r0, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DC57E\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080DC5B4\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_080DC57E:\n\t"
-        "	lsls r1, r5, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080DC5B8\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r1, sp\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080DC554\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "_080DC5A6:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC5B0: .4byte gContestResources\n\t"
-        "_080DC5B4: .4byte gText_OneDash\n\t"
-        "_080DC5B8: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 *txtPtr;
+    u8 text[8];
+
+    if (!gEnableContestDebugging)
+        return;
+
+    switch (eContestDebugMode)
+    {
+    case CONTEST_DEBUG_MODE_OFF:
+        break;
+    case CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS:
+    case CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS:
+        ContestDebugPrintBitStrings();
+        break;
+    // The only other possible value is 1, which is only set by ContestDebugTogglePointTotal.
+    //
+    // case CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL:
+    default:
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            FillWindowPixelBuffer(i, PIXEL_FILL(0));
+            FillWindowPixelBuffer(i + WIN_TRAINER0_NAME, PIXEL_FILL(0));
+        }
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            s16 value = eContestantStatus[i].pointTotal;
+            txtPtr = text;
+            if (eContestantStatus[i].pointTotal < 0)
+            {
+                value *= -1;
+                txtPtr = StringCopy(txtPtr, gText_OneDash);
+            }
+            ConvertIntToDecimalStringN(txtPtr, value, STR_CONV_MODE_LEFT_ALIGN, 4);
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i] + WIN_TRAINER0_NAME, text);
+        }
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            s16 value = eContestantStatus[i].appeal;
+            txtPtr = text;
+            if (eContestantStatus[i].appeal < 0)
+            {
+                value *= -1;
+                txtPtr = StringCopy(txtPtr, gText_OneDash);
+            }
+            ConvertIntToDecimalStringN(txtPtr, value, STR_CONV_MODE_LEFT_ALIGN, 4);
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i], text);
+        }
+        SwapMoveDescAndContestTilemaps();
+        break;
+    }
 }
 
 void SortContestants(bool8 useRanking)
@@ -6172,230 +6089,71 @@ void ContestDebugToggleBitfields(bool8 loserFlags)
     }
 }
 
-// JP clears both name windows. The C debug loop still differs in register allocation.
-static __attribute__((naked)) void ContestDebugPrintBitStrings(void)
+static void ContestDebugPrintBitStrings(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x2c\n\t"
-        "	ldr r0, _080DEF28\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DEE42\n\t"
-        "	b _080DEFD4\n\t"
-        "_080DEE42:\n\t"
-        "	ldr r0, _080DEF2C\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080DEE58\n\t"
-        "	b _080DEFD4\n\t"
-        "_080DEE58:\n\t"
-        "	movs r7, #0\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	mov sl, r2\n\t"
-        "_080DEE5E:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r7, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _080DEE5E\n\t"
-        "	ldr r0, _080DEF2C\n\t"
-        "	movs r4, #0xd0\n\t"
-        "	lsls r4, r4, #9\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080DEF3C\n\t"
-        "	movs r7, #0\n\t"
-        "	mov sb, sl\n\t"
-        "_080DEE8E:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080DEF30\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r0, _080DEF34\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r1, sp\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	ldr r0, _080DEF38\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0, #0xc]\n\t"
-        "	movs r4, #7\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	mov r8, r0\n\t"
-        "_080DEEB6:\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r5\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsrs r5, r5, #1\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	cmp r0, r2\n\t"
-        "	bgt _080DEEB6\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _080DEF34\n\t"
-        "	mov r3, sl\n\t"
-        "_080DEEE2:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r5, r0, #0x18\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _080DEEE2\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, r7, r6\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	mov r1, sb\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r5\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _080DEE8E\n\t"
-        "	b _080DEFD0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEF28: .4byte gEnableContestDebugging\n\t"
-        "_080DEF2C: .4byte gHeap\n\t"
-        "_080DEF30: .4byte gText_CDot\n\t"
-        "_080DEF34: .4byte gContestantTurnOrder\n\t"
-        "_080DEF38: .4byte gContestResources\n\t"
-        "_080DEF3C:\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	mov sb, sl\n\t"
-        "_080DEF46:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080DEFE4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080DEFE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0, #0xd]\n\t"
-        "	ldr r6, [sp, #0x28]\n\t"
-        "	movs r4, #7\n\t"
-        "	adds r1, r7, #1\n\t"
-        "	mov r8, r1\n\t"
-        "_080DEF62:\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r5\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsrs r5, r5, #1\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _080DEF62\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _080DEFEC\n\t"
-        "	mov r3, sl\n\t"
-        "_080DEF8E:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r5, r0, #0x18\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _080DEF8E\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, r7, r6\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	mov r1, sb\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r5\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _080DEF46\n\t"
-        "_080DEFD0:\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "_080DEFD4:\n\t"
-        "	add sp, #0x2c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEFE4: .4byte gText_BDot\n\t"
-        "_080DEFE8: .4byte gContestResources\n\t"
-        "_080DEFEC: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    s8 j;
+    u8 text1[20];
+    u8 text2[20];
+    u8 *txtPtr;
+
+    if (!gEnableContestDebugging)
+        return;
+
+    if (eContestDebugMode != CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS && eContestDebugMode != CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS)
+        return;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        FillWindowPixelBuffer(i, PIXEL_FILL(0));
+        FillWindowPixelBuffer(i + WIN_TRAINER0_NAME, PIXEL_FILL(0));
+    }
+
+    if (eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS)
+    {
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            u32 bits;
+
+            txtPtr = StringCopy(text1, gText_CDot);
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i], text1);
+            bits = gContestResources->tv[i].winnerFlags;
+            for (j = 7; j > -1; j--) // Weird loop.
+            {
+                txtPtr = ConvertIntToDecimalStringN(txtPtr, bits & 1, STR_CONV_MODE_LEFT_ALIGN, 1);
+                bits >>= 1;
+            }
+
+            for (j = 0; j < 5; j++)
+                text2[j] = text1[j];
+
+            text2[j] = EOS;
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i], text2);
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i] + WIN_TRAINER0_NAME, text1 + j);
+        }
+    }
+    else // CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS
+    {
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            u32 bits;
+
+            StringCopy(text1, gText_BDot);
+            bits = gContestResources->tv[i].loserFlags;
+            txtPtr = &text1[2];
+            for (j = 7; j > -1; j--) // Weird loop.
+            {
+                txtPtr = ConvertIntToDecimalStringN(txtPtr, bits & 1, STR_CONV_MODE_LEFT_ALIGN, 1);
+                bits >>= 1;
+            }
+
+            for (j = 0; j < 5; j++)
+                text2[j] = text1[j];
+
+            text2[j] = EOS;
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i], text2);
+            Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[i] + WIN_TRAINER0_NAME, text1 + j);
+        }
+    }
+    SwapMoveDescAndContestTilemaps();
 }
