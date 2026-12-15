@@ -1157,72 +1157,16 @@ static void BufferNameForCardBack(void)
     }
 }
 
-__attribute__((naked)) static void PrintNameOnCardBack(void)
+static void PrintNameOnCardBack(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r5, _080C3270\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r1, _080C3274\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C3280\n\t"
-        "	ldr r0, _080C3278\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C327C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x39\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x82\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C32B0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3270: .4byte sData\n\t"
-        "_080C3274: .4byte 0x00000517\n\t"
-        "_080C3278: .4byte sTrainerCardFonts\n\t"
-        "_080C327C: .4byte sTrainerCardTextColors\n\t"
-        "_080C3280:\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x39\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	movs r2, #0xd8\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _080C32B8\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C32BC\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x39\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C32B0:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C32B8: .4byte sTrainerCardFonts\n\t"
-        "_080C32BC: .4byte sTrainerCardTextColors\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!sData->isHoenn)
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 130, 10, sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->textPlayersCard);
+    else
+    {
+        u32 width = GetStringWidth(FONT_NORMAL, sData->textPlayersCard, -1);
+        u8 x = 216 - width;
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], x, 10, sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->textPlayersCard);
+    }
 }
 
 static void BufferHofDebutTime(void)
