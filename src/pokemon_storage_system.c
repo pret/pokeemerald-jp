@@ -44,15 +44,6 @@
 #include "util.h"
 #include "window.h"
 
-struct PokemonStorageMenuText
-{
-    const u8 *text;
-    const u8 *desc;
-};
-
-#define WALDA_WALLPAPERS_COUNT 16
-#define WALDA_WALLPAPER_ICONS_COUNT 30
-
 enum
 {
     MSG_VAR_NONE,
@@ -570,19 +561,6 @@ struct TilemapUtil
     bool8 active;
 };
 
-struct TilemapDimensions
-{
-    u16 width;
-    u16 height;
-};
-
-struct RestrictedReleaseMove
-{
-    s8 mapGroup;
-    s8 mapNum;
-    u16 move;
-};
-
 static u32 sItemIconGfxBuffer[98];
 
 EWRAM_DATA static u8 sPreviousBoxOption = 0;
@@ -949,7 +927,10 @@ static void UnkUtil_CpuRun(struct UnkUtilData *data);
 static bool8 UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height);
 static void UnkUtil_DmaRun(struct UnkUtilData *data);
 
-static const struct PokemonStorageMenuText sMainMenuTexts[OPTIONS_COUNT] =
+struct {
+    const u8 *text;
+    const u8 *desc;
+} static const sMainMenuTexts[OPTIONS_COUNT] =
 {
     [OPTION_WITHDRAW]   = {gText_WithdrawPokemon, gText_WithdrawMonDescription},
     [OPTION_DEPOSIT]    = {gText_DepositPokemon,  gText_DepositMonDescription},
@@ -1597,107 +1578,121 @@ static void UnusedWriteRectDma(u16 *dest, u16 destLeft, u16 destTop, u16 width, 
         Dma3FillLarge16_(0, dest, width);
 }
 
+enum {
+    STATE_LOAD,
+    STATE_FADE_IN,
+    STATE_HANDLE_INPUT,
+    STATE_ERROR_MSG,
+    STATE_ENTER_PC,
+};
+
+#define tState          data[0]
+#define tSelectedOption data[1]
+#define tInput          data[2]
+#define tNextOption     data[3]
+#define tWindowId       data[15]
+
 static void Task_PCMainMenu(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
-    case 0:
-        CreateMainMenu(task->data[1], &task->data[15]);
+    case STATE_LOAD:
+        CreateMainMenu(task->tSelectedOption, &task->tWindowId);
         LoadMessageBoxAndBorderGfx();
         DrawDialogueFrame(0, FALSE);
         FillWindowPixelBuffer(0, PIXEL_FILL(1));
-        AddTextPrinterParameterized2(0, 1, sMainMenuTexts[task->data[1]].desc, TEXT_SKIP_DRAW, NULL, 2, 1, 3);
+        AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, TEXT_SKIP_DRAW, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
         CopyWindowToVram(0, COPYWIN_FULL);
-        CopyWindowToVram(task->data[15], COPYWIN_FULL);
-        task->data[0]++;
+        CopyWindowToVram(task->tWindowId, COPYWIN_FULL);
+        task->tState++;
         break;
-    case 1:
+    case STATE_FADE_IN:
         if (IsWeatherNotFadingIn())
-            task->data[0]++;
+            task->tState++;
         break;
-    case 2:
-        task->data[2] = Menu_ProcessInput();
-        switch (task->data[2])
+    case STATE_HANDLE_INPUT:
+        task->tInput = Menu_ProcessInput();
+        switch (task->tInput)
         {
-        case -2:
-            task->data[3] = task->data[1];
-            if ((gMain.newKeys & DPAD_UP) && --task->data[3] < 0)
-                task->data[3] = 4;
-            if ((gMain.newKeys & DPAD_DOWN) && ++task->data[3] > 4)
-                task->data[3] = 0;
+        case MENU_NOTHING_CHOSEN:
+            task->tNextOption = task->tSelectedOption;
+            if ((gMain.newKeys & DPAD_UP) && --task->tNextOption < 0)
+                task->tNextOption = OPTIONS_COUNT - 1;
+            if ((gMain.newKeys & DPAD_DOWN) && ++task->tNextOption > OPTIONS_COUNT - 1)
+                task->tNextOption = 0;
 
-            if (task->data[1] != task->data[3])
+            if (task->tSelectedOption != task->tNextOption)
             {
-                task->data[1] = task->data[3];
+                task->tSelectedOption = task->tNextOption;
                 FillWindowPixelBuffer(0, PIXEL_FILL(1));
-                AddTextPrinterParameterized2(0, 1, sMainMenuTexts[task->data[1]].desc, 0, NULL, 2, 1, 3);
+                AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
             }
             break;
-        case -1:
-        case 4:
-            ClearStdWindowAndFrame(task->data[15], TRUE);
+        case MENU_B_PRESSED:
+        case OPTION_EXIT:
+            ClearStdWindowAndFrame(task->tWindowId, TRUE);
             UnlockPlayerFieldControls();
             ScriptContext_Enable();
-            RemoveWindow(task->data[15]);
+            RemoveWindow(task->tWindowId);
             DestroyTask(taskId);
             break;
         default:
-            if (task->data[2] == 0 && CountPartyMons() == PARTY_SIZE)
+            if (task->tInput == OPTION_WITHDRAW && CountPartyMons() == PARTY_SIZE)
             {
                 FillWindowPixelBuffer(0, PIXEL_FILL(1));
-                AddTextPrinterParameterized2(0, 1, gText_PartyFull, 0, NULL, 2, 1, 3);
-                task->data[0] = 3;
+                AddTextPrinterParameterized2(0, FONT_NORMAL, gText_PartyFull, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+                task->tState = STATE_ERROR_MSG;
             }
-            else if (task->data[2] == 1 && CountPartyMons() == 1)
+            else if (task->tInput == OPTION_DEPOSIT && CountPartyMons() == 1)
             {
                 FillWindowPixelBuffer(0, PIXEL_FILL(1));
-                AddTextPrinterParameterized2(0, 1, gText_JustOnePkmn, 0, NULL, 2, 1, 3);
-                task->data[0] = 3;
+                AddTextPrinterParameterized2(0, FONT_NORMAL, gText_JustOnePkmn, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+                task->tState = STATE_ERROR_MSG;
             }
             else
             {
                 FadeScreen(1, 0);
-                task->data[0] = 4;
+                task->tState = STATE_ENTER_PC;
             }
             break;
         }
         break;
-    case 3:
+    case STATE_ERROR_MSG:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON))
         {
             FillWindowPixelBuffer(0, PIXEL_FILL(1));
-            AddTextPrinterParameterized2(0, 1, sMainMenuTexts[task->data[1]].desc, 0, NULL, 2, 1, 3);
-            task->data[0] = 2;
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            task->tState = STATE_HANDLE_INPUT;
         }
         else if (gMain.newKeys & DPAD_UP)
         {
-            if (--task->data[1] < 0)
-                task->data[1] = 4;
+            if (--task->tSelectedOption < 0)
+                task->tSelectedOption = 4;
             Menu_MoveCursor(-1);
-            task->data[1] = Menu_GetCursorPos();
+            task->tSelectedOption = Menu_GetCursorPos();
             FillWindowPixelBuffer(0, PIXEL_FILL(1));
-            AddTextPrinterParameterized2(0, 1, sMainMenuTexts[task->data[1]].desc, 0, NULL, 2, 1, 3);
-            task->data[0] = 2;
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            task->tState = STATE_HANDLE_INPUT;
         }
         else if (gMain.newKeys & DPAD_DOWN)
         {
-            if (++task->data[1] > 3)
-                task->data[1] = 0;
+            if (++task->tSelectedOption > 3)
+                task->tSelectedOption = 0;
             Menu_MoveCursor(1);
-            task->data[1] = Menu_GetCursorPos();
+            task->tSelectedOption = Menu_GetCursorPos();
             FillWindowPixelBuffer(0, PIXEL_FILL(1));
-            AddTextPrinterParameterized2(0, 1, sMainMenuTexts[task->data[1]].desc, 0, NULL, 2, 1, 3);
-            task->data[0] = 2;
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            task->tState = STATE_HANDLE_INPUT;
         }
         break;
-    case 4:
+    case STATE_ENTER_PC:
         if (!gPaletteFade.active)
         {
             CleanupOverworldWindowsAndTilemaps();
-            EnterPokeStorage(task->data[2]);
-            RemoveWindow(task->data[15]);
+            EnterPokeStorage(task->tInput);
+            RemoveWindow(task->tWindowId);
             DestroyTask(taskId);
         }
         break;
@@ -1708,8 +1703,8 @@ void ShowPokemonStorageSystemPC(void)
 {
     u8 taskId = CreateTask(Task_PCMainMenu, 80);
 
-    gTasks[taskId].data[0] = 0;
-    gTasks[taskId].data[1] = 0;
+    gTasks[taskId].tState = STATE_LOAD;
+    gTasks[taskId].tSelectedOption = 0;
     LockPlayerFieldControls();
 }
 
@@ -1720,12 +1715,18 @@ static void FieldTask_ReturnToPcMenu(void)
 
     SetVBlankCallback(NULL);
     taskId = CreateTask(Task_PCMainMenu, 80);
-    gTasks[taskId].data[0] = 0;
-    gTasks[taskId].data[1] = sPreviousBoxOption;
+    gTasks[taskId].tState = STATE_LOAD;
+    gTasks[taskId].tSelectedOption = sPreviousBoxOption;
     Task_PCMainMenu(taskId);
     SetVBlankCallback(vblankCb);
     FadeInFromBlack();
 }
+
+#undef tState
+#undef tSelectedOption
+#undef tInput
+#undef tNextOption
+#undef tWindowId
 
 static void CreateMainMenu(u8 whichMenu, s16 *windowIdPtr)
 {
@@ -6031,7 +6032,12 @@ static void InitMonPlaceChange(u8 type)
     sStorage->monPlaceChangeState = 0;
 }
 
-static const struct RestrictedReleaseMove sRestrictedReleaseMoves[] =
+struct
+{
+    s8 mapGroup;
+    s8 mapNum;
+    u16 move;
+} static const sRestrictedReleaseMoves[] =
 {
     {MAP_GROUPS_COUNT, 0, MOVE_SURF},
     {MAP_GROUPS_COUNT, 0, MOVE_DIVE},
@@ -6375,7 +6381,7 @@ static void GetRestrictedReleaseMoves(u16 *moves)
 {
     s32 i;
 
-    for (i = 0; i < (u32)6; i++)
+    for (i = 0; i < ARRAY_COUNT(sRestrictedReleaseMoves); i++)
     {
         if (sRestrictedReleaseMoves[i].mapGroup == MAP_GROUPS_COUNT
          || (sRestrictedReleaseMoves[i].mapGroup == gSaveBlock1Ptr->location.mapGroup
@@ -7843,7 +7849,11 @@ static const struct SpriteTemplate sSpriteTemplate_ItemIcon =
     .callback = SpriteCallbackDummy,
 };
 
-static const struct TilemapDimensions sTilemapDimensions[][4] =
+struct
+{
+    u16 width;
+    u16 height;
+} static const sTilemapDimensions[][4] =
 {
     [BG_TYPE_NORMAL] = {
         { 256,  256},
@@ -8932,7 +8942,7 @@ static __attribute__((naked)) void SetItemIconCallback(u8 id, u8 callbackId, u8 
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080D0ECC: .4byte 0x080D0ED0\n\t"
+        "_080D0ECC: .4byte _080D0ED0\n\t"
         "_080D0ED0: @ jump table\n\t"
         "	.4byte _080D0EF0 @ case 0\n\t"
         "	.4byte _080D0F14 @ case 1\n\t"
@@ -9559,7 +9569,7 @@ u32 GetWaldaWallpaperPatternId(void)
 
 void SetWaldaWallpaperPatternId(u8 id)
 {
-    if (id < WALDA_WALLPAPERS_COUNT)
+    if (id < ARRAY_COUNT(sWaldaWallpapers))
         gSaveBlock1Ptr->waldaPhrase.patternId = id;
 }
 
@@ -9570,7 +9580,7 @@ u32 GetWaldaWallpaperIconId(void)
 
 void SetWaldaWallpaperIconId(u8 id)
 {
-    if (id < WALDA_WALLPAPER_ICONS_COUNT)
+    if (id < ARRAY_COUNT(sWaldaWallpaperIcons))
         gSaveBlock1Ptr->waldaPhrase.iconId = id;
 }
 
