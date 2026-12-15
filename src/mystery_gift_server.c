@@ -23,11 +23,11 @@ static u32 MysteryGiftServer_CallFunc(struct MysteryGiftServer *);
 extern const struct MysteryGiftServerCmd gMysteryGiftServerScript_SendWonderNews[];
 extern const struct MysteryGiftServerCmd gMysteryGiftServerScript_SendWonderCard[];
 
-static const char sAssertFile[] ALIGNED(4) = "mevent_server.c";
-static const char sAssertExprSize[] ALIGNED(4) = "size <= ME_SEND_BUF_SIZE";
-static const char sAssertExprParameter[] ALIGNED(4) = "cmd->parameter == NULL";
-static const char sAssertExprFlag[] ALIGNED(4) = "cmd->flag == FALSE";
-static const char sAssertExprFlagAndParameter[] ALIGNED(4) = "cmd->flag == FALSE && cmd->parameter == NULL";
+static const char sAssertFile[] = "mevent_server.c";
+static const char sAssertExprSize[] = "size <= ME_SEND_BUF_SIZE";
+static const char sAssertExprParameter[] = "cmd->parameter == NULL";
+static const char sAssertExprFlag[] = "cmd->flag == FALSE";
+static const char sAssertExprFlagAndParameter[] = "cmd->flag == FALSE && cmd->parameter == NULL";
 
 void MysterGiftServer_CreateForNews(void)
 {
@@ -314,7 +314,7 @@ static u32 (*const sFuncTable[])(struct MysteryGiftServer *) = {
     [FUNC_RUN] = Server_Run
 };
 
-static const char sAssertExprMainseq[] ALIGNED(4) = "svr->mainseqno < NELEMS(func_tbl)";
+static const char sAssertExprMainseq[] = "svr->mainseqno < NELEMS(func_tbl)";
 
 static u32 MysteryGiftServer_CallFunc(struct MysteryGiftServer *svr)
 {

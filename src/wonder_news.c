@@ -12,9 +12,9 @@
 // must take 500 steps before any more rewards can be received.
 #define MAX_REWARD 5
 
-static const char sAssertFile[] ALIGNED(4) = "menews_jisan.c";
+static const char sAssertFile[] = "menews_jisan.c";
 
-static const char sAssertExpr[] ALIGNED(4) = "0";
+static const char sAssertExpr[] = "0";
 
 static u32 GetRewardItem(struct WonderNewsMetadata *);
 static u32 GetRewardType(struct WonderNewsMetadata *);

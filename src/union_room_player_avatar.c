@@ -113,11 +113,11 @@ static const u16 sHidePlayerFlags[] = {
     FLAG_HIDE_UNION_ROOM_PLAYER_8
 };
 
-static const char sAssertFile_RfuUnionTool[] ALIGNED(4) = "rfu_union_tool.c";
+static const char sAssertFile_RfuUnionTool[] = "rfu_union_tool.c";
 
-static const char sAssertExpr_UnionObjWork[] ALIGNED(4) = "0";
+static const char sAssertExpr_UnionObjWork[] = "0";
 
-static const char sAssertExpr_UnionObjWorkNotNull[] ALIGNED(4) = "UnionObjWork != NULL";
+static const char sAssertExpr_UnionObjWorkNotNull[] = "UnionObjWork != NULL";
 
 static const u8 sMovement_UnionPlayerExit[2] = {
     MOVEMENT_ACTION_FLY_UP,

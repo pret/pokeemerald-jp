@@ -226,7 +226,7 @@ static bool32 IsWonderCardFlagIDInValidRange(u16 flagId)
     return FALSE;
 }
 
-static const u16 sReceivedGiftFlags[] ALIGNED(4) =
+static const u16 sReceivedGiftFlags[] =
 {
     FLAG_RECEIVED_AURORA_TICKET,
     FLAG_RECEIVED_MYSTIC_TICKET,
@@ -250,9 +250,9 @@ static const u16 sReceivedGiftFlags[] ALIGNED(4) =
     FLAG_WONDER_CARD_UNUSED_17,
 };
 
-static const char sMeventAssertFile[] ALIGNED(4) = "mevent.c";
+static const char sMeventAssertFile[] = "mevent.c";
 
-static const char sMeventAssertExpr0[] ALIGNED(4) = "0";
+static const char sMeventAssertExpr0[] = "0";
 
 
 bool32 IsSavedWonderCardGiftNotReceived(void)

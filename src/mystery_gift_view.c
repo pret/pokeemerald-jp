@@ -73,114 +73,111 @@ static void DrawCardWindow(u8 whichWindow);
 static void CreateCardSprites(void);
 static void DestroyCardSprites(void);
 
-static const u8 sCard_TextColorTable[][3] ALIGNED(4) = {
+static const u8 sCard_TextColorTable[][3] = {
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY}
 };
 
-static const u8  sCard_FooterTextOffsets[CARD_TYPE_COUNT] ALIGNED(4) =
+static const u8 ALIGNED(4) sCard_FooterTextOffsets[CARD_TYPE_COUNT] =
 {
     [CARD_TYPE_GIFT] = 7,
     [CARD_TYPE_STAMP] = 4,
     [CARD_TYPE_LINK_STAT] = 7
 };
 
-static const struct WindowTemplate sCard_WindowTemplates[] ALIGNED(4) = {
-    { .bg = 1, .tilemapLeft = 1, .tilemapTop = 1, .width = 25, .height = 4, .paletteNum = 2, .baseBlock = 0x029C },
-    { .bg = 1, .tilemapLeft = 1, .tilemapTop = 6, .width = 28, .height = 8, .paletteNum = 2, .baseBlock = 0x01BC },
-    { .bg = 1, .tilemapLeft = 1, .tilemapTop = 14, .width = 28, .height = 5, .paletteNum = 2, .baseBlock = 0x0130 },
+static const struct WindowTemplate sCard_WindowTemplates[] = {
+    [CARD_WIN_HEADER] = {
+        .bg = 1,
+        .tilemapLeft = 1,
+        .tilemapTop = 1,
+        .width = 25,
+        .height = 4,
+        .paletteNum = 2,
+        .baseBlock = 0x029c
+    },
+    [CARD_WIN_BODY] = {
+        .bg = 1,
+        .tilemapLeft = 1,
+        .tilemapTop = 6,
+        .width = 28,
+        .height = 8,
+        .paletteNum = 2,
+        .baseBlock = 0x01bc
+    },
+    [CARD_WIN_FOOTER] = {
+        .bg = 1,
+        .tilemapLeft = 1,
+        .tilemapTop = 14,
+        .width = 28,
+        .height = 5,
+        .paletteNum = 2,
+        .baseBlock = 0x0130
+    }
 };
 
-static const u16 sWonderCardBgPal1[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg1.png", ".gbapal");
+static const u16 sWonderCardBgPal1[]     = INCGFX_U16("graphics/wonder_card/bg1.png", ".gbapal");
+static const u16 sWonderCardBgPal2[]     = INCGFX_U16("graphics/wonder_card/bg2.png", ".gbapal");
+static const u16 sWonderCardBgPal3[]     = INCGFX_U16("graphics/wonder_card/bg3.png", ".gbapal");
+static const u16 sWonderCardBgPal4[]     = INCGFX_U16("graphics/wonder_card/bg4.png", ".gbapal");
+static const u16 sWonderCardBgPal5[]     = INCGFX_U16("graphics/wonder_card/bg5.png", ".gbapal");
+static const u16 sWonderCardBgPal6[]     = INCGFX_U16("graphics/wonder_card/bg6.png", ".gbapal");
+static const u16 sWonderCardBgPal7[]     = INCGFX_U16("graphics/wonder_card/bg7.png", ".gbapal");
+static const u16 sWonderCardBgPal8[]     = INCGFX_U16("graphics/wonder_card/bg8.png", ".gbapal");
+static const u32 sWonderCardBgGfx1[]     = INCGFX_U32("graphics/wonder_card/bg1.png", ".4bpp.lz");
+static const u32 sWonderCardBgTilemap1[] = INCGFX_U32("graphics/wonder_card/bg1.bin", ".lz");
+static const u32 sWonderCardBgGfx2[]     = INCGFX_U32("graphics/wonder_card/bg2.png", ".4bpp.lz");
+static const u32 sWonderCardBgTilemap2[] = INCGFX_U32("graphics/wonder_card/bg2.bin", ".lz");
+static const u32 sWonderCardBgGfx3[]     = INCGFX_U32("graphics/wonder_card/bg3.png", ".4bpp.lz");
+static const u32 sWonderCardBgTilemap3[] = INCGFX_U32("graphics/wonder_card/bg3.bin", ".lz");
+static const u32 sWonderCardBgGfx7[]     = INCGFX_U32("graphics/wonder_card/bg7.png", ".4bpp.lz");
+static const u32 sWonderCardBgTilemap7[] = INCGFX_U32("graphics/wonder_card/bg7.bin", ".lz");
+static const u32 sWonderCardBgGfx8[]     = INCGFX_U32("graphics/wonder_card/bg8.png", ".4bpp.lz");
+static const u32 sWonderCardBgTilemap8[] = INCGFX_U32("graphics/wonder_card/bg8.bin", ".lz");
+static const u16 sStampShadowPal1[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_1.pal", ".gbapal");
+static const u16 sStampShadowPal2[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_2.pal", ".gbapal");
+static const u16 sStampShadowPal3[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_3.pal", ".gbapal");
+static const u16 sStampShadowPal4[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_4.pal", ".gbapal");
+static const u16 sStampShadowPal5[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_5.pal", ".gbapal");
+static const u16 sStampShadowPal6[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_6.pal", ".gbapal");
+static const u16 sStampShadowPal7[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_7.pal", ".gbapal");
+static const u16 sStampShadowPal8[]      = INCGFX_U16("graphics/wonder_card/stamp_shadow_8.pal", ".gbapal");
+static const u32 sStampShadowGfx[]       = INCGFX_U32("graphics/wonder_card/stamp_shadow.png", ".4bpp.lz");
 
-static const u16 sWonderCardBgPal2[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg2.png", ".gbapal");
-
-static const u16 sWonderCardBgPal3[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg3.png", ".gbapal");
-
-static const u16 sWonderCardBgPal4[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg4.png", ".gbapal");
-
-static const u16 sWonderCardBgPal5[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg5.png", ".gbapal");
-
-static const u16 sWonderCardBgPal6[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg6.png", ".gbapal");
-
-static const u16 sWonderCardBgPal7[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg7.png", ".gbapal");
-
-static const u16 sWonderCardBgPal8[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/bg8.png", ".gbapal");
-
-static const u32 sWonderCardBgGfx1[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg1.png", ".4bpp.lz");
-
-static const u32 sWonderCardBgTilemap1[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg1.bin", ".lz");
-
-static const u32 sWonderCardBgGfx2[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg2.png", ".4bpp.lz");
-
-static const u32 sWonderCardBgTilemap2[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg2.bin", ".lz");
-
-static const u32 sWonderCardBgGfx3[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg3.png", ".4bpp.lz");
-
-static const u32 sWonderCardBgTilemap3[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg3.bin", ".lz");
-
-static const u32 sWonderCardBgGfx7[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg7.png", ".4bpp.lz");
-
-static const u32 sWonderCardBgTilemap7[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg7.bin", ".lz");
-
-static const u32 sWonderCardBgGfx8[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg8.png", ".4bpp.lz");
-
-static const u32 sWonderCardBgTilemap8[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/bg8.bin", ".lz");
-
-static const u16 sStampShadowPal1[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_1.pal", ".gbapal");
-
-static const u16 sStampShadowPal2[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_2.pal", ".gbapal");
-
-static const u16 sStampShadowPal3[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_3.pal", ".gbapal");
-
-static const u16 sStampShadowPal4[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_4.pal", ".gbapal");
-
-static const u16 sStampShadowPal5[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_5.pal", ".gbapal");
-
-static const u16 sStampShadowPal6[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_6.pal", ".gbapal");
-
-static const u16 sStampShadowPal7[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_7.pal", ".gbapal");
-
-static const u16 sStampShadowPal8[] ALIGNED(4) = INCGFX_U16("graphics/wonder_card/stamp_shadow_8.pal", ".gbapal");
-
-static const u32 sStampShadowGfx[] ALIGNED(4) = INCGFX_U32("graphics/wonder_card/stamp_shadow.png", ".4bpp.lz");
-
-static const struct CompressedSpriteSheet sSpriteSheet_StampShadow ALIGNED(4) = {
-    .data = sStampShadowGfx,
-    .size = 0x0100,
-    .tag = TAG_STAMP_SHADOW,
+static const struct CompressedSpriteSheet sSpriteSheet_StampShadow = {
+    sStampShadowGfx, 0x100, TAG_STAMP_SHADOW
 };
 
-static const struct SpritePalette sSpritePalettes_StampShadow[] ALIGNED(4) = {
-    { sStampShadowPal1, TAG_STAMP_SHADOW },
-    { sStampShadowPal2, TAG_STAMP_SHADOW },
-    { sStampShadowPal3, TAG_STAMP_SHADOW },
-    { sStampShadowPal4, TAG_STAMP_SHADOW },
-    { sStampShadowPal5, TAG_STAMP_SHADOW },
-    { sStampShadowPal6, TAG_STAMP_SHADOW },
-    { sStampShadowPal7, TAG_STAMP_SHADOW },
-    { sStampShadowPal8, TAG_STAMP_SHADOW },
+static const struct SpritePalette sSpritePalettes_StampShadow[] = {
+    {sStampShadowPal1, TAG_STAMP_SHADOW},
+    {sStampShadowPal2, TAG_STAMP_SHADOW},
+    {sStampShadowPal3, TAG_STAMP_SHADOW},
+    {sStampShadowPal4, TAG_STAMP_SHADOW},
+    {sStampShadowPal5, TAG_STAMP_SHADOW},
+    {sStampShadowPal6, TAG_STAMP_SHADOW},
+    {sStampShadowPal7, TAG_STAMP_SHADOW},
+    {sStampShadowPal8, TAG_STAMP_SHADOW}
 };
 
-static const struct SpriteTemplate sSpriteTemplate_StampShadow ALIGNED(4) = {
+static const struct SpriteTemplate sSpriteTemplate_StampShadow =
+{
     .tileTag = TAG_STAMP_SHADOW,
     .paletteTag = TAG_STAMP_SHADOW,
     .oam = &gOamData_AffineOff_ObjNormal_32x16,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-static const struct WonderGraphics sCardGraphics[NUM_WONDER_BGS] ALIGNED(4) = {
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 0, .tiles = sWonderCardBgGfx1, .map = sWonderCardBgTilemap1, .pal = sWonderCardBgPal1 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 1, .tiles = sWonderCardBgGfx2, .map = sWonderCardBgTilemap2, .pal = sWonderCardBgPal2 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 2, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal3 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 3, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal4 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 4, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal5 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 5, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal6 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 6, .tiles = sWonderCardBgGfx7, .map = sWonderCardBgTilemap7, .pal = sWonderCardBgPal7 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 7, .tiles = sWonderCardBgGfx8, .map = sWonderCardBgTilemap8, .pal = sWonderCardBgPal8 },
+static const struct WonderGraphics sCardGraphics[NUM_WONDER_BGS] = {
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 0, .tiles = sWonderCardBgGfx1, .map = sWonderCardBgTilemap1, .pal = sWonderCardBgPal1},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 1, .tiles = sWonderCardBgGfx2, .map = sWonderCardBgTilemap2, .pal = sWonderCardBgPal2},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 2, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal3},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 3, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal4},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 4, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal5},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 5, .tiles = sWonderCardBgGfx3, .map = sWonderCardBgTilemap3, .pal = sWonderCardBgPal6},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 6, .tiles = sWonderCardBgGfx7, .map = sWonderCardBgTilemap7, .pal = sWonderCardBgPal7},
+    {.titleTextPal = 1, .bodyTextPal = 0, .footerTextPal = 0, .stampShadowPal = 7, .tiles = sWonderCardBgGfx8, .map = sWonderCardBgTilemap8, .pal = sWonderCardBgPal8}
 };
 
 bool32 WonderCard_Init(struct WonderCard *card, struct WonderCardMetadata *metadata)
@@ -556,17 +553,33 @@ static void BufferNewsText(void);
 static void DrawNewsWindows(void);
 static void UpdateNewsScroll(void);
 
-static const u8 sNews_TextColorTable[][3] ALIGNED(4) = {
+static const u8 sNews_TextColorTable[][3] = {
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,     TEXT_COLOR_DARK_GRAY}
 };
 
-static const struct WindowTemplate sNews_WindowTemplates[] ALIGNED(4) = {
-    { .bg = 0, .tilemapLeft = 1, .tilemapTop = 0, .width = 28, .height = 3, .paletteNum = 2, .baseBlock = 0x02AC },
-    { .bg = 2, .tilemapLeft = 1, .tilemapTop = 3, .width = 28, .height = 20, .paletteNum = 2, .baseBlock = 0x007C },
+static const struct WindowTemplate sNews_WindowTemplates[] = {
+    [NEWS_WIN_TITLE] = {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 0,
+        .width = 28,
+        .height = 3,
+        .paletteNum = 2,
+        .baseBlock = 0x2AC
+    },
+    [NEWS_WIN_BODY] = {
+        .bg = 2,
+        .tilemapLeft = 1,
+        .tilemapTop = 3,
+        .width = 28,
+        .height = DISPLAY_TILE_HEIGHT,
+        .paletteNum = 2,
+        .baseBlock = 0x07C
+    }
 };
 
-static const struct ScrollArrowsTemplate sNews_ArrowsTemplate ALIGNED(4) = {
+static const struct ScrollArrowsTemplate sNews_ArrowsTemplate = {
     .firstArrowType = SCROLL_ARROW_UP,
     .firstX = 232,
     .firstY = 24,
@@ -577,44 +590,32 @@ static const struct ScrollArrowsTemplate sNews_ArrowsTemplate ALIGNED(4) = {
     .fullyDownThreshold = 2,
     .tileTag = TAG_ARROWS,
     .palTag = TAG_ARROWS,
-    .palNum = 0,
+    .palNum = 0
 };
 
-static const u16 sWonderNewsPal1[] ALIGNED(4) = INCGFX_U16("graphics/wonder_news/bg1.png", ".gbapal");
+static const u16 sWonderNewsPal1[]     = INCGFX_U16("graphics/wonder_news/bg1.png", ".gbapal");
+static const u16 sWonderNewsPal7[]     = INCGFX_U16("graphics/wonder_news/bg7.png", ".gbapal");
+static const u16 sWonderNewsPal8[]     = INCGFX_U16("graphics/wonder_news/bg8.png", ".gbapal");
+static const u32 sWonderNewsGfx1[]     = INCGFX_U32("graphics/wonder_news/bg1.png", ".4bpp.lz");
+static const u32 sWonderNewsTilemap1[] = INCGFX_U32("graphics/wonder_news/bg1.bin", ".lz");
+static const u32 sWonderNewsGfx2[]     = INCGFX_U32("graphics/wonder_news/bg2.png", ".4bpp.lz");
+static const u32 sWonderNewsTilemap2[] = INCGFX_U32("graphics/wonder_news/bg2.bin", ".lz");
+static const u32 sWonderNewsGfx3[]     = INCGFX_U32("graphics/wonder_news/bg3.png", ".4bpp.lz");
+static const u32 sWonderNewsTilemap3[] = INCGFX_U32("graphics/wonder_news/bg3.bin", ".lz");
+static const u32 sWonderNewsGfx7[]     = INCGFX_U32("graphics/wonder_news/bg7.png", ".4bpp.lz");
+static const u32 sWonderNewsTilemap7[] = INCGFX_U32("graphics/wonder_news/bg7.bin", ".lz");
+static const u32 sWonderNewsGfx8[]     = INCGFX_U32("graphics/wonder_news/bg8.png", ".4bpp.lz");
+static const u32 sWonderNewsTilemap8[] = INCGFX_U32("graphics/wonder_news/bg8.bin", ".lz");
 
-static const u16 sWonderNewsPal7[] ALIGNED(4) = INCGFX_U16("graphics/wonder_news/bg7.png", ".gbapal");
-
-static const u16 sWonderNewsPal8[] ALIGNED(4) = INCGFX_U16("graphics/wonder_news/bg8.png", ".gbapal");
-
-static const u32 sWonderNewsGfx1[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg1.png", ".4bpp.lz");
-
-static const u32 sWonderNewsTilemap1[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg1.bin", ".lz");
-
-static const u32 sWonderNewsGfx2[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg2.png", ".4bpp.lz");
-
-static const u32 sWonderNewsTilemap2[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg2.bin", ".lz");
-
-static const u32 sWonderNewsGfx3[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg3.png", ".4bpp.lz");
-
-static const u32 sWonderNewsTilemap3[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg3.bin", ".lz");
-
-static const u32 sWonderNewsGfx7[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg7.png", ".4bpp.lz");
-
-static const u32 sWonderNewsTilemap7[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg7.bin", ".lz");
-
-static const u32 sWonderNewsGfx8[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg8.png", ".4bpp.lz");
-
-static const u32 sWonderNewsTilemap8[] ALIGNED(4) = INCGFX_U32("graphics/wonder_news/bg8.bin", ".lz");
-
-static const struct WonderGraphics sNewsGraphics[NUM_WONDER_BGS] ALIGNED(4) = {
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx1, .map = sWonderNewsTilemap1, .pal = sWonderNewsPal1 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx2, .map = sWonderNewsTilemap2, .pal = sWonderCardBgPal2 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal3 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal4 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal5 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal6 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx7, .map = sWonderNewsTilemap7, .pal = sWonderNewsPal7 },
-    { .titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx8, .map = sWonderNewsTilemap8, .pal = sWonderNewsPal8 },
+static const struct WonderGraphics sNewsGraphics[NUM_WONDER_BGS] = {
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx1, .map = sWonderNewsTilemap1, .pal = sWonderNewsPal1},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx2, .map = sWonderNewsTilemap2, .pal = sWonderCardBgPal2},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal3},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal4},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal5},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx3, .map = sWonderNewsTilemap3, .pal = sWonderCardBgPal6},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx7, .map = sWonderNewsTilemap7, .pal = sWonderNewsPal7},
+    {.titleTextPal = 1, .bodyTextPal = 0, .tiles = sWonderNewsGfx8, .map = sWonderNewsTilemap8, .pal = sWonderNewsPal8}
 };
 
 bool32 WonderNews_Init(const struct WonderNews *news)
