@@ -1,15 +1,247 @@
 #include "global.h"
-#include "palette.h"
+#include "battle.h"
 #include "battle_factory_screen.h"
-#include "bg.h"
-#include "graphics.h"
-#include "strings.h"
-#include "task.h"
+#include "battle_factory.h"
+#include "sprite.h"
+#include "event_data.h"
+#include "overworld.h"
+#include "random.h"
+#include "battle_tower.h"
 #include "text.h"
+#include "palette.h"
+#include "task.h"
+#include "main.h"
+#include "malloc.h"
+#include "bg.h"
+#include "gpu_regs.h"
+#include "string_util.h"
+#include "international_string_util.h"
 #include "window.h"
+#include "data.h"
+#include "decompress.h"
+#include "pokemon_summary_screen.h"
+#include "sound.h"
+#include "pokedex.h"
+#include "util.h"
+#include "trainer_pokemon_sprites.h"
+#include "starter_choose.h"
+#include "strings.h"
+#include "graphics.h"
+#include "constants/battle_frontier.h"
+#include "constants/battle_tent.h"
+#include "constants/songs.h"
 #include "constants/rgb.h"
 
-COMMON_DATA u8 (*gFactorySelect_CurrentOptionFunc)(void) = NULL;
+// Select_ refers to the first Pokémon selection screen where you choose your initial 3 rental Pokémon.
+// Swap_   refers to the subsequent selection screens where you can swap a Pokémon with one from the beaten trainer
+
+// Note that, generally, "Action" will refer to the immediate actions that can be taken on each screen,
+// i.e. selecting a Pokémon or selecting the Cancel button
+// The "Options menu" will refer to the popup menu that shows when some actions have been selected
+
+#define SWAP_PLAYER_SCREEN 0  // The screen where the player selects which of their Pokémon to swap away
+#define SWAP_ENEMY_SCREEN  1  // The screen where the player selects which new Pokémon from the defeated party to swap for
+
+#define SELECTABLE_MONS_COUNT 6
+
+#define PALNUM_FADE_TEXT 14
+#define PALNUM_TEXT      15
+
+enum {
+    PALTAG_BALL_GRAY = 100,
+    PALTAG_BALL_SELECTED,
+    PALTAG_INTERFACE,
+    PALTAG_MON_PIC_BG,
+};
+
+enum {
+    GFXTAG_BALL = 100,
+    GFXTAG_ARROW,
+    GFXTAG_MENU_HIGHLIGHT_LEFT,
+    GFXTAG_MENU_HIGHLIGHT_RIGHT,
+    GFXTAG_ACTION_BOX_LEFT,
+    GFXTAG_ACTION_BOX_RIGHT,
+    GFXTAG_ACTION_HIGHLIGHT_LEFT,
+    GFXTAG_ACTION_HIGHLIGHT_MIDDLE,
+    GFXTAG_ACTION_HIGHLIGHT_RIGHT,
+    GFXTAG_MON_PIC_BG_ANIM,
+};
+
+// Tasks in this file universally use data[0] as a state for switches
+#define tState   data[0]
+
+// States for both Select/Swap versions of Task_FadeSpeciesName
+enum {
+    FADESTATE_INIT,
+    FADESTATE_RUN,
+    FADESTATE_DELAY
+};
+
+// Return states for the Select Actions
+enum {
+    SELECT_SUMMARY,
+    SELECT_CONTINUE_CHOOSING,
+    SELECT_CONFIRM_MONS,
+    SELECT_INVALID_MON,
+};
+
+struct FactorySelectableMon
+{
+    u16 monId;
+    u16 ballSpriteId;
+    u8 selectedId; // 0 - not selected, 1 - first Pokémon, 2 - second Pokémon, 3 - third Pokémon
+    struct Pokemon monData;
+};
+
+struct FactoryMonPic
+{
+    u8 monSpriteId;
+    u8 bgSpriteId;
+};
+
+struct FactorySelectScreen
+{
+    u8 menuCursorPos;
+    u8 menuCursor1SpriteId;
+    u8 menuCursor2SpriteId;
+    u8 cursorPos;
+    u8 cursorSpriteId;
+    u8 selectingMonsState;
+    bool8 fromSummaryScreen;
+    u8 yesNoCursorPos;
+    u8 unused;
+    struct FactorySelectableMon mons[SELECTABLE_MONS_COUNT];
+    struct FactoryMonPic monPics[FRONTIER_PARTY_SIZE]; // Array so all chosen mons can be shown at once
+    bool8 monPicAnimating;
+    u8 fadeSpeciesNameTaskId;
+    bool8 fadeSpeciesNameActive;
+    u16 speciesNameColorBackup;
+    bool8 fadeSpeciesNameFadeOut;
+    u8 fadeSpeciesNameCoeffDelay;
+    u8 fadeSpeciesNameCoeff;
+    u8 faceSpeciesNameDelay;
+};
+
+struct SwapScreenAction
+{
+    u8 id;
+    TaskFunc func;
+};
+
+struct FactorySwapScreen
+{
+    u8 menuCursorPos;
+    u8 menuCursor1SpriteId;
+    u8 menuCursor2SpriteId;
+    u8 cursorPos;
+    u8 cursorSpriteId;
+    u8 ballSpriteIds[FRONTIER_PARTY_SIZE];
+    u8 pkmnForSwapButtonSpriteIds[2][3]; // For this and sprite ID array below, [0][i] is the button background, [1][i] is the button highlight
+    u8 cancelButtonSpriteIds[2][2];
+    u8 playerMonId;
+    u8 enemyMonId;
+    bool8 inEnemyScreen;
+    bool8 fromSummaryScreen;
+    u8 yesNoCursorPos;
+    u8 actionsCount;
+    const struct SwapScreenAction *actionsData;
+    u8 unused[4];
+    bool8 monSwapped;
+    u8 fadeSpeciesNameTaskId;
+    bool8 fadeSpeciesNameActive;
+    u16 speciesNameColorBackup;
+    bool8 fadeSpeciesNameFadeOut;
+    u8 fadeSpeciesNameCoeffDelay;
+    u8 fadeSpeciesNameCoeff;
+    u8 faceSpeciesNameDelay;
+    struct FactoryMonPic monPic;
+    bool8 monPicAnimating;
+};
+
+static void SpriteCB_Pokeball(struct Sprite *);
+static void SpriteCB_OpenMonPic(struct Sprite *);
+static void OpenMonPic(u8 *, bool8 *, bool8);
+static void HideMonPic(struct FactoryMonPic, bool8 *);
+static void CloseMonPic(struct FactoryMonPic, bool8 *, bool8);
+static void Task_OpenMonPic(u8);
+static void Task_CloseMonPic(u8);
+
+// Select screen
+static void CB2_InitSelectScreen(void);
+static void Select_SetWinRegs(s16, s16, s16, s16);
+static void Select_InitMonsData(void);
+static void Select_InitAllSprites(void);
+static void Select_ReshowMonSprite(void);
+static void Select_PrintSelectMonString(void);
+static void Select_PrintMonSpecies(void);
+static void Select_PrintMonCategory(void);
+static void Select_PrintRentalPkmnString(void);
+static void Select_CopyMonsToPlayerParty(void);
+static void Select_ShowChosenMons(void);
+static void Select_ShowYesNoOptions(void);
+static void Select_HideChosenMons(void);
+static void Select_ShowMenuOptions(void);
+static void Select_PrintMenuOptions(void);
+static void Select_PrintYesNoOptions(void);
+static void Select_Task_FadeSpeciesName(u8);
+static void Select_Task_OpenChosenMonPics(u8);
+static void Select_Task_HandleChooseMons(u8);
+static void Select_Task_HandleMenu(u8);
+static void CreateFrontierFactorySelectableMons(u8);
+static void CreateSlateportTentSelectableMons(u8);
+static void Select_SetBallSpritePaletteNum(u8);
+static void Select_ErasePopupMenu(u8);
+static u8 Select_RunMenuOptionFunc(void);
+static u8 Select_DeclineChosenMons(void);
+static u8 Select_OptionSummary(void);
+static u8 Select_OptionOthers(void);
+static u8 Select_OptionRentDeselect(void);
+static bool32 Select_AreSpeciesValid(u16);
+
+// Swap screen
+static void CB2_InitSwapScreen(void);
+static void Swap_DestroyAllSprites(void);
+static void Swap_ShowYesNoOptions(void);
+static void Swap_HideActionButtonHighlights(void);
+static void Swap_EraseSpeciesWindow(void);
+static void Swap_UpdateYesNoCursorPosition(s8);
+static void Swap_UpdateMenuCursorPosition(s8);
+static void Swap_ErasePopupMenu(u8);
+static void Swap_Task_ScreenInfoTransitionIn(u8);
+static void Swap_Task_HandleChooseMons(u8);
+static void Swap_Task_ScreenInfoTransitionOut(u8);
+static void Swap_PrintOnInfoWindow(const u8 *);
+static void Swap_ShowMenuOptions(void);
+static void Swap_PrintMenuOptions(void);
+static void Swap_PrintYesNoOptions(void);
+static void Swap_PrintMonSpecies(void);
+static void Swap_PrintMonSpeciesAtFade(void);
+static void Swap_PrintMonSpeciesForTransition(void);
+static void Swap_PrintMonCategory(void);
+static void Swap_InitAllSprites(void);
+static void Swap_PrintPkmnSwap(void);
+static void Swap_EraseSpeciesAtFadeWindow(void);
+static void Swap_EraseActionFadeWindow(void);
+static void Swap_ShowSummaryMonSprite(void);
+static void Swap_UpdateActionCursorPosition(s8);
+static void Swap_UpdateBallCursorPosition(s8);
+static void Swap_RunMenuOptionFunc(u8);
+static void Swap_OptionSwap(u8);
+static void Swap_OptionSummary(u8);
+static void Swap_OptionRechoose(u8);
+static void Swap_RunActionFunc(u8);
+static void Swap_TaskCantHaveSameMons(u8);
+static void Swap_CreateMonSprite(void);
+static void Swap_PrintSwapOrAccept(void);
+static void Swap_PrintActionStrings(void);
+static void Swap_PrintActionStrings2(void);
+static void Swap_PrintOneActionString(u8);
+static void Swap_InitActions(u8);
+static void Swap_HighlightActionButton(u8);
+static bool8 Swap_AlreadyHasSameSpecies(u8);
+static void Swap_ActionMon(u8);
+static void Swap_ActionCancel(u8);
+static void Swap_ActionPkmnForSwap(u8);
 
 static EWRAM_DATA u8 *sSelectMenuTilesetBuffer = NULL;
 static EWRAM_DATA u8 *sSelectMonPicBgTilesetBuffer = NULL;
@@ -25,68 +257,27 @@ static struct FactorySelectScreen *sFactorySelectScreen;
 static TaskFunc sSwap_CurrentOptionFunc;
 static struct FactorySwapScreen *sFactorySwapScreen;
 
-#define PALNUM_FADE_TEXT 14
-#define PALNUM_TEXT 15
-#define SWAPACTION_MON 1
-#define SWAPACTION_PKMN_FOR_SWAP 2
-#define SWAPACTION_CANCEL 3
+COMMON_DATA u8 (*gFactorySelect_CurrentOptionFunc)(void) = NULL;
 
-struct SwapScreenAction
-{
-    u8 id;
-    TaskFunc func;
-};
-#include "sprite.h"
-#include "starter_choose.h"
-
-// Keep the JP Battle Factory screen resources in pokeemerald's final hierarchy.
-// The assets retain their original JP palette and tile streams.
-static const u16 sPokeballGray_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
-static const u16 sPokeballSelected_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
-static const u16 sInterface_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal");
-static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp");
-static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
-static const u8 sMenuHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
-static const u8 sMenuHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
-static const u8 sActionBoxLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
-static const u8 sActionBoxRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
-static const u8 sActionHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
+static const u16 sPokeballGray_Pal[]         = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
+static const u16 sPokeballSelected_Pal[]     = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
+static const u16 sInterface_Pal[]            = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal"); // Arrow, menu/action highlights, action box, etc
+static const u8 sPokeball_Gfx[]              = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp"); // Unused, gPokeballSelection_Gfx used instead
+static const u8 sArrow_Gfx[]                 = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
+static const u8 sMenuHighlightLeft_Gfx[]     = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
+static const u8 sMenuHighlightRight_Gfx[]    = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
+static const u8 sActionBoxLeft_Gfx[]         = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
+static const u8 sActionBoxRight_Gfx[]        = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
+static const u8 sActionHighlightLeft_Gfx[]   = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
 static const u8 sActionHighlightMiddle_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_middle.png", ".4bpp");
-static const u8 sActionHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
-static const u8 sMonPicBgAnim_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
-
-// The JP menu uses two 4bpp palette banks.
+static const u8 sActionHighlightRight_Gfx[]  = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
+static const u8 sMonPicBgAnim_Gfx[]          = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
 const u16 gFrontierFactoryMenu_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".4bpp");
 const u16 gFrontierFactoryMenu_Tilemap[] = INCBIN_U16("graphics/battle_frontier/factory_screen/menu.bin");
-
-static const u8 sMonPicBg_Tilemap[] = INCBIN_U8("graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
-static const u16 sMonPicBg_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
-
+static const u8 sMonPicBg_Tilemap[]          = INCBIN_U8( "graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
+static const u16 sMonPicBg_Gfx[]             = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
 const u16 gFrontierFactoryMenu_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".gbapal");
-
-static const u16 sMonPicBg_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
-
-enum
-{
-    PALTAG_BALL_GRAY = 100,
-    PALTAG_BALL_SELECTED,
-    PALTAG_INTERFACE,
-    PALTAG_MON_PIC_BG,
-};
-
-enum
-{
-    GFXTAG_BALL = 100,
-    GFXTAG_ARROW,
-    GFXTAG_MENU_HIGHLIGHT_LEFT,
-    GFXTAG_MENU_HIGHLIGHT_RIGHT,
-    GFXTAG_ACTION_BOX_LEFT,
-    GFXTAG_ACTION_BOX_RIGHT,
-    GFXTAG_ACTION_HIGHLIGHT_LEFT,
-    GFXTAG_ACTION_HIGHLIGHT_MIDDLE,
-    GFXTAG_ACTION_HIGHLIGHT_RIGHT,
-    GFXTAG_MON_PIC_BG_ANIM,
-};
+static const u16 sMonPicBg_Pal[]             = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
 
 static const struct SpriteSheet sSelect_SpriteSheets[] =
 {
@@ -112,11400 +303,6 @@ static const struct SpritePalette sSelect_SpritePalettes[] =
     {},
 };
 
-// Return states for the Select Actions
-enum
-{
-    SELECT_SUMMARY,
-    SELECT_CONTINUE_CHOOSING,
-    SELECT_CONFIRM_MONS,
-    SELECT_INVALID_MON,
-};
-
-__attribute__((naked)) void sub_0819A0EC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldrb r4, [r5, #5]\n\t"
-        "	lsrs r4, r4, #4\n\t"
-        "	movs r0, #0x65\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0819A15A\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819A150\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819A124\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r5, #0x2e]\n\t"
-        "	b _0819A162\n\t"
-        "_0819A124:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819A146\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strh r0, [r5, #0x2e]\n\t"
-        "	b _0819A162\n\t"
-        "_0819A146:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _0819A162\n\t"
-        "_0819A150:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnimIfDifferent\n\t"
-        "	b _0819A162\n\t"
-        "_0819A15A:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnimIfDifferent\n\t"
-        "_0819A162:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_CB2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	bl RunTasks\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_VblankCb(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DoBattleFactorySelectScreen()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0819A1AC\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0819A1B0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A1AC: .4byte sFactorySelectScreen\n\t"
-        "_0819A1B0: .4byte CB2_InitSelectScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_InitSelectScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _0819A1D4\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _0819A1C8\n\t"
-        "	b _0819A62E\n\t"
-        "_0819A1C8:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819A1D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A1D4: .4byte gMain\n\t"
-        "_0819A1D8: .4byte _0819A1DC\n\t"
-        "_0819A1DC:\n\t"
-        "	.4byte _0819A208\n\t"
-        "	.4byte _0819A260\n\t"
-        "	.4byte _0819A33C\n\t"
-        "	.4byte _0819A41C\n\t"
-        "	.4byte _0819A46C\n\t"
-        "	.4byte _0819A508\n\t"
-        "	.4byte _0819A544\n\t"
-        "	.4byte _0819A54C\n\t"
-        "	.4byte _0819A564\n\t"
-        "	.4byte _0819A57C\n\t"
-        "	.4byte _0819A59C\n\t"
-        "_0819A208:\n\t"
-        "	ldr r4, _0819A250\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819A218\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_0819A218:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0819A254\n\t"
-        "	add r0, sp, #8\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _0819A258\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _0819A25C\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	b _0819A586\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A250: .4byte sFactorySelectMons\n\t"
-        "_0819A254: .4byte 0x05006000\n\t"
-        "_0819A258: .4byte sSelect_BgTemplates\n\t"
-        "_0819A25C: .4byte sSelect_WindowTemplates\n\t"
-        "_0819A260:\n\t"
-        "	ldr r5, _0819A328\n\t"
-        "	movs r4, #0x88\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819A32C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819A330\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819A334\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0819A338\n\t"
-        "	movs r3, #0x87\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A328: .4byte sSelectMenuTilesetBuffer\n\t"
-        "_0819A32C: .4byte sSelectMonPicBgTilesetBuffer\n\t"
-        "_0819A330: .4byte sSelectMenuTilemapBuffer\n\t"
-        "_0819A334: .4byte sSelectMonPicBgTilemapBuffer\n\t"
-        "_0819A338: .4byte gMain\n\t"
-        "_0819A33C:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r0, _0819A3EC\n\t"
-        "	ldr r5, _0819A3F0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _0819A3F4\n\t"
-        "	ldr r4, _0819A3F8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0x60\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	ldr r0, _0819A3FC\n\t"
-        "	ldr r4, _0819A400\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTilemap\n\t"
-        "	ldr r0, _0819A404\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r4, _0819A408\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0819A40C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819A3D8\n\t"
-        "	ldr r0, _0819A410\n\t"
-        "	movs r2, #0xa9\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r3, #0xe4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0819A3D8:\n\t"
-        "	ldr r0, _0819A414\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #4\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r1, _0819A418\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A3EC: .4byte gFrontierFactoryMenu_Gfx\n\t"
-        "_0819A3F0: .4byte sSelectMenuTilesetBuffer\n\t"
-        "_0819A3F4: .4byte sMonPicBg_Gfx\n\t"
-        "_0819A3F8: .4byte sSelectMonPicBgTilesetBuffer\n\t"
-        "_0819A3FC: .4byte gFrontierFactoryMenu_Tilemap\n\t"
-        "_0819A400: .4byte sSelectMenuTilemapBuffer\n\t"
-        "_0819A404: .4byte gFrontierFactoryMenu_Pal\n\t"
-        "_0819A408: .4byte sSelectText_Pal\n\t"
-        "_0819A40C: .4byte sFactorySelectScreen\n\t"
-        "_0819A410: .4byte gPlttBufferUnfaded\n\t"
-        "_0819A414: .4byte sMonPicBg_Pal\n\t"
-        "_0819A418: .4byte gMain\n\t"
-        "_0819A41C:\n\t"
-        "	ldr r0, _0819A464\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r5, _0819A468\n\t"
-        "	movs r4, #8\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0xb\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _0819A586\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A464: .4byte sSelectMonPicBgTilemapBuffer\n\t"
-        "_0819A468: .4byte sMonPicBg_Tilemap\n\t"
-        "_0819A46C:\n\t"
-        "	ldr r0, _0819A4D8\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r0, _0819A4DC\n\t"
-        "	bl LoadSpriteSheets\n\t"
-        "	ldr r0, _0819A4E0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r0, _0819A4E4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r1, #0x9a\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0819A4E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819A4F4\n\t"
-        "	movs r0, #0x58\n\t"
-        "	movs r1, #0x98\n\t"
-        "	movs r2, #0x20\n\t"
-        "	movs r3, #0x60\n\t"
-        "	bl Select_SetWinRegs\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _0819A4EC\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0819A4F0\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819A4FA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A4D8: .4byte sSelect_SpritePalettes\n\t"
-        "_0819A4DC: .4byte sSelect_SpriteSheets\n\t"
-        "_0819A4E0: .4byte sSelect_BallGfx\n\t"
-        "_0819A4E4: .4byte Select_VblankCb + 1\n\t"
-        "_0819A4E8: .4byte sFactorySelectScreen\n\t"
-        "_0819A4EC: .4byte 0x00001248\n\t"
-        "_0819A4F0: .4byte 0x0000040B\n\t"
-        "_0819A4F4:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl HideBg\n\t"
-        "_0819A4FA:\n\t"
-        "	ldr r1, _0819A504\n\t"
-        "	movs r3, #0x87\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A504: .4byte gMain\n\t"
-        "_0819A508:\n\t"
-        "	ldr r4, _0819A538\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819A518\n\t"
-        "	ldr r0, _0819A53C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "_0819A518:\n\t"
-        "	bl Select_InitMonsData\n\t"
-        "	bl Select_InitAllSprites\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819A52C\n\t"
-        "	bl Select_ShowSummaryMonSprite\n\t"
-        "_0819A52C:\n\t"
-        "	ldr r1, _0819A540\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A538: .4byte sFactorySelectScreen\n\t"
-        "_0819A53C: .4byte gLastViewedMonIndex\n\t"
-        "_0819A540: .4byte gMain\n\t"
-        "_0819A544:\n\t"
-        "	bl Select_PrintSelectMonString\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0819A582\n\t"
-        "_0819A54C:\n\t"
-        "	bl Select_PrintMonCategory\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819A560\n\t"
-        "	movs r3, #0x87\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A560: .4byte gMain\n\t"
-        "_0819A564:\n\t"
-        "	bl Select_PrintMonSpecies\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819A578\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819A58E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A578: .4byte gMain\n\t"
-        "_0819A57C:\n\t"
-        "	bl Select_PrintRentalPkmnString\n\t"
-        "	movs r0, #0\n\t"
-        "_0819A582:\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "_0819A586:\n\t"
-        "	ldr r1, _0819A598\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_0819A58E:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0819A62E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A598: .4byte gMain\n\t"
-        "_0819A59C:\n\t"
-        "	ldr r0, _0819A5E0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r2, _0819A5E4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _0819A5E8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldrb r5, [r3, #6]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819A5F4\n\t"
-        "	ldr r4, _0819A5EC\n\t"
-        "	ldr r1, _0819A5E8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	ldr r0, _0819A5F0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	b _0819A628\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A5E0: .4byte Task_SelectFadeSpeciesName + 1\n\t"
-        "_0819A5E4: .4byte sFactorySelectScreen\n\t"
-        "_0819A5E8: .4byte 0x000002A1\n\t"
-        "_0819A5EC: .4byte gTasks\n\t"
-        "_0819A5F0: .4byte Task_HandleSelectionScreenChooseMons + 1\n\t"
-        "_0819A5F4:\n\t"
-        "	ldr r4, _0819A638\n\t"
-        "	ldr r2, _0819A63C\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _0819A640\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, _0819A644\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xd\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_0819A628:\n\t"
-        "	ldr r0, _0819A648\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_0819A62E:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A638: .4byte gTasks\n\t"
-        "_0819A63C: .4byte 0x000002A1\n\t"
-        "_0819A640: .4byte 0x000002A2\n\t"
-        "_0819A644: .4byte Task_HandleSelectionScreenMenu + 1\n\t"
-        "_0819A648: .4byte Select_CB2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_InitMonsData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0819A6A0\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0819A6B2\n\t"
-        "	movs r0, #0xab\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	strb r4, [r0, #3]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r4, [r0, #6]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r4, #0x6c\n\t"
-        "	movs r3, #0\n\t"
-        "_0819A672:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0, #0x10]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #5\n\t"
-        "	bls _0819A672\n\t"
-        "	ldr r0, _0819A6A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0819A6A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0819A6AC\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateFrontierFactorySelectableMons\n\t"
-        "	b _0819A6B2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A6A0: .4byte sFactorySelectScreen\n\t"
-        "_0819A6A4: .4byte gSaveBlock2Ptr\n\t"
-        "_0819A6A8: .4byte 0x00000CA9\n\t"
-        "_0819A6AC:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateTentFactorySelectableMons\n\t"
-        "_0819A6B2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_InitAllSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r7, _0819A7C8\n\t"
-        "_0819A6C4:\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	adds r1, #0x20\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldr r0, _0819A7CC\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r6, _0819A7D0\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	movs r5, #0x6c\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	ldrh r1, [r2, #0xe]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Select_SetBallSpritePaletteNum\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _0819A6C4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	ldr r4, _0819A7C8\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0xe]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, _0819A7D4\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	movs r2, #0x58\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, _0819A7D8\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, _0819A7DC\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r5, [r0]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A7C8: .4byte gSprites\n\t"
-        "_0819A7CC: .4byte sSpriteTemplate_Select_Pokeball\n\t"
-        "_0819A7D0: .4byte sFactorySelectScreen\n\t"
-        "_0819A7D4: .4byte sSpriteTemplate_Select_Arrow\n\t"
-        "_0819A7D8: .4byte sSpriteTemplate_Select_MenuHighlightLeft\n\t"
-        "_0819A7DC: .4byte sSpriteTemplate_Select_MenuHighlightRight\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_DestroyAllSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_0819A7E4:\n\t"
-        "	ldr r6, _0819A840\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r1, [r1, #0xe]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r5, _0819A844\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _0819A7E4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A840: .4byte sFactorySelectScreen\n\t"
-        "_0819A844: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_UpdateBallCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0819A868\n\t"
-        "	ldr r0, _0819A860\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #3]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #5\n\t"
-        "	beq _0819A864\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	b _0819A87E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A860: .4byte sFactorySelectScreen\n\t"
-        "_0819A864:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819A87E\n\t"
-        "_0819A868:\n\t"
-        "	ldr r0, _0819A878\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #3]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819A87C\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819A87E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A878: .4byte sFactorySelectScreen\n\t"
-        "_0819A87C:\n\t"
-        "	movs r0, #5\n\t"
-        "_0819A87E:\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r3, [r2, #3]\n\t"
-        "	ldr r4, _0819A8AC\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r2, [r2, #0xe]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A8AC: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_UpdateMenuCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0819A8D0\n\t"
-        "	ldr r0, _0819A8C8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #2\n\t"
-        "	beq _0819A8CC\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	b _0819A8E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A8C8: .4byte sFactorySelectScreen\n\t"
-        "_0819A8CC:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819A8E6\n\t"
-        "_0819A8D0:\n\t"
-        "	ldr r0, _0819A8E0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819A8E4\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819A8E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A8E0: .4byte sFactorySelectScreen\n\t"
-        "_0819A8E4:\n\t"
-        "	movs r0, #2\n\t"
-        "_0819A8E6:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, _0819A914\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A914: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_UpdateYesNoCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0819A938\n\t"
-        "	ldr r0, _0819A930\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #7]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _0819A934\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	b _0819A94E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A930: .4byte sFactorySelectScreen\n\t"
-        "_0819A934:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819A94E\n\t"
-        "_0819A938:\n\t"
-        "	ldr r0, _0819A948\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #7]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819A94C\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819A94E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A948: .4byte sFactorySelectScreen\n\t"
-        "_0819A94C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0819A94E:\n\t"
-        "	strb r0, [r1, #7]\n\t"
-        "	ldr r3, _0819A97C\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A97C: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_HandleMonSelectionChange(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _0819A9FC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r6, [r0, #3]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AA00\n\t"
-        "	movs r0, #0x64\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _0819A9E4\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819A9E4\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0819A9D2\n\t"
-        "	movs r4, #0x6c\n\t"
-        "_0819A9BA:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #5\n\t"
-        "	bhi _0819A9D2\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0819A9BA\n\t"
-        "_0819A9D2:\n\t"
-        "	cmp r2, #6\n\t"
-        "	beq _0819AA3C\n\t"
-        "	ldr r0, _0819A9FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "_0819A9E4:\n\t"
-        "	ldr r2, _0819A9FC\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0819AA18\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A9FC: .4byte sFactorySelectScreen\n\t"
-        "_0819AA00:\n\t"
-        "	movs r0, #0x65\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "_0819AA18:\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r2, _0819AA44\n\t"
-        "	ldr r0, _0819AA48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0xe]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "_0819AA3C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AA44: .4byte gSprites\n\t"
-        "_0819AA48: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_SetBallSpritePaletteNum(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0819AA68\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AA6C\n\t"
-        "	movs r0, #0x65\n\t"
-        "	b _0819AA6E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AA68: .4byte sFactorySelectScreen\n\t"
-        "_0819AA6C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "_0819AA6E:\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, _0819AAA0\n\t"
-        "	ldr r0, _0819AAA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0xe]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AAA0: .4byte gSprites\n\t"
-        "_0819AAA4: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_FromSelectScreenToSummaryScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r1, _0819AACC\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _0819AB04\n\t"
-        "	cmp r0, #7\n\t"
-        "	bgt _0819AAD0\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _0819AAD6\n\t"
-        "	b _0819ABF0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AACC: .4byte gTasks\n\t"
-        "_0819AAD0:\n\t"
-        "	cmp r0, #8\n\t"
-        "	beq _0819AB88\n\t"
-        "	b _0819ABF0\n\t"
-        "_0819AAD6:\n\t"
-        "	ldr r1, _0819AAFC\n\t"
-        "	ldr r0, _0819AB00\n\t"
-        "	movs r2, #0xe4\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0819ABF0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AAFC: .4byte gPlttBufferUnfaded\n\t"
-        "_0819AB00: .4byte gPlttBufferFaded\n\t"
-        "_0819AB04:\n\t"
-        "	ldr r0, _0819AB6C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819ABF0\n\t"
-        "	ldr r4, _0819AB70\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _0819AB74\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r3, #0xa6\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl sub_0819F330\n\t"
-        "	bl Select_DestroyAllSprites\n\t"
-        "	ldr r4, _0819AB78\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819AB7C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819AB80\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819AB84\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0819ABF0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AB6C: .4byte gPaletteFade\n\t"
-        "_0819AB70: .4byte sFactorySelectScreen\n\t"
-        "_0819AB74: .4byte 0x000002A1\n\t"
-        "_0819AB78: .4byte sSelectMenuTilesetBuffer\n\t"
-        "_0819AB7C: .4byte sSelectMonPicBgTilesetBuffer\n\t"
-        "_0819AB80: .4byte sSelectMenuTilemapBuffer\n\t"
-        "_0819AB84: .4byte sSelectMonPicBgTilemapBuffer\n\t"
-        "_0819AB88:\n\t"
-        "	ldr r4, _0819ABF8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0819ABFC\n\t"
-        "	movs r3, #0xe4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, #0xdc\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r6, [r0, #3]\n\t"
-        "	ldr r4, _0819AC00\n\t"
-        "	movs r0, #0x96\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r4, #0\n\t"
-        "_0819ABBA:\n\t"
-        "	ldr r5, _0819AC00\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0819ABF8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x6c\n\t"
-        "	muls r2, r4, r2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0x14\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _0819ABBA\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0819AC04\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ShowPokemonSummaryScreen\n\t"
-        "_0819ABF0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ABF8: .4byte sFactorySelectScreen\n\t"
-        "_0819ABFC: .4byte gPlttBufferUnfaded\n\t"
-        "_0819AC00: .4byte sFactorySelectMons\n\t"
-        "_0819AC04: .4byte CB2_InitSelectScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_CloseSelectionScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r7, _0819AC38\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819ACAE\n\t"
-        "	ldr r1, _0819AC3C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819AC40\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0819AC58\n\t"
-        "	b _0819ACAE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AC38: .4byte sFactorySelectScreen\n\t"
-        "_0819AC3C: .4byte gTasks\n\t"
-        "_0819AC40:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819ACAE\n\t"
-        "_0819AC58:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819ACAE\n\t"
-        "	bl Select_CopyMonsToPlayerParty\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _0819ACB8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl Select_DestroyAllSprites\n\t"
-        "	ldr r4, _0819ACBC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819ACC0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819ACC4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r7]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, _0819ACC8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819ACAE:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ACB8: .4byte 0x000002A1\n\t"
-        "_0819ACBC: .4byte sSelectMenuTilesetBuffer\n\t"
-        "_0819ACC0: .4byte sSelectMenuTilemapBuffer\n\t"
-        "_0819ACC4: .4byte sSelectMonPicBgTilemapBuffer\n\t"
-        "_0819ACC8: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSelectionScreenYesNo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r7, _0819AD04\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819ADBA\n\t"
-        "	ldr r1, _0819AD08\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _0819AD24\n\t"
-        "	cmp r0, #5\n\t"
-        "	bgt _0819AD0C\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _0819AD1A\n\t"
-        "	b _0819ADBA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AD04: .4byte sFactorySelectScreen\n\t"
-        "_0819AD08: .4byte gTasks\n\t"
-        "_0819AD0C:\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bne _0819ADBA\n\t"
-        "	bl sub_0819C19C\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819ADBA\n\t"
-        "_0819AD1A:\n\t"
-        "	bl Select_ShowYesNoOptions\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819ADBA\n\t"
-        "_0819AD24:\n\t"
-        "	ldr r2, _0819AD50\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AD58\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r4, [r0, #7]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0819AD66\n\t"
-        "	bl sub_0819C250\n\t"
-        "	strh r4, [r5, #8]\n\t"
-        "	ldr r0, _0819AD54\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _0819ADBA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AD50: .4byte gMain\n\t"
-        "_0819AD54: .4byte Task_CloseSelectionScreen + 1\n\t"
-        "_0819AD58:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AD8C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_0819AD66:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	bl sub_0819B940\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _0819AD84\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r6, [r5, #8]\n\t"
-        "	ldr r0, _0819AD88\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _0819ADBA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AD84: .4byte 0x000002A2\n\t"
-        "_0819AD88: .4byte Task_HandleSelectionScreenChooseMons + 1\n\t"
-        "_0819AD8C:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819ADA6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Select_UpdateYesNoCursorPosition\n\t"
-        "	b _0819ADBA\n\t"
-        "_0819ADA6:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819ADBA\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Select_UpdateYesNoCursorPosition\n\t"
-        "_0819ADBA:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSelectionScreenMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0819ADF0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bls _0819ADE4\n\t"
-        "	b _0819B00E\n\t"
-        "_0819ADE4:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819ADF4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ADF0: .4byte gTasks\n\t"
-        "_0819ADF4: .4byte _0819ADF8\n\t"
-        "_0819ADF8:\n\t"
-        "	.4byte _0819AE28\n\t"
-        "	.4byte _0819AE8C\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819AE5C\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819B00E\n\t"
-        "	.4byte _0819AFA0\n\t"
-        "	.4byte _0819AFFC\n\t"
-        "_0819AE28:\n\t"
-        "	ldr r0, _0819AE50\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819AE42\n\t"
-        "	ldr r2, _0819AE54\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r7, #0xa8\n\t"
-        "	lsls r7, r7, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0819F1A0\n\t"
-        "_0819AE42:\n\t"
-        "	ldr r0, _0819AE58\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #9\n\t"
-        "	b _0819B00C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AE50: .4byte sFactorySelectScreen\n\t"
-        "_0819AE54: .4byte 0x00000299\n\t"
-        "_0819AE58: .4byte gTasks\n\t"
-        "_0819AE5C:\n\t"
-        "	ldr r4, _0819AE84\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819AE6E\n\t"
-        "	b _0819B00E\n\t"
-        "_0819AE6E:\n\t"
-        "	bl Select_ShowMenuOptions\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	ldr r1, _0819AE88\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _0819AFE4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AE84: .4byte sFactorySelectScreen\n\t"
-        "_0819AE88: .4byte gTasks\n\t"
-        "_0819AE8C:\n\t"
-        "	ldr r2, _0819AEBC\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r7, #1\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AF1C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl Select_RunMenuOptionFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819AEC8\n\t"
-        "	ldr r0, _0819AEC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0819AEC4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	b _0819AF4C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AEBC: .4byte gMain\n\t"
-        "_0819AEC0: .4byte sFactorySelectScreen\n\t"
-        "_0819AEC4: .4byte 0x000002A2\n\t"
-        "_0819AEC8:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0819AEE8\n\t"
-        "	ldr r1, _0819AEE0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _0819AEE4\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0819B00E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AEE0: .4byte gTasks\n\t"
-        "_0819AEE4: .4byte Task_HandleSelectionScreenYesNo + 1\n\t"
-        "_0819AEE8:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _0819AF00\n\t"
-        "	ldr r1, _0819AEFC\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819AF5A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AEFC: .4byte gTasks\n\t"
-        "_0819AF00:\n\t"
-        "	ldr r1, _0819AF14\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _0819AF18\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0819B00E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AF14: .4byte gTasks\n\t"
-        "_0819AF18: .4byte Task_FromSelectScreenToSummaryScreen + 1\n\t"
-        "_0819AF1C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AF70\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r4, _0819AF60\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0819AF64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_0819AF4C:\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r1, _0819AF68\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r6, [r0, #8]\n\t"
-        "_0819AF5A:\n\t"
-        "	ldr r1, _0819AF6C\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0819B00E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AF60: .4byte sFactorySelectScreen\n\t"
-        "_0819AF64: .4byte 0x000002A2\n\t"
-        "_0819AF68: .4byte gTasks\n\t"
-        "_0819AF6C: .4byte Task_HandleSelectionScreenChooseMons + 1\n\t"
-        "_0819AF70:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819AF8A\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Select_UpdateMenuCursorPosition\n\t"
-        "	b _0819B00E\n\t"
-        "_0819AF8A:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819B00E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Select_UpdateMenuCursorPosition\n\t"
-        "	b _0819B00E\n\t"
-        "_0819AFA0:\n\t"
-        "	ldr r0, _0819AFEC\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0819B00E\n\t"
-        "	ldr r4, _0819AFF0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819AFD8\n\t"
-        "	ldr r1, _0819AFF4\n\t"
-        "	movs r7, #0xa9\n\t"
-        "	lsls r7, r7, #2\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0xe4\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _0819AFF8\n\t"
-        "	subs r7, #0xbc\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0819AFD8:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r3, [r0, #6]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "_0819AFE4:\n\t"
-        "	movs r1, #3\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819B00E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819AFEC: .4byte gPaletteFade\n\t"
-        "_0819AFF0: .4byte sFactorySelectScreen\n\t"
-        "_0819AFF4: .4byte gPlttBufferFaded\n\t"
-        "_0819AFF8: .4byte gPlttBufferUnfaded\n\t"
-        "_0819AFFC:\n\t"
-        "	bl Select_ShowMenuOptions\n\t"
-        "	ldr r0, _0819B014\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "_0819B00C:\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "_0819B00E:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B014: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSelectionScreenChooseMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r5, _0819B04C\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	movs r7, #0xa8\n\t"
-        "	lsls r7, r7, #2\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819B116\n\t"
-        "	ldr r1, _0819B050\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0819B07C\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0819B054\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819B05A\n\t"
-        "	b _0819B116\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B04C: .4byte sFactorySelectScreen\n\t"
-        "_0819B050: .4byte gTasks\n\t"
-        "_0819B054:\n\t"
-        "	cmp r1, #0xb\n\t"
-        "	beq _0819B0E0\n\t"
-        "	b _0819B116\n\t"
-        "_0819B05A:\n\t"
-        "	ldr r0, _0819B074\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819B116\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	ldr r2, _0819B078\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0819B116\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B074: .4byte gPaletteFade\n\t"
-        "_0819B078: .4byte 0x000002A2\n\t"
-        "_0819B07C:\n\t"
-        "	ldr r2, _0819B0A0\n\t"
-        "	ldrh r0, [r2, #0x2e]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819B0AC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0819B0A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _0819B0A8\n\t"
-        "	str r0, [r4]\n\t"
-        "	b _0819B116\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B0A0: .4byte gMain\n\t"
-        "_0819B0A4: .4byte 0x000002A2\n\t"
-        "_0819B0A8: .4byte Task_HandleSelectionScreenMenu + 1\n\t"
-        "_0819B0AC:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819B0C2\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0819B0D2\n\t"
-        "_0819B0C2:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819B116\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_0819B0D2:\n\t"
-        "	bl Select_UpdateBallCursorPosition\n\t"
-        "	bl Select_PrintMonCategory\n\t"
-        "	bl Select_PrintMonSpecies\n\t"
-        "	b _0819B116\n\t"
-        "_0819B0E0:\n\t"
-        "	ldr r0, _0819B11C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819B116\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	bl Select_PrintSelectMonString\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0819B120\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r6, [r4, #8]\n\t"
-        "_0819B116:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B11C: .4byte gMain\n\t"
-        "_0819B120: .4byte 0x000002A2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateFrontierFactorySelectableMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r6, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r0, _0819B1F4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r7, _0819B1F8\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	ldr r0, _0819B1FC\n\t"
-        "	adds r4, r2, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0819B200\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r1, _0819B204\n\t"
-        "	ldr r0, _0819B208\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r2, #0x32\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819B18A\n\t"
-        "	movs r3, #0x64\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "_0819B18A:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetNumPastRentalsRank\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	mov r2, sb\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r2, r0\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r8, r3\n\t"
-        "_0819B1B8:\n\t"
-        "	ldr r0, _0819B1F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0xe7\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	ldr r0, _0819B20C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	add r2, r8\n\t"
-        "	movs r3, #0x6c\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r5, [r1, #0xc]\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	cmp r8, r0\n\t"
-        "	bhs _0819B210\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0819B212\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B1F4: .4byte 0x000040CE\n\t"
-        "_0819B1F8: .4byte gSaveBlock2Ptr\n\t"
-        "_0819B1FC: .4byte 0x00000CA9\n\t"
-        "_0819B200: .4byte 0x00000DE2\n\t"
-        "_0819B204: .4byte gFacilityTrainerMons\n\t"
-        "_0819B208: .4byte gBattleFrontierMons\n\t"
-        "_0819B20C: .4byte sFactorySelectScreen\n\t"
-        "_0819B210:\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "_0819B212:\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFactoryMonFixedIV\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	adds r4, #0xc\n\t"
-        "	ldr r2, _0819B2D0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r1, _0819B2D4\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r2, r5, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	add r8, r3\n\t"
-        "	ldr r3, _0819B2D0\n\t"
-        "_0819B258:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r5, _0819B2D4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	lsls r2, r6, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	str r3, [sp, #0x20]\n\t"
-        "	bl SetMonMoveAvoidReturn\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0819B258\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r4, #0xc\n\t"
-        "	ldr r1, _0819B2D0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, _0819B2D0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r1, _0819B2D8\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _0819B2C0\n\t"
-        "	b _0819B1B8\n\t"
-        "_0819B2C0:\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B2D0: .4byte sFactorySelectScreen\n\t"
-        "_0819B2D4: .4byte gFacilityTrainerMons\n\t"
-        "_0819B2D8: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateTentFactorySelectableMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, _0819B3F0\n\t"
-        "	ldr r0, _0819B3F4\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _0819B3F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #0xa]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r3, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r3, r0\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r3, r0\n\t"
-        "	mov sl, r3\n\t"
-        "	movs r7, #0\n\t"
-        "	mov sb, r7\n\t"
-        "_0819B318:\n\t"
-        "	ldr r0, _0819B3F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0xe7\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r7, _0819B3FC\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r6, [sp, #0x10]\n\t"
-        "	add r6, sb\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r2, [r1, #0xc]\n\t"
-        "	adds r4, #0xc\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r3, _0819B3F0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	mov r7, r8\n\t"
-        "	lsls r5, r7, #4\n\t"
-        "	adds r2, r5, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	movs r7, #0\n\t"
-        "	str r7, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r2, #0x1e\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r3, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	add sb, r0\n\t"
-        "_0819B374:\n\t"
-        "	ldr r1, _0819B3FC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r3, _0819B3F0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r2, r7, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl SetMonMoveAvoidReturn\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _0819B374\n\t"
-        "	movs r7, #0x6c\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r7, r4\n\t"
-        "	adds r4, #0xc\n\t"
-        "	ldr r1, _0819B3FC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, _0819B3FC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r3, _0819B3F0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r1, _0819B400\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r7, sb\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0819B318\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B3F0: .4byte gFacilityTrainerMons\n\t"
-        "_0819B3F4: .4byte gSlateportBattleTentMons\n\t"
-        "_0819B3F8: .4byte gSaveBlock2Ptr\n\t"
-        "_0819B3FC: .4byte sFactorySelectScreen\n\t"
-        "_0819B400: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_CopyMonsToPlayerParty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _0819B4A4\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _0819B4A8\n\t"
-        "	mov r8, r1\n\t"
-        "_0819B418:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	mov sb, r0\n\t"
-        "_0819B41E:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	muls r6, r1, r6\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _0819B4BC\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	muls r5, r0, r5\n\t"
-        "	ldr r2, _0819B4AC\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r4, r7, #1\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #0xc]\n\t"
-        "	movs r2, #0xe7\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r2, _0819B4B0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r2, _0819B4B4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r2, _0819B4B8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0819B4C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B4A4: .4byte sFactorySelectScreen\n\t"
-        "_0819B4A8: .4byte gSaveBlock2Ptr\n\t"
-        "_0819B4AC: .4byte gPlayerParty\n\t"
-        "_0819B4B0: .4byte 0x00000E74\n\t"
-        "_0819B4B4: .4byte 0x00000E79\n\t"
-        "_0819B4B8: .4byte 0x00000E78\n\t"
-        "_0819B4BC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #5\n\t"
-        "	bls _0819B41E\n\t"
-        "_0819B4C6:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #2\n\t"
-        "	bls _0819B418\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_ShowMenuOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0819B56C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819B4F2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819B4F2:\n\t"
-        "	ldr r4, _0819B570\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r2, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	bl Select_PrintMenuOptions\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B56C: .4byte sFactorySelectScreen\n\t"
-        "_0819B570: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_ShowYesNoOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0819B5F0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #7]\n\t"
-        "	ldr r4, _0819B5F4\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r3, #0x70\n\t"
-        "	strh r3, [r0, #0x22]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r3, [r0, #0x22]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r2, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	bl Select_PrintYesNoOptions\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B5F0: .4byte sFactorySelectScreen\n\t"
-        "_0819B5F4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819B5F8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _0819B64C\n\t"
-        "	ldr r3, _0819B650\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B64C: .4byte gSprites\n\t"
-        "_0819B650: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintRentalPkmnString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, _0819B684\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B684: .4byte gText_RentalPkmn2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintMonSpecies(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r5, _0819B6F8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r4, [r0, #3]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x14\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _0819B6FC\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _0819B700\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #5\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0819B704\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B6F8: .4byte sFactorySelectScreen\n\t"
-        "_0819B6FC: .4byte gStringVar4\n\t"
-        "_0819B700: .4byte gSpeciesNames\n\t"
-        "_0819B704: .4byte sSpeciesNameTextColors\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintSelectMonString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819B724\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819B72C\n\t"
-        "	ldr r2, _0819B728\n\t"
-        "	b _0819B740\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B724: .4byte sFactorySelectScreen\n\t"
-        "_0819B728: .4byte gText_SelectFirstPkmn\n\t"
-        "_0819B72C:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0819B738\n\t"
-        "	ldr r2, _0819B734\n\t"
-        "	b _0819B740\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B734: .4byte gText_SelectSecondPkmn\n\t"
-        "_0819B738:\n\t"
-        "	ldr r2, _0819B764\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _0819B740\n\t"
-        "	ldr r2, _0819B768\n\t"
-        "_0819B740:\n\t"
-        "	movs r0, #5\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B764: .4byte gText_TheseThreePkmnOkay\n\t"
-        "_0819B768: .4byte gText_SelectThirdPkmn\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintCantSelectSameMon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, _0819B79C\n\t"
-        "	movs r0, #5\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B79C: .4byte gText_CantSelectSamePkmn\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintMenuOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _0819B7F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r2, [r0, #3]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0, #0x10]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r4, _0819B7F8\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r0, _0819B7FC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0819B804\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r0, _0819B800\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _0819B818\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B7F4: .4byte sFactorySelectScreen\n\t"
-        "_0819B7F8: .4byte sMenuOptionTextColors\n\t"
-        "_0819B7FC: .4byte gText_Summary\n\t"
-        "_0819B800: .4byte gText_Deselect\n\t"
-        "_0819B804:\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, _0819B840\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819B818:\n\t"
-        "	ldr r0, _0819B844\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819B848\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x22\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B840: .4byte gText_Rent\n\t"
-        "_0819B844: .4byte sMenuOptionTextColors\n\t"
-        "_0819B848: .4byte gText_Others2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintYesNoOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #4\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r5, _0819B89C\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819B8A0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819B8A4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B89C: .4byte sMenuOptionTextColors\n\t"
-        "_0819B8A0: .4byte gText_Yes2\n\t"
-        "_0819B8A4: .4byte gText_No2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_RunMenuOptionFunc(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0819B8C8\n\t"
-        "	ldr r1, _0819B8CC\n\t"
-        "	ldr r0, _0819B8D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	bl _call_via_r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819B8C0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B8C8: .4byte gFactorySelect_CurrentOptionFunc\n\t"
-        "_0819B8CC: .4byte sSelect_MenuOptionFuncs\n\t"
-        "_0819B8D0: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_OptionRentDeselect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0819B900\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r2, [r0, #3]\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	ldrh r0, [r0, #0xc]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0819B904\n\t"
-        "	bl Select_AreSpeciesValid\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819B904\n\t"
-        "	bl Select_PrintCantSelectSameMon\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0819B93A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B900: .4byte sFactorySelectScreen\n\t"
-        "_0819B904:\n\t"
-        "	ldr r4, _0819B934\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	bl Select_HandleMonSelectionChange\n\t"
-        "	bl Select_PrintSelectMonString\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _0819B938\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0819B93A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B934: .4byte sFactorySelectScreen\n\t"
-        "_0819B938:\n\t"
-        "	movs r0, #2\n\t"
-        "_0819B93A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819B940(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_0819C250\n\t"
-        "	bl Select_HandleMonSelectionChange\n\t"
-        "	bl Select_PrintSelectMonString\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	ldr r0, _0819B964\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _0819B968\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0819B96A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B964: .4byte sFactorySelectScreen\n\t"
-        "_0819B968:\n\t"
-        "	movs r0, #2\n\t"
-        "_0819B96A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-u8 Select_OptionSummary(void)
-{
-    return SELECT_SUMMARY;
-}
-
-__attribute__((naked)) void Select_OptionOthers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0819B998\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819B5F8\n\t"
-        "	movs r0, #1\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0819B998: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_PrintMonCategory(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r5, _0819BA4C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r4, [r0, #3]\n\t"
-        "	cmp r4, #5\n\t"
-        "	bhi _0819BA44\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x14\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r2, _0819BA50\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819BA0E\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "_0819B9EC:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bhi _0819BA0E\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819B9EC\n\t"
-        "_0819BA0E:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0xc\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _0819BA54\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl StringAppend\n\t"
-        "	movs r3, #5\n\t"
-        "	subs r3, r3, r4\n\t"
-        "	lsls r3, r3, #0x1b\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #1\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819BA44:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BA4C: .4byte sFactorySelectScreen\n\t"
-        "_0819BA50: .4byte gPokedexEntries\n\t"
-        "_0819BA54: .4byte gText_Pokemon\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Summary_ShowMonSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r6, _0819BAFC\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	adds r4, #0x14\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x58\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819BB00\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _0819BB04\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BAFC: .4byte sFactorySelectScreen\n\t"
-        "_0819BB00: .4byte 0x0000FFFF\n\t"
-        "_0819BB04: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819BB08(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0819BB18\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BB18: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_ShowSummaryMonSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _0819BC00\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r6, _0819BC04\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _0819BC08\n\t"
-        "	mov sl, r2\n\t"
-        "	add r1, sl\n\t"
-        "	movs r7, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819BC0C\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	adds r4, #0x14\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x58\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819BC10\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BC00: .4byte sSpriteTemplate_Select_MonPicBgAnim\n\t"
-        "_0819BC04: .4byte sFactorySelectScreen\n\t"
-        "_0819BC08: .4byte 0x00000299\n\t"
-        "_0819BC0C: .4byte gSprites\n\t"
-        "_0819BC10: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_ShowChosenMonsSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _0819BCE4\n\t"
-        "	mov sb, r0\n\t"
-        "_0819BC26:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r1, r7, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	mov r8, r0\n\t"
-        "_0819BC30:\n\t"
-        "	mov r0, sb\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _0819BCF0\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r4, #0x14\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0xd\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0xd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819BCE8\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	add r1, r8\n\t"
-        "	movs r2, #0xa5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _0819BCEC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x28\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0xa5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _0819BCEC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x29\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0819BCFA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BCE4: .4byte sFactorySelectScreen\n\t"
-        "_0819BCE8: .4byte 0x0000FFFF\n\t"
-        "_0819BCEC: .4byte gSprites\n\t"
-        "_0819BCF0:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #5\n\t"
-        "	bls _0819BC30\n\t"
-        "_0819BCFA:\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #2\n\t"
-        "	bls _0819BC26\n\t"
-        "	ldr r0, _0819BD24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BD24: .4byte sFactorySelectScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819BD28(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819BDC4\n\t"
-        "	ldr r3, _0819BDCC\n\t"
-        "	ldr r6, _0819BDD0\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r0, _0819BDD4\n\t"
-        "	adds r5, r2, r0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, #0x3f\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819BDC4\n\t"
-        "	ldr r1, _0819BDD8\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819BDC4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _0819BDD8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0819BDDC\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819BDE0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	ldr r0, _0819BDE4\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "_0819BDC4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BDCC: .4byte gSprites\n\t"
-        "_0819BDD0: .4byte sFactorySelectScreen\n\t"
-        "_0819BDD4: .4byte 0x00000295\n\t"
-        "_0819BDD8: .4byte 0x0000029D\n\t"
-        "_0819BDDC: .4byte sub_0819BEB8 + 1\n\t"
-        "_0819BDE0: .4byte gTasks\n\t"
-        "_0819BDE4: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819BDE8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819BEA2\n\t"
-        "	ldr r6, _0819BEA8\n\t"
-        "	ldr r4, _0819BEAC\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r7, _0819BEB0\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819BEA2\n\t"
-        "	ldr r1, _0819BEB4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819BEA2\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	bl FreeOamMatrix\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	bl FreeOamMatrix\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0819BEB4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	bl FreeOamMatrix\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0819BEB4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0819BEA2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BEA8: .4byte gSprites\n\t"
-        "_0819BEAC: .4byte sFactorySelectScreen\n\t"
-        "_0819BEB0: .4byte 0x00000295\n\t"
-        "_0819BEB4: .4byte 0x0000029D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819BEB8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0819BEDC\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819BF36\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0819BEE0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819BEE6\n\t"
-        "	b _0819BFA2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BEDC: .4byte gTasks\n\t"
-        "_0819BEE0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0819BF58\n\t"
-        "	b _0819BFA2\n\t"
-        "_0819BEE6:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819BFAE\n\t"
-        "_0819BF36:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _0819BF50\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0819BF54\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819BFAE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819BF50: .4byte 0x00001248\n\t"
-        "_0819BF54: .4byte 0x0000040B\n\t"
-        "_0819BF58:\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	adds r1, #4\n\t"
-        "	strh r1, [r4, #0x18]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	ble _0819BF74\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x5f\n\t"
-        "	ble _0819BF86\n\t"
-        "_0819BF74:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x60\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "_0819BF86:\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x12\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _0819BFB4\n\t"
-        "	b _0819BFAE\n\t"
-        "_0819BFA2:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl Select_ShowChosenMonsSprites\n\t"
-        "	b _0819BFB4\n\t"
-        "_0819BFAE:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_0819BFB4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819BFBC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0819C0D8\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819BFDE\n\t"
-        "	b _0819C0F8\n\t"
-        "_0819BFDE:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819BFE4\n\t"
-        "	b _0819C148\n\t"
-        "_0819BFE4:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl HideBg\n\t"
-        "	ldr r4, _0819C0DC\n\t"
-        "	ldr r0, _0819C0E0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0819C0E4\n\t"
-        "	mov ip, r1\n\t"
-        "	add r0, ip\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r3, #5\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #0x1c\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r1, _0819C0E8\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0819C0EC\n\t"
-        "	mov sb, r0\n\t"
-        "	add r2, sb\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r1, _0819C0F0\n\t"
-        "	mov sl, r1\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r5, _0819C0F4\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r3, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [r0]\n\t"
-        "	add r2, ip\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _0819C18C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C0D8: .4byte gTasks\n\t"
-        "_0819C0DC: .4byte gSprites\n\t"
-        "_0819C0E0: .4byte sFactorySelectScreen\n\t"
-        "_0819C0E4: .4byte 0x00000299\n\t"
-        "_0819C0E8: .4byte sub_0819BDE8 + 1\n\t"
-        "_0819C0EC: .4byte 0x00000295\n\t"
-        "_0819C0F0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0819C0F4: .4byte 0x0000029D\n\t"
-        "_0819C0F8:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x60\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819C186\n\t"
-        "_0819C148:\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	subs r1, #4\n\t"
-        "	strh r1, [r4, #0x18]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3f\n\t"
-        "	bgt _0819C164\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x41\n\t"
-        "	bgt _0819C16C\n\t"
-        "_0819C164:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "_0819C16C:\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x12\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _0819C18C\n\t"
-        "_0819C186:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_0819C18C:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C19C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	ldr r4, _0819C230\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r6, _0819C234\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _0819C238\n\t"
-        "	mov r8, r2\n\t"
-        "	add r1, r8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r5, _0819C23C\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc4\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r4, _0819C240\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, _0819C244\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	add r8, r2\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _0819C248\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r5, r2, r5\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r5, _0819C24C\n\t"
-        "	str r5, [r0]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r5, [r0]\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C230: .4byte sSpriteTemplate_Select_MonPicBgAnim\n\t"
-        "_0819C234: .4byte sFactorySelectScreen\n\t"
-        "_0819C238: .4byte 0x00000299\n\t"
-        "_0819C23C: .4byte 0x00000295\n\t"
-        "_0819C240: .4byte 0x0000029D\n\t"
-        "_0819C244: .4byte gSprites\n\t"
-        "_0819C248: .4byte sub_0819BD28 + 1\n\t"
-        "_0819C24C: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C250(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0819C2AC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, _0819C2B0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819C2B4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C2AC: .4byte sFactorySelectScreen\n\t"
-        "_0819C2B0: .4byte sub_0819BFBC + 1\n\t"
-        "_0819C2B4: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_SetWinRegs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	orrs r4, r6\n\t"
-        "	movs r0, #0x40\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "	orrs r5, r0\n\t"
-        "	movs r0, #0x44\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Select_AreSpeciesValid(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0819C360\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsrs r0, r0, #0xc\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	ldr r0, _0819C364\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r5, [r0, #5]\n\t"
-        "	movs r3, #1\n\t"
-        "	cmp r3, r5\n\t"
-        "	bhs _0819C37C\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r7, r2, #0\n\t"
-        "_0819C33E:\n\t"
-        "	movs r2, #0\n\t"
-        "_0819C340:\n\t"
-        "	mov r0, ip\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0819C368\n\t"
-        "	ldrh r0, [r1, #0xc]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _0819C372\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819C37E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C360: .4byte gFacilityTrainerMons\n\t"
-        "_0819C364: .4byte sFactorySelectScreen\n\t"
-        "_0819C368:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #5\n\t"
-        "	bls _0819C340\n\t"
-        "_0819C372:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, r5\n\t"
-        "	blo _0819C33E\n\t"
-        "_0819C37C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0819C37E:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_SelectFadeSpeciesName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _0819C3A8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r2, [r5, r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _0819C3E0\n\t"
-        "	cmp r2, #1\n\t"
-        "	bgt _0819C3AC\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0819C3B2\n\t"
-        "	b _0819C4C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C3A8: .4byte gTasks\n\t"
-        "_0819C3AC:\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _0819C49C\n\t"
-        "	b _0819C4C0\n\t"
-        "_0819C3B2:\n\t"
-        "	ldr r1, _0819C3D4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r3, _0819C3D8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, _0819C3DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r1, [r5, #8]\n\t"
-        "	b _0819C4C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C3D4: .4byte sFactorySelectScreen\n\t"
-        "_0819C3D8: .4byte 0x000002A7\n\t"
-        "_0819C3DC: .4byte 0x000002A6\n\t"
-        "_0819C3E0:\n\t"
-        "	ldr r0, _0819C400\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r2, _0819C404\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819C4C0\n\t"
-        "	ldr r1, _0819C408\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0819C40C\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819C4C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C400: .4byte sFactorySelectScreen\n\t"
-        "_0819C404: .4byte 0x000002A2\n\t"
-        "_0819C408: .4byte 0x000002A9\n\t"
-        "_0819C40C:\n\t"
-        "	ldr r2, _0819C43C\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _0819C44C\n\t"
-        "	strb r4, [r1]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819C440\n\t"
-        "	movs r3, #0xaa\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0819C44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C43C: .4byte 0x000002A7\n\t"
-        "_0819C440:\n\t"
-        "	movs r0, #0xaa\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "_0819C44A:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819C44C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r4, #0xaa\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0819C478\n\t"
-        "	ldr r3, _0819C474\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819C4BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C474: .4byte 0x000002A6\n\t"
-        "_0819C478:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819C4C0\n\t"
-        "	ldr r1, _0819C494\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r0, _0819C498\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0819C4BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C494: .4byte gTasks\n\t"
-        "_0819C498: .4byte 0x000002A6\n\t"
-        "_0819C49C:\n\t"
-        "	ldr r0, _0819C4B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0819C4B8\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bls _0819C4BC\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819C4C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C4B4: .4byte sFactorySelectScreen\n\t"
-        "_0819C4B8: .4byte 0x000002A9\n\t"
-        "_0819C4BC:\n\t"
-        "	adds r0, #1\n\t"
-        "_0819C4BE:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819C4C0:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_CB2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	bl RunTasks\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_VblankCb(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopySwappedMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _0819C5D8\n\t"
-        "	ldr r5, _0819C5DC\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #0x12]\n\t"
-        "	movs r6, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _0819C5E0\n\t"
-        "	mov sb, r2\n\t"
-        "	ldrb r1, [r1, #0x13]\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	add r1, sb\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x20\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r3, _0819C5E4\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldrb r0, [r4, #0x12]\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	adds r1, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldrb r0, [r4, #0x12]\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	adds r1, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r0, _0819C5E8\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	add r0, sb\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldrb r3, [r4, #0x12]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r3, _0819C5EC\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldrb r0, [r4, #0x13]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	add r0, sb\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r3, [r1, #0x12]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r3, _0819C5F0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C5D8: .4byte gPlayerParty\n\t"
-        "_0819C5DC: .4byte sFactorySwapScreen\n\t"
-        "_0819C5E0: .4byte gEnemyParty\n\t"
-        "_0819C5E4: .4byte gSaveBlock2Ptr\n\t"
-        "_0819C5E8: .4byte 0x00000E78\n\t"
-        "_0819C5EC: .4byte 0x00000E74\n\t"
-        "_0819C5F0: .4byte 0x00000E79\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_FromSwapScreenToSummaryScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r1, _0819C618\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _0819C638\n\t"
-        "	cmp r0, #7\n\t"
-        "	bgt _0819C61C\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _0819C622\n\t"
-        "	b _0819C6D8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C618: .4byte gTasks\n\t"
-        "_0819C61C:\n\t"
-        "	cmp r0, #8\n\t"
-        "	beq _0819C6AC\n\t"
-        "	b _0819C6D8\n\t"
-        "_0819C622:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0819C6D8\n\t"
-        "_0819C638:\n\t"
-        "	ldr r0, _0819C694\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819C6D8\n\t"
-        "	ldr r4, _0819C698\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	bl sub_0819F330\n\t"
-        "	bl Swap_DestroyAllSprites\n\t"
-        "	ldr r4, _0819C69C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C6A0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C6A4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C6A8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0819C6D8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C694: .4byte gPaletteFade\n\t"
-        "_0819C698: .4byte sFactorySwapScreen\n\t"
-        "_0819C69C: .4byte sSwapMenuTilesetBuffer\n\t"
-        "_0819C6A0: .4byte sSwapMonPicBgTilesetBuffer\n\t"
-        "_0819C6A4: .4byte sSwapMenuTilemapBuffer\n\t"
-        "_0819C6A8: .4byte sSwapMonPicBgTilemapBuffer\n\t"
-        "_0819C6AC:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r2, _0819C6E0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldr r0, _0819C6E4\n\t"
-        "	movs r1, #0xf4\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2, #0x24]\n\t"
-        "	ldr r1, _0819C6E8\n\t"
-        "	ldrb r2, [r2, #3]\n\t"
-        "	ldr r0, _0819C6EC\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ShowPokemonSummaryScreen\n\t"
-        "_0819C6D8:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C6E0: .4byte sFactorySwapScreen\n\t"
-        "_0819C6E4: .4byte gPlttBufferUnfaded\n\t"
-        "_0819C6E8: .4byte gPlayerParty\n\t"
-        "_0819C6EC: .4byte CB2_InitSwapScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_CloseSwapScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r7, _0819C724\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819C7E6\n\t"
-        "	ldr r1, _0819C728\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0819C760\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0819C72C\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819C736\n\t"
-        "	b _0819C7E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C724: .4byte sFactorySwapScreen\n\t"
-        "_0819C728: .4byte gTasks\n\t"
-        "_0819C72C:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0819C774\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0819C78C\n\t"
-        "	b _0819C7E6\n\t"
-        "_0819C736:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819C750\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _0819C74C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0819C7E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C74C: .4byte gSpecialVar_Result\n\t"
-        "_0819C750:\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r1, _0819C75C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0819C7E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C75C: .4byte gSpecialVar_Result\n\t"
-        "_0819C760:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819C784\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	strb r0, [r2, #0x13]\n\t"
-        "	bl CopySwappedMonData\n\t"
-        "	b _0819C784\n\t"
-        "_0819C774:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_0819C784:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819C7E6\n\t"
-        "_0819C78C:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819C7E6\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl Swap_DestroyAllSprites\n\t"
-        "	ldr r4, _0819C7F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C7F4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C7F8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _0819C7FC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r7]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, _0819C800\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819C7E6:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C7F0: .4byte sSwapMenuTilesetBuffer\n\t"
-        "_0819C7F4: .4byte sSwapMonPicBgTilesetBuffer\n\t"
-        "_0819C7F8: .4byte sSwapMenuTilemapBuffer\n\t"
-        "_0819C7FC: .4byte sSwapMonPicBgTilemapBuffer\n\t"
-        "_0819C800: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSwapScreenYesNo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r7, _0819C830\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819C8BE\n\t"
-        "	ldr r1, _0819C834\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _0819C838\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _0819C842\n\t"
-        "	b _0819C8BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C830: .4byte sFactorySwapScreen\n\t"
-        "_0819C834: .4byte gTasks\n\t"
-        "_0819C838:\n\t"
-        "	bl Swap_ShowYesNoOptions\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819C8BE\n\t"
-        "_0819C842:\n\t"
-        "	ldr r2, _0819C864\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	ands r5, r1\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0819C86E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r0, [r0, #0x16]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819C868\n\t"
-        "	strh r6, [r4, #0xa]\n\t"
-        "	b _0819C884\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C864: .4byte gMain\n\t"
-        "_0819C868:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _0819C87E\n\t"
-        "_0819C86E:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819C890\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	strh r5, [r4, #0xa]\n\t"
-        "_0819C87E:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0819E76C\n\t"
-        "_0819C884:\n\t"
-        "	ldrh r0, [r4, #0x14]\n\t"
-        "	ldrh r1, [r4, #0x16]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "	b _0819C8BE\n\t"
-        "_0819C890:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819C8AA\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Swap_UpdateYesNoCursorPosition\n\t"
-        "	b _0819C8BE\n\t"
-        "_0819C8AA:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819C8BE\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_UpdateYesNoCursorPosition\n\t"
-        "_0819C8BE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C8C4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819C8E4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819C8EC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r0, _0819C8E8\n\t"
-        "	b _0819C8FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C8E4: .4byte gTasks\n\t"
-        "_0819C8E8: .4byte Task_CloseSwapScreen + 1\n\t"
-        "_0819C8EC:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r1, _0819C904\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r2, #0x14]\n\t"
-        "	strh r1, [r2, #0x16]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2, #0x12]\n\t"
-        "	ldr r0, _0819C908\n\t"
-        "_0819C8FE:\n\t"
-        "	str r0, [r2]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C904: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819C908: .4byte sub_0819D458 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C90C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819C948\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r5, [r4, r0]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819C942\n\t"
-        "	ldr r0, _0819C94C\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "	ldr r0, _0819C950\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strb r5, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r1, _0819C954\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	strh r1, [r4, #0x16]\n\t"
-        "	ldr r0, _0819C958\n\t"
-        "	str r0, [r4]\n\t"
-        "_0819C942:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C948: .4byte gTasks\n\t"
-        "_0819C94C: .4byte gText_QuitSwapping\n\t"
-        "_0819C950: .4byte sFactorySwapScreen\n\t"
-        "_0819C954: .4byte sub_0819C8C4 + 1\n\t"
-        "_0819C958: .4byte Task_HandleSwapScreenYesNo + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C95C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0819C98C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	ldr r1, _0819C990\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819C998\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r0, _0819C994\n\t"
-        "	b _0819C9AA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C98C: .4byte sFactorySwapScreen\n\t"
-        "_0819C990: .4byte gTasks\n\t"
-        "_0819C994: .4byte Task_CloseSwapScreen + 1\n\t"
-        "_0819C998:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r1, _0819C9B4\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r2, #0x14]\n\t"
-        "	strh r1, [r2, #0x16]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2, #0x12]\n\t"
-        "	ldr r0, _0819C9B8\n\t"
-        "_0819C9AA:\n\t"
-        "	str r0, [r2]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819C9B4: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819C9B8: .4byte sub_0819D458 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819C9BC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819CA08\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r5, r1, r2\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819CA02\n\t"
-        "	ldr r4, _0819CA0C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F1A0\n\t"
-        "	ldr r0, _0819CA10\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	ldr r1, _0819CA14\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	strh r1, [r5, #0x16]\n\t"
-        "	ldr r0, _0819CA18\n\t"
-        "	str r0, [r5]\n\t"
-        "_0819CA02:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CA08: .4byte gTasks\n\t"
-        "_0819CA0C: .4byte sFactorySwapScreen\n\t"
-        "_0819CA10: .4byte gText_AcceptThisPkmn\n\t"
-        "_0819CA14: .4byte sub_0819C95C + 1\n\t"
-        "_0819CA18: .4byte Task_HandleSwapScreenYesNo + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSwapScreenMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _0819CA44\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0819CA8C\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _0819CA48\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0819CA4E\n\t"
-        "	b _0819CB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CA44: .4byte gTasks\n\t"
-        "_0819CA48:\n\t"
-        "	cmp r0, #9\n\t"
-        "	beq _0819CA70\n\t"
-        "	b _0819CB1E\n\t"
-        "_0819CA4E:\n\t"
-        "	ldr r0, _0819CA6C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819CA64\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F1A0\n\t"
-        "_0819CA64:\n\t"
-        "	movs r0, #9\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819CB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CA6C: .4byte sFactorySwapScreen\n\t"
-        "_0819CA70:\n\t"
-        "	ldr r0, _0819CA88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819CB1E\n\t"
-        "	bl Swap_ShowMenuOptions\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819CB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CA88: .4byte sFactorySwapScreen\n\t"
-        "_0819CA8C:\n\t"
-        "	ldr r7, _0819CAB8\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819CB1E\n\t"
-        "	ldr r2, _0819CABC\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r4, r8\n\t"
-        "	ands r4, r1\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0819CAC0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl Swap_RunMenuOptionFunc\n\t"
-        "	b _0819CB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CAB8: .4byte sFactorySwapScreen\n\t"
-        "_0819CABC: .4byte gMain\n\t"
-        "_0819CAC0:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CAFC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819E76C\n\t"
-        "	strh r4, [r5, #8]\n\t"
-        "	ldr r1, _0819CAF4\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	strh r1, [r5, #0x16]\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r5, #0x12]\n\t"
-        "	ldr r0, _0819CAF8\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _0819CB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CAF4: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819CAF8: .4byte sub_0819D458 + 1\n\t"
-        "_0819CAFC:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CB10\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Swap_UpdateMenuCursorPosition\n\t"
-        "	b _0819CB1E\n\t"
-        "_0819CB10:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CB1E\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_UpdateMenuCursorPosition\n\t"
-        "_0819CB1E:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleSwapScreenChooseMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _0819CB48\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CB4C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819CB70\n\t"
-        "	b _0819CC34\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CB48: .4byte gTasks\n\t"
-        "_0819CB4C:\n\t"
-        "	ldr r0, _0819CB68\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819CC34\n\t"
-        "	ldr r0, _0819CB6C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	b _0819CC34\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CB68: .4byte gPaletteFade\n\t"
-        "_0819CB6C: .4byte sFactorySwapScreen\n\t"
-        "_0819CB70:\n\t"
-        "	ldr r2, _0819CB9C\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0819CBA4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0819CBA0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl Swap_PrintMonSpecies2\n\t"
-        "	bl sub_0819E7C8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl Swap_RunActionFunc\n\t"
-        "	b _0819CC34\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CB9C: .4byte gMain\n\t"
-        "_0819CBA0: .4byte sFactorySwapScreen\n\t"
-        "_0819CBA4:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CBE0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0819CBD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	strb r5, [r0]\n\t"
-        "	bl Swap_PrintMonSpecies2\n\t"
-        "	bl sub_0819E7C8\n\t"
-        "	ldr r1, _0819CBD8\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	strh r1, [r4, #0x16]\n\t"
-        "	strh r5, [r4, #8]\n\t"
-        "	strh r5, [r4, #0x12]\n\t"
-        "	ldr r0, _0819CBDC\n\t"
-        "	str r0, [r4]\n\t"
-        "	b _0819CC34\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CBD4: .4byte sFactorySwapScreen\n\t"
-        "_0819CBD8: .4byte sub_0819C90C + 1\n\t"
-        "_0819CBDC: .4byte sub_0819D270 + 1\n\t"
-        "_0819CBE0:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CBF4\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Swap_UpdateBallCursorPosition\n\t"
-        "	b _0819CC12\n\t"
-        "_0819CBF4:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CC04\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_UpdateBallCursorPosition\n\t"
-        "	b _0819CC12\n\t"
-        "_0819CC04:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CC1C\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_UpdateActionCursorPosition\n\t"
-        "_0819CC12:\n\t"
-        "	bl Swap_PrintMonCategory\n\t"
-        "	bl Swap_PrintMonSpecies\n\t"
-        "	b _0819CC34\n\t"
-        "_0819CC1C:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CC34\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Swap_UpdateActionCursorPosition\n\t"
-        "	bl Swap_PrintMonCategory\n\t"
-        "	bl Swap_PrintMonSpecies\n\t"
-        "_0819CC34:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_SwapFadeSpeciesName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0819CC60\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r2, [r4, r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _0819CC88\n\t"
-        "	cmp r2, #1\n\t"
-        "	bgt _0819CC64\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0819CC6A\n\t"
-        "	b _0819CD44\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CC60: .4byte gTasks\n\t"
-        "_0819CC64:\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _0819CD24\n\t"
-        "	b _0819CD44\n\t"
-        "_0819CC6A:\n\t"
-        "	ldr r1, _0819CC84\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x27\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x26\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	b _0819CD44\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CC84: .4byte sFactorySwapScreen\n\t"
-        "_0819CC88:\n\t"
-        "	ldr r1, _0819CCA8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x22\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819CD44\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x29\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819CCAC\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819CD44\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CCA8: .4byte sFactorySwapScreen\n\t"
-        "_0819CCAC:\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x27\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x27\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _0819CCE0\n\t"
-        "	strb r3, [r1]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x26\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819CCD8\n\t"
-        "	adds r1, #0x28\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0819CCDE\n\t"
-        "_0819CCD8:\n\t"
-        "	adds r1, #0x28\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "_0819CCDE:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819CCE0:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x28\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x28\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0819CD04\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x26\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819CD42\n\t"
-        "_0819CD04:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819CD44\n\t"
-        "	ldr r1, _0819CD20\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x26\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0819CD42\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CD20: .4byte gTasks\n\t"
-        "_0819CD24:\n\t"
-        "	ldr r0, _0819CD3C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x29\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bls _0819CD40\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819CD44\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CD3C: .4byte sFactorySwapScreen\n\t"
-        "_0819CD40:\n\t"
-        "	adds r0, #1\n\t"
-        "_0819CD42:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819CD44:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_SwapFadeSpeciesName2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819CD70\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0819CD8C\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0819CD74\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819CD7A\n\t"
-        "	b _0819CE00\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CD70: .4byte gTasks\n\t"
-        "_0819CD74:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0819CDA4\n\t"
-        "	b _0819CE00\n\t"
-        "_0819CD7A:\n\t"
-        "	ldr r0, _0819CD88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x27\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strh r1, [r4, #0x10]\n\t"
-        "	b _0819CD96\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CD88: .4byte sFactorySwapScreen\n\t"
-        "_0819CD8C:\n\t"
-        "	ldr r0, _0819CDA0\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "_0819CD96:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819CE00\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CDA0: .4byte gPlttBufferUnfaded + 0x1e0\n\t"
-        "_0819CDA4:\n\t"
-        "	ldr r2, _0819CE08\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x28\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _0819CDBA\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_0819CDBA:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0x27\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x27\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _0819CDF0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _0819CE0C\n\t"
-        "	ldr r0, _0819CE10\n\t"
-        "	movs r3, #0xe4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, #0x20\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0x28\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819CDF0:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0x28\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "_0819CE00:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CE08: .4byte sFactorySwapScreen\n\t"
-        "_0819CE0C: .4byte gPlttBufferUnfaded\n\t"
-        "_0819CE10: .4byte gPlttBufferFaded\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819CE14(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _0819CE40\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r3, [r4, r2]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819CE44\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _0819CE50\n\t"
-        "	b _0819CFF8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CE40: .4byte gTasks\n\t"
-        "_0819CE44:\n\t"
-        "	strh r3, [r4, #0xa]\n\t"
-        "	strh r3, [r4, #0xc]\n\t"
-        "	strh r3, [r4, #0xe]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819CFF8\n\t"
-        "_0819CE50:\n\t"
-        "	movs r3, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819CEB4\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "_0819CE5C:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _0819CEDA\n\t"
-        "	ldr r2, _0819CEB8\n\t"
-        "	ldr r3, _0819CEBC\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #5\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r6, r0, r2\n\t"
-        "	ldrh r1, [r6, #0x20]\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r7, ip\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	subs r0, r1, r7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r5, #0x10\n\t"
-        "	beq _0819CEA6\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _0819CEB4\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819CEC0\n\t"
-        "_0819CEA6:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0xa\n\t"
-        "	strh r0, [r6, #0x20]\n\t"
-        "	b _0819CEF8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CEB4: .4byte gTasks\n\t"
-        "_0819CEB8: .4byte gSprites\n\t"
-        "_0819CEBC: .4byte sFactorySwapScreen\n\t"
-        "_0819CEC0:\n\t"
-        "	cmp r5, #0x10\n\t"
-        "	bls _0819CEF8\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	subs r0, #0x30\n\t"
-        "	strh r0, [r6, #0x20]\n\t"
-        "	b _0819CEF8\n\t"
-        "_0819CEDA:\n\t"
-        "	ldr r3, _0819CF3C\n\t"
-        "	ldr r4, _0819CF40\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r2, [r0, #0x20]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r2, #0xa\n\t"
-        "	strh r2, [r0, #0x20]\n\t"
-        "	mov sl, r3\n\t"
-        "_0819CEF8:\n\t"
-        "	mov r0, sb\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0819CF44\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819CF52\n\t"
-        "	ldr r1, _0819CF40\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ldrsh r3, [r1, r0]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x48\n\t"
-        "	cmp r3, r0\n\t"
-        "	ble _0819CF48\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	movs r7, #1\n\t"
-        "	b _0819CF54\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CF3C: .4byte gSprites\n\t"
-        "_0819CF40: .4byte sFactorySwapScreen\n\t"
-        "_0819CF44: .4byte gTasks\n\t"
-        "_0819CF48:\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0819CF54\n\t"
-        "	movs r7, #1\n\t"
-        "	b _0819CF54\n\t"
-        "_0819CF52:\n\t"
-        "	movs r7, #0\n\t"
-        "_0819CF54:\n\t"
-        "	mov r6, sl\n\t"
-        "	ldr r5, _0819CFA0\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	mov r1, sb\n\t"
-        "	asrs r4, r1, #0x18\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	subs r0, #0x10\n\t"
-        "	cmp r0, #0xf0\n\t"
-        "	ble _0819CFE0\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819CFA4\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldrb r0, [r2, #0x14]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819CFA8\n\t"
-        "	movs r0, #0x65\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #5\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	b _0819CFC0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819CFA0: .4byte sFactorySwapScreen\n\t"
-        "_0819CFA4: .4byte 0x0000FFF0\n\t"
-        "_0819CFA8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	ldr r2, _0819D008\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #5\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	add r2, sl\n\t"
-        "_0819CFC0:\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r3, [r2, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r2, #5]\n\t"
-        "	mov r3, sb\n\t"
-        "	asrs r0, r3, #0x17\n\t"
-        "	adds r0, #2\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r2, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0819CFE0:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	add r0, sb\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _0819CFEE\n\t"
-        "	b _0819CE5C\n\t"
-        "_0819CFEE:\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _0819CFF8\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819CFF8:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D008: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819D00C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _0819D04C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r4, [r2, #0xe]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	ldrsh r5, [r2, r0]\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r5, #1\n\t"
-        "	bne _0819D03A\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_0819D03A:\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819D050\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D048\n\t"
-        "	b _0819D168\n\t"
-        "_0819D048:\n\t"
-        "	b _0819D258\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D04C: .4byte gTasks\n\t"
-        "_0819D050:\n\t"
-        "	ldr r3, _0819D07C\n\t"
-        "	ldr r2, _0819D080\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819D084\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	asrs r1, r2, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xef\n\t"
-        "	ble _0819D09A\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	b _0819D098\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D07C: .4byte gSprites\n\t"
-        "_0819D080: .4byte sFactorySwapScreen\n\t"
-        "_0819D084:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	asrs r1, r2, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xa0\n\t"
-        "	bgt _0819D09A\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xa0\n\t"
-        "_0819D098:\n\t"
-        "	mov r8, r0\n\t"
-        "_0819D09A:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0819D0E4\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r7, _0819D0DC\n\t"
-        "	ldr r6, _0819D0E0\n\t"
-        "	asrs r5, r2, #0x18\n\t"
-        "_0819D0A6:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r2, r3, #1\n\t"
-        "_0819D0AA:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r0, #0x20]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0819D0AA\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #2\n\t"
-        "	bls _0819D0A6\n\t"
-        "	b _0819D258\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D0DC: .4byte gSprites\n\t"
-        "_0819D0E0: .4byte sFactorySwapScreen\n\t"
-        "_0819D0E4:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r6, r8\n\t"
-        "	adds r6, #0x10\n\t"
-        "	movs r0, #0x30\n\t"
-        "	add r0, r8\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r5, _0819D160\n\t"
-        "_0819D0F6:\n\t"
-        "	ldr r1, _0819D164\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r3, r4, #1\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #9\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x20]\n\t"
-        "	adds r2, #0xa\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0819D0F6\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r1, [r0, #0xa]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _0819D258\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D160: .4byte gSprites\n\t"
-        "_0819D164: .4byte sFactorySwapScreen\n\t"
-        "_0819D168:\n\t"
-        "	ldr r2, _0819D194\n\t"
-        "	ldr r0, _0819D198\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0xe]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819D19C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	asrs r1, r2, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xef\n\t"
-        "	ble _0819D1B2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	b _0819D1B0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D194: .4byte gSprites\n\t"
-        "_0819D198: .4byte sFactorySwapScreen\n\t"
-        "_0819D19C:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	asrs r1, r2, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xc0\n\t"
-        "	bgt _0819D1B2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xc0\n\t"
-        "_0819D1B0:\n\t"
-        "	mov r8, r0\n\t"
-        "_0819D1B2:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0819D1F8\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r7, _0819D1F0\n\t"
-        "	ldr r6, _0819D1F4\n\t"
-        "	asrs r5, r2, #0x18\n\t"
-        "_0819D1BE:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r2, r3, #1\n\t"
-        "_0819D1C2:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r0, #0x20]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0819D1C2\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #1\n\t"
-        "	bls _0819D1BE\n\t"
-        "	b _0819D258\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D1F0: .4byte gSprites\n\t"
-        "_0819D1F4: .4byte sFactorySwapScreen\n\t"
-        "_0819D1F8:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r6, r8\n\t"
-        "	adds r6, #0x10\n\t"
-        "	ldr r5, _0819D268\n\t"
-        "	ldr r0, _0819D26C\n\t"
-        "	mov sb, r0\n\t"
-        "_0819D208:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r3, r4, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	adds r2, #0xf\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x20]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0819D208\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r1, [r0, #0xa]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x10]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819D258:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D268: .4byte gSprites\n\t"
-        "_0819D26C: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819D270(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0819D29C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0819D292\n\t"
-        "	b _0819D44A\n\t"
-        "_0819D292:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819D2A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D29C: .4byte gTasks\n\t"
-        "_0819D2A0: .4byte _0819D2A4\n\t"
-        "_0819D2A4:\n\t"
-        "	.4byte _0819D2BC\n\t"
-        "	.4byte _0819D2D8\n\t"
-        "	.4byte _0819D2F4\n\t"
-        "	.4byte _0819D324\n\t"
-        "	.4byte _0819D3D8\n\t"
-        "	.4byte _0819D422\n\t"
-        "_0819D2BC:\n\t"
-        "	ldr r0, _0819D2D4\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	bl Swap_PrintActionStrings\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	b _0819D30A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D2D4: .4byte sSwapText_Pal\n\t"
-        "_0819D2D8:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819E76C\n\t"
-        "	ldr r0, _0819D2F0\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0819D44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D2F0: .4byte gTasks\n\t"
-        "_0819D2F4:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldr r1, _0819D31C\n\t"
-        "	adds r1, #0x4a\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_0819D30A:\n\t"
-        "	ldr r1, _0819D320\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819D44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D31C: .4byte sPokeballGray_Pal\n\t"
-        "_0819D320: .4byte gTasks\n\t"
-        "_0819D324:\n\t"
-        "	ldr r0, _0819D388\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0819D336\n\t"
-        "	b _0819D44A\n\t"
-        "_0819D336:\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _0819D38C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D398\n\t"
-        "	ldr r0, _0819D390\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _0819D394\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strh r6, [r2, #0xe]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "	strh r6, [r0, #8]\n\t"
-        "	strh r6, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _0819D44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D388: .4byte gPaletteFade\n\t"
-        "_0819D38C: .4byte sFactorySwapScreen\n\t"
-        "_0819D390: .4byte sub_0819D00C + 1\n\t"
-        "_0819D394: .4byte gTasks\n\t"
-        "_0819D398:\n\t"
-        "	ldr r0, _0819D3D0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, _0819D3D4\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r2, #0xe]\n\t"
-        "	strh r6, [r2, #0x10]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r6, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _0819D44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D3D0: .4byte sub_0819D00C + 1\n\t"
-        "_0819D3D4: .4byte gTasks\n\t"
-        "_0819D3D8:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r7, [r6, r2]\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _0819D41C\n\t"
-        "	ldr r0, _0819D418\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	strh r7, [r6, #0x10]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, r8\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r7, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	ldrh r0, [r6, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0819D44A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D418: .4byte sub_0819D00C + 1\n\t"
-        "_0819D41C:\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	b _0819D44A\n\t"
-        "_0819D422:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D44A\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D44A\n\t"
-        "	ldrh r0, [r2, #0x12]\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldrh r0, [r2, #0x14]\n\t"
-        "	ldrh r1, [r2, #0x16]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0819D44A:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819D458(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _0819D498\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D474\n\t"
-        "	b _0819D6C0\n\t"
-        "_0819D474:\n\t"
-        "	ldr r0, _0819D49C\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r4, #8\n\t"
-        "	ldrsh r1, [r1, r4]\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r1, #8\n\t"
-        "	bls _0819D48C\n\t"
-        "	b _0819D6C0\n\t"
-        "_0819D48C:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _0819D4A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D498: .4byte sFactorySwapScreen\n\t"
-        "_0819D49C: .4byte gTasks\n\t"
-        "_0819D4A0: .4byte _0819D4A4\n\t"
-        "_0819D4A4:\n\t"
-        "	.4byte _0819D4C8\n\t"
-        "	.4byte _0819D550\n\t"
-        "	.4byte _0819D596\n\t"
-        "	.4byte _0819D5DC\n\t"
-        "	.4byte _0819D5F8\n\t"
-        "	.4byte _0819D610\n\t"
-        "	.4byte _0819D61E\n\t"
-        "	.4byte _0819D630\n\t"
-        "	.4byte _0819D698\n\t"
-        "_0819D4C8:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r7, [r0, #0x14]\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _0819D510\n\t"
-        "	ldr r0, _0819D508\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, _0819D50C\n\t"
-        "	adds r2, r5, r6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2, #0xe]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0xa]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r7, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _0819D6C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D508: .4byte sub_0819D00C + 1\n\t"
-        "_0819D50C: .4byte gTasks\n\t"
-        "_0819D510:\n\t"
-        "	ldr r0, _0819D548\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, _0819D54C\n\t"
-        "	adds r2, r5, r6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r2, #0xe]\n\t"
-        "	strh r0, [r2, #0x10]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0xa]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _0819D6C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D548: .4byte sub_0819D00C + 1\n\t"
-        "_0819D54C: .4byte gTasks\n\t"
-        "_0819D550:\n\t"
-        "	adds r0, r5, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r7, [r5, r2]\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _0819D590\n\t"
-        "	ldr r0, _0819D58C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	strh r7, [r5, #0x10]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, r8\n\t"
-        "	strh r6, [r0, #0xa]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _0819D6C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D58C: .4byte sub_0819D00C + 1\n\t"
-        "_0819D590:\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _0819D6C0\n\t"
-        "_0819D596:\n\t"
-        "	adds r0, r5, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819D5A8\n\t"
-        "	b _0819D6C0\n\t"
-        "_0819D5A8:\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819D5B2\n\t"
-        "	b _0819D6C0\n\t"
-        "_0819D5B2:\n\t"
-        "	ldr r1, _0819D5D4\n\t"
-        "	ldr r0, _0819D5D8\n\t"
-        "	adds r0, #0x4a\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0xe2\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl Swap_PrintActionStrings\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0819D6C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D5D4: .4byte gPlttBufferFaded\n\t"
-        "_0819D5D8: .4byte sPokeballGray_Pal\n\t"
-        "_0819D5DC:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldr r1, _0819D5F4\n\t"
-        "	adds r1, #0x4a\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _0819D678\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D5F4: .4byte sPokeballGray_Pal\n\t"
-        "_0819D5F8:\n\t"
-        "	ldr r0, _0819D60C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819D6C0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Swap_PrintOneActionString\n\t"
-        "	b _0819D678\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D60C: .4byte gPaletteFade\n\t"
-        "_0819D610:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_PrintOneActionString\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	b _0819D678\n\t"
-        "_0819D61E:\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819D678\n\t"
-        "_0819D630:\n\t"
-        "	ldr r0, _0819D644\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819D64C\n\t"
-        "	ldr r0, _0819D648\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "	b _0819D652\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D644: .4byte sFactorySwapScreen\n\t"
-        "_0819D648: .4byte gText_SelectPkmnToSwap\n\t"
-        "_0819D64C:\n\t"
-        "	ldr r0, _0819D688\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "_0819D652:\n\t"
-        "	ldr r0, _0819D68C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _0819D674\n\t"
-        "	ldr r2, _0819D690\n\t"
-        "	ldrb r1, [r1, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0819D674:\n\t"
-        "	bl Swap_PrintMonCategory\n\t"
-        "_0819D678:\n\t"
-        "	ldr r0, _0819D694\n\t"
-        "	adds r1, r5, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0819D6C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D688: .4byte gText_SelectPkmnToAccept\n\t"
-        "_0819D68C: .4byte sFactorySwapScreen\n\t"
-        "_0819D690: .4byte gSprites\n\t"
-        "_0819D694: .4byte gTasks\n\t"
-        "_0819D698:\n\t"
-        "	bl Swap_PrintMonSpecies3\n\t"
-        "	bl sub_0819E7FC\n\t"
-        "	ldr r0, _0819D6CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _0819D6D0\n\t"
-        "	adds r0, r5, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldrh r1, [r0, #0x14]\n\t"
-        "	ldrh r2, [r0, #0x16]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	orrs r1, r2\n\t"
-        "	str r1, [r0]\n\t"
-        "_0819D6C0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D6CC: .4byte sFactorySwapScreen\n\t"
-        "_0819D6D0: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819D6D4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _0819D70C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D6E8\n\t"
-        "	b _0819D8B2\n\t"
-        "_0819D6E8:\n\t"
-        "	ldr r0, _0819D710\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r1, [r1, r3]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _0819D700\n\t"
-        "	b _0819D8B2\n\t"
-        "_0819D700:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _0819D714\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D70C: .4byte sFactorySwapScreen\n\t"
-        "_0819D710: .4byte gTasks\n\t"
-        "_0819D714: .4byte _0819D718\n\t"
-        "_0819D718:\n\t"
-        "	.4byte _0819D72C\n\t"
-        "	.4byte _0819D740\n\t"
-        "	.4byte _0819D774\n\t"
-        "	.4byte _0819D7A4\n\t"
-        "	.4byte _0819D898\n\t"
-        "_0819D72C:\n\t"
-        "	bl Swap_PrintMonSpecies3\n\t"
-        "	ldr r0, _0819D73C\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819D87E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D73C: .4byte gTasks\n\t"
-        "_0819D740:\n\t"
-        "	bl sub_0819E7FC\n\t"
-        "	ldr r2, _0819D768\n\t"
-        "	ldr r0, _0819D76C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0819D770\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819D87E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D768: .4byte gSprites\n\t"
-        "_0819D76C: .4byte sFactorySwapScreen\n\t"
-        "_0819D770: .4byte gTasks\n\t"
-        "_0819D774:\n\t"
-        "	ldr r0, _0819D794\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r2, _0819D798\n\t"
-        "	ldr r0, _0819D79C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _0819D7A0\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0819D878\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D794: .4byte sub_0819CE14 + 1\n\t"
-        "_0819D798: .4byte gTasks\n\t"
-        "_0819D79C: .4byte sFactorySwapScreen\n\t"
-        "_0819D7A0: .4byte Task_SwapFadeSpeciesName2 + 1\n\t"
-        "_0819D7A4:\n\t"
-        "	ldr r0, _0819D7E0\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819D7B2\n\t"
-        "	b _0819D8B2\n\t"
-        "_0819D7B2:\n\t"
-        "	ldr r2, _0819D7E4\n\t"
-        "	ldr r4, _0819D7E8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819D8B2\n\t"
-        "	bl sub_0819E7C8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819D7EC\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Swap_InitActions\n\t"
-        "	b _0819D81A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D7E0: .4byte sub_0819CE14 + 1\n\t"
-        "_0819D7E4: .4byte gTasks\n\t"
-        "_0819D7E8: .4byte sFactorySwapScreen\n\t"
-        "_0819D7EC:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Swap_InitActions\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r5, _0819D888\n\t"
-        "	movs r3, #4\n\t"
-        "_0819D7F8:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #2\n\t"
-        "	bls _0819D7F8\n\t"
-        "_0819D81A:\n\t"
-        "	ldr r5, _0819D888\n\t"
-        "	ldr r4, _0819D88C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r3, #5\n\t"
-        "	ldrb r2, [r3, #3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r2, _0819D890\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _0819D894\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #0x27\n\t"
-        "	strb r5, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x28\n\t"
-        "	movs r1, #6\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x26\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_0819D878:\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_0819D87E:\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0819D8B2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D888: .4byte gSprites\n\t"
-        "_0819D88C: .4byte sFactorySwapScreen\n\t"
-        "_0819D890: .4byte gTasks\n\t"
-        "_0819D894: .4byte Task_SwapFadeSpeciesName + 1\n\t"
-        "_0819D898:\n\t"
-        "	adds r0, r7, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r2, _0819D8B8\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	strh r2, [r0, #0x16]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	ldr r1, _0819D8BC\n\t"
-        "	str r1, [r0]\n\t"
-        "_0819D8B2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D8B8: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819D8BC: .4byte sub_0819D458 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_InitStruct(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0819D8E4\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0819D8DE\n\t"
-        "	movs r0, #0x34\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	strb r4, [r0, #3]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r4, [r0, #0x15]\n\t"
-        "_0819D8DE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D8E4: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DoBattleFactorySwapScreen()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0819D8FC\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0819D900\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D8FC: .4byte sFactorySwapScreen\n\t"
-        "_0819D900: .4byte CB2_InitSwapScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_InitSwapScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r1, _0819D924\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _0819D91A\n\t"
-        "	b _0819DDB2\n\t"
-        "_0819D91A:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819D928\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D924: .4byte gMain\n\t"
-        "_0819D928: .4byte _0819D92C\n\t"
-        "_0819D92C:\n\t"
-        "	.4byte _0819D96C\n\t"
-        "	.4byte _0819D9BC\n\t"
-        "	.4byte _0819DA90\n\t"
-        "	.4byte _0819DB50\n\t"
-        "	.4byte _0819DB7C\n\t"
-        "	.4byte _0819DBB4\n\t"
-        "	.4byte _0819DBD4\n\t"
-        "	.4byte _0819DBF8\n\t"
-        "	.4byte _0819DC18\n\t"
-        "	.4byte _0819DC24\n\t"
-        "	.4byte _0819DC4C\n\t"
-        "	.4byte _0819DC58\n\t"
-        "	.4byte _0819DC80\n\t"
-        "	.4byte _0819DC94\n\t"
-        "	.4byte _0819DCAC\n\t"
-        "	.4byte _0819DD24\n\t"
-        "_0819D96C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0819D9AC\n\t"
-        "	add r0, sp, #8\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _0819D9B0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _0819D9B4\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	ldr r1, _0819D9B8\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819D9AC: .4byte 0x05006000\n\t"
-        "_0819D9B0: .4byte sSwap_BgTemplates\n\t"
-        "_0819D9B4: .4byte sSwap_WindowTemplates\n\t"
-        "_0819D9B8: .4byte gMain\n\t"
-        "_0819D9BC:\n\t"
-        "	ldr r5, _0819DA80\n\t"
-        "	movs r4, #0x88\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819DA84\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819DA88\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _0819DA8C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819DD0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DA80: .4byte sSwapMenuTilesetBuffer\n\t"
-        "_0819DA84: .4byte sSwapMonPicBgTilesetBuffer\n\t"
-        "_0819DA88: .4byte sSwapMenuTilemapBuffer\n\t"
-        "_0819DA8C: .4byte sSwapMonPicBgTilemapBuffer\n\t"
-        "_0819DA90:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetAllPicSprites\n\t"
-        "	ldr r0, _0819DB28\n\t"
-        "	ldr r5, _0819DB2C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _0819DB30\n\t"
-        "	ldr r4, _0819DB34\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0x60\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	ldr r0, _0819DB38\n\t"
-        "	ldr r4, _0819DB3C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTilemap\n\t"
-        "	ldr r0, _0819DB40\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r4, _0819DB44\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0819DB48\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #4\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r1, _0819DB4C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DB28: .4byte gFrontierFactoryMenu_Gfx\n\t"
-        "_0819DB2C: .4byte sSwapMenuTilesetBuffer\n\t"
-        "_0819DB30: .4byte sMonPicBg_Gfx\n\t"
-        "_0819DB34: .4byte sSwapMonPicBgTilesetBuffer\n\t"
-        "_0819DB38: .4byte gFrontierFactoryMenu_Tilemap\n\t"
-        "_0819DB3C: .4byte sSwapMenuTilemapBuffer\n\t"
-        "_0819DB40: .4byte gFrontierFactoryMenu_Pal\n\t"
-        "_0819DB44: .4byte sSwapText_Pal\n\t"
-        "_0819DB48: .4byte sMonPicBg_Pal\n\t"
-        "_0819DB4C: .4byte gMain\n\t"
-        "_0819DB50:\n\t"
-        "	ldr r0, _0819DB74\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, _0819DB78\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0xb\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _0819DD0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DB74: .4byte sSwapMonPicBgTilemapBuffer\n\t"
-        "_0819DB78: .4byte sMonPicBg_Tilemap\n\t"
-        "_0819DB7C:\n\t"
-        "	ldr r0, _0819DBA0\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r0, _0819DBA4\n\t"
-        "	bl LoadSpriteSheets\n\t"
-        "	ldr r0, _0819DBA8\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0819DBAC\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r1, _0819DBB0\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DBA0: .4byte sSwap_SpritePalettes\n\t"
-        "_0819DBA4: .4byte sSwap_SpriteSheets\n\t"
-        "_0819DBA8: .4byte sSwap_BallGfx\n\t"
-        "_0819DBAC: .4byte Swap_VblankCb + 1\n\t"
-        "_0819DBB0: .4byte gMain\n\t"
-        "_0819DBB4:\n\t"
-        "	ldr r0, _0819DBCC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819DBC4\n\t"
-        "	ldr r0, _0819DBD0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "_0819DBC4:\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DBCC: .4byte sFactorySwapScreen\n\t"
-        "_0819DBD0: .4byte gLastViewedMonIndex\n\t"
-        "_0819DBD4:\n\t"
-        "	bl Swap_InitStruct\n\t"
-        "	bl Swap_InitAllSprites\n\t"
-        "	ldr r0, _0819DBF4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819DBEA\n\t"
-        "	bl Swap_ShowSummaryMonSprite\n\t"
-        "_0819DBEA:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Swap_InitActions\n\t"
-        "	b _0819DD0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DBF4: .4byte sFactorySwapScreen\n\t"
-        "_0819DBF8:\n\t"
-        "	ldr r0, _0819DC10\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819DC14\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DC10: .4byte gText_SelectPkmnToSwap\n\t"
-        "_0819DC14: .4byte gMain\n\t"
-        "_0819DC18:\n\t"
-        "	bl Swap_PrintMonCategory\n\t"
-        "	movs r0, #8\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	b _0819DD0E\n\t"
-        "_0819DC24:\n\t"
-        "	ldr r0, _0819DC44\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819DC32\n\t"
-        "	bl Swap_PrintMonSpecies\n\t"
-        "_0819DC32:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819DC48\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DC44: .4byte sFactorySwapScreen\n\t"
-        "_0819DC48: .4byte gMain\n\t"
-        "_0819DC4C:\n\t"
-        "	bl Swap_PrintPkmnSwap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	b _0819DD0E\n\t"
-        "_0819DC58:\n\t"
-        "	ldr r0, _0819DC78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819DC66\n\t"
-        "	bl Swap_PrintActionString\n\t"
-        "_0819DC66:\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819DC7C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DC78: .4byte sFactorySwapScreen\n\t"
-        "_0819DC7C: .4byte gMain\n\t"
-        "_0819DC80:\n\t"
-        "	ldr r0, _0819DC90\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819DD0E\n\t"
-        "	bl Swap_PrintMonSpecies2\n\t"
-        "	b _0819DD0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DC90: .4byte sFactorySwapScreen\n\t"
-        "_0819DC94:\n\t"
-        "	bl Swap_PrintActionStrings2\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _0819DCA8\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _0819DD16\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DCA8: .4byte gMain\n\t"
-        "_0819DCAC:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r0, _0819DCFC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819DD08\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _0819DD00\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0819DD04\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819DD0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DCFC: .4byte sFactorySwapScreen\n\t"
-        "_0819DD00: .4byte 0x00001248\n\t"
-        "_0819DD04: .4byte 0x0000040B\n\t"
-        "_0819DD08:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl HideBg\n\t"
-        "_0819DD0E:\n\t"
-        "	ldr r1, _0819DD20\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_0819DD16:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0819DDB2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DD20: .4byte gMain\n\t"
-        "_0819DD24:\n\t"
-        "	ldr r0, _0819DD64\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r6, _0819DD68\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x21\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r5, [r0, #0x15]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0819DD74\n\t"
-        "	ldr r4, _0819DD6C\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	ldr r0, _0819DD70\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	b _0819DDAC\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DD64: .4byte Task_SwapFadeSpeciesName + 1\n\t"
-        "_0819DD68: .4byte sFactorySwapScreen\n\t"
-        "_0819DD6C: .4byte gTasks\n\t"
-        "_0819DD70: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819DD74:\n\t"
-        "	bl sub_0819E844\n\t"
-        "	ldr r4, _0819DDBC\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	adds r2, #0x22\n\t"
-        "	strb r3, [r2]\n\t"
-        "	ldr r0, _0819DDC0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_0819DDAC:\n\t"
-        "	ldr r0, _0819DDC4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_0819DDB2:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819DDBC: .4byte gTasks\n\t"
-        "_0819DDC0: .4byte Task_HandleSwapScreenMenu + 1\n\t"
-        "_0819DDC4: .4byte Swap_CB2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_InitAllSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1B8\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r5, r6}\n\t"
-        "	stm r1!, {r2, r5, r6}\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0x65\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r4, _0819E1BC\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r5, _0819E1C0\n\t"
-        "_0819DDEE:\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #0x14\n\t"
-        "	movs r3, #0x90\n\t"
-        "	lsls r3, r3, #0xf\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #5\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r7, [r0, #0x2e]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bls _0819DDEE\n\t"
-        "	ldr r7, _0819E1BC\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r1, #5\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _0819E1C0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0x20\n\t"
-        "	ldrsh r1, [r0, r5]\n\t"
-        "	ldr r0, _0819E1C4\n\t"
-        "	movs r2, #0x58\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r4, #0\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, _0819E1C8\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, _0819E1CC\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r6, _0819E1C0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819DEF0\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "_0819DEF0:\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C4\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r4, #0x68\n\t"
-        "	mov sl, r4\n\t"
-        "	mov r5, sl\n\t"
-        "	strh r5, [r0]\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C8\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r4, r5, r6}\n\t"
-        "	stm r1!, {r4, r5, r6}\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x69\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	strh r2, [r0]\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	movs r5, #0x90\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C4\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r3, #0x6a\n\t"
-        "	mov r8, r3\n\t"
-        "	mov r6, r8\n\t"
-        "	strh r6, [r0]\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C8\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0x6b\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r6, #0x6c\n\t"
-        "	strh r6, [r0]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C4\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r4, sl\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C8\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r4, r5}\n\t"
-        "	stm r1!, {r2, r4, r5}\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r3, sb\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldr r4, [sp, #0x18]\n\t"
-        "	adds r4, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0xf]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C4\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r5, r8\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0819E1C8\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r6, [r0]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _0819E1C0\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	mov sl, r0\n\t"
-        "_0819E038:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r3, r6, #1\n\t"
-        "	adds r2, r3, r6\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #9\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #9\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xf\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xf\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r7, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	orrs r1, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #9\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	orrs r1, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r2, sl\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xf\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r3, _0819E1BC\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r0, _0819E1C0\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r6, #1\n\t"
-        "	bhi _0819E19E\n\t"
-        "	b _0819E038\n\t"
-        "_0819E19E:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sb\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r3, #5\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _0819E1D0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E1B8: .4byte sSpriteTemplate_Swap_Pokeball\n\t"
-        "_0819E1BC: .4byte sFactorySwapScreen\n\t"
-        "_0819E1C0: .4byte gSprites\n\t"
-        "_0819E1C4: .4byte sSpriteTemplate_Swap_Arrow\n\t"
-        "_0819E1C8: .4byte sSpriteTemplate_Swap_MenuHighlightLeft\n\t"
-        "_0819E1CC: .4byte sSpriteTemplate_Swap_MenuHighlightRight\n\t"
-        "_0819E1D0:\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r1, [r0, #0xf]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #9]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #0xa]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r3, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_DestroyAllSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "_0819E244:\n\t"
-        "	ldr r6, _0819E308\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _0819E30C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _0819E244\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r5, #0\n\t"
-        "_0819E298:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r6, r5, #1\n\t"
-        "_0819E29C:\n\t"
-        "	ldr r0, _0819E308\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r6, r5\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819E30C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _0819E29C\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _0819E298\n\t"
-        "	movs r5, #0\n\t"
-        "_0819E2CE:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	lsls r6, r5, #1\n\t"
-        "_0819E2D4:\n\t"
-        "	ldr r0, _0819E308\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r4, r6\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819E30C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0819E2D4\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _0819E2CE\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E308: .4byte sFactorySwapScreen\n\t"
-        "_0819E30C: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_HandleActionCursorChange(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bhi _0819E364\n\t"
-        "	ldr r4, _0819E35C\n\t"
-        "	ldr r5, _0819E360\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl sub_0819E5F4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	b _0819E38C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E35C: .4byte gSprites\n\t"
-        "_0819E360: .4byte sFactorySwapScreen\n\t"
-        "_0819E364:\n\t"
-        "	ldr r2, _0819E394\n\t"
-        "	ldr r3, _0819E398\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0x18]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_0819E540\n\t"
-        "_0819E38C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E394: .4byte gSprites\n\t"
-        "_0819E398: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_UpdateBallCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _0819E3C8\n\t"
-        "	ldr r1, _0819E3C4\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r3, [r2, #0x17]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0819E3E0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819E3E0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E3C4: .4byte sFactorySwapScreen\n\t"
-        "_0819E3C8:\n\t"
-        "	ldr r0, _0819E3D8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r3, [r2, #3]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819E3DC\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819E3E0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E3D8: .4byte sFactorySwapScreen\n\t"
-        "_0819E3DC:\n\t"
-        "	ldrb r0, [r2, #0x17]\n\t"
-        "	subs r0, #1\n\t"
-        "_0819E3E0:\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	bl Swap_HandleActionCursorChange\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_UpdateActionCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _0819E430\n\t"
-        "	ldr r0, _0819E418\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #2\n\t"
-        "	bhi _0819E41C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	b _0819E452\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E418: .4byte sFactorySwapScreen\n\t"
-        "_0819E41C:\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r1, [r2, #0x17]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0819E42A\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	b _0819E452\n\t"
-        "_0819E42A:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	b _0819E452\n\t"
-        "_0819E430:\n\t"
-        "	ldr r0, _0819E448\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #3]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r2, #2\n\t"
-        "	bls _0819E44C\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0819E44C\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819E450\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E448: .4byte sFactorySwapScreen\n\t"
-        "_0819E44C:\n\t"
-        "	ldrb r0, [r1, #0x17]\n\t"
-        "	subs r0, #1\n\t"
-        "_0819E450:\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "_0819E452:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	bl Swap_HandleActionCursorChange\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_UpdateYesNoCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0819E480\n\t"
-        "	ldr r0, _0819E478\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #0x16]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _0819E47C\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	b _0819E496\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E478: .4byte sFactorySwapScreen\n\t"
-        "_0819E47C:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819E496\n\t"
-        "_0819E480:\n\t"
-        "	ldr r0, _0819E490\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #0x16]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819E494\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819E496\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E490: .4byte sFactorySwapScreen\n\t"
-        "_0819E494:\n\t"
-        "	movs r0, #1\n\t"
-        "_0819E496:\n\t"
-        "	strb r0, [r1, #0x16]\n\t"
-        "	ldr r3, _0819E4C4\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2, #0x16]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2, #0x16]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E4C4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_UpdateMenuCursorPosition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _0819E4F4\n\t"
-        "	ldr r0, _0819E4EC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #2\n\t"
-        "	beq _0819E4F0\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	b _0819E50A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E4EC: .4byte sFactorySwapScreen\n\t"
-        "_0819E4F0:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0819E50A\n\t"
-        "_0819E4F4:\n\t"
-        "	ldr r0, _0819E504\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0819E508\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0819E50A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E504: .4byte sFactorySwapScreen\n\t"
-        "_0819E508:\n\t"
-        "	movs r0, #2\n\t"
-        "_0819E50A:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, _0819E53C\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E53C: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E540(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r2, #4\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r0, _0819E598\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r7, _0819E59C\n\t"
-        "_0819E55E:\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _0819E5A0\n\t"
-        "	ldr r5, _0819E598\n\t"
-        "	ldr r3, _0819E59C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	cmp r4, #1\n\t"
-        "	bhi _0819E5DC\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	b _0819E5D2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E598: .4byte gSprites\n\t"
-        "_0819E59C: .4byte sFactorySwapScreen\n\t"
-        "_0819E5A0:\n\t"
-        "	cmp r6, #3\n\t"
-        "	bne _0819E5DC\n\t"
-        "	cmp r4, #1\n\t"
-        "	bhi _0819E5C2\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, ip\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0819E5C2:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, ip\n\t"
-        "_0819E5D2:\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r2, r8\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0819E5DC:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _0819E55E\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E5F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r5, _0819E644\n\t"
-        "	ldr r4, _0819E648\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	movs r3, #4\n\t"
-        "_0819E600:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bhi _0819E634\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0819E634:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #2\n\t"
-        "	bls _0819E600\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E644: .4byte gSprites\n\t"
-        "_0819E648: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ShowMenuOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0819E660\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r1, [r3, #0x15]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0819E664\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r3, #0x15]\n\t"
-        "	b _0819E668\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E660: .4byte sFactorySwapScreen\n\t"
-        "_0819E664:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r3]\n\t"
-        "_0819E668:\n\t"
-        "	ldr r4, _0819E6E4\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x70\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r2, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	bl Swap_PrintMenuOptions\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E6E4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ShowYesNoOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0819E764\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x16]\n\t"
-        "	ldr r4, _0819E768\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r3, #0x70\n\t"
-        "	strh r3, [r0, #0x22]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r3, [r0, #0x22]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r2, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	bl Swap_PrintYesNoOptions\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E764: .4byte sFactorySwapScreen\n\t"
-        "_0819E768: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E76C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _0819E7C0\n\t"
-        "	ldr r3, _0819E7C4\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E7C0: .4byte gSprites\n\t"
-        "_0819E7C4: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E7C8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E7FC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r2, _0819E840\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #7\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E840: .4byte gText_4Spaces\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819E844(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_0819E7C8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintPkmnSwap(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, _0819E894\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E894: .4byte gText_PkmnSwap\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintMonSpecies(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819E8B8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _0819E8BC\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819E924\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E8B8: .4byte sFactorySwapScreen\n\t"
-        "_0819E8BC:\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819E8D0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819E8CC\n\t"
-        "	b _0819E8D6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E8CC: .4byte gPlayerParty\n\t"
-        "_0819E8D0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819E92C\n\t"
-        "_0819E8D6:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _0819E930\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _0819E934\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #5\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0819E938\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819E924:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E92C: .4byte gEnemyParty\n\t"
-        "_0819E930: .4byte gStringVar4\n\t"
-        "_0819E934: .4byte gSpeciesNames\n\t"
-        "_0819E938: .4byte sSwapSpeciesNameTextColors\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintOnInfoWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #5\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintMenuOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r5, _0819E9D4\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819E9D8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819E9DC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819E9E0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #0x22\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819E9D4: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819E9D8: .4byte gText_Summary2\n\t"
-        "_0819E9DC: .4byte gText_Swap\n\t"
-        "_0819E9E0: .4byte gText_Rechoose\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintYesNoOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #4\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r5, _0819EA34\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819EA38\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _0819EA3C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EA34: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819EA38: .4byte gText_Yes3\n\t"
-        "_0819EA3C: .4byte gText_No3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintActionString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819EA74\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0819EA80\n\t"
-        "	ldr r0, _0819EA78\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _0819EA7C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _0819EA98\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EA74: .4byte sFactorySwapScreen\n\t"
-        "_0819EA78: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819EA7C: .4byte gText_Swap2\n\t"
-        "_0819EA80:\n\t"
-        "	ldr r0, _0819EAA8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EAAC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EA98:\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EAA8: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819EAAC: .4byte gText_Accept\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintActionStrings(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819EB08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819EAE2\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819EAFA\n\t"
-        "	ldr r0, _0819EB0C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EB10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EAE2:\n\t"
-        "	ldr r0, _0819EB0C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EB14\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	movs r3, #0x18\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EAFA:\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EB08: .4byte sFactorySwapScreen\n\t"
-        "_0819EB0C: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819EB10: .4byte gText_PkmnForSwap\n\t"
-        "_0819EB14: .4byte gText_Cancel3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintActionStrings2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819EB70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819EB4A\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819EB62\n\t"
-        "	ldr r0, _0819EB74\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EB78\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EB4A:\n\t"
-        "	ldr r0, _0819EB74\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EB7C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EB62:\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EB70: .4byte sFactorySwapScreen\n\t"
-        "_0819EB74: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819EB78: .4byte gText_PkmnForSwap\n\t"
-        "_0819EB7C: .4byte gText_Cancel3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintOneActionString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0819EB92\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0819EBC0\n\t"
-        "	b _0819EBD8\n\t"
-        "_0819EB92:\n\t"
-        "	ldr r0, _0819EBB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819EBD8\n\t"
-        "	ldr r0, _0819EBB8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _0819EBBC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _0819EBD8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EBB4: .4byte sFactorySwapScreen\n\t"
-        "_0819EBB8: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819EBBC: .4byte gText_PkmnForSwap\n\t"
-        "_0819EBC0:\n\t"
-        "	ldr r0, _0819EBE8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EBEC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EBD8:\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EBE8: .4byte sSwapMenuOptionsTextColors\n\t"
-        "_0819EBEC: .4byte gText_Cancel3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintMonSpecies2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r0, _0819EC18\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	movs r2, #4\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _0819EC1C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #0x15]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819EC24\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldr r1, _0819EC20\n\t"
-        "	movs r2, #0xe4\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819EC2A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EC18: .4byte sSwapText_Pal\n\t"
-        "_0819EC1C: .4byte sFactorySwapScreen\n\t"
-        "_0819EC20: .4byte gPlttBufferFaded\n\t"
-        "_0819EC24:\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	ldrh r0, [r2, #0x24]\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "_0819EC2A:\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r0, _0819EC5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0819EC68\n\t"
-        "	ldr r0, _0819EC60\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _0819EC64\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0x48\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _0819EC80\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EC5C: .4byte sFactorySwapScreen\n\t"
-        "_0819EC60: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819EC64: .4byte gText_Swap2\n\t"
-        "_0819EC68:\n\t"
-        "	ldr r0, _0819ECAC\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819ECB0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0x48\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EC80:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #7\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _0819ECB4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _0819ECB8\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819ED20\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ECAC: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819ECB0: .4byte gText_Accept\n\t"
-        "_0819ECB4: .4byte sFactorySwapScreen\n\t"
-        "_0819ECB8:\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819ECCC\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819ECC8\n\t"
-        "	b _0819ECD2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ECC8: .4byte gPlayerParty\n\t"
-        "_0819ECCC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819ED28\n\t"
-        "_0819ECD2:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _0819ED2C\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _0819ED30\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #5\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0819ED34\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819ED20:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ED28: .4byte gEnemyParty\n\t"
-        "_0819ED2C: .4byte gStringVar4\n\t"
-        "_0819ED30: .4byte gSpeciesNames\n\t"
-        "_0819ED34: .4byte sSwapSpeciesNameTextColors\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintMonSpecies3(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _0819ED78\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0819ED7C\n\t"
-        "	ldr r1, _0819ED80\n\t"
-        "	movs r2, #5\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r0, _0819ED84\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0819ED90\n\t"
-        "	ldr r0, _0819ED88\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _0819ED8C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _0819EDA8\n\t"
-        "	.align 2, 0\n\t"
-        "_0819ED78: .4byte sSwapText_Pal\n\t"
-        "_0819ED7C: .4byte gPlttBufferUnfaded + 0x1e0\n\t"
-        "_0819ED80: .4byte gPlttBufferFaded + 0x1c0\n\t"
-        "_0819ED84: .4byte sFactorySwapScreen\n\t"
-        "_0819ED88: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819ED8C: .4byte gText_Swap2\n\t"
-        "_0819ED90:\n\t"
-        "	ldr r0, _0819EDC4\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0819EDC8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819EDA8:\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _0819EDCC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _0819EDD0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819EE38\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EDC4: .4byte sSwapSpeciesNameTextColors\n\t"
-        "_0819EDC8: .4byte gText_Accept\n\t"
-        "_0819EDCC: .4byte sFactorySwapScreen\n\t"
-        "_0819EDD0:\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819EDE4\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819EDE0\n\t"
-        "	b _0819EDEA\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EDE0: .4byte gPlayerParty\n\t"
-        "_0819EDE4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r1, _0819EE40\n\t"
-        "_0819EDEA:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _0819EE44\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _0819EE48\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #5\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0819EE4C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819EE38:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EE40: .4byte gEnemyParty\n\t"
-        "_0819EE44: .4byte gStringVar4\n\t"
-        "_0819EE48: .4byte gSpeciesNames\n\t"
-        "_0819EE4C: .4byte sSwapSpeciesNameTextColors\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_PrintMonCategory(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r6, _0819EE74\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r4, [r0, #3]\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _0819EE78\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819EF20\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EE74: .4byte sFactorySwapScreen\n\t"
-        "_0819EE78:\n\t"
-        "	movs r0, #8\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819EE94\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _0819EE90\n\t"
-        "	b _0819EE9A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EE90: .4byte gPlayerParty\n\t"
-        "_0819EE94:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0819EF28\n\t"
-        "_0819EE9A:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _0819EF2C\n\t"
-        "	lsls r3, r5, #3\n\t"
-        "	subs r0, r3, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819EEEA\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_0819EEC4:\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	adds r2, #0xc\n\t"
-        "	subs r1, r3, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819EEEA\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _0819EEC4\n\t"
-        "_0819EEEA:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, #0xc\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _0819EF30\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl StringAppend\n\t"
-        "	movs r3, #5\n\t"
-        "	subs r3, r3, r4\n\t"
-        "	lsls r3, r3, #0x1b\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #1\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819EF20:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EF28: .4byte gEnemyParty\n\t"
-        "_0819EF2C: .4byte gPokedexEntries\n\t"
-        "_0819EF30: .4byte gText_Pokemon\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_InitActions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r4, _0819EF50\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #0x15]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819EF80\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0819EF54\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _0819EF6C\n\t"
-        "	b _0819EF80\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EF50: .4byte sFactorySwapScreen\n\t"
-        "_0819EF54:\n\t"
-        "	strb r2, [r3, #0x14]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #3]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1, #0x17]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0819EF68\n\t"
-        "	b _0819EF7E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EF68: .4byte sSwap_PlayerScreenActions\n\t"
-        "_0819EF6C:\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r2, [r3, #0x14]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #3]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1, #0x17]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0819EF88\n\t"
-        "_0819EF7E:\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "_0819EF80:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EF88: .4byte sSwap_EnemyScreenActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_RunMenuOptionFunc(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _0819EFAC\n\t"
-        "	ldr r2, _0819EFB0\n\t"
-        "	ldr r1, _0819EFB4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r3]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EFAC: .4byte sSwap_CurrentOptionFunc\n\t"
-        "_0819EFB0: .4byte sSwap_MenuOptionFuncs\n\t"
-        "_0819EFB4: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819EFB8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _0819EFF4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r1, [r0, #0x12]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819E76C\n\t"
-        "	ldr r1, _0819EFF8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	ldr r1, _0819EFFC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819EFF4: .4byte sFactorySwapScreen\n\t"
-        "_0819EFF8: .4byte gTasks\n\t"
-        "_0819EFFC: .4byte sub_0819D6D4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F000(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819F018\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _0819F01C\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F018: .4byte gTasks\n\t"
-        "_0819F01C: .4byte Task_FromSwapScreenToSummaryScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F020(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0819F060\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0819E76C\n\t"
-        "	ldr r1, _0819F064\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r2, _0819F068\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	strh r2, [r0, #0x16]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	ldr r1, _0819F06C\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F060: .4byte sFactorySwapScreen\n\t"
-        "_0819F064: .4byte gTasks\n\t"
-        "_0819F068: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        "_0819F06C: .4byte sub_0819D458 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_RunActionFunc(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _0819F090\n\t"
-        "	ldr r1, _0819F094\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	ldr r2, [r2, #0x18]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	str r1, [r3]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F090: .4byte sSwap_CurrentOptionFunc\n\t"
-        "_0819F094: .4byte sFactorySwapScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ActionCancel(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819F0BC\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _0819F0C0\n\t"
-        "	lsrs r0, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	strh r2, [r1, #0x16]\n\t"
-        "	strh r3, [r1, #8]\n\t"
-        "	strh r3, [r1, #0x12]\n\t"
-        "	ldr r0, _0819F0C4\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F0BC: .4byte gTasks\n\t"
-        "_0819F0C0: .4byte sub_0819C90C + 1\n\t"
-        "_0819F0C4: .4byte sub_0819D270 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ActionPkmnForSwap(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819F0EC\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _0819F0F0\n\t"
-        "	lsrs r0, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	strh r2, [r1, #0x16]\n\t"
-        "	strh r3, [r1, #0x12]\n\t"
-        "	strh r3, [r1, #8]\n\t"
-        "	ldr r0, _0819F0F4\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F0EC: .4byte gTasks\n\t"
-        "_0819F0F0: .4byte sub_0819D6D4 + 1\n\t"
-        "_0819F0F4: .4byte sub_0819D270 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ActionMon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r5, _0819F120\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819F12C\n\t"
-        "	ldr r3, _0819F124\n\t"
-        "	lsls r4, r6, #2\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r2, _0819F128\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	strh r2, [r0, #0x16]\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	b _0819F17E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F120: .4byte sFactorySwapScreen\n\t"
-        "_0819F124: .4byte gTasks\n\t"
-        "_0819F128: .4byte Task_HandleSwapScreenMenu + 1\n\t"
-        "_0819F12C:\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	bl Swap_AlreadyHasSameSpecies\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0819F164\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F1A0\n\t"
-        "	ldr r1, _0819F15C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r4, [r0, #0x12]\n\t"
-        "	ldr r1, _0819F160\n\t"
-        "	b _0819F18A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F15C: .4byte gTasks\n\t"
-        "_0819F160: .4byte Task_SwapCantHaveSameMons + 1\n\t"
-        "_0819F164:\n\t"
-        "	ldr r4, _0819F194\n\t"
-        "	lsls r5, r6, #2\n\t"
-        "	adds r0, r5, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _0819F198\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	strh r2, [r0, #0x16]\n\t"
-        "	strh r3, [r0, #0x12]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "_0819F17E:\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _0819F19C\n\t"
-        "_0819F18A:\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F194: .4byte gTasks\n\t"
-        "_0819F198: .4byte sub_0819C9BC + 1\n\t"
-        "_0819F19C: .4byte sub_0819D270 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F1A0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r5, r2, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r0, _0819F1E4\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r2, _0819F1E8\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0819F1EC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r5, [r0, #0x3c]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F1E4: .4byte sSpriteTemplate_Swap_MonPicBgAnim\n\t"
-        "_0819F1E8: .4byte gSprites\n\t"
-        "_0819F1EC: .4byte sub_0819F4EC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ShowSummaryMonSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _0819F2D0\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r6, _0819F2D4\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x2d\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sl, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819F2D8\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0819F2DC\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0x58\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819F2E0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x2c\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x28\n\t"
-        "	mov r2, sl\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F2D0: .4byte sSpriteTemplate_Swap_MonPicBgAnim\n\t"
-        "_0819F2D4: .4byte sFactorySwapScreen\n\t"
-        "_0819F2D8: .4byte gSprites\n\t"
-        "_0819F2DC: .4byte gPlayerParty\n\t"
-        "_0819F2E0: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F2E4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r5, r2, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, _0819F328\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819F32C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r5, [r1, #0x16]\n\t"
-        "	lsrs r4, r4, #8\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	strh r4, [r1, #0x14]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F328: .4byte sub_0819F6A0 + 1\n\t"
-        "_0819F32C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F330(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r5, _0819F370\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r1, r4, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	bl FreeOamMatrix\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r0, r4, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r6]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F370: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_SwapCantHaveSameMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _0819F3A8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819F476\n\t"
-        "	ldr r2, _0819F3AC\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0819F476\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819F3B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F3A8: .4byte sFactorySwapScreen\n\t"
-        "_0819F3AC: .4byte gTasks\n\t"
-        "_0819F3B0: .4byte _0819F3B4\n\t"
-        "_0819F3B4:\n\t"
-        "	.4byte _0819F3C8\n\t"
-        "	.4byte _0819F3E4\n\t"
-        "	.4byte _0819F418\n\t"
-        "	.4byte _0819F434\n\t"
-        "	.4byte _0819F454\n\t"
-        "_0819F3C8:\n\t"
-        "	ldr r0, _0819F3DC\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "	ldr r0, _0819F3E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0819F43A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F3DC: .4byte gText_SamePkmnInPartyAlready\n\t"
-        "_0819F3E0: .4byte sFactorySwapScreen\n\t"
-        "_0819F3E4:\n\t"
-        "	ldr r0, _0819F410\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819F3F8\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819F476\n\t"
-        "_0819F3F8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0819F414\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1, #0x2c]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_0819F2E4\n\t"
-        "	b _0819F43A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F410: .4byte gMain\n\t"
-        "_0819F414: .4byte sFactorySwapScreen\n\t"
-        "_0819F418:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819F476\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0819F43A\n\t"
-        "_0819F434:\n\t"
-        "	ldr r0, _0819F44C\n\t"
-        "	bl Swap_PrintOnInfoWindow\n\t"
-        "_0819F43A:\n\t"
-        "	ldr r0, _0819F450\n\t"
-        "	adds r1, r5, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0819F476\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F44C: .4byte gText_SelectPkmnToAccept\n\t"
-        "_0819F450: .4byte gTasks\n\t"
-        "_0819F454:\n\t"
-        "	bl Swap_PrintMonSpecies3\n\t"
-        "	bl sub_0819E7FC\n\t"
-        "	ldr r0, _0819F47C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _0819F480\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _0819F484\n\t"
-        "	str r1, [r0]\n\t"
-        "_0819F476:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F47C: .4byte sFactorySwapScreen\n\t"
-        "_0819F480: .4byte gTasks\n\t"
-        "_0819F484: .4byte Task_HandleSwapScreenChooseMons + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_AlreadyHasSameSpecies(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0819F4CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "_0819F4A4:\n\t"
-        "	ldr r0, _0819F4D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0819F4D8\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _0819F4D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _0819F4D8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0819F4E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F4CC: .4byte gEnemyParty\n\t"
-        "_0819F4D0: .4byte sFactorySwapScreen\n\t"
-        "_0819F4D4: .4byte gPlayerParty\n\t"
-        "_0819F4D8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _0819F4A4\n\t"
-        "	movs r0, #0\n\t"
-        "_0819F4E4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F4EC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819F52C\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _0819F534\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0819F538\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r4, #0x3c]\n\t"
-        "	strh r2, [r1, #0x16]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	ldr r0, _0819F53C\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "_0819F52C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F534: .4byte sub_0819F588 + 1\n\t"
-        "_0819F538: .4byte gTasks\n\t"
-        "_0819F53C: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F540(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819F580\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	bl FreeOamMatrix\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819F574\n\t"
-        "	ldr r0, _0819F570\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0819F57A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F570: .4byte sFactorySwapScreen\n\t"
-        "_0819F574:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0819BB08\n\t"
-        "_0819F57A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0819F580:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F588(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0819F5AC\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819F606\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0819F5B0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819F5B6\n\t"
-        "	b _0819F668\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F5AC: .4byte gTasks\n\t"
-        "_0819F5B0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0819F628\n\t"
-        "	b _0819F668\n\t"
-        "_0819F5B6:\n\t"
-        "	movs r0, #0x58\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #0x98\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819F692\n\t"
-        "_0819F606:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _0819F620\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0819F624\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819F692\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F620: .4byte 0x00001248\n\t"
-        "_0819F624: .4byte 0x0000040B\n\t"
-        "_0819F628:\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	adds r1, #4\n\t"
-        "	strh r1, [r4, #0x18]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	ble _0819F644\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x5f\n\t"
-        "	ble _0819F64C\n\t"
-        "_0819F644:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x60\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "_0819F64C:\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r2, #0x12\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _0819F698\n\t"
-        "	b _0819F692\n\t"
-        "_0819F668:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _0819F688\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819F68C\n\t"
-        "	bl Swap_ShowMonSprite\n\t"
-        "	b _0819F698\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F688: .4byte gTasks\n\t"
-        "_0819F68C:\n\t"
-        "	bl Summary_ShowMonSprite\n\t"
-        "	b _0819F698\n\t"
-        "_0819F692:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_0819F698:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819F6A0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0819F724\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819F730\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819F780\n\t"
-        "	movs r0, #3\n\t"
-        "	bl HideBg\n\t"
-        "	ldr r3, _0819F728\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r4, #0x16]\n\t"
-        "	strh r1, [r0, #0x3c]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0819F72C\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _0819F7C4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F724: .4byte gTasks\n\t"
-        "_0819F728: .4byte gSprites\n\t"
-        "_0819F72C: .4byte sub_0819F540 + 1\n\t"
-        "_0819F730:\n\t"
-        "	movs r0, #0x58\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #0x98\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x60\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819F7BE\n\t"
-        "_0819F780:\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	subs r1, #4\n\t"
-        "	strh r1, [r4, #0x18]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3f\n\t"
-        "	bgt _0819F79C\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x41\n\t"
-        "	bgt _0819F7A4\n\t"
-        "_0819F79C:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "_0819F7A4:\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrh r0, [r4, #0x18]\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x12\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _0819F7C4\n\t"
-        "_0819F7BE:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_0819F7C4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Swap_ShowMonSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _0819F7E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819F7EC\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0819F7E8\n\t"
-        "	b _0819F7F4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F7E4: .4byte sFactorySwapScreen\n\t"
-        "_0819F7E8: .4byte gPlayerParty\n\t"
-        "_0819F7EC:\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0819F878\n\t"
-        "_0819F7F4:\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x58\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0819F87C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	ldr r2, _0819F880\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0x2c\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _0819F884\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	strb r3, [r0]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819F878: .4byte gEnemyParty\n\t"
-        "_0819F87C: .4byte 0x0000FFFF\n\t"
-        "_0819F880: .4byte sFactorySwapScreen\n\t"
-        "_0819F884: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
 const u8 gText_RentalPkmn2[] = _("ポケモンレンタル");
 const u8 gText_SelectFirstPkmn[] = _("1ばんめのポケモンを　えらんでください");
 const u8 gText_SelectSecondPkmn[] = _("2ばんめのポケモンを　えらんでください");
@@ -11517,16 +314,16 @@ const u8 gText_Deselect[] = _("はずす");
 const u8 gText_TheseThreePkmnOkay[] = _("いじょうの　3ひきで　よろしいですか？");
 const u8 gText_Yes2[] = _("はい");
 const u8 gText_No2[] = _("いいえ");
-const u8 gText_CantSelectSamePkmn[] __attribute__((used)) = _("おなじポケモンは　えらべません");
+const u8 gText_CantSelectSamePkmn[] = _("おなじポケモンは　えらべません");
 
-static u8 (*const sSelect_MenuOptionFuncs[])(void) __attribute__((aligned(4), used)) =
+u8 static (*const sSelect_MenuOptionFuncs[])(void) =
 {
-    (u8 (*)(void))Select_OptionSummary,
-    (u8 (*)(void))Select_OptionRentDeselect,
-    (u8 (*)(void))Select_OptionOthers,
+    Select_OptionSummary,
+    Select_OptionRentDeselect,
+    Select_OptionOthers
 };
 
-static const struct BgTemplate sSelect_BgTemplates[] __attribute__((aligned(4), used)) =
+static const struct BgTemplate sSelect_BgTemplates[] =
 {
     {
         .bg = 0,
@@ -11557,9 +354,18 @@ static const struct BgTemplate sSelect_BgTemplates[] __attribute__((aligned(4), 
     },
 };
 
-static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((aligned(4), used)) =
+enum {
+    SELECT_WIN_TITLE,
+    SELECT_WIN_SPECIES,
+    SELECT_WIN_INFO,
+    SELECT_WIN_OPTIONS,
+    SELECT_WIN_YES_NO,
+    SELECT_WIN_MON_CATEGORY,
+};
+
+static const struct WindowTemplate sSelect_WindowTemplates[] =
 {
-    {
+    [SELECT_WIN_TITLE] = {
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 2,
@@ -11568,7 +374,7 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
         .paletteNum = 15,
         .baseBlock = 1,
     },
-    {
+    [SELECT_WIN_SPECIES] = {
         .bg = 0,
         .tilemapLeft = 24,
         .tilemapTop = 2,
@@ -11577,7 +383,7 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
         .paletteNum = 14,
         .baseBlock = 17,
     },
-    {
+    [SELECT_WIN_INFO] = {
         .bg = 0,
         .tilemapLeft = 0,
         .tilemapTop = 15,
@@ -11586,7 +392,7 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
         .paletteNum = 15,
         .baseBlock = 33,
     },
-    {
+    [SELECT_WIN_OPTIONS] = {
         .bg = 0,
         .tilemapLeft = 23,
         .tilemapTop = 14,
@@ -11595,7 +401,7 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
         .paletteNum = 15,
         .baseBlock = 93,
     },
-    {
+    [SELECT_WIN_YES_NO] = {
         .bg = 0,
         .tilemapLeft = 23,
         .tilemapTop = 14,
@@ -11604,7 +410,7 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
         .paletteNum = 15,
         .baseBlock = 129,
     },
-    {
+    [SELECT_WIN_MON_CATEGORY] = {
         .bg = 0,
         .tilemapLeft = 20,
         .tilemapTop = 0,
@@ -11616,13 +422,11 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((aligned(2), used)) static const u16 sSelectText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
+static const u16 sSelectText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
+static const u8 sMenuOptionTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sSpeciesNameTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sMenuOptionTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
-
-static const u8 sSpeciesNameTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
-
-static const struct OamData sOam_Select_Pokeball __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Select_Pokeball =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11639,7 +443,7 @@ static const struct OamData sOam_Select_Pokeball __attribute__((aligned(4), used
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_Arrow __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Select_Arrow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11656,7 +460,7 @@ static const struct OamData sOam_Select_Arrow __attribute__((aligned(4), used)) 
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_MenuHighlight __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Select_MenuHighlight =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11673,7 +477,7 @@ static const struct OamData sOam_Select_MenuHighlight __attribute__((aligned(4),
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_MonPicBgAnim __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Select_MonPicBgAnim =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -11690,25 +494,25 @@ static const struct OamData sOam_Select_MonPicBgAnim __attribute__((aligned(4), 
     .affineParam = 1,
 };
 
-static const union AnimCmd sAnim_Select_Interface[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Interface[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Select_MonPicBgAnim[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_Pokeball_Still[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Pokeball_Still[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_Pokeball_Moving[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Pokeball_Moving[] =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(0, 4),
@@ -11730,23 +534,23 @@ static const union AnimCmd sAnim_Select_Pokeball_Moving[] __attribute__((aligned
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Select_Interface[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_Interface[] =
 {
     sAnim_Select_Interface,
 };
 
-static const union AnimCmd *const sAnims_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_MonPicBgAnim[] =
 {
     sAnim_Select_MonPicBgAnim,
 };
 
-static const union AnimCmd *const sAnims_Select_Pokeball[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_Pokeball[] =
 {
     sAnim_Select_Pokeball_Still,
     sAnim_Select_Pokeball_Moving,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] =
 {
     AFFINEANIMCMD_FRAME(5, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -11762,7 +566,7 @@ static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] __attribu
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] =
 {
     AFFINEANIMCMD_FRAME(128, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -11776,20 +580,20 @@ static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] __attribu
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Open[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Open[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd *const sAffineAnims_Select_MonPicBgAnim[] =
 {
     sAffineAnim_Select_MonPicBg_Opening,
     sAffineAnim_Select_MonPicBg_Closing,
     sAffineAnim_Select_MonPicBg_Open,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball =
 {
     .tileTag = GFXTAG_BALL,
     .paletteTag = PALTAG_BALL_GRAY,
@@ -11797,10 +601,10 @@ static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball __attribute__
     .anims = sAnims_Select_Pokeball,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_0819A0EC
+    .callback = SpriteCB_Pokeball
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_Arrow __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_Arrow =
 {
     .tileTag = GFXTAG_ARROW,
     .paletteTag = PALTAG_INTERFACE,
@@ -11811,7 +615,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_Arrow __attribute__((a
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_LEFT,
     .paletteTag = PALTAG_INTERFACE,
@@ -11822,7 +626,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft __at
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_RIGHT,
     .paletteTag = PALTAG_INTERFACE,
@@ -11833,7 +637,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight __a
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim =
 {
     .tileTag = GFXTAG_MON_PIC_BG_ANIM,
     .paletteTag = PALTAG_MON_PIC_BG,
@@ -11844,7 +648,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim __attribu
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteSheet sSwap_SpriteSheets[] __attribute__((aligned(4), used)) =
+static const struct SpriteSheet sSwap_SpriteSheets[] =
 {
     {sArrow_Gfx,                 sizeof(sArrow_Gfx),                 GFXTAG_ARROW},
     {sMenuHighlightLeft_Gfx,     sizeof(sMenuHighlightLeft_Gfx),     GFXTAG_MENU_HIGHLIGHT_LEFT},
@@ -11862,13 +666,13 @@ static const struct SpriteSheet sSwap_SpriteSheets[] __attribute__((aligned(4), 
     {},
 };
 
-static const struct CompressedSpriteSheet sSwap_BallGfx[] __attribute__((aligned(4), used)) =
+static const struct CompressedSpriteSheet sSwap_BallGfx[] =
 {
     {gPokeballSelection_Gfx, 0x800, GFXTAG_BALL},
     {},
 };
 
-static const struct SpritePalette sSwap_SpritePalettes[] __attribute__((aligned(4), used)) =
+static const struct SpritePalette sSwap_SpritePalettes[] =
 {
     {sPokeballGray_Pal,     PALTAG_BALL_GRAY},
     {sPokeballSelected_Pal, PALTAG_BALL_SELECTED},
@@ -11877,7 +681,7 @@ static const struct SpritePalette sSwap_SpritePalettes[] __attribute__((aligned(
     {},
 };
 
-static const struct OamData sOam_Swap_Pokeball __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Swap_Pokeball =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11894,7 +698,7 @@ static const struct OamData sOam_Swap_Pokeball __attribute__((aligned(4), used))
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_Arrow __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Swap_Arrow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11911,7 +715,7 @@ static const struct OamData sOam_Swap_Arrow __attribute__((aligned(4), used)) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_MenuHighlight __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Swap_MenuHighlight =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11928,7 +732,7 @@ static const struct OamData sOam_Swap_MenuHighlight __attribute__((aligned(4), u
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_MonPicBgAnim __attribute__((aligned(4), used)) =
+static const struct OamData sOam_Swap_MonPicBgAnim =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -11945,25 +749,25 @@ static const struct OamData sOam_Swap_MonPicBgAnim __attribute__((aligned(4), us
     .affineParam = 1,
 };
 
-static const union AnimCmd sAnim_Swap_Interface[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Interface[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_MonPicBgAnim[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_Pokeball_Still[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Pokeball_Still[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_Pokeball_Moving[] __attribute__((aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Pokeball_Moving[] =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(0, 4),
@@ -11985,23 +789,23 @@ static const union AnimCmd sAnim_Swap_Pokeball_Moving[] __attribute__((aligned(4
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Swap_Interface[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_Interface[] =
 {
     sAnim_Swap_Interface,
 };
 
-static const union AnimCmd *const sAnims_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_MonPicBgAnim[] =
 {
     sAnim_Swap_MonPicBgAnim,
 };
 
-static const union AnimCmd *const sAnims_Swap_Pokeball[] __attribute__((aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_Pokeball[] =
 {
     sAnim_Swap_Pokeball_Still,
     sAnim_Swap_Pokeball_Moving,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] =
 {
     AFFINEANIMCMD_FRAME(5, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -12017,7 +821,7 @@ static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] __attribute
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] =
 {
     AFFINEANIMCMD_FRAME(128, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -12031,20 +835,20 @@ static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] __attribute
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Open[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Open[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
+static const union AffineAnimCmd *const sAffineAnims_Swap_MonPicBgAnim[] =
 {
     sAffineAnim_Swap_MonPicBg_Opening,
     sAffineAnim_Swap_MonPicBg_Closing,
     sAffineAnim_Swap_MonPicBg_Open,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball =
 {
     .tileTag = GFXTAG_BALL,
     .paletteTag = PALTAG_BALL_GRAY,
@@ -12052,10 +856,10 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball __attribute__((
     .anims = sAnims_Swap_Pokeball,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_0819A0EC
+    .callback = SpriteCB_Pokeball
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow =
 {
     .tileTag = GFXTAG_ARROW,
     .paletteTag = PALTAG_INTERFACE,
@@ -12066,7 +870,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow __attribute__((ali
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_LEFT,
     .paletteTag = PALTAG_INTERFACE,
@@ -12077,7 +881,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft __attr
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_RIGHT,
     .paletteTag = PALTAG_INTERFACE,
@@ -12088,7 +892,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight __att
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim __attribute__((aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim =
 {
     .tileTag = GFXTAG_MON_PIC_BG_ANIM,
     .paletteTag = PALTAG_MON_PIC_BG,
@@ -12114,16 +918,16 @@ const u8 gText_Swap2[] = _("てばなす");
 const u8 gText_Accept[] = _("うけとる");
 const u8 gText_AcceptThisPkmn[] = _("このポケモンを　うけとりますか？");
 const u8 gText_4Spaces[] = _("　　　　");
-const u8 gText_SamePkmnInPartyAlready[] __attribute__((used)) = _("てもちに　おなじ　ポケモンが　います！");
+const u8 gText_SamePkmnInPartyAlready[] = _("てもちに　おなじ　ポケモンが　います！");
 
-static const TaskFunc sSwap_MenuOptionFuncs[] __attribute__((aligned(4), used)) =
+static const TaskFunc sSwap_MenuOptionFuncs[] =
 {
-    (TaskFunc)sub_0819F000,
-    (TaskFunc)sub_0819EFB8,
-    (TaskFunc)sub_0819F020,
+    Swap_OptionSummary,
+    Swap_OptionSwap,
+    Swap_OptionRechoose,
 };
 
-static const struct BgTemplate sSwap_BgTemplates[4] __attribute__((aligned(4), used)) =
+static const struct BgTemplate sSwap_BgTemplates[4] =
 {
     {
         .bg = 0,
@@ -12163,9 +967,21 @@ static const struct BgTemplate sSwap_BgTemplates[4] __attribute__((aligned(4), u
     },
 };
 
-static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligned(4), used)) =
+enum {
+    SWAP_WIN_TITLE,
+    SWAP_WIN_SPECIES,
+    SWAP_WIN_INFO,
+    SWAP_WIN_OPTIONS,
+    SWAP_WIN_YES_NO,
+    SWAP_WIN_ACTION_FADE, // Used for action text fading out during screen transition
+    SWAP_WIN_ACTION,
+    SWAP_WIN_SPECIES_AT_FADE, // Used to print species name stopped at current fade level
+    SWAP_WIN_MON_CATEGORY,
+};
+
+static const struct WindowTemplate sSwap_WindowTemplates[] =
 {
-    {
+    [SWAP_WIN_TITLE] = {
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 2,
@@ -12174,7 +990,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 15,
         .baseBlock = 1,
     },
-    {
+    [SWAP_WIN_SPECIES] = {
         .bg = 2,
         .tilemapLeft = 24,
         .tilemapTop = 2,
@@ -12183,7 +999,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 14,
         .baseBlock = 27,
     },
-    {
+    [SWAP_WIN_INFO] = {
         .bg = 0,
         .tilemapLeft = 0,
         .tilemapTop = 15,
@@ -12192,7 +1008,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 15,
         .baseBlock = 43,
     },
-    {
+    [SWAP_WIN_OPTIONS] = {
         .bg = 0,
         .tilemapLeft = 22,
         .tilemapTop = 14,
@@ -12201,7 +1017,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 15,
         .baseBlock = 103,
     },
-    {
+    [SWAP_WIN_YES_NO] = {
         .bg = 0,
         .tilemapLeft = 23,
         .tilemapTop = 14,
@@ -12210,7 +1026,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 15,
         .baseBlock = 151,
     },
-    {
+    [SWAP_WIN_ACTION_FADE] = {
         .bg = 2,
         .tilemapLeft = 22,
         .tilemapTop = 15,
@@ -12219,7 +1035,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 14,
         .baseBlock = 103,
     },
-    {
+    [SWAP_WIN_ACTION] = {
         .bg = 2,
         .tilemapLeft = 10,
         .tilemapTop = 2,
@@ -12228,7 +1044,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 14,
         .baseBlock = 163,
     },
-    {
+    [SWAP_WIN_SPECIES_AT_FADE] = {
         .bg = 0,
         .tilemapLeft = 24,
         .tilemapTop = 2,
@@ -12237,7 +1053,7 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
         .paletteNum = 15,
         .baseBlock = 171,
     },
-    {
+    [SWAP_WIN_MON_CATEGORY] = {
         .bg = 0,
         .tilemapLeft = 20,
         .tilemapTop = 0,
@@ -12249,25 +1065,3324 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((aligned(2), used)) static const u16 sSwapText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
+static const u16 sSwapText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal"); // Identical to sSelectText_Pal
+static const u8 sSwapMenuOptionsTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sSwapSpeciesNameTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sSwapMenuOptionsTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+#define SWAPACTION_MON           1
+#define SWAPACTION_PKMN_FOR_SWAP 2
+#define SWAPACTION_CANCEL        3
 
-static const u8 sSwapSpeciesNameTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
-
-static const struct SwapScreenAction sSwap_PlayerScreenActions[] __attribute__((aligned(4), used)) =
+static const struct SwapScreenAction sSwap_PlayerScreenActions[] =
 {
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_CANCEL, (TaskFunc)Swap_ActionCancel},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_CANCEL, .func = Swap_ActionCancel},
 };
 
-static const struct SwapScreenAction sSwap_EnemyScreenActions[] __attribute__((aligned(4), used)) =
+static const struct SwapScreenAction sSwap_EnemyScreenActions[] =
 {
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
-    {SWAPACTION_PKMN_FOR_SWAP, (TaskFunc)Swap_ActionPkmnForSwap},
-    {SWAPACTION_CANCEL, (TaskFunc)Swap_ActionCancel},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_MON, .func = Swap_ActionMon},
+    {.id = SWAPACTION_PKMN_FOR_SWAP, .func = Swap_ActionPkmnForSwap},
+    {.id = SWAPACTION_CANCEL, .func = Swap_ActionCancel},
 };
+
+static void SpriteCB_Pokeball(struct Sprite *sprite)
+{
+    if (sprite->oam.paletteNum == IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED))
+    {
+        // Poké Ball selected, do rocking animation
+        if (sprite->animEnded)
+        {
+            if (sprite->data[0] != 0)
+            {
+                sprite->data[0]--;
+            }
+            else if (Random() % 5 == 0)
+            {
+                StartSpriteAnim(sprite, 0);
+                sprite->data[0] = 32;
+            }
+            else
+            {
+                StartSpriteAnim(sprite, 1);
+            }
+        }
+        else
+        {
+            StartSpriteAnimIfDifferent(sprite, 1);
+        }
+    }
+    else
+    {
+        // Poké Ball not selected, remain still
+        StartSpriteAnimIfDifferent(sprite, 0);
+    }
+}
+
+static void CB2_SelectScreen(void)
+{
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
+    RunTasks();
+}
+
+static void VBlankCB_SelectScreen(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+void DoBattleFactorySelectScreen(void)
+{
+    sFactorySelectScreen = NULL;
+    SetMainCallback2(CB2_InitSelectScreen);
+}
+
+// Main select states
+// States for the main tasks of the Select_ functions after initialization, including:
+// Select_Task_OpenSummaryScreen, Select_Task_HandleYesNo, Select_Task_HandleMenu, and Select_Task_HandleChooseMons
+// Unnecessarily complicated, could easily have just kept states numbered in each task always starting at 0
+// There's only one instance (Select_Task_HandleChooseMons) where a non-initial case is used
+// Select_Task_Exit has its own straightforward states
+#define STATE_CHOOSE_MONS_INIT 0
+#define STATE_CHOOSE_MONS_HANDLE_INPUT 1
+#define STATE_MENU_INIT 2
+#define STATE_MENU_HANDLE_INPUT 3
+#define STATE_YESNO_SHOW_OPTIONS 4
+#define STATE_YESNO_HANDLE_INPUT 5
+#define STATE_SUMMARY_FADE 6
+#define STATE_SUMMARY_CLEAN 7
+#define STATE_SUMMARY_SHOW 8
+#define STATE_MENU_SHOW_OPTIONS 9
+#define STATE_YESNO_SHOW_MONS 10
+#define STATE_CHOOSE_MONS_INVALID 11
+#define STATE_MENU_REINIT 12
+#define STATE_MENU_RESHOW 13
+
+static void CB2_InitSelectScreen(void)
+{
+    u8 taskId;
+
+    switch (gMain.state)
+    {
+    case 0:
+        TRY_FREE_AND_SET_NULL(sFactorySelectMons);
+        SetHBlankCallback(NULL);
+        SetVBlankCallback(NULL);
+        CpuFill32(0, (void *)VRAM, VRAM_SIZE);
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sSelect_BgTemplates, ARRAY_COUNT(sSelect_BgTemplates));
+        InitWindows(sSelect_WindowTemplates);
+        DeactivateAllTextPrinters();
+        gMain.state++;
+        break;
+    case 1:
+        sSelectMenuTilesetBuffer = Alloc(sizeof(gFrontierFactoryMenu_Gfx));
+#ifdef BUGFIX
+        sSelectMonPicBgTilesetBuffer = AllocZeroed(sizeof(sMonPicBg_Gfx));
+#else
+        sSelectMonPicBgTilesetBuffer = AllocZeroed(sizeof(gFrontierFactoryMenu_Gfx)); // Incorrect size
+#endif
+        sSelectMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE);
+        sSelectMonPicBgTilemapBuffer = AllocZeroed(BG_SCREEN_SIZE);
+        ChangeBgX(0, 0, BG_COORD_SET);
+        ChangeBgY(0, 0, BG_COORD_SET);
+        ChangeBgX(1, 0, BG_COORD_SET);
+        ChangeBgY(1, 0, BG_COORD_SET);
+        ChangeBgX(3, 0, BG_COORD_SET);
+        ChangeBgY(3, 0, BG_COORD_SET);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        SetGpuReg(REG_OFFSET_WIN0H, 0);
+        SetGpuReg(REG_OFFSET_WIN0V, 0);
+        SetGpuReg(REG_OFFSET_WIN1H, 0);
+        SetGpuReg(REG_OFFSET_WIN1V, 0);
+        SetGpuReg(REG_OFFSET_WININ, 0);
+        SetGpuReg(REG_OFFSET_WINOUT, 0);
+        gMain.state++;
+        break;
+    case 2:
+        ResetPaletteFade();
+        ResetSpriteData();
+        ResetTasks();
+        FreeAllSpritePalettes();
+        CpuCopy16(gFrontierFactoryMenu_Gfx, sSelectMenuTilesetBuffer, sizeof(gFrontierFactoryMenu_Gfx));
+        CpuCopy16(sMonPicBg_Gfx, sSelectMonPicBgTilesetBuffer, sizeof(sMonPicBg_Gfx));
+        LoadBgTiles(1, sSelectMenuTilesetBuffer, sizeof(gFrontierFactoryMenu_Gfx), 0);
+        LoadBgTiles(3, sSelectMonPicBgTilesetBuffer, sizeof(sMonPicBg_Gfx), 0);
+        CpuCopy16(gFrontierFactoryMenu_Tilemap, sSelectMenuTilemapBuffer, BG_SCREEN_SIZE);
+        LoadBgTilemap(1, sSelectMenuTilemapBuffer, BG_SCREEN_SIZE, 0);
+        LoadPalette(gFrontierFactoryMenu_Pal, 0, 2 * PLTT_SIZE_4BPP);
+        LoadPalette(sSelectText_Pal, BG_PLTT_ID(PALNUM_TEXT), PLTT_SIZEOF(4));
+        LoadPalette(sSelectText_Pal, BG_PLTT_ID(PALNUM_FADE_TEXT), PLTT_SIZEOF(5));
+#ifdef UBFIX
+        if (sFactorySelectScreen && sFactorySelectScreen->fromSummaryScreen)
+#else
+        if (sFactorySelectScreen->fromSummaryScreen == TRUE)
+#endif
+            gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4] = sFactorySelectScreen->speciesNameColorBackup;
+        LoadPalette(sMonPicBg_Pal, BG_PLTT_ID(2), PLTT_SIZEOF(2));
+        gMain.state++;
+        break;
+    case 3:
+        SetBgTilemapBuffer(3, sSelectMonPicBgTilemapBuffer);
+        CopyToBgTilemapBufferRect(3, sMonPicBg_Tilemap, 11, 4, 8, 8);
+        CopyToBgTilemapBufferRect(3, sMonPicBg_Tilemap,  2, 4, 8, 8);
+        CopyToBgTilemapBufferRect(3, sMonPicBg_Tilemap, 20, 4, 8, 8);
+        CopyBgTilemapBufferToVram(3);
+        gMain.state++;
+        break;
+    case 4:
+        LoadSpritePalettes(sSelect_SpritePalettes);
+        LoadSpriteSheets(sSelect_SpriteSheets);
+        LoadCompressedSpriteSheet(sSelect_BallGfx);
+        ShowBg(0);
+        ShowBg(1);
+        SetVBlankCallback(VBlankCB_SelectScreen);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_BG0_ON | DISPCNT_BG1_ON | DISPCNT_OBJ_1D_MAP);
+#ifdef UBFIX
+        if (sFactorySelectScreen && sFactorySelectScreen->fromSummaryScreen)
+#else
+        if (sFactorySelectScreen->fromSummaryScreen == TRUE)
+#endif
+        {
+            Select_SetWinRegs(88, 152, 32, 96);
+            ShowBg(3);
+            SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG1 | BLDCNT_TGT2_OBJ);
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(11, 4));
+        }
+        else
+        {
+            HideBg(3);
+        }
+        gMain.state++;
+        break;
+    case 5:
+#ifdef UBFIX
+        if (sFactorySelectScreen && sFactorySelectScreen->fromSummaryScreen)
+#else
+        if (sFactorySelectScreen->fromSummaryScreen == TRUE)
+#endif
+            sFactorySelectScreen->cursorPos = gLastViewedMonIndex;
+        Select_InitMonsData();
+        Select_InitAllSprites();
+        if (sFactorySelectScreen->fromSummaryScreen == TRUE)
+            Select_ReshowMonSprite();
+        gMain.state++;
+        break;
+    case 6:
+        Select_PrintSelectMonString();
+        PutWindowTilemap(SELECT_WIN_INFO);
+        gMain.state++;
+        break;
+    case 7:
+        Select_PrintMonCategory();
+        PutWindowTilemap(SELECT_WIN_MON_CATEGORY);
+        gMain.state++;
+        break;
+    case 8:
+        Select_PrintMonSpecies();
+        PutWindowTilemap(SELECT_WIN_SPECIES);
+        gMain.state++;
+        break;
+    case 9:
+        Select_PrintRentalPkmnString();
+        PutWindowTilemap(SELECT_WIN_TITLE);
+        gMain.state++;
+        break;
+    case 10:
+        sFactorySelectScreen->fadeSpeciesNameTaskId = CreateTask(Select_Task_FadeSpeciesName, 0);
+        if (!sFactorySelectScreen->fromSummaryScreen)
+        {
+            gTasks[sFactorySelectScreen->fadeSpeciesNameTaskId].tState = FADESTATE_INIT;
+            taskId = CreateTask(Select_Task_HandleChooseMons, 0);
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_INIT;
+        }
+        else
+        {
+            gTasks[sFactorySelectScreen->fadeSpeciesNameTaskId].tState = FADESTATE_RUN;
+            sFactorySelectScreen->fadeSpeciesNameActive = FALSE;
+            taskId = CreateTask(Select_Task_HandleMenu, 0);
+            gTasks[taskId].tState = STATE_MENU_RESHOW;
+        }
+        SetMainCallback2(CB2_SelectScreen);
+        break;
+    }
+}
+
+static void Select_InitMonsData(void)
+{
+    u8 i;
+
+    if (sFactorySelectScreen != NULL)
+        return;
+
+    sFactorySelectScreen = AllocZeroed(sizeof(*sFactorySelectScreen));
+    sFactorySelectScreen->cursorPos = 0;
+    sFactorySelectScreen->selectingMonsState = 1;
+    sFactorySelectScreen->fromSummaryScreen = FALSE;
+    for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+        sFactorySelectScreen->mons[i].selectedId = 0;
+
+    if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_TENT)
+        CreateFrontierFactorySelectableMons(0);
+    else
+        CreateSlateportTentSelectableMons(0);
+}
+
+static void Select_InitAllSprites(void)
+{
+    u8 i, cursorPos;
+    s16 x;
+
+    for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+    {
+        sFactorySelectScreen->mons[i].ballSpriteId = CreateSprite(&sSpriteTemplate_Select_Pokeball, (35 * i) + 32, 64, 1);
+        gSprites[sFactorySelectScreen->mons[i].ballSpriteId].data[0] = 0;
+        Select_SetBallSpritePaletteNum(i);
+    }
+    cursorPos = sFactorySelectScreen->cursorPos;
+    x = gSprites[sFactorySelectScreen->mons[cursorPos].ballSpriteId].x;
+    sFactorySelectScreen->cursorSpriteId = CreateSprite(&sSpriteTemplate_Select_Arrow, x, 88, 0);
+    sFactorySelectScreen->menuCursor1SpriteId = CreateSprite(&sSpriteTemplate_Select_MenuHighlightLeft, 176, 112, 0);
+    sFactorySelectScreen->menuCursor2SpriteId = CreateSprite(&sSpriteTemplate_Select_MenuHighlightRight, 176, 144, 0);
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].invisible = TRUE;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].invisible = TRUE;
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].centerToCornerVecY = 0;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].centerToCornerVecY = 0;
+}
+
+static void Select_DestroyAllSprites(void)
+{
+    u8 i;
+
+    for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+        DestroySprite(&gSprites[sFactorySelectScreen->mons[i].ballSpriteId]);
+
+    DestroySprite(&gSprites[sFactorySelectScreen->cursorSpriteId]);
+    DestroySprite(&gSprites[sFactorySelectScreen->menuCursor1SpriteId]);
+    DestroySprite(&gSprites[sFactorySelectScreen->menuCursor2SpriteId]);
+}
+
+static void Select_UpdateBallCursorPosition(s8 direction)
+{
+    u8 cursorPos;
+    if (direction > 0) // Move cursor right.
+    {
+        if (sFactorySelectScreen->cursorPos != SELECTABLE_MONS_COUNT - 1)
+            sFactorySelectScreen->cursorPos++;
+        else
+            sFactorySelectScreen->cursorPos = 0;
+    }
+    else // Move cursor left.
+    {
+        if (sFactorySelectScreen->cursorPos != 0)
+            sFactorySelectScreen->cursorPos--;
+        else
+            sFactorySelectScreen->cursorPos = SELECTABLE_MONS_COUNT - 1;
+    }
+
+    cursorPos = sFactorySelectScreen->cursorPos;
+    gSprites[sFactorySelectScreen->cursorSpriteId].x = gSprites[sFactorySelectScreen->mons[cursorPos].ballSpriteId].x;
+}
+
+static void Select_UpdateMenuCursorPosition(s8 direction)
+{
+    if (direction > 0) // Move cursor down.
+    {
+        if (sFactorySelectScreen->menuCursorPos != ARRAY_COUNT(sSelect_MenuOptionFuncs) - 1)
+            sFactorySelectScreen->menuCursorPos++;
+        else
+            sFactorySelectScreen->menuCursorPos = 0;
+    }
+    else // Move cursor up.
+    {
+        if (sFactorySelectScreen->menuCursorPos != 0)
+            sFactorySelectScreen->menuCursorPos--;
+        else
+            sFactorySelectScreen->menuCursorPos = ARRAY_COUNT(sSelect_MenuOptionFuncs) - 1;
+    }
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].y = (sFactorySelectScreen->menuCursorPos * 16) + 112;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].y = (sFactorySelectScreen->menuCursorPos * 16) + 112;
+}
+
+static void Select_UpdateYesNoCursorPosition(s8 direction)
+{
+    if (direction > 0) // Move cursor down.
+    {
+        if (sFactorySelectScreen->yesNoCursorPos != 1)
+            sFactorySelectScreen->yesNoCursorPos++;
+        else
+            sFactorySelectScreen->yesNoCursorPos = 0;
+    }
+    else // Move cursor up.
+    {
+        if (sFactorySelectScreen->yesNoCursorPos != 0)
+            sFactorySelectScreen->yesNoCursorPos--;
+        else
+            sFactorySelectScreen->yesNoCursorPos = 1;
+    }
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].y = (sFactorySelectScreen->yesNoCursorPos * 16) + 112;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].y = (sFactorySelectScreen->yesNoCursorPos * 16) + 112;
+}
+
+static void Select_HandleMonSelectionChange(void)
+{
+    u8 i, paletteNum;
+    u8 cursorPos = sFactorySelectScreen->cursorPos;
+    if (sFactorySelectScreen->mons[cursorPos].selectedId) // Deselect a mon.
+    {
+        paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_GRAY);
+        if (sFactorySelectScreen->selectingMonsState == FRONTIER_PARTY_SIZE
+         && sFactorySelectScreen->mons[cursorPos].selectedId == 1)
+        {
+            for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+            {
+                if (sFactorySelectScreen->mons[i].selectedId == FRONTIER_PARTY_SIZE - 1)
+                    break;
+            }
+            if (i == SELECTABLE_MONS_COUNT)
+                return;
+            else
+                sFactorySelectScreen->mons[i].selectedId = 1;
+        }
+        sFactorySelectScreen->mons[cursorPos].selectedId = 0;
+        sFactorySelectScreen->selectingMonsState--;
+    }
+    else // Select a mon.
+    {
+        paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED);
+        sFactorySelectScreen->mons[cursorPos].selectedId = sFactorySelectScreen->selectingMonsState;
+        sFactorySelectScreen->selectingMonsState++;
+    }
+
+    gSprites[sFactorySelectScreen->mons[cursorPos].ballSpriteId].oam.paletteNum = paletteNum;
+}
+
+static void Select_SetBallSpritePaletteNum(u8 id)
+{
+    u8 palNum;
+
+    if (sFactorySelectScreen->mons[id].selectedId)
+        palNum = IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED);
+    else
+        palNum = IndexOfSpritePaletteTag(PALTAG_BALL_GRAY);
+
+    gSprites[sFactorySelectScreen->mons[id].ballSpriteId].oam.paletteNum = palNum;
+}
+
+static void Select_Task_OpenSummaryScreen(u8 taskId)
+{
+    u8 i;
+    u8 currMonId;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_SUMMARY_FADE:
+        gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4] = gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4];
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].tState = STATE_SUMMARY_CLEAN;
+        break;
+    case STATE_SUMMARY_CLEAN:
+        if (!gPaletteFade.active)
+        {
+            DestroyTask(sFactorySelectScreen->fadeSpeciesNameTaskId);
+            HideMonPic(sFactorySelectScreen->monPics[1], &sFactorySelectScreen->monPicAnimating);
+            Select_DestroyAllSprites();
+            FREE_AND_SET_NULL(sSelectMenuTilesetBuffer);
+            FREE_AND_SET_NULL(sSelectMonPicBgTilesetBuffer);
+            FREE_AND_SET_NULL(sSelectMenuTilemapBuffer);
+            FREE_AND_SET_NULL(sSelectMonPicBgTilemapBuffer);
+            FreeAllWindowBuffers();
+            gTasks[taskId].tState = STATE_SUMMARY_SHOW;
+        }
+        break;
+    case STATE_SUMMARY_SHOW:
+        sFactorySelectScreen->speciesNameColorBackup = gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4];
+        DestroyTask(taskId);
+        sFactorySelectScreen->fromSummaryScreen = TRUE;
+        currMonId = sFactorySelectScreen->cursorPos;
+        sFactorySelectMons = AllocZeroed(sizeof(struct Pokemon) * SELECTABLE_MONS_COUNT);
+        for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+            sFactorySelectMons[i] = sFactorySelectScreen->mons[i].monData;
+        ShowPokemonSummaryScreen(SUMMARY_MODE_LOCK_MOVES, sFactorySelectMons, currMonId, SELECTABLE_MONS_COUNT - 1, CB2_InitSelectScreen);
+        break;
+    }
+}
+
+static void Select_Task_Exit(u8 taskId)
+{
+    if (sFactorySelectScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (!UpdatePaletteFade())
+        {
+            Select_CopyMonsToPlayerParty();
+            DestroyTask(sFactorySelectScreen->fadeSpeciesNameTaskId);
+            Select_DestroyAllSprites();
+            FREE_AND_SET_NULL(sSelectMenuTilesetBuffer);
+            FREE_AND_SET_NULL(sSelectMenuTilemapBuffer);
+            FREE_AND_SET_NULL(sSelectMonPicBgTilemapBuffer);
+            FREE_AND_SET_NULL(sFactorySelectScreen);
+            FreeAllWindowBuffers();
+            SetMainCallback2(CB2_ReturnToFieldContinueScript);
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+// Handles the Yes/No prompt when confirming the 3 selected rental Pokémon
+static void Select_Task_HandleYesNo(u8 taskId)
+{
+    if (sFactorySelectScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_YESNO_SHOW_MONS:
+        Select_ShowChosenMons();
+        gTasks[taskId].tState = STATE_YESNO_SHOW_OPTIONS;
+        break;
+    case STATE_YESNO_SHOW_OPTIONS:
+        Select_ShowYesNoOptions();
+        gTasks[taskId].tState = STATE_YESNO_HANDLE_INPUT;
+        break;
+    case STATE_YESNO_HANDLE_INPUT:
+        if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            if (sFactorySelectScreen->yesNoCursorPos == 0)
+            {
+                // Selected Yes, confirmed selected Pokémon
+                Select_HideChosenMons();
+                gTasks[taskId].tState = 0;
+                gTasks[taskId].func = Select_Task_Exit;
+            }
+            else
+            {
+                // Selected No, continue choosing Pokémon
+                Select_ErasePopupMenu(SELECT_WIN_YES_NO);
+                Select_DeclineChosenMons();
+                sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+                gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+                gTasks[taskId].func = Select_Task_HandleChooseMons;
+            }
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            // Pressed B, Continue choosing Pokémon
+            PlaySE(SE_SELECT);
+            Select_ErasePopupMenu(SELECT_WIN_YES_NO);
+            Select_DeclineChosenMons();
+            sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+            gTasks[taskId].func = Select_Task_HandleChooseMons;
+        }
+        else if (JOY_REPEAT(DPAD_UP))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateYesNoCursorPosition(-1);
+        }
+        else if (JOY_REPEAT(DPAD_DOWN))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateYesNoCursorPosition(1);
+        }
+        break;
+    }
+}
+
+// Handles the popup menu that shows when a Pokémon is selected
+static void Select_Task_HandleMenu(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_MENU_INIT:
+        if (!sFactorySelectScreen->fromSummaryScreen)
+            OpenMonPic(&sFactorySelectScreen->monPics[1].bgSpriteId, &sFactorySelectScreen->monPicAnimating, FALSE);
+        gTasks[taskId].tState = STATE_MENU_SHOW_OPTIONS;
+        break;
+    case STATE_MENU_SHOW_OPTIONS:
+        if (sFactorySelectScreen->monPicAnimating != TRUE)
+        {
+            Select_ShowMenuOptions();
+            sFactorySelectScreen->fromSummaryScreen = FALSE;
+            gTasks[taskId].tState = STATE_MENU_HANDLE_INPUT;
+        }
+        break;
+    case STATE_MENU_HANDLE_INPUT:
+        if (JOY_NEW(A_BUTTON))
+        {
+            u8 retVal;
+            PlaySE(SE_SELECT);
+            retVal = Select_RunMenuOptionFunc();
+            if (retVal == SELECT_CONTINUE_CHOOSING)
+            {
+                sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+                gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+                gTasks[taskId].func = Select_Task_HandleChooseMons;
+            }
+            else if (retVal == SELECT_CONFIRM_MONS)
+            {
+                gTasks[taskId].tState = STATE_YESNO_SHOW_MONS;
+                gTasks[taskId].func = Select_Task_HandleYesNo;
+            }
+            else if (retVal == SELECT_INVALID_MON)
+            {
+                gTasks[taskId].tState = STATE_CHOOSE_MONS_INVALID;
+                gTasks[taskId].func = Select_Task_HandleChooseMons;
+            }
+            else // SELECT_SUMMARY
+            {
+                gTasks[taskId].tState = STATE_SUMMARY_FADE;
+                gTasks[taskId].func = Select_Task_OpenSummaryScreen;
+            }
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            CloseMonPic(sFactorySelectScreen->monPics[1], &sFactorySelectScreen->monPicAnimating, FALSE);
+            Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
+            sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+            gTasks[taskId].func = Select_Task_HandleChooseMons;
+        }
+        else if (JOY_REPEAT(DPAD_UP))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateMenuCursorPosition(-1);
+        }
+        else if (JOY_REPEAT(DPAD_DOWN))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateMenuCursorPosition(1);
+        }
+        break;
+    case STATE_MENU_REINIT:
+        if (!gPaletteFade.active)
+        {
+            if (sFactorySelectScreen->fromSummaryScreen == TRUE)
+            {
+                gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4] = sFactorySelectScreen->speciesNameColorBackup;
+                gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4] = gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_TEXT) + 4];
+            }
+            sFactorySelectScreen->fromSummaryScreen = FALSE;
+            gTasks[taskId].tState = STATE_MENU_HANDLE_INPUT;
+        }
+        break;
+    case STATE_MENU_RESHOW:
+        Select_ShowMenuOptions();
+        gTasks[taskId].tState = STATE_MENU_REINIT;
+        break;
+    }
+}
+
+// Handles input on the main selection screen, when no popup menu is open
+static void Select_Task_HandleChooseMons(u8 taskId)
+{
+    if (sFactorySelectScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_CHOOSE_MONS_INIT:
+        if (!gPaletteFade.active)
+        {
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+            sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+        }
+        break;
+    case STATE_CHOOSE_MONS_HANDLE_INPUT:
+        if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            sFactorySelectScreen->fadeSpeciesNameActive = FALSE;
+            gTasks[taskId].tState = STATE_MENU_INIT;
+            gTasks[taskId].func = Select_Task_HandleMenu;
+        }
+        else if (JOY_REPEAT(DPAD_LEFT))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateBallCursorPosition(-1);
+            Select_PrintMonCategory();
+            Select_PrintMonSpecies();
+        }
+        else if (JOY_REPEAT(DPAD_RIGHT))
+        {
+            PlaySE(SE_SELECT);
+            Select_UpdateBallCursorPosition(1);
+            Select_PrintMonCategory();
+            Select_PrintMonSpecies();
+        }
+        break;
+    case STATE_CHOOSE_MONS_INVALID:
+        if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            CloseMonPic(sFactorySelectScreen->monPics[1], &sFactorySelectScreen->monPicAnimating, FALSE);
+            Select_PrintSelectMonString();
+            sFactorySelectScreen->fadeSpeciesNameActive = TRUE;
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        }
+        break;
+    }
+}
+
+#undef STATE_CHOOSE_MONS_INIT
+#undef STATE_CHOOSE_MONS_HANDLE_INPUT
+#undef STATE_MENU_INIT
+#undef STATE_MENU_HANDLE_INPUT
+#undef STATE_YESNO_SHOW_OPTIONS
+#undef STATE_YESNO_HANDLE_INPUT
+#undef STATE_SUMMARY_FADE
+#undef STATE_SUMMARY_CLEAN
+#undef STATE_SUMMARY_SHOW
+#undef STATE_MENU_SHOW_OPTIONS
+#undef STATE_YESNO_SHOW_MONS
+#undef STATE_CHOOSE_MONS_INVALID
+#undef STATE_MENU_REINIT
+#undef STATE_MENU_RESHOW
+
+static void CreateFrontierFactorySelectableMons(u8 firstMonId)
+{
+    u8 i, j = 0;
+    u8 ivs = 0;
+    u8 level = 0;
+    u8 friendship = 0;
+    u32 otId = 0;
+    u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u8 challengeNum = gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode] / 7;
+    u8 rentalRank = 0;
+
+    gFacilityTrainerMons = gBattleFrontierMons;
+    if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_50)
+        level = FRONTIER_MAX_LEVEL_OPEN;
+    else
+        level = FRONTIER_MAX_LEVEL_50;
+
+    rentalRank = GetNumPastRentalsRank(battleMode, lvlMode);
+    otId = T1_READ_32(gSaveBlock2Ptr->playerTrainerId);
+
+    for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+    {
+        u16 monId = gSaveBlock2Ptr->frontier.rentalMons[i].monId;
+        sFactorySelectScreen->mons[i + firstMonId].monId = monId;
+        if (i < rentalRank)
+            ivs = GetFactoryMonFixedIV(challengeNum + 1, FALSE);
+        else
+            ivs = GetFactoryMonFixedIV(challengeNum, FALSE);
+        CreateMonWithEVSpreadNatureOTID(&sFactorySelectScreen->mons[i + firstMonId].monData,
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             ivs,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otId);
+        friendship = 0;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+            SetMonMoveAvoidReturn(&sFactorySelectScreen->mons[i + firstMonId].monData, gFacilityTrainerMons[monId].moves[j], j);
+        SetMonData(&sFactorySelectScreen->mons[i + firstMonId].monData, MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&sFactorySelectScreen->mons[i + firstMonId].monData, MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+    }
+}
+
+static void CreateSlateportTentSelectableMons(u8 firstMonId)
+{
+    u8 i, j;
+    u8 ivs = 0;
+    u8 level = TENT_MIN_LEVEL;
+    u8 friendship = 0;
+    u32 otId = 0;
+
+    gFacilityTrainerMons = gSlateportBattleTentMons;
+    otId = T1_READ_32(gSaveBlock2Ptr->playerTrainerId);
+
+    for (i = 0; i < SELECTABLE_MONS_COUNT; i++)
+    {
+        u16 monId = gSaveBlock2Ptr->frontier.rentalMons[i].monId;
+        sFactorySelectScreen->mons[i + firstMonId].monId = monId;
+        CreateMonWithEVSpreadNatureOTID(&sFactorySelectScreen->mons[i + firstMonId].monData,
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             ivs,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otId);
+        friendship = 0;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+            SetMonMoveAvoidReturn(&sFactorySelectScreen->mons[i + firstMonId].monData, gFacilityTrainerMons[monId].moves[j], j);
+        SetMonData(&sFactorySelectScreen->mons[i + firstMonId].monData, MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&sFactorySelectScreen->mons[i + firstMonId].monData, MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+    }
+}
+
+static void Select_CopyMonsToPlayerParty(void)
+{
+    u8 i, j;
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        for (j = 0; j < SELECTABLE_MONS_COUNT; j++)
+        {
+            if (sFactorySelectScreen->mons[j].selectedId == i + 1)
+            {
+                gPlayerParty[i] = sFactorySelectScreen->mons[j].monData;
+                gSaveBlock2Ptr->frontier.rentalMons[i].monId = sFactorySelectScreen->mons[j].monId;
+                gSaveBlock2Ptr->frontier.rentalMons[i].personality = GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY, NULL);
+                gSaveBlock2Ptr->frontier.rentalMons[i].abilityNum = GetBoxMonData(&gPlayerParty[i].box, MON_DATA_ABILITY_NUM, NULL);
+                gSaveBlock2Ptr->frontier.rentalMons[i].ivs = GetBoxMonData(&gPlayerParty[i].box, MON_DATA_ATK_IV, NULL);
+                break;
+            }
+        }
+    }
+    CalculatePlayerPartyCount();
+}
+
+static void Select_ShowMenuOptions(void)
+{
+    if (!sFactorySelectScreen->fromSummaryScreen)
+        sFactorySelectScreen->menuCursorPos = 0;
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].x = 176;
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].y = (sFactorySelectScreen->menuCursorPos * 16) + 112;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].x = 208;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].y = (sFactorySelectScreen->menuCursorPos * 16) + 112;
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].invisible = FALSE;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].invisible = FALSE;
+
+    Select_PrintMenuOptions();
+}
+
+static void Select_ShowYesNoOptions(void)
+{
+    sFactorySelectScreen->yesNoCursorPos = 0;
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].x = 176;
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].y = 112;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].x = 208;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].y = 112;
+
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].invisible = FALSE;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].invisible = FALSE;
+
+    Select_PrintYesNoOptions();
+}
+
+static void Select_ErasePopupMenu(u8 windowId)
+{
+    gSprites[sFactorySelectScreen->menuCursor1SpriteId].invisible = TRUE;
+    gSprites[sFactorySelectScreen->menuCursor2SpriteId].invisible = TRUE;
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    CopyWindowToVram(windowId, COPYWIN_GFX);
+    ClearWindowTilemap(windowId);
+}
+
+static void Select_PrintRentalPkmnString(void)
+{
+    FillWindowPixelBuffer(SELECT_WIN_TITLE, PIXEL_FILL(0));
+    AddTextPrinterParameterized(SELECT_WIN_TITLE, FONT_NORMAL, gText_RentalPkmn2, 0, 2, 0, NULL);
+    CopyWindowToVram(SELECT_WIN_TITLE, COPYWIN_FULL);
+}
+
+static void Select_PrintMonSpecies(void)
+{
+    u16 species;
+    u8 x;
+    u8 monId = sFactorySelectScreen->cursorPos;
+
+    FillWindowPixelBuffer(SELECT_WIN_SPECIES, PIXEL_FILL(0));
+    species = GetMonData(&sFactorySelectScreen->mons[monId].monData, MON_DATA_SPECIES, NULL);
+    StringCopy(gStringVar4, gSpeciesNames[species]);
+    x = (POKEMON_NAME_LENGTH - (u8)StringLength(gStringVar4)) * 8;
+    AddTextPrinterParameterized3(SELECT_WIN_SPECIES, FONT_NORMAL, x, 2, sSpeciesNameTextColors, 0, gStringVar4);
+    CopyWindowToVram(SELECT_WIN_SPECIES, COPYWIN_GFX);
+}
+
+static void Select_PrintSelectMonString(void)
+{
+    const u8 *str = NULL;
+
+    FillWindowPixelBuffer(SELECT_WIN_INFO, PIXEL_FILL(0));
+    if (sFactorySelectScreen->selectingMonsState == 1)
+        str = gText_SelectFirstPkmn;
+    else if (sFactorySelectScreen->selectingMonsState == 2)
+        str = gText_SelectSecondPkmn;
+    else if (sFactorySelectScreen->selectingMonsState == 3)
+        str = gText_SelectThirdPkmn;
+    else
+        str = gText_TheseThreePkmnOkay;
+
+    AddTextPrinterParameterized(SELECT_WIN_INFO, FONT_NORMAL, str, 4, 5, 0, NULL);
+    CopyWindowToVram(SELECT_WIN_INFO, COPYWIN_GFX);
+}
+
+static void Select_PrintCantSelectSameMon(void)
+{
+    FillWindowPixelBuffer(SELECT_WIN_INFO, PIXEL_FILL(0));
+    AddTextPrinterParameterized(SELECT_WIN_INFO, FONT_NORMAL, gText_CantSelectSamePkmn, 4, 5, 0, NULL);
+    CopyWindowToVram(SELECT_WIN_INFO, COPYWIN_GFX);
+}
+
+static void Select_PrintMenuOptions(void)
+{
+    u8 selectedId = sFactorySelectScreen->mons[sFactorySelectScreen->cursorPos].selectedId;
+
+    PutWindowTilemap(SELECT_WIN_OPTIONS);
+    FillWindowPixelBuffer(SELECT_WIN_OPTIONS, PIXEL_FILL(0));
+    AddTextPrinterParameterized3(SELECT_WIN_OPTIONS, FONT_NORMAL, 0, 2, sMenuOptionTextColors, 0, gText_Summary);
+    if (selectedId != 0)
+        AddTextPrinterParameterized3(SELECT_WIN_OPTIONS, FONT_NORMAL, 0, 18, sMenuOptionTextColors, 0, gText_Deselect);
+    else
+        AddTextPrinterParameterized3(SELECT_WIN_OPTIONS, FONT_NORMAL, 0, 18, sMenuOptionTextColors, 0, gText_Rent);
+
+    AddTextPrinterParameterized3(SELECT_WIN_OPTIONS, FONT_NORMAL, 0, 34, sMenuOptionTextColors, 0, gText_Others2);
+    CopyWindowToVram(SELECT_WIN_OPTIONS, COPYWIN_FULL);
+}
+
+static void Select_PrintYesNoOptions(void)
+{
+    PutWindowTilemap(SELECT_WIN_YES_NO);
+    FillWindowPixelBuffer(SELECT_WIN_YES_NO, PIXEL_FILL(0));
+    AddTextPrinterParameterized3(SELECT_WIN_YES_NO, FONT_NORMAL, 0, 2, sMenuOptionTextColors, 0, gText_Yes2);
+    AddTextPrinterParameterized3(SELECT_WIN_YES_NO, FONT_NORMAL, 0, 18, sMenuOptionTextColors, 0, gText_No2);
+    CopyWindowToVram(SELECT_WIN_YES_NO, COPYWIN_FULL);
+}
+
+static u8 Select_RunMenuOptionFunc(void)
+{
+    gFactorySelect_CurrentOptionFunc = sSelect_MenuOptionFuncs[sFactorySelectScreen->menuCursorPos];
+    return gFactorySelect_CurrentOptionFunc();
+}
+
+static u8 Select_OptionRentDeselect(void)
+{
+    u8 selectedId = sFactorySelectScreen->mons[sFactorySelectScreen->cursorPos].selectedId;
+    u16 monId  = sFactorySelectScreen->mons[sFactorySelectScreen->cursorPos].monId;
+    if (selectedId == 0 && !Select_AreSpeciesValid(monId))
+    {
+        Select_PrintCantSelectSameMon();
+        Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
+        return SELECT_INVALID_MON;
+    }
+    else
+    {
+        CloseMonPic(sFactorySelectScreen->monPics[1], &sFactorySelectScreen->monPicAnimating, FALSE);
+        Select_HandleMonSelectionChange();
+        Select_PrintSelectMonString();
+        Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
+        if (sFactorySelectScreen->selectingMonsState > FRONTIER_PARTY_SIZE)
+            return SELECT_CONFIRM_MONS;
+        else
+            return SELECT_CONTINUE_CHOOSING;
+    }
+}
+
+static u8 Select_DeclineChosenMons(void)
+{
+    Select_HideChosenMons();
+    Select_HandleMonSelectionChange();
+    Select_PrintSelectMonString();
+    Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
+    if (sFactorySelectScreen->selectingMonsState > FRONTIER_PARTY_SIZE)
+        return 2;
+    else
+        return 1;
+}
+
+static u8 Select_OptionSummary(void)
+{
+    return SELECT_SUMMARY;
+}
+
+static u8 Select_OptionOthers(void)
+{
+    CloseMonPic(sFactorySelectScreen->monPics[1], &sFactorySelectScreen->monPicAnimating, FALSE);
+    Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
+    return SELECT_CONTINUE_CHOOSING;
+}
+
+static void Select_PrintMonCategory(void)
+{
+    u16 species, dexNum;
+    u8 text[12];
+    u8 len;
+    u8 x;
+    u8 monId = sFactorySelectScreen->cursorPos;
+    if (monId < SELECTABLE_MONS_COUNT)
+    {
+        PutWindowTilemap(SELECT_WIN_MON_CATEGORY);
+        FillWindowPixelBuffer(SELECT_WIN_MON_CATEGORY, PIXEL_FILL(0));
+        species = GetMonData(&sFactorySelectScreen->mons[monId].monData, MON_DATA_SPECIES, NULL);
+        dexNum = SpeciesToNationalPokedexNum(species);
+        for (len = 0; len < 5 && gPokedexEntries[dexNum].categoryName[len] != CHAR_SPACE; len++)
+            text[len] = gPokedexEntries[dexNum].categoryName[len];
+        text[len] = EOS;
+        StringAppend(text, gText_Pokemon);
+        x = (5 - len) * 8;
+        AddTextPrinterParameterized(SELECT_WIN_MON_CATEGORY, FONT_NORMAL, text, x, 2, 0, NULL);
+        CopyWindowToVram(SELECT_WIN_MON_CATEGORY, COPYWIN_GFX);
+    }
+}
+
+static void Select_CreateMonSprite(void)
+{
+    u8 monId = sFactorySelectScreen->cursorPos;
+    struct Pokemon *mon = &sFactorySelectScreen->mons[monId].monData;
+    u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    u32 personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+    u32 otId = GetMonData(mon, MON_DATA_OT_ID, NULL);
+
+    sFactorySelectScreen->monPics[1].monSpriteId = CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE);
+    gSprites[sFactorySelectScreen->monPics[1].monSpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySelectScreen->monPics[1].monSpriteId].centerToCornerVecY = 0;
+
+    sFactorySelectScreen->monPicAnimating = FALSE;
+}
+
+static void Select_SetMonPicAnimating(bool8 animating)
+{
+    sFactorySelectScreen->monPicAnimating = animating;
+}
+
+static void Select_ReshowMonSprite(void)
+{
+    struct Pokemon *mon;
+    u16 species;
+    u32 personality, otId;
+
+    sFactorySelectScreen->monPics[1].bgSpriteId = CreateSprite(&sSpriteTemplate_Select_MonPicBgAnim, 120, 64, 1);
+    StartSpriteAffineAnim(&gSprites[sFactorySelectScreen->monPics[1].bgSpriteId], 2);
+
+    mon = &sFactorySelectScreen->mons[sFactorySelectScreen->cursorPos].monData;
+    species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+    otId = GetMonData(mon, MON_DATA_OT_ID, NULL);
+
+    sFactorySelectScreen->monPics[1].monSpriteId = CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE);
+    gSprites[sFactorySelectScreen->monPics[1].monSpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySelectScreen->monPics[1].monSpriteId].centerToCornerVecY = 0;
+
+    gSprites[sFactorySelectScreen->monPics[1].bgSpriteId].invisible = TRUE;
+}
+
+static void Select_CreateChosenMonsSprites(void)
+{
+    u8 i, j;
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        for (j = 0; j < SELECTABLE_MONS_COUNT; j++)
+        {
+            if (sFactorySelectScreen->mons[j].selectedId == i + 1)
+            {
+                struct Pokemon *mon = &sFactorySelectScreen->mons[j].monData;
+                u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+                u32 personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+                u32 otId = GetMonData(mon, MON_DATA_OT_ID, NULL);
+
+                sFactorySelectScreen->monPics[i].monSpriteId = CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, (i * 72) + 16, 32, i + 13, TAG_NONE);
+                gSprites[sFactorySelectScreen->monPics[i].monSpriteId].centerToCornerVecX = 0;
+                gSprites[sFactorySelectScreen->monPics[i].monSpriteId].centerToCornerVecY = 0;
+                break;
+            }
+        }
+    }
+    sFactorySelectScreen->monPicAnimating = FALSE;
+}
+
+static void SpriteCB_OpenChosenMonPics(struct Sprite *sprite)
+{
+    u8 taskId;
+
+    // Current sprite is monPics[1]
+    if (sprite->affineAnimEnded
+        && gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].affineAnimEnded
+        && gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].affineAnimEnded)
+    {
+        sprite->invisible = TRUE;
+        gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].invisible = TRUE;
+        gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].invisible = TRUE;
+
+        taskId = CreateTask(Select_Task_OpenChosenMonPics, 1);
+        gTasks[taskId].func(taskId);
+
+        sprite->callback = SpriteCallbackDummy;
+    }
+}
+
+static void SpriteCB_CloseChosenMonPics(struct Sprite *sprite)
+{
+    // Current sprite is monPics[1]
+    if (sprite->affineAnimEnded
+        && gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].affineAnimEnded
+        && gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].affineAnimEnded)
+    {
+        FreeOamMatrix(sprite->oam.matrixNum);
+        FreeOamMatrix(gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].oam.matrixNum);
+        FreeOamMatrix(gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].oam.matrixNum);
+
+        sFactorySelectScreen->monPicAnimating = FALSE;
+
+        DestroySprite(&gSprites[sFactorySelectScreen->monPics[0].bgSpriteId]);
+        DestroySprite(&gSprites[sFactorySelectScreen->monPics[2].bgSpriteId]);
+        DestroySprite(sprite);
+    }
+}
+
+// Task data for Select_Task_OpenChosenMonPics, Select_Task_CloseChosenMonPics, Task_CloseMonPic, and Task_OpenMonPic
+#define tWinLeft      data[3]
+#ifndef UBFIX
+#define tWinRight     data[24] // UB: Typo? Likely meant data[4], 24 is out of bounds
+#else
+#define tWinRight     data[4]
+#endif
+#define tWinTop       data[5]
+#define tWinBottom    data[8]
+#define tSpriteId     data[6] // TODO: Clarify, what sprite
+#define tIsSwapScreen data[7]
+
+static void Select_Task_OpenChosenMonPics(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    switch (task->tState)
+    {
+    case 0:
+        task->tWinLeft = 16;
+        task->tWinRight = DISPLAY_WIDTH - 16;
+        task->tWinTop = 64;
+        task->tWinBottom = 65;
+        SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_CLR | WINOUT_WIN01_OBJ);
+        break;
+    case 1:
+        ShowBg(3);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG1 | BLDCNT_TGT2_OBJ);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(11, 4));
+        break;
+    case 2:
+        task->tWinTop -= 4;
+        task->tWinBottom += 4;
+        if (task->tWinTop <= 32 || task->tWinBottom >= 96)
+        {
+            task->tWinTop = 32;
+            task->tWinBottom = 96;
+            ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        }
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        if (task->tWinTop != 32)
+            return;
+        break;
+    default:
+        DestroyTask(taskId);
+        Select_CreateChosenMonsSprites();
+        return;
+    }
+    task->tState++;
+}
+
+static void Select_Task_CloseChosenMonPics(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    switch (task->tState)
+    {
+    case 0:
+        task->tWinLeft = 16;
+        task->tWinRight = DISPLAY_WIDTH - 16;
+        task->tWinTop = 32;
+        task->tWinBottom = 96;
+        SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_CLR | WINOUT_WIN01_OBJ);
+        task->tState++;
+        break;
+    case 1:
+        task->tWinTop += 4;
+        task->tWinBottom -= 4;
+        if (task->tWinTop >= 64 || task->tWinBottom <= 65)
+        {
+            task->tWinTop = 64;
+            task->tWinBottom = 65;
+        }
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        if (task->tWinTop == 64)
+            task->tState++;
+        break;
+    default:
+        HideBg(3);
+        gSprites[sFactorySelectScreen->monPics[1].bgSpriteId].invisible = FALSE;
+        gSprites[sFactorySelectScreen->monPics[1].bgSpriteId].callback = SpriteCB_CloseChosenMonPics;
+        gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].invisible = FALSE;
+        gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].callback = SpriteCallbackDummy;
+        gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].invisible = FALSE;
+        gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].callback = SpriteCallbackDummy;
+        StartSpriteAffineAnim(&gSprites[sFactorySelectScreen->monPics[1].bgSpriteId], 1);
+        StartSpriteAffineAnim(&gSprites[sFactorySelectScreen->monPics[0].bgSpriteId], 1);
+        StartSpriteAffineAnim(&gSprites[sFactorySelectScreen->monPics[2].bgSpriteId], 1);
+        ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+static void Select_ShowChosenMons(void)
+{
+    sFactorySelectScreen->monPics[1].bgSpriteId = CreateSprite(&sSpriteTemplate_Select_MonPicBgAnim, 120, 64, 1);
+    sFactorySelectScreen->monPics[0].bgSpriteId = CreateSprite(&sSpriteTemplate_Select_MonPicBgAnim,  44, 64, 1);
+    sFactorySelectScreen->monPics[2].bgSpriteId = CreateSprite(&sSpriteTemplate_Select_MonPicBgAnim, 196, 64, 1);
+
+    gSprites[sFactorySelectScreen->monPics[1].bgSpriteId].callback = SpriteCB_OpenChosenMonPics;
+    gSprites[sFactorySelectScreen->monPics[0].bgSpriteId].callback = SpriteCallbackDummy;
+    gSprites[sFactorySelectScreen->monPics[2].bgSpriteId].callback = SpriteCallbackDummy;
+
+    sFactorySelectScreen->monPicAnimating = TRUE;
+}
+
+static void Select_HideChosenMons(void)
+{
+    u8 taskId;
+
+    FreeAndDestroyMonPicSprite(sFactorySelectScreen->monPics[0].monSpriteId);
+    FreeAndDestroyMonPicSprite(sFactorySelectScreen->monPics[1].monSpriteId);
+    FreeAndDestroyMonPicSprite(sFactorySelectScreen->monPics[2].monSpriteId);
+
+    taskId = CreateTask(Select_Task_CloseChosenMonPics, 1);
+    gTasks[taskId].func(taskId);
+
+    sFactorySelectScreen->monPicAnimating = TRUE;
+}
+
+static void Select_SetWinRegs(s16 mWin0H, s16 nWin0H, s16 mWin0V, s16 nWin0V)
+{
+    SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+    SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(mWin0H, nWin0H));
+    SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(mWin0V, nWin0V));
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ);
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_CLR | WINOUT_WIN01_OBJ);
+}
+
+static bool32 Select_AreSpeciesValid(u16 monId)
+{
+    u8 i, j;
+    u32 species = gFacilityTrainerMons[monId].species;
+    u8 selectState = sFactorySelectScreen->selectingMonsState;
+
+    for (i = 1; i < selectState; i++)
+    {
+        for (j = 0; j < SELECTABLE_MONS_COUNT; j++)
+        {
+            if (sFactorySelectScreen->mons[j].selectedId == i)
+            {
+                if (gFacilityTrainerMons[sFactorySelectScreen->mons[j].monId].species == species)
+                    return FALSE;
+
+                break;
+            }
+        }
+    }
+    return TRUE;
+}
+
+static void Select_Task_FadeSpeciesName(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case FADESTATE_INIT:
+        sFactorySelectScreen->fadeSpeciesNameCoeffDelay = 0;
+        sFactorySelectScreen->fadeSpeciesNameCoeff = 0;
+        sFactorySelectScreen->fadeSpeciesNameFadeOut = TRUE;
+        gTasks[taskId].tState = FADESTATE_RUN;
+        break;
+    case FADESTATE_RUN:
+        if (sFactorySelectScreen->fadeSpeciesNameActive)
+        {
+            if (sFactorySelectScreen->faceSpeciesNameDelay)
+            {
+                gTasks[taskId].tState = FADESTATE_DELAY;
+            }
+            else
+            {
+                sFactorySelectScreen->fadeSpeciesNameCoeffDelay++;
+                if (sFactorySelectScreen->fadeSpeciesNameCoeffDelay > 6)
+                {
+                    sFactorySelectScreen->fadeSpeciesNameCoeffDelay = 0;
+                    if (!sFactorySelectScreen->fadeSpeciesNameFadeOut)
+                        sFactorySelectScreen->fadeSpeciesNameCoeff--;
+                    else
+                        sFactorySelectScreen->fadeSpeciesNameCoeff++;
+                }
+                BlendPalettes(1 << PALNUM_FADE_TEXT, sFactorySelectScreen->fadeSpeciesNameCoeff, 0);
+                if (sFactorySelectScreen->fadeSpeciesNameCoeff > 5)
+                {
+                    sFactorySelectScreen->fadeSpeciesNameFadeOut = FALSE;
+                }
+                else if (sFactorySelectScreen->fadeSpeciesNameCoeff == 0)
+                {
+                    gTasks[taskId].tState = FADESTATE_DELAY;
+                    sFactorySelectScreen->fadeSpeciesNameFadeOut = TRUE;
+                }
+            }
+        }
+        break;
+    case FADESTATE_DELAY:
+        if (sFactorySelectScreen->faceSpeciesNameDelay > 14)
+        {
+            sFactorySelectScreen->faceSpeciesNameDelay = 0;
+            gTasks[taskId].tState = FADESTATE_RUN;
+        }
+        else
+        {
+            sFactorySelectScreen->faceSpeciesNameDelay++;
+        }
+        break;
+    }
+}
+
+// Swap Screen's section begins here.
+
+static void Swap_CB2(void)
+{
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
+    RunTasks();
+}
+
+static void Swap_VblankCb(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+static void CopySwappedMonData(void)
+{
+    u8 friendship;
+
+    gPlayerParty[sFactorySwapScreen->playerMonId] = gEnemyParty[sFactorySwapScreen->enemyMonId];
+    friendship = 0;
+    SetMonData(&gPlayerParty[sFactorySwapScreen->playerMonId], MON_DATA_FRIENDSHIP, &friendship);
+    gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->playerMonId].monId = gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->enemyMonId + FRONTIER_PARTY_SIZE].monId;
+    gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->playerMonId].ivs = gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->enemyMonId + FRONTIER_PARTY_SIZE].ivs;
+    gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->playerMonId].personality = GetMonData(&gEnemyParty[sFactorySwapScreen->enemyMonId], MON_DATA_PERSONALITY, NULL);
+    gSaveBlock2Ptr->frontier.rentalMons[sFactorySwapScreen->playerMonId].abilityNum = GetBoxMonData(&gEnemyParty[sFactorySwapScreen->enemyMonId].box, MON_DATA_ABILITY_NUM, NULL);
+}
+
+// Main swap states
+// States for the main tasks of the Swap_ functions after initialization, including:
+// Swap_Task_OpenSummaryScreen, Swap_Task_HandleYesNo, Swap_Task_HandleMenu, and Swap_Task_HandleChooseMons
+// Tasks sharing states was unnecessary, see "Main select states"
+#define STATE_CHOOSE_MONS_INIT 0
+#define STATE_CHOOSE_MONS_HANDLE_INPUT 1
+#define STATE_MENU_INIT 2
+#define STATE_MENU_HANDLE_INPUT 3
+#define STATE_YESNO_SHOW  4
+#define STATE_YESNO_HANDLE_INPUT 5
+#define STATE_SUMMARY_FADE 6
+#define STATE_SUMMARY_CLEAN 7
+#define STATE_SUMMARY_SHOW 8
+#define STATE_MENU_SHOW_OPTIONS 9
+
+static void Swap_Task_OpenSummaryScreen(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_SUMMARY_FADE:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].tState = STATE_SUMMARY_CLEAN;
+        break;
+    case STATE_SUMMARY_CLEAN:
+        if (!gPaletteFade.active)
+        {
+            DestroyTask(sFactorySwapScreen->fadeSpeciesNameTaskId);
+            HideMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating);
+            Swap_DestroyAllSprites();
+            FREE_AND_SET_NULL(sSwapMenuTilesetBuffer);
+            FREE_AND_SET_NULL(sSwapMonPicBgTilesetBuffer);
+            FREE_AND_SET_NULL(sSwapMenuTilemapBuffer);
+            FREE_AND_SET_NULL(sSwapMonPicBgTilemapBuffer);
+            FreeAllWindowBuffers();
+            gTasks[taskId].tState = STATE_SUMMARY_SHOW;
+        }
+        break;
+    case STATE_SUMMARY_SHOW:
+        DestroyTask(taskId);
+        sFactorySwapScreen->fromSummaryScreen = TRUE;
+        sFactorySwapScreen->speciesNameColorBackup = gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_TEXT) + 4];
+        ShowPokemonSummaryScreen(SUMMARY_MODE_NORMAL, gPlayerParty, sFactorySwapScreen->cursorPos, FRONTIER_PARTY_SIZE - 1, CB2_InitSwapScreen);
+        break;
+    }
+}
+
+static void Swap_Task_Exit(u8 taskId)
+{
+    if (sFactorySwapScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        // Set return value for script
+        // TRUE if player kept their current Pokémon
+        if (sFactorySwapScreen->monSwapped == TRUE)
+        {
+            gTasks[taskId].tState++;
+            gSpecialVar_Result = FALSE;
+        }
+        else
+        {
+            gTasks[taskId].tState = 2;
+            gSpecialVar_Result = TRUE;
+        }
+        break;
+    case 1:
+        if (sFactorySwapScreen->monSwapped == TRUE)
+        {
+            sFactorySwapScreen->enemyMonId = sFactorySwapScreen->cursorPos;
+            CopySwappedMonData();
+        }
+        gTasks[taskId].tState++;
+        break;
+    case 2:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].tState++;
+        break;
+    case 3:
+        if (!UpdatePaletteFade())
+        {
+            DestroyTask(sFactorySwapScreen->fadeSpeciesNameTaskId);
+            Swap_DestroyAllSprites();
+            FREE_AND_SET_NULL(sSwapMenuTilesetBuffer);
+            FREE_AND_SET_NULL(sSwapMonPicBgTilesetBuffer);
+            FREE_AND_SET_NULL(sSwapMenuTilemapBuffer);
+            FREE_AND_SET_NULL(sSwapMonPicBgTilemapBuffer);
+            FREE_AND_SET_NULL(sFactorySwapScreen);
+            FreeAllWindowBuffers();
+            SetMainCallback2(CB2_ReturnToFieldContinueScript);
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+#define tSaidYes           data[1]
+#define tFollowUpTaskState data[5]
+#define tFollowUpTaskPtrHi data[6]
+#define tFollowUpTaskPtrLo data[7]
+
+static void Swap_Task_HandleYesNo(u8 taskId)
+{
+    u16 loPtr, hiPtr;
+
+    if (sFactorySwapScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_YESNO_SHOW:
+        Swap_ShowYesNoOptions();
+        gTasks[taskId].tState = STATE_YESNO_HANDLE_INPUT;
+        break;
+    case STATE_YESNO_HANDLE_INPUT:
+        if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            if (sFactorySwapScreen->yesNoCursorPos == 0)
+            {
+                // Selected Yes
+                gTasks[taskId].tSaidYes = TRUE;
+                hiPtr = gTasks[taskId].tFollowUpTaskPtrHi;
+                loPtr = gTasks[taskId].tFollowUpTaskPtrLo;
+                gTasks[taskId].func = (void *)((hiPtr << 16) | loPtr);
+            }
+            else
+            {
+                // Selected No
+                gTasks[taskId].tSaidYes = FALSE;
+                Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
+                hiPtr = gTasks[taskId].tFollowUpTaskPtrHi;
+                loPtr = gTasks[taskId].tFollowUpTaskPtrLo;
+                gTasks[taskId].func = (void *)((hiPtr << 16) | loPtr);
+            }
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            gTasks[taskId].tSaidYes = FALSE;
+            Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
+            hiPtr = gTasks[taskId].tFollowUpTaskPtrHi;
+            loPtr = gTasks[taskId].tFollowUpTaskPtrLo;
+            gTasks[taskId].func = (void *)((hiPtr << 16) | loPtr);
+        }
+        else if (JOY_REPEAT(DPAD_UP))
+        {
+            PlaySE(SE_SELECT);
+            Swap_UpdateYesNoCursorPosition(-1);
+        }
+        else if (JOY_REPEAT(DPAD_DOWN))
+        {
+            PlaySE(SE_SELECT);
+            Swap_UpdateYesNoCursorPosition(1);
+        }
+        break;
+    }
+}
+
+static void Swap_HandleQuitSwappingResponse(u8 taskId)
+{
+    if (gTasks[taskId].tSaidYes == TRUE)
+    {
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].func = Swap_Task_Exit;
+    }
+    else
+    {
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleChooseMons) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleChooseMons);
+        gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        gTasks[taskId].func = Swap_Task_ScreenInfoTransitionIn;
+    }
+}
+
+static void Swap_AskQuitSwapping(u8 taskId)
+{
+    if (gTasks[taskId].tState == 0)
+    {
+        Swap_PrintOnInfoWindow(gText_QuitSwapping);
+        sFactorySwapScreen->monSwapped = FALSE;
+        gTasks[taskId].tState = STATE_YESNO_SHOW;
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_HandleQuitSwappingResponse) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_HandleQuitSwappingResponse);
+        gTasks[taskId].func = Swap_Task_HandleYesNo;
+    }
+}
+
+static void Swap_HandleAcceptMonResponse(u8 taskId)
+{
+    CloseMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating, TRUE);
+    if (gTasks[taskId].tSaidYes == TRUE)
+    {
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].func = Swap_Task_Exit;
+    }
+    else
+    {
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleChooseMons) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleChooseMons);
+        gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        gTasks[taskId].func = Swap_Task_ScreenInfoTransitionIn;
+    }
+}
+
+static void Swap_AskAcceptMon(u8 taskId)
+{
+    if (gTasks[taskId].tState == 0)
+    {
+        OpenMonPic(&sFactorySwapScreen->monPic.bgSpriteId, &sFactorySwapScreen->monPicAnimating, TRUE);
+        Swap_PrintOnInfoWindow(gText_AcceptThisPkmn);
+        sFactorySwapScreen->monSwapped = TRUE;
+        gTasks[taskId].tState = STATE_YESNO_SHOW;
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_HandleAcceptMonResponse) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_HandleAcceptMonResponse);
+        gTasks[taskId].func = Swap_Task_HandleYesNo;
+    }
+}
+
+static void Swap_Task_HandleMenu(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_MENU_INIT:
+        if (!sFactorySwapScreen->fromSummaryScreen)
+            OpenMonPic(&sFactorySwapScreen->monPic.bgSpriteId, &sFactorySwapScreen->monPicAnimating, TRUE);
+        gTasks[taskId].tState = STATE_MENU_SHOW_OPTIONS;
+        break;
+    case STATE_MENU_SHOW_OPTIONS:
+        if (sFactorySwapScreen->monPicAnimating != TRUE)
+        {
+            Swap_ShowMenuOptions();
+            gTasks[taskId].tState = STATE_MENU_HANDLE_INPUT;
+        }
+        break;
+    case STATE_MENU_HANDLE_INPUT:
+        if (sFactorySwapScreen->monPicAnimating != TRUE)
+        {
+            if (JOY_NEW(A_BUTTON))
+            {
+                PlaySE(SE_SELECT);
+                Swap_RunMenuOptionFunc(taskId);
+            }
+            else if (JOY_NEW(B_BUTTON))
+            {
+                PlaySE(SE_SELECT);
+                CloseMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating, TRUE);
+                Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
+                gTasks[taskId].tState = 0;
+                gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleChooseMons) >> 16;
+                gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleChooseMons);
+                gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+                gTasks[taskId].func = Swap_Task_ScreenInfoTransitionIn;
+            }
+            else if (JOY_REPEAT(DPAD_UP))
+            {
+                Swap_UpdateMenuCursorPosition(-1);
+            }
+            else if (JOY_REPEAT(DPAD_DOWN))
+            {
+                Swap_UpdateMenuCursorPosition(1);
+            }
+        }
+        break;
+    }
+}
+
+// Handles input on the two main swap screens (choosing a current pokeon to get rid of, and choosing a new Pokémon to receive)
+static void Swap_Task_HandleChooseMons(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_CHOOSE_MONS_INIT:
+        if (!gPaletteFade.active)
+        {
+            sFactorySwapScreen->fadeSpeciesNameActive = TRUE;
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        }
+        break;
+    case STATE_CHOOSE_MONS_HANDLE_INPUT:
+        if (JOY_NEW(A_BUTTON))
+        {
+            // Run whatever action is currently selected (a Poké Ball, the Cancel button, etc.)
+            PlaySE(SE_SELECT);
+            sFactorySwapScreen->fadeSpeciesNameActive = FALSE;
+            Swap_PrintMonSpeciesAtFade();
+            Swap_EraseSpeciesWindow();
+            Swap_RunActionFunc(taskId);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            // Ask if player wants to quit swapping
+            PlaySE(SE_SELECT);
+            sFactorySwapScreen->fadeSpeciesNameActive = FALSE;
+            Swap_PrintMonSpeciesAtFade();
+            Swap_EraseSpeciesWindow();
+            gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_AskQuitSwapping) >> 16;
+            gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_AskQuitSwapping);
+            gTasks[taskId].tState = 0;
+            gTasks[taskId].tFollowUpTaskState = 0;
+            gTasks[taskId].func = Swap_Task_ScreenInfoTransitionOut;
+        }
+        else if (JOY_REPEAT(DPAD_LEFT))
+        {
+            Swap_UpdateBallCursorPosition(-1);
+            Swap_PrintMonCategory();
+            Swap_PrintMonSpecies();
+        }
+        else if (JOY_REPEAT(DPAD_RIGHT))
+        {
+            Swap_UpdateBallCursorPosition(1);
+            Swap_PrintMonCategory();
+            Swap_PrintMonSpecies();
+        }
+        else if (JOY_REPEAT(DPAD_DOWN))
+        {
+            Swap_UpdateActionCursorPosition(1);
+            Swap_PrintMonCategory();
+            Swap_PrintMonSpecies();
+        }
+        else if (JOY_REPEAT(DPAD_UP))
+        {
+            Swap_UpdateActionCursorPosition(-1);
+            Swap_PrintMonCategory();
+            Swap_PrintMonSpecies();
+        }
+        break;
+    }
+}
+
+static void Swap_Task_FadeSpeciesName(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case FADESTATE_INIT:
+        sFactorySwapScreen->fadeSpeciesNameCoeffDelay = 0;
+        sFactorySwapScreen->fadeSpeciesNameCoeff = 0;
+        sFactorySwapScreen->fadeSpeciesNameFadeOut = TRUE;
+        gTasks[taskId].tState = FADESTATE_RUN;
+        break;
+    case FADESTATE_RUN:
+        if (sFactorySwapScreen->fadeSpeciesNameActive)
+        {
+            if (sFactorySwapScreen->faceSpeciesNameDelay)
+            {
+                gTasks[taskId].tState = FADESTATE_DELAY;
+            }
+            else
+            {
+                sFactorySwapScreen->fadeSpeciesNameCoeffDelay++;
+                if (sFactorySwapScreen->fadeSpeciesNameCoeffDelay > 6)
+                {
+                    sFactorySwapScreen->fadeSpeciesNameCoeffDelay = 0;
+                    if (!sFactorySwapScreen->fadeSpeciesNameFadeOut)
+                        sFactorySwapScreen->fadeSpeciesNameCoeff--;
+                    else
+                        sFactorySwapScreen->fadeSpeciesNameCoeff++;
+                }
+                BlendPalettes(1 << PALNUM_FADE_TEXT, sFactorySwapScreen->fadeSpeciesNameCoeff, 0);
+                if (sFactorySwapScreen->fadeSpeciesNameCoeff > 5)
+                {
+                    sFactorySwapScreen->fadeSpeciesNameFadeOut = FALSE;
+                }
+                else if (sFactorySwapScreen->fadeSpeciesNameCoeff == 0)
+                {
+                    gTasks[taskId].tState = FADESTATE_DELAY;
+                    sFactorySwapScreen->fadeSpeciesNameFadeOut = TRUE;
+                }
+            }
+        }
+        break;
+    case FADESTATE_DELAY:
+        if (sFactorySwapScreen->faceSpeciesNameDelay > 14)
+        {
+            sFactorySwapScreen->faceSpeciesNameDelay = 0;
+            gTasks[taskId].tState = FADESTATE_RUN;
+        }
+        else
+        {
+            sFactorySwapScreen->faceSpeciesNameDelay++;
+        }
+        break;
+    }
+}
+
+#define tFadeOutFinished data[4]
+
+static void Swap_Task_FadeOutSpeciesName(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        sFactorySwapScreen->fadeSpeciesNameCoeffDelay = 0;
+        gTasks[taskId].tFadeOutFinished = FALSE;
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        LoadPalette(&gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_TEXT)], BG_PLTT_ID(PALNUM_FADE_TEXT), PLTT_SIZEOF(5));
+        gTasks[taskId].tState++;
+        break;
+    case 2:
+        if (sFactorySwapScreen->fadeSpeciesNameCoeff > 15)
+        {
+            gTasks[taskId].tFadeOutFinished = TRUE;
+            gTasks[taskId].tState++;
+        }
+        sFactorySwapScreen->fadeSpeciesNameCoeffDelay++;
+        if (sFactorySwapScreen->fadeSpeciesNameCoeffDelay > 3)
+        {
+            sFactorySwapScreen->fadeSpeciesNameCoeffDelay = 0;
+            gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_TEXT) + 4] = gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4];
+            sFactorySwapScreen->fadeSpeciesNameCoeff++;
+        }
+        BlendPalettes(1 << PALNUM_FADE_TEXT, sFactorySwapScreen->fadeSpeciesNameCoeff, 0);
+        break;
+    }
+}
+
+// Slide current pokeballs offscreen to the right and new pokeballs onscreen from
+// the left during transition between player's/enemy's party screens
+#define tBallCycled(i) data[(i) + 1]
+static void Swap_Task_SlideCycleBalls(u8 taskId)
+{
+    s8 i;
+    u8 lastX;
+    bool8 finished;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        gTasks[taskId].tBallCycled(0) = FALSE;
+        gTasks[taskId].tBallCycled(1) = FALSE;
+        gTasks[taskId].tBallCycled(2) = FALSE;
+        gTasks[taskId].tState = 1;
+        break;
+    case 1:
+        lastX = 0;
+        for (i = FRONTIER_PARTY_SIZE - 1; i >= 0; i--)
+        {
+            if (i != FRONTIER_PARTY_SIZE - 1)
+            {
+                u8 posX = lastX - gSprites[sFactorySwapScreen->ballSpriteIds[i]].x;
+                if (posX == 16 || gTasks[taskId].tBallCycled(i + 1) == TRUE)
+                {
+                    lastX = gSprites[sFactorySwapScreen->ballSpriteIds[i]].x;
+                    gSprites[sFactorySwapScreen->ballSpriteIds[i]].x += 10;
+                }
+                else if (posX > 16)
+                {
+                    gSprites[sFactorySwapScreen->ballSpriteIds[i]].x = gSprites[sFactorySwapScreen->ballSpriteIds[i + 1]].x - 48;
+                }
+            }
+            else
+            {
+                lastX = gSprites[sFactorySwapScreen->ballSpriteIds[i]].x;
+                gSprites[sFactorySwapScreen->ballSpriteIds[i]].x += 10;
+            }
+
+            if (gTasks[taskId].tBallCycled(i) == TRUE)
+            {
+                // New ball coming in from left, check if it has reached dest
+                if (gSprites[sFactorySwapScreen->ballSpriteIds[i]].x > (i * 48) + 72)
+                {
+                    // Overshot dest, set x and finish
+                    gSprites[sFactorySwapScreen->ballSpriteIds[i]].x = (i * 48) + 72;
+                    finished = TRUE;
+                }
+                else if (gSprites[sFactorySwapScreen->ballSpriteIds[i]].x == (i * 48) + 72)
+                {
+                    finished = TRUE;
+                }
+                else
+                {
+                    finished = FALSE;
+                }
+            }
+            else
+            {
+                finished = FALSE;
+            }
+
+            if (gSprites[sFactorySwapScreen->ballSpriteIds[i]].x - 16 > DISPLAY_WIDTH)
+            {
+                // Ball is offscreen right, cycle its palette and move to left side of screen
+                lastX = gSprites[sFactorySwapScreen->ballSpriteIds[i]].x;
+                gSprites[sFactorySwapScreen->ballSpriteIds[i]].x = -16;
+                if (sFactorySwapScreen->inEnemyScreen == TRUE)
+                    gSprites[sFactorySwapScreen->ballSpriteIds[i]].oam.paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED);
+                else
+                    gSprites[sFactorySwapScreen->ballSpriteIds[i]].oam.paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_GRAY);
+
+                gTasks[taskId].tBallCycled(i) = TRUE;
+            }
+        }
+        if (finished == TRUE)
+            DestroyTask(taskId);
+        break;
+    }
+}
+
+// For sliding the action buttons (Cancel, Pkmn for Swap) on/off screen
+
+#define SLIDE_BUTTON_PKMN   0
+#define SLIDE_BUTTON_CANCEL 1
+
+#define tTaskId     data[1]
+#define tSlidingOn  data[2]
+#define tXIncrement data[3]
+
+// Data to be used by the task that creates this task
+#define tSecondSlideDelay    data[2]
+#define tSlideFinishedPkmn   data[3]
+#define tSlideFinishedCancel data[4]
+
+static void Swap_Task_SlideButtonOnOffScreen(u8 taskId)
+{
+    u8 i, j;
+    s32 posX = 0;
+    s8 deltaX = gTasks[taskId].tXIncrement;
+    bool8 sliding;
+    s16 currPosX;
+    u8 prevTaskId;
+
+    if (gTasks[taskId].tSlidingOn == TRUE)
+        deltaX *= -1;
+
+    switch (gTasks[taskId].tState)
+    {
+    case SLIDE_BUTTON_PKMN:
+        currPosX = gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][0]].x;
+        if (!gTasks[taskId].tSlidingOn)
+        {
+            // Sliding "Pkmn for Swap" offscreen
+            if (currPosX + deltaX < DISPLAY_WIDTH)
+            {
+                sliding = TRUE;
+            }
+            else
+            {
+                sliding = FALSE;
+                posX = DISPLAY_WIDTH;
+            }
+        }
+        else
+        {
+            // Sliding "Pkmn for Swap" onscreen
+            if (currPosX + deltaX > 160)
+            {
+                sliding = TRUE;
+            }
+            else
+            {
+                sliding = FALSE;
+                posX = 160;
+            }
+        }
+
+        if (sliding == TRUE)
+        {
+            // Do movement
+            for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0]); i++)
+            {
+                for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds); j++)
+                    gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[j][i]].x += deltaX;
+            }
+        }
+        else
+        {
+            // Set final position
+            for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds); j++)
+            {
+                gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[j][0]].x = posX;
+                gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[j][1]].x = posX + 16;
+                gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[j][2]].x = posX + 48;
+            }
+            prevTaskId = gTasks[taskId].tTaskId;
+            gTasks[prevTaskId].tSlideFinishedPkmn = TRUE;
+            DestroyTask(taskId);
+        }
+        break;
+    case SLIDE_BUTTON_CANCEL:
+        currPosX = gSprites[sFactorySwapScreen->cancelButtonSpriteIds[0][0]].x;
+        if (!gTasks[taskId].tSlidingOn)
+        {
+            // Sliding "Cancel" offscreen
+            if (currPosX + deltaX < DISPLAY_WIDTH)
+            {
+                sliding = TRUE;
+            }
+            else
+            {
+                sliding = FALSE;
+                posX = DISPLAY_WIDTH;
+            }
+        }
+        else
+        {
+            // Sliding "Cancel" onscreen
+            if (currPosX + deltaX > 192)
+            {
+                sliding = TRUE;
+            }
+            else
+            {
+                sliding = FALSE;
+                posX = 192;
+            }
+        }
+
+        if (sliding == TRUE)
+        {
+            // Do movement
+            for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds); i++)
+            {
+                for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds[0]); j++)
+                    gSprites[sFactorySwapScreen->cancelButtonSpriteIds[j][i]].x += deltaX;
+            }
+        }
+        else
+        {
+            // Set final position
+            for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds); j++)
+            {
+                gSprites[sFactorySwapScreen->cancelButtonSpriteIds[j][0]].x = posX;
+                gSprites[sFactorySwapScreen->cancelButtonSpriteIds[j][1]].x = posX + 16;
+            }
+            prevTaskId = gTasks[taskId].tTaskId;
+            gTasks[prevTaskId].tSlideFinishedCancel = TRUE;
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+// Slide action buttons offscreen
+static void Swap_Task_ScreenInfoTransitionOut(u8 taskId)
+{
+    u8 slideTaskId;
+    u16 hiPtr, loPtr;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        LoadPalette(sSwapText_Pal, BG_PLTT_ID(PALNUM_FADE_TEXT), sizeof(sSwapText_Pal));
+        Swap_PrintActionStrings();
+        PutWindowTilemap(SWAP_WIN_ACTION_FADE);
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
+        gTasks[taskId].tState++;
+        break;
+    case 2:
+        BeginNormalPaletteFade(1 << PALNUM_FADE_TEXT, 0, 0, 16, sPokeballGray_Pal[37]);
+        gTasks[taskId].tState++;
+        break;
+    case 3:
+        if (!gPaletteFade.active)
+        {
+            FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, PIXEL_FILL(0));
+            CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
+            if (sFactorySwapScreen->inEnemyScreen == TRUE)
+            {
+                // Start "Pkmn for Swap" button slide offscreen
+                slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+                gTasks[taskId].tSlideFinishedPkmn = FALSE;
+                gTasks[slideTaskId].tTaskId = taskId;
+                gTasks[slideTaskId].tState = SLIDE_BUTTON_PKMN;
+                gTasks[slideTaskId].tSlidingOn = FALSE;
+                gTasks[slideTaskId].tXIncrement = 6;
+                gTasks[taskId].tSecondSlideDelay = 5;
+                gTasks[taskId].tState++;
+            }
+            else
+            {
+                // Start "Cancel" button slide offscreen
+                slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+                gTasks[taskId].tSlideFinishedPkmn = TRUE;
+                gTasks[taskId].tSlideFinishedCancel = FALSE;
+                gTasks[slideTaskId].tTaskId = taskId;
+                gTasks[slideTaskId].tState = SLIDE_BUTTON_CANCEL;
+                gTasks[slideTaskId].tSlidingOn = FALSE;
+                gTasks[slideTaskId].tXIncrement = 6;
+                gTasks[taskId].tState += 2;
+            }
+        }
+        break;
+    case 4:
+        // Start "Cancel" button slide offscreen for screens with both buttons
+        if (gTasks[taskId].tSecondSlideDelay == 0)
+        {
+            slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+            gTasks[taskId].tSlideFinishedCancel = FALSE;
+            gTasks[slideTaskId].tTaskId = taskId;
+            gTasks[slideTaskId].tState = SLIDE_BUTTON_CANCEL;
+            gTasks[slideTaskId].tSlidingOn = FALSE;
+            gTasks[slideTaskId].tXIncrement = 6;
+            gTasks[taskId].tState++;
+        }
+        else
+        {
+            gTasks[taskId].tSecondSlideDelay--;
+        }
+        break;
+    case 5:
+        if (gTasks[taskId].tSlideFinishedPkmn == TRUE
+         && gTasks[taskId].tSlideFinishedCancel == TRUE)
+        {
+            gTasks[taskId].tState = gTasks[taskId].tFollowUpTaskState;
+            hiPtr = gTasks[taskId].tFollowUpTaskPtrHi;
+            loPtr = gTasks[taskId].tFollowUpTaskPtrLo;
+            gTasks[taskId].func = (void *)((hiPtr << 16) | (loPtr));
+        }
+        break;
+    }
+}
+
+// Slide action buttons onscreen, reprint swap dialogue and mon info
+static void Swap_Task_ScreenInfoTransitionIn(u8 taskId)
+{
+    u8 slideTaskId;
+    u16 hiPtr, loPtr;
+    if (sFactorySwapScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        if (sFactorySwapScreen->inEnemyScreen == TRUE)
+        {
+            // Start "Pkmn for Swap" button slide onscreen
+            slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+            gTasks[taskId].tSlideFinishedPkmn = FALSE;
+            gTasks[slideTaskId].tTaskId = taskId;
+            gTasks[slideTaskId].tState = SLIDE_BUTTON_PKMN;
+            gTasks[slideTaskId].tSlidingOn = TRUE;
+            gTasks[slideTaskId].tXIncrement = 6;
+            gTasks[taskId].tSecondSlideDelay = 10;
+            gTasks[taskId].tState++;
+        }
+        else
+        {
+            // Start "Cancel" button slide onscreen
+            slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+            gTasks[taskId].tSlideFinishedPkmn = TRUE;
+            gTasks[taskId].tSlideFinishedCancel = FALSE;
+            gTasks[slideTaskId].tTaskId = taskId;
+            gTasks[slideTaskId].tState = SLIDE_BUTTON_CANCEL;
+            gTasks[slideTaskId].tSlidingOn = TRUE;
+            gTasks[slideTaskId].tXIncrement = 6;
+            gTasks[taskId].tState += 2;
+        }
+        break;
+    case 1:
+        // Start "Cancel" button slide onscreen for screens with both buttons
+        if (gTasks[taskId].tSecondSlideDelay == 0)
+        {
+            slideTaskId = CreateTask(Swap_Task_SlideButtonOnOffScreen, 0);
+            gTasks[taskId].tSlideFinishedCancel = FALSE;
+            gTasks[slideTaskId].tTaskId = taskId;
+            gTasks[slideTaskId].tState = SLIDE_BUTTON_CANCEL;
+            gTasks[slideTaskId].tSlidingOn = TRUE;
+            gTasks[slideTaskId].tXIncrement = 6;
+            gTasks[taskId].tState++;
+        }
+        else
+        {
+            gTasks[taskId].tSecondSlideDelay--;
+        }
+        break;
+    case 2:
+        if (gTasks[taskId].tSlideFinishedPkmn == TRUE
+         && gTasks[taskId].tSlideFinishedCancel == TRUE)
+        {
+            gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 2] = sPokeballGray_Pal[37];
+            Swap_PrintActionStrings();
+            PutWindowTilemap(SWAP_WIN_ACTION_FADE);
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 3:
+        BeginNormalPaletteFade(1 << PALNUM_FADE_TEXT, 0, 16, 0, sPokeballGray_Pal[37]);
+        gTasks[taskId].tState++;
+        break;
+    case 4:
+        if (!gPaletteFade.active)
+        {
+            Swap_PrintOneActionString(0);
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 5:
+        Swap_PrintOneActionString(1);
+        PutWindowTilemap(SWAP_WIN_OPTIONS);
+        gTasks[taskId].tState++;
+        break;
+    case 6:
+        FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, PIXEL_FILL(0));
+        CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
+        gTasks[taskId].tState++;
+        break;
+    case 7:
+        if (!sFactorySwapScreen->inEnemyScreen)
+            Swap_PrintOnInfoWindow(gText_SelectPkmnToSwap);
+        else
+            Swap_PrintOnInfoWindow(gText_SelectPkmnToAccept);
+        if (sFactorySwapScreen->cursorPos < FRONTIER_PARTY_SIZE)
+            gSprites[sFactorySwapScreen->cursorSpriteId].invisible = FALSE;
+        Swap_PrintMonCategory();
+        gTasks[taskId].tState++;
+        break;
+    case 8:
+        Swap_PrintMonSpeciesForTransition();
+        Swap_EraseSpeciesAtFadeWindow();
+        sFactorySwapScreen->fadeSpeciesNameActive = TRUE;
+        gTasks[taskId].tState = gTasks[taskId].tFollowUpTaskState;
+        hiPtr = gTasks[taskId].tFollowUpTaskPtrHi;
+        loPtr = gTasks[taskId].tFollowUpTaskPtrLo;
+        gTasks[taskId].func = (void *)((hiPtr << 16) | (loPtr));
+        break;
+    }
+}
+
+#undef tTaskId
+#undef tSlidingOn
+#undef tXIncrement
+#undef tSlideFinishedPkmn
+#undef tSlideFinishedCancel
+
+// For switching between the swap screens with the player's / enemy's parties
+static void Swap_Task_SwitchPartyScreen(u8 taskId)
+{
+    u8 i;
+    if (sFactorySwapScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        Swap_PrintMonSpeciesForTransition();
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        Swap_EraseSpeciesAtFadeWindow();
+        gSprites[sFactorySwapScreen->cursorSpriteId].invisible = TRUE;
+        gTasks[taskId].tState++;
+        break;
+    case 2:
+        CreateTask(Swap_Task_SlideCycleBalls, 0);
+        gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].func = Swap_Task_FadeOutSpeciesName;
+        gTasks[taskId].tState++;
+        break;
+    case 3:
+        if (!FuncIsActiveTask(Swap_Task_SlideCycleBalls)
+         && gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].tFadeOutFinished == TRUE)
+        {
+            Swap_EraseSpeciesWindow();
+            if (!sFactorySwapScreen->inEnemyScreen)
+            {
+                Swap_InitActions(SWAP_ENEMY_SCREEN);
+            }
+            else
+            {
+                Swap_InitActions(SWAP_PLAYER_SCREEN);
+
+                // Hide "Pkmn for Swap" button
+                for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0]); i++)
+                    gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][i]].invisible = TRUE;
+            }
+            gSprites[sFactorySwapScreen->cursorSpriteId].x = gSprites[sFactorySwapScreen->ballSpriteIds[sFactorySwapScreen->cursorPos]].x;
+            gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].func = Swap_Task_FadeSpeciesName;
+            sFactorySwapScreen->fadeSpeciesNameCoeffDelay = 0;
+            sFactorySwapScreen->fadeSpeciesNameCoeff = 6;
+            sFactorySwapScreen->fadeSpeciesNameFadeOut = FALSE;
+            gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].tState = FADESTATE_RUN;
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 4:
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleChooseMons) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleChooseMons);
+        gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        gTasks[taskId].func = Swap_Task_ScreenInfoTransitionIn;
+        break;
+    }
+}
+
+#undef tFadeOutFinished
+
+static void Swap_InitStruct(void)
+{
+    if (sFactorySwapScreen == NULL)
+    {
+        sFactorySwapScreen = AllocZeroed(sizeof(*sFactorySwapScreen));
+        sFactorySwapScreen->cursorPos = 0;
+        sFactorySwapScreen->monPicAnimating = FALSE;
+        sFactorySwapScreen->fromSummaryScreen = FALSE;
+    }
+}
+
+void DoBattleFactorySwapScreen(void)
+{
+    sFactorySwapScreen = NULL;
+    SetMainCallback2(CB2_InitSwapScreen);
+}
+
+static void CB2_InitSwapScreen(void)
+{
+    u8 taskId;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetHBlankCallback(NULL);
+        SetVBlankCallback(NULL);
+        CpuFill32(0, (void *)VRAM, VRAM_SIZE);
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sSwap_BgTemplates, ARRAY_COUNT(sSwap_BgTemplates));
+        InitWindows(sSwap_WindowTemplates);
+        DeactivateAllTextPrinters();
+        gMain.state++;
+        break;
+    case 1:
+        sSwapMenuTilesetBuffer = Alloc(sizeof(gFrontierFactoryMenu_Gfx));
+#ifdef BUGFIX
+        sSwapMonPicBgTilesetBuffer = AllocZeroed(sizeof(sMonPicBg_Gfx));
+#else
+        sSwapMonPicBgTilesetBuffer = AllocZeroed(sizeof(gFrontierFactoryMenu_Gfx)); // Incorrect size
+#endif
+        sSwapMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE);
+        sSwapMonPicBgTilemapBuffer = AllocZeroed(BG_SCREEN_SIZE);
+        ChangeBgX(0, 0, BG_COORD_SET);
+        ChangeBgY(0, 0, BG_COORD_SET);
+        ChangeBgX(1, 0, BG_COORD_SET);
+        ChangeBgY(1, 0, BG_COORD_SET);
+        ChangeBgX(2, 0, BG_COORD_SET);
+        ChangeBgY(2, 0, BG_COORD_SET);
+        ChangeBgX(3, 0, BG_COORD_SET);
+        ChangeBgY(3, 0, BG_COORD_SET);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        SetGpuReg(REG_OFFSET_WIN0H, 0);
+        SetGpuReg(REG_OFFSET_WIN0V, 0);
+        SetGpuReg(REG_OFFSET_WIN1H, 0);
+        SetGpuReg(REG_OFFSET_WIN1V, 0);
+        SetGpuReg(REG_OFFSET_WININ, 0);
+        SetGpuReg(REG_OFFSET_WINOUT, 0);
+        gMain.state++;
+        break;
+    case 2:
+        ResetPaletteFade();
+        ResetSpriteData();
+        ResetTasks();
+        FreeAllSpritePalettes();
+        ResetAllPicSprites();
+        CpuCopy16(gFrontierFactoryMenu_Gfx, sSwapMenuTilesetBuffer, sizeof(gFrontierFactoryMenu_Gfx));
+        CpuCopy16(sMonPicBg_Gfx, sSwapMonPicBgTilesetBuffer, sizeof(sMonPicBg_Gfx));
+        LoadBgTiles(1, sSwapMenuTilesetBuffer, sizeof(gFrontierFactoryMenu_Gfx), 0);
+        LoadBgTiles(3, sSwapMonPicBgTilesetBuffer, sizeof(sMonPicBg_Gfx), 0);
+        CpuCopy16(gFrontierFactoryMenu_Tilemap, sSwapMenuTilemapBuffer, BG_SCREEN_SIZE);
+        LoadBgTilemap(1, sSwapMenuTilemapBuffer, BG_SCREEN_SIZE, 0);
+        LoadPalette(gFrontierFactoryMenu_Pal, 0, 2 * PLTT_SIZE_4BPP);
+        LoadPalette(sSwapText_Pal, BG_PLTT_ID(PALNUM_TEXT), sizeof(sSwapText_Pal));
+        LoadPalette(sSwapText_Pal, BG_PLTT_ID(PALNUM_FADE_TEXT), sizeof(sSwapText_Pal));
+        LoadPalette(sMonPicBg_Pal, BG_PLTT_ID(2), PLTT_SIZEOF(2));
+        gMain.state++;
+        break;
+    case 3:
+        SetBgTilemapBuffer(3, sSwapMonPicBgTilemapBuffer);
+        CopyToBgTilemapBufferRect(3, sMonPicBg_Tilemap, 11, 4, 8, 8);
+        CopyBgTilemapBufferToVram(3);
+        gMain.state++;
+        break;
+    case 4:
+        LoadSpritePalettes(sSwap_SpritePalettes);
+        LoadSpriteSheets(sSwap_SpriteSheets);
+        LoadCompressedSpriteSheet(sSwap_BallGfx);
+        SetVBlankCallback(Swap_VblankCb);
+        gMain.state++;
+        break;
+    case 5:
+#ifdef UBFIX
+        if (sFactorySwapScreen && sFactorySwapScreen->fromSummaryScreen)
+#else
+        if (sFactorySwapScreen->fromSummaryScreen == TRUE)
+#endif
+            sFactorySwapScreen->cursorPos = gLastViewedMonIndex;
+        gMain.state++;
+        break;
+    case 6:
+        Swap_InitStruct();
+        Swap_InitAllSprites();
+        if (sFactorySwapScreen->fromSummaryScreen == TRUE)
+            Swap_ShowSummaryMonSprite();
+        Swap_InitActions(SWAP_PLAYER_SCREEN);
+        gMain.state++;
+        break;
+    case 7:
+        Swap_PrintOnInfoWindow(gText_SelectPkmnToSwap);
+        PutWindowTilemap(SWAP_WIN_INFO);
+        gMain.state++;
+        break;
+    case 8:
+        Swap_PrintMonCategory();
+        PutWindowTilemap(SWAP_WIN_MON_CATEGORY);
+        gMain.state++;
+        break;
+    case 9:
+        if (!sFactorySwapScreen->fromSummaryScreen)
+            Swap_PrintMonSpecies();
+        PutWindowTilemap(SWAP_WIN_SPECIES);
+        gMain.state++;
+        break;
+    case 10:
+        Swap_PrintPkmnSwap();
+        PutWindowTilemap(SWAP_WIN_TITLE);
+        gMain.state++;
+        break;
+    case 11:
+        if (!sFactorySwapScreen->fromSummaryScreen)
+            Swap_PrintSwapOrAccept();
+        PutWindowTilemap(SWAP_WIN_ACTION);
+        gMain.state++;
+        break;
+    case 12:
+        if (sFactorySwapScreen->fromSummaryScreen)
+            Swap_PrintMonSpeciesAtFade();
+        gMain.state++;
+        break;
+    case 13:
+        Swap_PrintActionStrings2();
+        PutWindowTilemap(SWAP_WIN_OPTIONS);
+        gMain.state++;
+        break;
+    case 14:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        if (sFactorySwapScreen->fromSummaryScreen == TRUE)
+        {
+            ShowBg(3);
+            SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG1 | BLDCNT_TGT2_OBJ);
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(11, 4));
+        }
+        else
+        {
+            HideBg(3);
+        }
+        gMain.state++;
+        break;
+    case 15:
+        sFactorySwapScreen->fadeSpeciesNameTaskId = CreateTask(Swap_Task_FadeSpeciesName, 0);
+        if (!sFactorySwapScreen->fromSummaryScreen)
+        {
+            gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].tState = FADESTATE_INIT;
+            taskId = CreateTask(Swap_Task_HandleChooseMons, 0);
+            gTasks[taskId].tState = STATE_CHOOSE_MONS_INIT;
+        }
+        else
+        {
+            Swap_EraseActionFadeWindow();
+            gTasks[sFactorySwapScreen->fadeSpeciesNameTaskId].tState = FADESTATE_RUN;
+            sFactorySwapScreen->fadeSpeciesNameActive = FALSE;
+            taskId = CreateTask(Swap_Task_HandleMenu, 0);
+            gTasks[taskId].tState = STATE_MENU_INIT;
+        }
+        SetMainCallback2(Swap_CB2);
+        break;
+    }
+}
+
+static void Swap_InitAllSprites(void)
+{
+    u8 i;
+    u8 x;
+    struct SpriteTemplate spriteTemplate;
+
+    spriteTemplate = sSpriteTemplate_Swap_Pokeball;
+    spriteTemplate.paletteTag = PALTAG_BALL_SELECTED;
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        sFactorySwapScreen->ballSpriteIds[i] = CreateSprite(&spriteTemplate, (48 * i) + 72, 64, 1);
+        gSprites[sFactorySwapScreen->ballSpriteIds[i]].data[0] = 0;
+    }
+    sFactorySwapScreen->cursorSpriteId = CreateSprite(&sSpriteTemplate_Swap_Arrow, gSprites[sFactorySwapScreen->ballSpriteIds[sFactorySwapScreen->cursorPos]].x, 88, 0);
+    sFactorySwapScreen->menuCursor1SpriteId = CreateSprite(&sSpriteTemplate_Swap_MenuHighlightLeft, 176, 112, 0);
+    sFactorySwapScreen->menuCursor2SpriteId = CreateSprite(&sSpriteTemplate_Swap_MenuHighlightRight, 176, 144, 0);
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].invisible = TRUE;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].invisible = TRUE;
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].centerToCornerVecY = 0;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].centerToCornerVecY = 0;
+
+    if (sFactorySwapScreen->fromSummaryScreen == TRUE)
+        x = DISPLAY_WIDTH;
+    else
+        x = DISPLAY_WIDTH - 48;
+
+    // Unusual way to create sprites
+    // The sprite template for the selector arrow is re-used
+    // with the tiles swapped out
+    spriteTemplate = sSpriteTemplate_Swap_Arrow;
+    spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][0] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH, 120, 10);
+
+    spriteTemplate = sSpriteTemplate_Swap_MenuHighlightLeft;
+    spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][1] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH + 16, 120, 10);
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][2] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH + 48, 120, 10);
+
+    spriteTemplate = sSpriteTemplate_Swap_Arrow;
+    spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][0] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH, 120, 1);
+
+    spriteTemplate = sSpriteTemplate_Swap_MenuHighlightLeft;
+    spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_MIDDLE;
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][1] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH + 16, 120, 1);
+    spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
+    sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][2] = CreateSprite(&spriteTemplate, DISPLAY_WIDTH + 48, 120, 1);
+
+    spriteTemplate = sSpriteTemplate_Swap_Arrow;
+    spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
+    sFactorySwapScreen->cancelButtonSpriteIds[0][0] = CreateSprite(&spriteTemplate, x, 144, 10);
+
+    spriteTemplate = sSpriteTemplate_Swap_MenuHighlightLeft;
+    spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
+    sFactorySwapScreen->cancelButtonSpriteIds[0][1] = CreateSprite(&spriteTemplate, x + 16, 144, 10);
+
+    spriteTemplate = sSpriteTemplate_Swap_Arrow;
+    spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
+    sFactorySwapScreen->cancelButtonSpriteIds[1][0] = CreateSprite(&spriteTemplate, x, 144, 1);
+
+    spriteTemplate = sSpriteTemplate_Swap_MenuHighlightLeft;
+    spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
+    sFactorySwapScreen->cancelButtonSpriteIds[1][1] = CreateSprite(&spriteTemplate, x + 16, 144, 1);
+
+    for (i = 0; i < 2; i++)
+    {
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][0]].centerToCornerVecX = 0;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][0]].centerToCornerVecY = 0;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][1]].centerToCornerVecX = 0;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][1]].centerToCornerVecY = 0;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][2]].centerToCornerVecX = 0;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][2]].centerToCornerVecY = 0;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][0]].centerToCornerVecX = 0;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][0]].centerToCornerVecY = 0;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][1]].centerToCornerVecX = 0;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][1]].centerToCornerVecY = 0;
+
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][0]].invisible = TRUE;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][1]].invisible = TRUE;
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][2]].invisible = TRUE;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][0]].invisible = TRUE;
+        gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][1]].invisible = TRUE;
+    }
+
+    gSprites[sFactorySwapScreen->cancelButtonSpriteIds[0][0]].invisible = FALSE;
+    gSprites[sFactorySwapScreen->cancelButtonSpriteIds[0][1]].invisible = FALSE;
+    gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][0]].invisible = FALSE;
+    gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][1]].invisible = FALSE;
+    gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0][2]].invisible = FALSE;
+}
+
+static void Swap_DestroyAllSprites(void)
+{
+    u8 i, j;
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        DestroySprite(&gSprites[sFactorySwapScreen->ballSpriteIds[i]]);
+    DestroySprite(&gSprites[sFactorySwapScreen->cursorSpriteId]);
+    DestroySprite(&gSprites[sFactorySwapScreen->menuCursor1SpriteId]);
+    DestroySprite(&gSprites[sFactorySwapScreen->menuCursor2SpriteId]);
+    for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds); i++)
+    {
+        for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0]); j++)
+            DestroySprite(&gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[i][j]]);
+    }
+    for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds); i++)
+    {
+        for (j = 0; j < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds[0]); j++)
+            DestroySprite(&gSprites[sFactorySwapScreen->cancelButtonSpriteIds[i][j]]);
+    }
+}
+
+static void Swap_HandleActionCursorChange(u8 cursorId)
+{
+    if (cursorId < FRONTIER_PARTY_SIZE)
+    {
+        // Cursor is on one of the Pokémon
+        gSprites[sFactorySwapScreen->cursorSpriteId].invisible = FALSE;
+        Swap_HideActionButtonHighlights();
+        gSprites[sFactorySwapScreen->cursorSpriteId].x = gSprites[sFactorySwapScreen->ballSpriteIds[cursorId]].x;
+    }
+    else
+    {
+        // Cursor is on an action button
+        gSprites[sFactorySwapScreen->cursorSpriteId].invisible = TRUE;
+        Swap_HighlightActionButton(sFactorySwapScreen->actionsData[cursorId].id);
+    }
+}
+
+static void Swap_UpdateBallCursorPosition(s8 direction)
+{
+    u8 cursorPos;
+    PlaySE(SE_SELECT);
+    if (direction > 0) // Move cursor right.
+    {
+        if (sFactorySwapScreen->cursorPos + 1 != sFactorySwapScreen->actionsCount)
+            sFactorySwapScreen->cursorPos++;
+        else
+            sFactorySwapScreen->cursorPos = 0;
+    }
+    else // Move cursor left.
+    {
+        if (sFactorySwapScreen->cursorPos != 0)
+            sFactorySwapScreen->cursorPos--;
+        else
+            sFactorySwapScreen->cursorPos = sFactorySwapScreen->actionsCount - 1;
+    }
+
+    cursorPos = sFactorySwapScreen->cursorPos;
+    Swap_HandleActionCursorChange(cursorPos);
+}
+
+static void Swap_UpdateActionCursorPosition(s8 direction)
+{
+    u8 cursorPos;
+    PlaySE(SE_SELECT);
+    if (direction > 0) // Move cursor down.
+    {
+        if (sFactorySwapScreen->cursorPos < FRONTIER_PARTY_SIZE)
+            sFactorySwapScreen->cursorPos = FRONTIER_PARTY_SIZE;
+        else if (sFactorySwapScreen->cursorPos + 1 != sFactorySwapScreen->actionsCount)
+            sFactorySwapScreen->cursorPos++;
+        else
+            sFactorySwapScreen->cursorPos = 0;
+    }
+    else // Move cursor up.
+    {
+        if (sFactorySwapScreen->cursorPos < FRONTIER_PARTY_SIZE)
+            sFactorySwapScreen->cursorPos = sFactorySwapScreen->actionsCount - 1;
+        else if (sFactorySwapScreen->cursorPos != 0)
+            sFactorySwapScreen->cursorPos--;
+        else
+            sFactorySwapScreen->cursorPos = sFactorySwapScreen->actionsCount - 1;
+    }
+
+    cursorPos = sFactorySwapScreen->cursorPos;
+    Swap_HandleActionCursorChange(cursorPos);
+}
+
+static void Swap_UpdateYesNoCursorPosition(s8 direction)
+{
+    if (direction > 0) // Move cursor down.
+    {
+        if (sFactorySwapScreen->yesNoCursorPos != 1)
+            sFactorySwapScreen->yesNoCursorPos++;
+        else
+            sFactorySwapScreen->yesNoCursorPos = 0;
+    }
+    else // Move cursor up.
+    {
+        if (sFactorySwapScreen->yesNoCursorPos != 0)
+            sFactorySwapScreen->yesNoCursorPos--;
+        else
+            sFactorySwapScreen->yesNoCursorPos = 1;
+    }
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].y = (sFactorySwapScreen->yesNoCursorPos * 16) + 112;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].y = (sFactorySwapScreen->yesNoCursorPos * 16) + 112;
+}
+
+static void Swap_UpdateMenuCursorPosition(s8 direction)
+{
+    PlaySE(SE_SELECT);
+    if (direction > 0) // Move cursor down.
+    {
+        if (sFactorySwapScreen->menuCursorPos != ARRAY_COUNT(sSwap_MenuOptionFuncs) - 1)
+            sFactorySwapScreen->menuCursorPos++;
+        else
+            sFactorySwapScreen->menuCursorPos = 0;
+    }
+    else // Move cursor up.
+    {
+        if (sFactorySwapScreen->menuCursorPos != 0)
+            sFactorySwapScreen->menuCursorPos--;
+        else
+            sFactorySwapScreen->menuCursorPos = ARRAY_COUNT(sSwap_MenuOptionFuncs) - 1;
+    }
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].y = (sFactorySwapScreen->menuCursorPos * 16) + 112;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].y = (sFactorySwapScreen->menuCursorPos * 16) + 112;
+}
+
+static void Swap_HighlightActionButton(u8 actionId)
+{
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0]); i++)
+    {
+        if (actionId == SWAPACTION_PKMN_FOR_SWAP)
+        {
+            // Show button highlight on "Pkmn for Swap"
+            gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][i]].invisible = FALSE;
+
+            // Hide button highlight on Cancel
+            if (i < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds[0]))
+                gSprites[sFactorySwapScreen->cancelButtonSpriteIds[1][i]].invisible = TRUE;
+        }
+        else if (actionId == SWAPACTION_CANCEL)
+        {
+            // Show button highlight on Cancel
+            if (i < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds[0]))
+                gSprites[sFactorySwapScreen->cancelButtonSpriteIds[1][i]].invisible = FALSE;
+
+            // Hide button highlight on "Pkmn for Swap"
+            gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][i]].invisible = TRUE;
+        }
+    }
+}
+
+static void Swap_HideActionButtonHighlights(void)
+{
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sFactorySwapScreen->pkmnForSwapButtonSpriteIds[0]); i++)
+    {
+        // Hide button highlight on "Pkmn for Swap"
+        gSprites[sFactorySwapScreen->pkmnForSwapButtonSpriteIds[1][i]].invisible = TRUE;
+
+        // Hide button highlight on Cancel
+        if (i < ARRAY_COUNT(sFactorySwapScreen->cancelButtonSpriteIds[0]))
+            gSprites[sFactorySwapScreen->cancelButtonSpriteIds[1][i]].invisible = TRUE;
+    }
+}
+
+static void Swap_ShowMenuOptions(void)
+{
+    if (sFactorySwapScreen->fromSummaryScreen == TRUE)
+        sFactorySwapScreen->fromSummaryScreen = FALSE;
+    else
+        sFactorySwapScreen->menuCursorPos = 0;
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].x = 176;
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].y = (sFactorySwapScreen->menuCursorPos * 16) + 112;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].x = 208;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].y = (sFactorySwapScreen->menuCursorPos * 16) + 112;
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].invisible = FALSE;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].invisible = FALSE;
+
+    Swap_PrintMenuOptions();
+}
+
+static void Swap_ShowYesNoOptions(void)
+{
+    sFactorySwapScreen->yesNoCursorPos = 0;
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].x = 176;
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].y = 112;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].x = 208;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].y = 112;
+
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].invisible = FALSE;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].invisible = FALSE;
+
+    Swap_PrintYesNoOptions();
+}
+
+static void Swap_ErasePopupMenu(u8 windowId)
+{
+    gSprites[sFactorySwapScreen->menuCursor1SpriteId].invisible = TRUE;
+    gSprites[sFactorySwapScreen->menuCursor2SpriteId].invisible = TRUE;
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    CopyWindowToVram(windowId, COPYWIN_GFX);
+    ClearWindowTilemap(windowId);
+}
+
+static void Swap_EraseSpeciesWindow(void)
+{
+    PutWindowTilemap(SWAP_WIN_ACTION);
+    FillWindowPixelBuffer(SWAP_WIN_ACTION, PIXEL_FILL(0));
+    CopyWindowToVram(SWAP_WIN_ACTION, COPYWIN_FULL);
+
+    PutWindowTilemap(SWAP_WIN_SPECIES);
+    FillWindowPixelBuffer(SWAP_WIN_SPECIES, PIXEL_FILL(0));
+    CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
+}
+
+static void Swap_EraseSpeciesAtFadeWindow(void)
+{
+    PutWindowTilemap(SWAP_WIN_TITLE);
+    AddTextPrinterParameterized(SWAP_WIN_TITLE, FONT_NORMAL, gText_4Spaces, 72, 2, 0, NULL);
+    CopyWindowToVram(SWAP_WIN_TITLE, COPYWIN_GFX);
+
+    PutWindowTilemap(SWAP_WIN_SPECIES_AT_FADE);
+    FillWindowPixelBuffer(SWAP_WIN_SPECIES_AT_FADE, PIXEL_FILL(0));
+    CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_GFX);
+}
+
+static void Swap_EraseActionFadeWindow(void)
+{
+    Swap_EraseSpeciesWindow();
+    PutWindowTilemap(SWAP_WIN_ACTION_FADE);
+    FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, PIXEL_FILL(0));
+    CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
+}
+
+static void Swap_PrintPkmnSwap(void)
+{
+    FillWindowPixelBuffer(SWAP_WIN_TITLE, PIXEL_FILL(1));
+    AddTextPrinterParameterized(SWAP_WIN_TITLE, FONT_NORMAL, gText_PkmnSwap, 0, 2, 0, NULL);
+    CopyWindowToVram(SWAP_WIN_TITLE, COPYWIN_FULL);
+}
+
+static void Swap_PrintMonSpecies(void)
+{
+    u16 species;
+    u8 x;
+
+    FillWindowPixelBuffer(SWAP_WIN_SPECIES, PIXEL_FILL(0));
+    if (sFactorySwapScreen->cursorPos >= FRONTIER_PARTY_SIZE)
+    {
+        CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
+    }
+    else
+    {
+        u8 monId = sFactorySwapScreen->cursorPos;
+        if (!sFactorySwapScreen->inEnemyScreen)
+            species = GetMonData(&gPlayerParty[monId], MON_DATA_SPECIES, NULL);
+        else
+            species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, NULL);
+        StringCopy(gStringVar4, gSpeciesNames[species]);
+        x = (POKEMON_NAME_LENGTH - (u8)StringLength(gStringVar4)) * 8;
+        AddTextPrinterParameterized3(SWAP_WIN_SPECIES, FONT_NORMAL, x, 2, sSwapSpeciesNameTextColors, 0, gStringVar4);
+        CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
+    }
+}
+
+static void Swap_PrintOnInfoWindow(const u8 *str)
+{
+    FillWindowPixelBuffer(SWAP_WIN_INFO, PIXEL_FILL(0));
+    AddTextPrinterParameterized(SWAP_WIN_INFO, FONT_NORMAL, str, 4, 5, 0, NULL);
+    CopyWindowToVram(SWAP_WIN_INFO, COPYWIN_GFX);
+}
+
+static void Swap_PrintMenuOptions(void)
+{
+    PutWindowTilemap(SWAP_WIN_OPTIONS);
+    FillWindowPixelBuffer(SWAP_WIN_OPTIONS, PIXEL_FILL(0));
+    AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_NORMAL, 8, 2, sSwapMenuOptionsTextColors, 0, gText_Summary2);
+    AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_NORMAL, 8, 18, sSwapMenuOptionsTextColors, 0, gText_Swap);
+    AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_NORMAL, 8, 34, sSwapMenuOptionsTextColors, 0, gText_Rechoose);
+    CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
+}
+
+static void Swap_PrintYesNoOptions(void)
+{
+    PutWindowTilemap(SWAP_WIN_YES_NO);
+    FillWindowPixelBuffer(SWAP_WIN_YES_NO, PIXEL_FILL(0));
+    AddTextPrinterParameterized3(SWAP_WIN_YES_NO, FONT_NORMAL, 0, 2,  sSwapMenuOptionsTextColors, 0, gText_Yes3);
+    AddTextPrinterParameterized3(SWAP_WIN_YES_NO, FONT_NORMAL, 0, 18, sSwapMenuOptionsTextColors, 0, gText_No3);
+    CopyWindowToVram(SWAP_WIN_YES_NO, COPYWIN_FULL);
+}
+
+static void Swap_PrintSwapOrAccept(void)
+{
+    PutWindowTilemap(SWAP_WIN_ACTION);
+    FillWindowPixelBuffer(SWAP_WIN_ACTION, PIXEL_FILL(0));
+    if (!sFactorySwapScreen->inEnemyScreen)
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION, FONT_NORMAL, 0, 2, sSwapSpeciesNameTextColors, 0, gText_Swap2);
+    else
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION, FONT_NORMAL, 0, 2, sSwapSpeciesNameTextColors, 0, gText_Accept);
+    CopyWindowToVram(SWAP_WIN_ACTION, COPYWIN_FULL);
+}
+
+static void Swap_PrintActionStrings(void)
+{
+    FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, PIXEL_FILL(0));
+    switch (sFactorySwapScreen->inEnemyScreen)
+    {
+    case TRUE:
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION_FADE, FONT_SMALL, 0, 0, sSwapMenuOptionsTextColors, 0, gText_PkmnForSwap);
+    case FALSE:
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION_FADE, FONT_SMALL, 32, 24, sSwapMenuOptionsTextColors, 0, gText_Cancel3);
+        break;
+    }
+    CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_FULL);
+}
+
+static void Swap_PrintActionStrings2(void)
+{
+    FillWindowPixelBuffer(SWAP_WIN_OPTIONS, PIXEL_FILL(0));
+    switch (sFactorySwapScreen->inEnemyScreen)
+    {
+    case TRUE:
+        AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_SMALL, 0, 8, sSwapMenuOptionsTextColors, 0, gText_PkmnForSwap);
+    case FALSE:
+        AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_SMALL, 32, 32, sSwapMenuOptionsTextColors, 0, gText_Cancel3);
+        break;
+    }
+    CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
+}
+
+static void Swap_PrintOneActionString(u8 which)
+{
+    switch (which)
+    {
+    case 0:
+        if (sFactorySwapScreen->inEnemyScreen == TRUE)
+            AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_SMALL, 0, 8, sSwapMenuOptionsTextColors, 0, gText_PkmnForSwap);
+        break;
+    case 1:
+        AddTextPrinterParameterized3(SWAP_WIN_OPTIONS, FONT_SMALL, 32, 32, sSwapMenuOptionsTextColors, 0, gText_Cancel3);
+        break;
+    }
+    CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
+}
+
+// For printing the species name once its selected. Keep the current fade but don't keep fading in and out
+static void Swap_PrintMonSpeciesAtFade(void)
+{
+    u16 species;
+    u8 x;
+    u16 pal[5];
+
+    CpuCopy16(sSwapText_Pal, pal, 8);
+    if (!sFactorySwapScreen->fromSummaryScreen)
+        pal[4] = gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT) + 4];
+    else
+        pal[4] = sFactorySwapScreen->speciesNameColorBackup;
+    LoadPalette(pal, BG_PLTT_ID(PALNUM_TEXT), sizeof(sSwapText_Pal));
+
+    PutWindowTilemap(SWAP_WIN_TITLE);
+    if (!sFactorySwapScreen->inEnemyScreen)
+        AddTextPrinterParameterized3(SWAP_WIN_TITLE, FONT_NORMAL, 72, 2, sSwapSpeciesNameTextColors, 0, gText_Swap2);
+    else
+        AddTextPrinterParameterized3(SWAP_WIN_TITLE, FONT_NORMAL, 72, 2, sSwapSpeciesNameTextColors, 0, gText_Accept);
+    CopyWindowToVram(SWAP_WIN_TITLE, COPYWIN_GFX);
+
+    PutWindowTilemap(SWAP_WIN_SPECIES_AT_FADE);
+    FillWindowPixelBuffer(SWAP_WIN_SPECIES_AT_FADE, PIXEL_FILL(0));
+    if (sFactorySwapScreen->cursorPos >= FRONTIER_PARTY_SIZE)
+    {
+        CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_FULL);
+    }
+    else
+    {
+        u8 monId = sFactorySwapScreen->cursorPos;
+        if (!sFactorySwapScreen->inEnemyScreen)
+            species = GetMonData(&gPlayerParty[monId], MON_DATA_SPECIES, NULL);
+        else
+            species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, NULL);
+        StringCopy(gStringVar4, gSpeciesNames[species]);
+        x = (POKEMON_NAME_LENGTH - (u8)StringLength(gStringVar4)) * 8;
+        AddTextPrinterParameterized3(SWAP_WIN_SPECIES_AT_FADE, FONT_NORMAL, x, 2, sSwapSpeciesNameTextColors, 0, gStringVar4);
+        CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_FULL);
+    }
+}
+
+// Reprints the species name over the faded one after a transition
+static void Swap_PrintMonSpeciesForTransition(void)
+{
+    u16 species;
+    u8 x;
+
+    LoadPalette(sSwapText_Pal, BG_PLTT_ID(PALNUM_FADE_TEXT), sizeof(sSwapText_Pal));
+    CpuCopy16(&gPlttBufferUnfaded[BG_PLTT_ID(PALNUM_TEXT)], &gPlttBufferFaded[BG_PLTT_ID(PALNUM_FADE_TEXT)], PLTT_SIZEOF(5));
+
+    PutWindowTilemap(SWAP_WIN_ACTION);
+    if (!sFactorySwapScreen->inEnemyScreen)
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION, FONT_NORMAL, 0, 2, sSwapSpeciesNameTextColors, 0, gText_Swap2);
+    else
+        AddTextPrinterParameterized3(SWAP_WIN_ACTION, FONT_NORMAL, 0, 2, sSwapSpeciesNameTextColors, 0, gText_Accept);
+    CopyWindowToVram(SWAP_WIN_ACTION, COPYWIN_FULL);
+
+    if (sFactorySwapScreen->cursorPos >= FRONTIER_PARTY_SIZE)
+    {
+        CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
+    }
+    else
+    {
+        u8 monId = sFactorySwapScreen->cursorPos;
+        if (!sFactorySwapScreen->inEnemyScreen)
+            species = GetMonData(&gPlayerParty[monId], MON_DATA_SPECIES, NULL);
+        else
+            species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, NULL);
+        StringCopy(gStringVar4, gSpeciesNames[species]);
+        x = (POKEMON_NAME_LENGTH - (u8)StringLength(gStringVar4)) * 8;
+        AddTextPrinterParameterized3(SWAP_WIN_SPECIES, FONT_NORMAL, x, 2, sSwapSpeciesNameTextColors, 0, gStringVar4);
+        CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_FULL);
+    }
+}
+
+static void Swap_PrintMonCategory(void)
+{
+    u16 species, dexNum;
+    u8 text[12];
+    u8 len;
+    u8 x;
+    u8 monId = sFactorySwapScreen->cursorPos;
+
+    FillWindowPixelBuffer(SWAP_WIN_MON_CATEGORY, PIXEL_FILL(0));
+    if (monId >= FRONTIER_PARTY_SIZE)
+    {
+        CopyWindowToVram(SWAP_WIN_MON_CATEGORY, COPYWIN_GFX);
+    }
+    else
+    {
+        PutWindowTilemap(SWAP_WIN_MON_CATEGORY);
+        if (!sFactorySwapScreen->inEnemyScreen)
+            species = GetMonData(&gPlayerParty[monId], MON_DATA_SPECIES, NULL);
+        else
+            species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, NULL);
+        dexNum = SpeciesToNationalPokedexNum(species);
+        for (len = 0; gPokedexEntries[dexNum].categoryName[len] != CHAR_SPACE && len < 5; len++)
+            text[len] = gPokedexEntries[dexNum].categoryName[len];
+        text[len] = EOS;
+        StringAppend(text, gText_Pokemon);
+        x = (5 - len) * 8;
+        AddTextPrinterParameterized(SWAP_WIN_MON_CATEGORY, FONT_NORMAL, text, x, 2, 0, NULL);
+        CopyWindowToVram(SWAP_WIN_MON_CATEGORY, COPYWIN_GFX);
+    }
+}
+
+static void Swap_InitActions(u8 id)
+{
+    if (sFactorySwapScreen->fromSummaryScreen != TRUE)
+    {
+        switch (id)
+        {
+        case SWAP_PLAYER_SCREEN:
+            sFactorySwapScreen->inEnemyScreen = FALSE;
+            sFactorySwapScreen->cursorPos = 0;
+            sFactorySwapScreen->actionsCount = ARRAY_COUNT(sSwap_PlayerScreenActions);
+            sFactorySwapScreen->actionsData = sSwap_PlayerScreenActions;
+            break;
+        case SWAP_ENEMY_SCREEN:
+            sFactorySwapScreen->inEnemyScreen = TRUE;
+            sFactorySwapScreen->cursorPos = 0;
+            sFactorySwapScreen->actionsCount = ARRAY_COUNT(sSwap_EnemyScreenActions);
+            sFactorySwapScreen->actionsData = sSwap_EnemyScreenActions;
+            break;
+        }
+    }
+}
+
+static void Swap_RunMenuOptionFunc(u8 taskId)
+{
+    sSwap_CurrentOptionFunc = sSwap_MenuOptionFuncs[sFactorySwapScreen->menuCursorPos];
+    sSwap_CurrentOptionFunc(taskId);
+}
+
+static void Swap_OptionSwap(u8 taskId)
+{
+    CloseMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating, TRUE);
+    sFactorySwapScreen->playerMonId = sFactorySwapScreen->cursorPos;
+    Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Swap_Task_SwitchPartyScreen;
+}
+
+static void Swap_OptionSummary(u8 taskId)
+{
+    gTasks[taskId].tState = STATE_SUMMARY_FADE;
+    gTasks[taskId].func = Swap_Task_OpenSummaryScreen;
+}
+
+static void Swap_OptionRechoose(u8 taskId)
+{
+    CloseMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating, TRUE);
+    Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleChooseMons) >> 16;
+    gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleChooseMons);
+    gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+    gTasks[taskId].func = Swap_Task_ScreenInfoTransitionIn;
+}
+
+static void Swap_RunActionFunc(u8 taskId)
+{
+    sSwap_CurrentOptionFunc = sFactorySwapScreen->actionsData[sFactorySwapScreen->cursorPos].func;
+    sSwap_CurrentOptionFunc(taskId);
+}
+
+static void Swap_ActionCancel(u8 taskId)
+{
+    gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_AskQuitSwapping) >> 16;
+    gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_AskQuitSwapping);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tFollowUpTaskState = 0;
+    gTasks[taskId].func = Swap_Task_ScreenInfoTransitionOut;
+}
+
+static void Swap_ActionPkmnForSwap(u8 taskId)
+{
+    gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_SwitchPartyScreen) >> 16;
+    gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_SwitchPartyScreen);
+    gTasks[taskId].tFollowUpTaskState = 0;
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Swap_Task_ScreenInfoTransitionOut;
+}
+
+static void Swap_ActionMon(u8 taskId)
+{
+    if (!sFactorySwapScreen->inEnemyScreen)
+    {
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_Task_HandleMenu) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_Task_HandleMenu);
+        gTasks[taskId].tFollowUpTaskState = STATE_MENU_INIT;
+    }
+    else if (Swap_AlreadyHasSameSpecies(sFactorySwapScreen->cursorPos) == TRUE)
+    {
+        OpenMonPic(&sFactorySwapScreen->monPic.bgSpriteId, &sFactorySwapScreen->monPicAnimating, TRUE);
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].tFollowUpTaskState = STATE_CHOOSE_MONS_HANDLE_INPUT;
+        gTasks[taskId].func = Swap_TaskCantHaveSameMons;
+        return;
+    }
+    else
+    {
+        gTasks[taskId].tFollowUpTaskPtrHi = (u32)(Swap_AskAcceptMon) >> 16;
+        gTasks[taskId].tFollowUpTaskPtrLo = (u32)(Swap_AskAcceptMon);
+        gTasks[taskId].tFollowUpTaskState = 0;
+    }
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Swap_Task_ScreenInfoTransitionOut;
+}
+
+#define sIsSwapScreen data[7]
+
+static void OpenMonPic(u8 *spriteId, bool8 *animating, bool8 swapScreen)
+{
+    *spriteId = CreateSprite(&sSpriteTemplate_Swap_MonPicBgAnim, 120, 64, 1);
+    gSprites[*spriteId].callback = SpriteCB_OpenMonPic;
+    gSprites[*spriteId].sIsSwapScreen = swapScreen;
+    *animating = TRUE;
+}
+
+static void Swap_ShowSummaryMonSprite(void)
+{
+    struct Pokemon *mon;
+    u16 species;
+    u32 personality, otId;
+
+    sFactorySwapScreen->monPic.bgSpriteId = CreateSprite(&sSpriteTemplate_Swap_MonPicBgAnim, 120, 64, 1);
+    StartSpriteAffineAnim(&gSprites[sFactorySwapScreen->monPic.bgSpriteId], 2);
+
+    mon = &gPlayerParty[sFactorySwapScreen->cursorPos];
+    species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+    otId = GetMonData(mon, MON_DATA_OT_ID, NULL);
+
+#ifdef BUGFIX
+    sFactorySwapScreen->monPic.monSpriteId = CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE);
+#else
+    sFactorySwapScreen->monPic.monSpriteId = CreateMonPicSprite_HandleDeoxys(species, personality, otId, TRUE, 88, 32, 15, TAG_NONE);
+#endif
+    gSprites[sFactorySwapScreen->monPic.monSpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySwapScreen->monPic.monSpriteId].centerToCornerVecY = 0;
+
+    gSprites[sFactorySwapScreen->monPic.bgSpriteId].invisible = TRUE;
+}
+
+static void CloseMonPic(struct FactoryMonPic pic, bool8 *animating, bool8 swapScreen)
+{
+    u8 taskId;
+
+    FreeAndDestroyMonPicSprite(pic.monSpriteId);
+    taskId = CreateTask(Task_CloseMonPic, 1);
+    gTasks[taskId].tIsSwapScreen = swapScreen;
+    gTasks[taskId].tSpriteId = pic.bgSpriteId;
+    gTasks[taskId].func(taskId);
+    *animating = TRUE;
+}
+
+static void HideMonPic(struct FactoryMonPic pic, bool8 *animating)
+{
+    FreeAndDestroyMonPicSprite(pic.monSpriteId);
+    FreeOamMatrix(gSprites[pic.bgSpriteId].oam.matrixNum);
+    DestroySprite(&gSprites[pic.bgSpriteId]);
+    *animating = FALSE;
+}
+
+static void Swap_TaskCantHaveSameMons(u8 taskId)
+{
+    if (sFactorySwapScreen->monPicAnimating == TRUE)
+        return;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        Swap_PrintOnInfoWindow(gText_SamePkmnInPartyAlready);
+        sFactorySwapScreen->monSwapped = FALSE;
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (JOY_NEW(A_BUTTON) || JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            CloseMonPic(sFactorySwapScreen->monPic, &sFactorySwapScreen->monPicAnimating, TRUE);
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 2:
+        if (sFactorySwapScreen->monPicAnimating != TRUE)
+        {
+            FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, PIXEL_FILL(0));
+            CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 3:
+        Swap_PrintOnInfoWindow(gText_SelectPkmnToAccept);
+        gTasks[taskId].tState++;
+        break;
+    case 4:
+        Swap_PrintMonSpeciesForTransition();
+        Swap_EraseSpeciesAtFadeWindow();
+        sFactorySwapScreen->fadeSpeciesNameActive = TRUE;
+        gTasks[taskId].tState = gTasks[taskId].tFollowUpTaskState;
+        gTasks[taskId].func = Swap_Task_HandleChooseMons;
+        break;
+    }
+}
+
+static bool8 Swap_AlreadyHasSameSpecies(u8 monId)
+{
+    u8 i;
+    u16 species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, NULL);
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (i != sFactorySwapScreen->playerMonId && (u16)(GetMonData(&gPlayerParty[i], MON_DATA_SPECIES, NULL)) == species)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void SpriteCB_OpenMonPic(struct Sprite *sprite)
+{
+    u8 taskId;
+
+    if (sprite->affineAnimEnded)
+    {
+        sprite->invisible = TRUE;
+        taskId = CreateTask(Task_OpenMonPic, 1);
+        gTasks[taskId].tIsSwapScreen = sprite->sIsSwapScreen;
+        gTasks[taskId].func(taskId);
+        sprite->callback = SpriteCallbackDummy;
+    }
+}
+
+static void SpriteCB_CloseMonPic(struct Sprite *sprite)
+{
+    if (sprite->affineAnimEnded)
+    {
+        FreeOamMatrix(sprite->oam.matrixNum);
+        if (sprite->sIsSwapScreen == TRUE)
+            sFactorySwapScreen->monPicAnimating = FALSE;
+        else
+            Select_SetMonPicAnimating(FALSE);
+        DestroySprite(sprite);
+    }
+}
+
+static void Task_OpenMonPic(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    switch (task->tState)
+    {
+    case 0:
+        // Init
+        task->tWinLeft = 88;
+        task->tWinRight = DISPLAY_WIDTH - 88;
+        task->tWinTop = 64;
+        task->tWinBottom = 65;
+        SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_CLR | WINOUT_WIN01_OBJ);
+        break;
+    case 1:
+        // Show mon pic bg
+        ShowBg(3);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG1 | BLDCNT_TGT2_OBJ);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(11, 4));
+        break;
+    case 2:
+        // Animate mon pic bg
+        task->tWinTop -= 4;
+        task->tWinBottom += 4;
+        if (task->tWinTop <= 32 || task->tWinBottom >= 96)
+        {
+            task->tWinTop = 32;
+            task->tWinBottom = 96;
+        }
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        if (task->tWinTop != 32)
+            return;
+        break;
+    default:
+        DestroyTask(taskId);
+        // Accessing data of destroyed task. Task data isn't reset until a new task needs that task id.
+        if (gTasks[taskId].tIsSwapScreen == TRUE)
+            Swap_CreateMonSprite();
+        else
+            Select_CreateMonSprite();
+        return;
+    }
+    task->tState++;
+}
+
+static void Task_CloseMonPic(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    switch (task->tState)
+    {
+    case 0:
+        // Init
+        task->tWinLeft = 88;
+        task->tWinRight = DISPLAY_WIDTH - 88;
+        task->tWinTop = 32;
+        task->tWinBottom = 96;
+        SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_CLR | WINOUT_WIN01_OBJ);
+        task->tState++;
+        break;
+    case 1:
+        // Animate bg
+        task->tWinTop += 4;
+        task->tWinBottom -= 4;
+        if (task->tWinTop >= 64 || task->tWinBottom <= 65)
+        {
+            task->tWinTop = 64;
+            task->tWinBottom = 65;
+        }
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
+        if (task->tWinTop == 64)
+            task->tState++;
+        break;
+    default:
+        // Hide bg
+        HideBg(3);
+        gSprites[task->tSpriteId].sIsSwapScreen = task->tIsSwapScreen;
+        gSprites[task->tSpriteId].invisible = FALSE;
+        gSprites[task->tSpriteId].callback = SpriteCB_CloseMonPic;
+        StartSpriteAffineAnim(&gSprites[task->tSpriteId], 1);
+        ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+static void Swap_CreateMonSprite(void)
+{
+    struct Pokemon *mon;
+    u16 species;
+    u32 personality, otId;
+
+    if (!sFactorySwapScreen->inEnemyScreen)
+        mon = &gPlayerParty[sFactorySwapScreen->cursorPos];
+    else
+        mon = &gEnemyParty[sFactorySwapScreen->cursorPos];
+
+    species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    personality = GetMonData(mon, MON_DATA_PERSONALITY, NULL);
+    otId = GetMonData(mon, MON_DATA_OT_ID, NULL);
+
+    sFactorySwapScreen->monPic.monSpriteId = CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE);
+    gSprites[sFactorySwapScreen->monPic.monSpriteId].centerToCornerVecX = 0;
+    gSprites[sFactorySwapScreen->monPic.monSpriteId].centerToCornerVecY = 0;
+
+    sFactorySwapScreen->monPicAnimating = FALSE;
+}
