@@ -1,5 +1,3 @@
-ALIGNED(4) const u8 gText_EmptyPokedexDescription[] = _("");
-
 const u8 gDummyPokedexText[] = _(
     "あたらしく　はっけんされたポケモン\n"
     "げんざい　ちょうさちゅう");

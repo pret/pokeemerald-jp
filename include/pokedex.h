@@ -21,11 +21,9 @@ enum
 struct PokedexEntry
 {
     // JP category names occupy six bytes without EOS and use zero padding.
-    // The description pointer precedes the display-scale fields.
     /*0x00*/ u8 categoryName[6];
-    /*0x06*/ u16 height; // in decimeters
-    /*0x08*/ u16 weight; // in hectograms
-              // 0x0A: compiler alignment padding
+    /*0x06*/ u16 height; //in decimeters
+    /*0x08*/ u16 weight; //in hectograms
     /*0x0C*/ const u8 *description;
     /*0x10*/ u16 unused;
     /*0x12*/ u16 pokemonScale;

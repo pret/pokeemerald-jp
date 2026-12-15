@@ -299,8 +299,7 @@ static u8 GetSearchModeSelection(u8 taskId, u8 option);
 static void SetDefaultSearchModeAndOrder(u8);
 static void CreateSearchParameterScrollArrows(u8);
 
-#define TAG_DEX_INTERFACE 4096
-
+// const rom data
 const u16 gPokedexBgHoenn_Pal[] = INCGFX_U16("graphics/pokedex/bg_hoenn.pal", ".gbapal");
 const u16 gPokedexSearchResults_Pal[] = INCGFX_U16("graphics/pokedex/search_results_bg.pal", ".gbapal");
 const u16 gPokedexBgNational_Pal[] = INCGFX_U16("graphics/pokedex/bg_national.pal", ".gbapal");
@@ -684,6 +683,8 @@ static const union AnimCmd *const sSpriteAnimTable_DexListStartMenuCursor[] =
     sSpriteAnim_DexListStartMenuCursor
 };
 
+#define TAG_DEX_INTERFACE 4096 // Tile and pal tag used for all interface sprites.
+
 static const struct SpriteTemplate sScrollBarSpriteTemplate =
 {
     .tileTag = TAG_DEX_INTERFACE,
@@ -795,7 +796,7 @@ static const struct SpritePalette sInterfaceSpritePalette[] =
     {0}
 };
 
-// By scroll speed. Last element of each unused.
+// By scroll speed. Last element of each unused
 static const u8 sScrollMonIncrements[] = {4, 8, 16, 32, 32};
 static const u8 sScrollTimers[] = {8, 4, 2, 1, 1};
 
@@ -853,10 +854,10 @@ static const struct WindowTemplate sPokemonList_WindowTemplate[] =
     DUMMY_WIN_TEMPLATE
 };
 
-#undef TAG_DEX_INTERFACE
-
 static const u8 sText_No000[] = _("{NO}000");
 static const u8 sCaughtBall_Gfx[] = INCGFX_U8("graphics/pokedex/caught_ball.png", ".4bpp");
+
+ALIGNED(4) static const u8 sExpandedPlaceholder_PokedexDescription[] = _("");
 
 #include "data/pokemon/pokedex_text.h"
 #include "data/pokemon/pokedex_entries.h"
@@ -872,7 +873,7 @@ static const struct BgTemplate sInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -881,7 +882,7 @@ static const struct BgTemplate sInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 2,
@@ -890,7 +891,7 @@ static const struct BgTemplate sInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -899,12 +900,13 @@ static const struct BgTemplate sInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
 {
+    [WIN_INFO] =
     {
         .bg = 2,
         .tilemapLeft = 0,
@@ -914,6 +916,7 @@ static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
         .paletteNum = 0,
         .baseBlock = 1,
     },
+    [WIN_FOOTPRINT] =
     {
         .bg = 2,
         .tilemapLeft = 25,
@@ -923,6 +926,7 @@ static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 641,
     },
+    [WIN_CRY_WAVE] =
     {
         .bg = 0,
         .tilemapLeft = 0,
@@ -932,6 +936,7 @@ static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
         .paletteNum = 8,
         .baseBlock = 645,
     },
+    [WIN_VU_METER] =
     {
         .bg = 2,
         .tilemapLeft = 18,
@@ -941,7 +946,7 @@ static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
         .paletteNum = 9,
         .baseBlock = 869,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct BgTemplate sNewEntryInfoScreen_BgTemplate[] =
@@ -953,7 +958,7 @@ static const struct BgTemplate sNewEntryInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -962,12 +967,13 @@ static const struct BgTemplate sNewEntryInfoScreen_BgTemplate[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
+        .baseTile = 0
     },
 };
 
 static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
 {
+    [WIN_INFO] =
     {
         .bg = 2,
         .tilemapLeft = 0,
@@ -977,6 +983,7 @@ static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
         .paletteNum = 0,
         .baseBlock = 1,
     },
+    [WIN_FOOTPRINT] =
     {
         .bg = 2,
         .tilemapLeft = 25,
@@ -986,7 +993,7 @@ static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 641,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 #include "data/pokemon_graphics/footprint_table.h"
@@ -999,16 +1006,16 @@ const u32 gPokedexSearchMenuHoenn_Tilemap[] = INCGFX_U32("graphics/pokedex/searc
 // Japanese name sorting uses kana ranges and their voiced/semi-voiced variants.
 static const u8 sLetterSearchRanges[][4] =
 {
-    {},
-    [NAME_ABC] = {0x51, 5, 0x00, 0}, // ア-オ
-    [NAME_DEF] = {0x56, 5, 0x87, 5}, // カ-コ / ガ-ゴ
-    [NAME_GHI] = {0x5B, 5, 0x8C, 5}, // サ-ソ / ザ-ゾ
-    [NAME_JKL] = {0x60, 5, 0x91, 5}, // タ-ト / ダ-ド
-    [NAME_MNO] = {0x65, 5, 0x00, 0}, // ナ-ノ
-    [NAME_PQR] = {0x6A, 5, 0x96, 10}, // ハ-ホ / バ-ボ・パ-ポ
-    [NAME_STU] = {0x6F, 5, 0x00, 0}, // マ-モ
-    [NAME_VWX] = {0x77, 5, 0x00, 0}, // ラ-ロ
-    [NAME_YZ]  = {0x74, 3, 0x7C, 3}, // ヤ-ヨ / ワ-ン
+    {}, // Name not specified, shouldn't be reached
+    [NAME_ABC] = {CHAR_KATAKANA_A, 5, 0x00, 0}, // ア-オ
+    [NAME_DEF] = {CHAR_KATAKANA_KA, 5, CHAR_KATAKANA_GA, 5}, // カ-コ / ガ-ゴ
+    [NAME_GHI] = {CHAR_KATAKANA_SA, 5, CHAR_KATAKANA_ZA, 5}, // サ-ソ / ザ-ゾ
+    [NAME_JKL] = {CHAR_KATAKANA_TA, 5, CHAR_KATAKANA_DA, 5}, // タ-ト / ダ-ド
+    [NAME_MNO] = {CHAR_KATAKANA_NA, 5, 0x00, 0}, // ナ-ノ
+    [NAME_PQR] = {CHAR_KATAKANA_HA, 5, CHAR_KATAKANA_BA, 10}, // ハ-ホ / バ-ボ・パ-ポ
+    [NAME_STU] = {CHAR_KATAKANA_MA, 5, 0x00, 0}, // マ-モ
+    [NAME_VWX] = {CHAR_KATAKANA_RA, 5, 0x00, 0}, // ラ-ロ
+    [NAME_YZ]  = {CHAR_KATAKANA_YA, 3, CHAR_KATAKANA_WA, 3}, // ヤ-ヨ / ワ-ン
 };
 
 static const struct SearchMenuTopBarItem sSearchMenuTopBarItems[SEARCH_TOPBAR_COUNT] =
@@ -3649,7 +3656,7 @@ __attribute__((naked)) static void Task_LoadInfoScreen(u8 taskId)
         "_080BE484: .4byte gText_5MarksPokemon\n\t"
         "_080BE488: .4byte gText_UnkHeight\n\t"
         "_080BE48C: .4byte gText_UnkWeight\n\t"
-        "_080BE490: .4byte gText_EmptyPokedexDescription\n\t"
+        "_080BE490: .4byte sExpandedPlaceholder_PokedexDescription\n\t"
         "_080BE494: .4byte gPlttBufferUnfaded + 0x2\n\t"
         "_080BE498:\n\t"
         "	ldr r0, _080BE4D8\n\t"
