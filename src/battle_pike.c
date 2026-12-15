@@ -145,7 +145,7 @@ __attribute__((naked)) void SetupRoomEventObjects(void)
         "	b _081A6E56\n\t"
         "_081A6E8E:\n\t"
         "	movs r0, #5\n\t"
-        "	bl SetFrontierBrainEventObjGfx\n\t"
+        "	bl SetFrontierBrainObjEventGfx\n\t"
         "_081A6E94:\n\t"
         "	movs r7, #0x1c\n\t"
         "	movs r4, #0\n\t"
