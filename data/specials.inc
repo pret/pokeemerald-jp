@@ -1,5 +1,3 @@
-	.ifndef SPECIAL_TABLE_ENTRY_MACRO
-	.set SPECIAL_TABLE_ENTRY_MACRO, 1
 	.macro def_special ptr:req, waitstate=0
 	.if ALLOCATE_SPECIAL_TABLE
 	.global SPECIAL_\ptr
@@ -9,7 +7,6 @@
 	.set SPECIAL_WAITSTATE_\ptr, \waitstate
 	.set __special__, __special__ + 1
 	.endm
-	.endif
 
 .set __special__, 0
 .if ALLOCATE_SPECIAL_TABLE
@@ -521,7 +518,7 @@ gSpecials::
 	def_special LinkRetireStatusWithBattleTowerPartner, waitstate=1
 	def_special BattleTowerReconnectLink
 	def_special CallTrainerHillFunction
-	def_special Script_DoRayquazaScene, waitstate=1
+	def_special Script_DoRayquazaScene, waitstate=1 @ Listed twice
 	def_special LoopWingFlapSE
 	def_special DestroyMewEmergingGrassSprite
 	def_special ShowBerryCrushRankings, waitstate=1
