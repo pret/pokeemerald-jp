@@ -1,40 +1,34 @@
 #include "global.h"
+#include "mystery_event_menu.h"
 #include "link.h"
-#include "mystery_event_script.h"
-#include "save.h"
-#include "berry_tag_screen.h"
-#include "berry.h"
-#include "item_menu.h"
-#include "item_menu_icons.h"
 #include "main.h"
-#include "malloc.h"
-#include "menu_helpers.h"
 #include "menu.h"
+#include "mystery_event_script.h"
 #include "palette.h"
+#include "save.h"
+#include "constants/songs.h"
 #include "sound.h"
 #include "sprite.h"
-#include "task.h"
-#include "constants/item.h"
-#include "constants/items.h"
-#include "constants/rgb.h"
-#include "constants/songs.h"
-#include "decompress.h"
-#include "bg.h"
-#include "palette.h"
-#include "graphics.h"
-#include "strings.h"
 #include "string_util.h"
+#include "strings.h"
+#include "task.h"
+#include "text.h"
+#include "bg.h"
+#include "window.h"
+#include "gpu_regs.h"
+#include "text_window.h"
+#include "decompress.h"
+#include "constants/rgb.h"
 
-static EWRAM_DATA u8 sUnused = 0; // set but unused
-
-void CB2_MysteryEventMenu(void);
-static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 speed);
-
-enum
-{
+enum {
     WIN_MSG,
     WIN_LOADING,
 };
+
+static void CB2_MysteryEventMenu(void);
+static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 speed);
+
+static EWRAM_DATA u8 sUnused = 0; // set but unused
 
 const u8 gText_LinkStandby2[] = _(
     "つうしん　たいき　ちゅう　です\n"
@@ -72,8 +66,8 @@ static const struct BgTemplate sBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct WindowTemplate sWindowTemplates[] =
@@ -85,7 +79,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 22,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 20,
+        .baseBlock = 20
     },
     [WIN_LOADING] = {
         .bg = 0,
@@ -94,11 +88,12 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 16,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 0x6C,
+        .baseBlock = 0x6C
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
+// code
 static void VBlankCB(void)
 {
     LoadOam();
@@ -106,17 +101,13 @@ static void VBlankCB(void)
     TransferPlttBuffer();
 }
 
-void sub_081787FC(void) __attribute__((alias("VBlankCB")));
-
-bool8 CheckLanguageMatch(void)
+static bool8 CheckLanguageMatch(void)
 {
     return (gLinkPlayers[0].language == gLinkPlayers[1].language);
 }
 
 void CB2_InitMysteryEventMenu(void)
 {
-    s32 i;
-
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetTasks();
@@ -125,8 +116,10 @@ void CB2_InitMysteryEventMenu(void)
     InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
     if (InitWindows(sWindowTemplates))
     {
+        s32 i;
+
         DeactivateAllTextPrinters();
-        for (i = 0; i < 2; i++)
+        for (i = 0; i < (int)ARRAY_COUNT(sWindowTemplates) - 1; i++)
             FillWindowPixelBuffer(i, PIXEL_FILL(0));
 
         FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
@@ -146,7 +139,7 @@ void CB2_InitMysteryEventMenu(void)
     }
 }
 
-bool8 GetEventLoadMessage(u8 *dest, u32 status)
+static bool8 GetEventLoadMessage(u8 *dest, u32 status)
 {
     bool8 retVal = TRUE;
 
@@ -165,7 +158,7 @@ bool8 GetEventLoadMessage(u8 *dest, u32 status)
     return retVal;
 }
 
-void CB2_MysteryEventMenu(void)
+static void CB2_MysteryEventMenu(void)
 {
     switch (gMain.state)
     {
@@ -346,12 +339,10 @@ static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 sp
     u8 textColor[3];
     u8 letterSpacing = 0;
     u8 lineSpacing = 1;
-
     textColor[0] = 1;
     textColor[1] = 2;
     textColor[2] = 3;
+
     FillWindowPixelBuffer(windowId, PIXEL_FILL(textColor[0]));
     AddTextPrinterParameterized4(windowId, FONT_NORMAL, x, y, letterSpacing, lineSpacing, textColor, speed, text);
 }
-
-void sub_08178D7C(u8 windowId, const u8 *text, u8 x, u8 y, s32 speed) __attribute__((alias("PrintMysteryMenuText")));
