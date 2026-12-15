@@ -3,7 +3,7 @@ CRY_BIN_DIR := $(CRY_SUBDIR)
 SOUND_BIN_DIR := sound
 MID_ASM_DIR := $(MID_SUBDIR)
 
-# Keep the JP-only versions of sound effects as editable M4A assembly.
+# Assembly song compilation
 $(SONG_BUILDDIR)/%.o: $(SONG_SUBDIR)/%.s sound/MPlayDef.s audio_rules.mk Makefile
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -I sound --MD $(@:.o=.d) -o $@ $<
