@@ -14,7 +14,7 @@
 
 - 主链接脚本按行对照（2026-12-15）。统一换行符后，保留缩进、标点、注释和空行，按原顺序匹配到 1,292 行（JP 共 1,306 行，US 共 1,352 行）。按段比较对象选择器时，忽略注释和末尾分号，JP 的 1,184 项中有 1,177 项与 US 顺序一致。JP 侧有 14 行未匹配，US 侧有 60 行未匹配。两项统计均不表示反编译完成率。US 单独列出的 51 个 `ph_*` 音频对象不在 JP 的链接清单中。
 - LD 与 RAM 表复核（2026-12-15）。JP 的 ARM 监控接口从构建目录内的 `libc.a` 链接，三段均使用 US 的 `*libc.a:syscalls.o` 选择器。保留 JP 的 `_sbrk` 对 `mus_end` 的引用。IWRAM 的 BSS、声音驱动代码缓冲和 COMMON 分别从 `0x03000000`、`0x03001B50`、`0x03002350` 开始。
-- `sym_ewram.txt`、`sym_bss.txt`、`sym_common.txt` 按非空行顺序与 US 分别匹配 150/152、63/63、48/52 行（分母为 JP 行数）。JP 保留声音测试的 EWRAM 和 COMMON、树果修复程序的 COMMON、两处 COMMON 对齐和存档缓冲区后的 4 字节间隔。三表已包含 US 的所有对象输入，新增的 9 项在 JP 对应段不占空间。隔离链接分别移除存档缓冲区后的间隔、battle_main 前的对齐和 berry_fix_program 前的对齐，ROM 首处差异分别为 0x08000504、0x0800039C 和 0x081BF180。间隔的原始用途仍待确认。
+- `sym_ewram.txt`、`sym_bss.txt`、`sym_common.txt` 按非空行顺序与 US 分别匹配 150/151、63/63、48/52 行（分母为 JP 行数）。存档缓冲区后的 4 字节按 US 同位置的声明建模为 1 字节私有变量 sUnusedVar 和 3 字节自然对齐。JP 原始变量名和用途无法从零值确认。声音测试占用 EWRAM 和 COMMON，树果修复程序在 JP 另有 COMMON。battle_main 的 9 个 COMMON 声明已按 US 恢复，生成的符号表不变。两处对象前对齐仍需保留，分别移除时 ROM 首处差异为 0x0800039C、0x081BF180。
 
 - JP 有 312 个受跟踪的 src 目录 C 文件，其中 308 个与 US 同路径，4 个为 JP 独有路径。源码扫描识别出 15097 个非 naked 函数定义、470 个 naked 函数定义。5 个内联定义没有独立入口。
 - 按 US 原位置保留 `link.o` 和 `link_rfu_2.o` 的 `.rodata.str1.4` 选择器。两版当前编译的对象均未生成这一输入段。保留 US 同形的 ROM 头 `.text.*` 与声音驱动 `.bss.code`。已复核 `memory.ld`、EWRAM 和 IWRAM。独立构建副本与主工作区生成的 `memory.ld` 字节一致。
@@ -122,7 +122,7 @@
 
 ### 日版 RAM 初值
 
-- 日版在 [0x08E00000, 0x08E3CC30) 保留 EWRAM 初值。147 个输入按 sym_ewram 顺序生成 0x3CC30 字节，710 个对象的位置和大小不变。五个非零字节分别来自异常天气及其计时值、存储箱操作选项、草丛精灵编号。移除 graphics_unused.c 和 unused_data 链接段。启动仍执行 RegisterRamReset，不额外复制初值。
+- 日版在 [0x08E00000, 0x08E3CC30) 保留 EWRAM 初值。147 个输入按 sym_ewram 顺序生成 0x3CC30 字节，711 个对象中原有 710 个的位置和大小不变，sUnusedVar 位于 0x0203B888。五个非零字节分别来自异常天气及其计时值、存储箱操作选项、草丛精灵编号。移除 graphics_unused.c 和 unused_data 链接段。启动仍执行 RegisterRamReset，不额外复制初值。
 - newlib 的 impure、locale 和 mallocr 的 `.data` 输入按 US 顺序归入 `ewram` 末尾，共 1864 字节，核对 261 处重定位。运行区间 [0x0203CC30, 0x0203D378)，ROM 加载区间 [0x08E3CC30, 0x08E3D378)。
 
 ### 日版末段数据

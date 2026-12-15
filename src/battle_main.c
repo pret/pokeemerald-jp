@@ -228,27 +228,15 @@ EWRAM_DATA u16 gBattleMovePower = 0;
 EWRAM_DATA u16 gMoveToLearn = 0;
 EWRAM_DATA u8 gBattleMonForms[MAX_BATTLERS_COUNT] = {0};
 
-// JP retains the original tentative COMMON storage alignment.
-COMMON_DATA MainCallback gPreBattleCallback1 ALIGNED(4) = NULL;
-COMMON_DATA void (*gBattleMainFunc)(void) ALIGNED(4) = NULL;
-COMMON_DATA struct BattleResults gBattleResults ALIGNED(16) = {0};
-COMMON_DATA u8 gLeveledUpInBattle ALIGNED(4) = 0;
-COMMON_DATA void (*gBattlerControllerFuncs[MAX_BATTLERS_COUNT])(void) ALIGNED(16) = {0};
-COMMON_DATA u8 gHealthboxSpriteIds[MAX_BATTLERS_COUNT] ALIGNED(4) = {0};
-COMMON_DATA u8 gMultiUsePlayerCursor ALIGNED(4) = 0;
-COMMON_DATA u8 gNumberOfMovesToChoose ALIGNED(4) = 0;
-COMMON_DATA u8 gBattleControllerData[MAX_BATTLERS_COUNT] ALIGNED(4) = {0};
-
-STATIC_ASSERT(sizeof(gDisplayedStringBattle) == 300, BattleMain_gDisplayedStringBattle_JpSize);
-STATIC_ASSERT(sizeof(sFlickerArray) == 100, BattleMain_sFlickerArray_JpSize);
-STATIC_ASSERT(sizeof(gBattleBufferA) == 2048, BattleMain_gBattleBufferA_JpSize);
-STATIC_ASSERT(sizeof(gBattleBufferB) == 2048, BattleMain_gBattleBufferB_JpSize);
-STATIC_ASSERT(sizeof(gBattleMons) == 352, BattleMain_gBattleMons_JpSize);
-STATIC_ASSERT(sizeof(gDisableStructs) == 112, BattleMain_gDisableStructs_JpSize);
-STATIC_ASSERT(sizeof(gEnigmaBerries) == 112, BattleMain_gEnigmaBerries_JpSize);
-STATIC_ASSERT(sizeof(gBattleScripting) == 40, BattleMain_gBattleScripting_JpSize);
-STATIC_ASSERT(sizeof(gBattleResults) == 68, BattleMain_gBattleResults_JpSize);
-STATIC_ASSERT(sizeof(struct Pokemon) == 100, BattleMainPartyPokemonJpSize);
+COMMON_DATA MainCallback gPreBattleCallback1 = NULL;
+COMMON_DATA void (*gBattleMainFunc)(void) = NULL;
+COMMON_DATA struct BattleResults gBattleResults = {0};
+COMMON_DATA u8 gLeveledUpInBattle = 0;
+COMMON_DATA void (*gBattlerControllerFuncs[MAX_BATTLERS_COUNT])(void) = {0};
+COMMON_DATA u8 gHealthboxSpriteIds[MAX_BATTLERS_COUNT] = {0};
+COMMON_DATA u8 gMultiUsePlayerCursor = 0;
+COMMON_DATA u8 gNumberOfMovesToChoose = 0;
+COMMON_DATA u8 gBattleControllerData[MAX_BATTLERS_COUNT] = {0}; // Used by the battle controllers to store misc sprite/task IDs for each battler
 
 static const struct ScanlineEffectParams sIntroScanlineParams16Bit =
 {

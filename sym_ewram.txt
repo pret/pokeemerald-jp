@@ -108,7 +108,6 @@
 	.include "src/cable_car.o"
 	.include "src/confetti_util.o"
 	.include "src/save.o"
-	.space 0x4
 	.include "src/mystery_event_script.o"
 	.include "src/move_relearner.o"
 	.include "src/decoration_inventory.o"
