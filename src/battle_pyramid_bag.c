@@ -1,31 +1,112 @@
 #include "global.h"
-#include "task.h"
+#include "battle.h"
+#include "battle_controllers.h"
 #include "battle_pyramid_bag.h"
 #include "bg.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "field_effect.h"
+#include "field_weather.h"
 #include "graphics.h"
+#include "gpu_regs.h"
+#include "international_string_util.h"
+#include "item.h"
+#include "item_icon.h"
+#include "item_menu.h"
+#include "item_use.h"
 #include "list_menu.h"
+#include "mail.h"
+#include "malloc.h"
 #include "menu.h"
 #include "menu_helpers.h"
-#include "sprite.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "task.h"
+#include "text_window.h"
+#include "scanline_effect.h"
+#include "script.h"
+#include "sound.h"
+#include "string_util.h"
 #include "strings.h"
-#include "text.h"
+#include "constants/items.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+
+#define TAG_SCROLL_ARROW  2910
+#define TAG_PYRAMID_BAG   4132
+#define TAG_ITEM_ICON     4133
+#define TAG_ITEM_ICON_ALT 4134
+
+#define POS_NONE ((u8)-1)
+
+enum {
+    WIN_LIST,
+    WIN_INFO,
+    WIN_MSG,
+    WIN_TOSS_NUM,
+};
 
 EWRAM_DATA struct PyramidBagMenu *gPyramidBagMenu = NULL;
 EWRAM_DATA struct PyramidBagMenuState gPyramidBagMenuState = {0};
 
-#define TAG_PYRAMID_BAG 4132
-
-enum { WIN_LIST, WIN_INFO, WIN_MSG, WIN_TOSS_NUM };
-
-void PyramidBagMoveCursorFunc(void);
-void PrintItemQuantity(void);
-void BagAction_UseOnField(void);
-void BagAction_Toss(void);
-void BagAction_Give(void);
-void BagAction_Cancel(void);
-void BagAction_UseInBattle(void);
-void TossItem(void);
-void DontTossItem(void);
+static void Task_HandlePyramidBagInput(u8);
+static void Task_ChooseItemsToTossFromPyramidBag(u8);
+static void Task_ClosePyramidBag(u8);
+static void Task_BeginItemSwap(u8);
+static void OpenContextMenu(u8);
+static void TryCloseBagToGiveItem(u8);
+static void HandleMenuActionInput_2x2(u8);
+static void HandleMenuActionInput_SingleRow(u8);
+static void Task_WaitCloseErrorMessage(u8);
+static void SetTaskToMainPyramidBagInputHandler(u8);
+static void AskConfirmToss(u8);
+static void Task_ChooseHowManyToToss(u8);
+static void Task_TossItem(u8);
+static void ShowCantHoldMessage(u8);
+static void PerformItemSwap(u8);
+static void Task_ItemSwapHandleInput(u8);
+static void CancelItemSwap(u8);
+static void SetBagItemsListTemplate(void);
+static void CB2_LoadPyramidBagMenu(void);
+static void InitPyramidBagBgs(void);
+static void AddScrollArrows(void);
+static void CreatePyramidBagInputTask(void);
+static void InitPyramidBagScroll(void);
+static void InitPyramidBagWindows(void);
+static void CreatePyramidBagSprite(void);
+static void CreateSwapLine(void);
+static void LoadPyramidBagPalette(void);
+static void ShakePyramidBag(void);
+static void ShowNumToToss(void);
+static void CloseBattlePyramidBagTextWindow(void);
+static bool8 LoadPyramidBagGfx(void);
+static bool8 LoadPyramidBagMenu(void);
+static void ShowItemIcon(u16, u8);
+static void CopyBagItemName(u8 *, u16);
+static void FreeItemIconSpriteByAltId(u8);
+static void PrintItemDescription(s32);
+static void PrintSelectorArrowAtPos(u8, u8);
+static void PyramidBagPrint(u8, const u8 *, u8, u8, u8, u8, u8, u8);
+static u8 OpenMenuActionWindowById(u8);
+static void CloseMenuActionWindowById(u8);
+static void PrintMenuActionText_SingleRow(u8);
+static void PrintMenuActionText_MultiRow(u8, u8, u8);
+static bool8 IsValidMenuAction(s8);
+static void CreatePyramidBagYesNo(u8, const struct YesNoFuncTable *);
+static void DrawTossNumberWindow(u8);
+static void UpdateSwapLinePos(u8);
+static void SetSwapLineInvisibility(bool8);
+static void SpriteCB_BagWaitForShake(struct Sprite *);
+static void BagAction_UseOnField(u8);
+static void BagAction_Toss(u8);
+static void BagAction_Give(u8);
+static void BagAction_Cancel(u8);
+static void BagAction_UseInBattle(u8);
+static void BagCursorMoved(s32, bool8, struct ListMenu *);
+static void PrintItemQuantity(u8 windowId, u32 itemId, u8 y);
+static void TossItem(u8);
+static void DontTossItem(u8);
 
 static const struct BgTemplate sBgTemplates[] =
 {
@@ -61,7 +142,7 @@ static const struct BgTemplate sBgTemplates[] =
 static const struct ListMenuTemplate sListMenuTemplate =
 {
     .items = NULL,
-    .moveCursorFunc = PyramidBagMoveCursorFunc,
+    .moveCursorFunc = BagCursorMoved,
     .itemPrintFunc = PrintItemQuantity,
     .totalItems = 0,
     .maxShowed = 0,
@@ -76,7 +157,7 @@ static const struct ListMenuTemplate sListMenuTemplate =
     .lettersSpacing = 0,
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = 1,
+    .fontId = FONT_NORMAL,
     .cursorKind = CURSOR_BLACK_ARROW
 };
 
@@ -288,1509 +369,458 @@ static const struct SpriteTemplate sSpriteTemplate_PyramidBag =
     .callback = SpriteCallbackDummy
 };
 
-
-__attribute__((naked)) void InitBattlePyramidBagCursorPosition()
+void InitBattlePyramidBagCursorPosition(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _081C4700\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4700: .4byte gPyramidBagMenuState\n\t"
-        ".syntax divided\n\t"
-    );
+    gPyramidBagMenuState.cursorPosition = 0;
+    gPyramidBagMenuState.scrollPosition = 0;
 }
 
-__attribute__((naked)) void CB2_PyramidBagMenuFromStartMenu()
+void CB2_PyramidBagMenuFromStartMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081C4714\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GoToBattlePyramidBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4714: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_FIELD, CB2_ReturnToFieldWithOpenMenu);
 }
 
-__attribute__((naked)) void sub_081C4718(void)
+// CB2_BagMenuFromBattle is used instead
+static void UNUSED OpenBattlePyramidBagInBattle(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081C4728\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GoToBattlePyramidBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4728: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_BATTLE, CB2_SetUpReshowBattleScreenAfterMenu2);
 }
 
-__attribute__((naked)) void ChooseItemsToTossFromPyramidBag(void)
+// If the player finishes a round at the Battle Pyramid with insufficient space in their
+// Pyramid Bag to store the party's held items, they may choose items to toss in order to
+// make room.
+void ChooseItemsToTossFromPyramidBag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r0, _081C4748\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4748: .4byte sub_081C474C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    LockPlayerFieldControls();
+    FadeScreen(FADE_TO_BLACK, 0);
+    CreateTask(Task_ChooseItemsToTossFromPyramidBag, 10);
 }
 
-__attribute__((naked)) void sub_081C474C(void)
+static void Task_ChooseItemsToTossFromPyramidBag(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _081C477C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C4776\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _081C4780\n\t"
-        "	ldr r1, _081C4784\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _081C4788\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GoToBattlePyramidBagMenu\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_081C4776:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C477C: .4byte gPaletteFade\n\t"
-        "_081C4780: .4byte gFieldCallback2\n\t"
-        "_081C4784: .4byte CB2_FadeFromPartyMenu + 1\n\t"
-        "_081C4788: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        CleanupOverworldWindowsAndTilemaps();
+        gFieldCallback2 = CB2_FadeFromPartyMenu;
+        GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_CHOOSE_TOSS, CB2_ReturnToField);
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void CB2_ReturnToPyramidBagMenu(void)
+void CB2_ReturnToPyramidBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081C479C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	bl GoToBattlePyramidBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C479C: .4byte gPyramidBagMenuState\n\t"
-        ".syntax divided\n\t"
-    );
+    GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_PREV, gPyramidBagMenuState.exitCallback);
 }
 
-__attribute__((naked)) void GoToBattlePyramidBagMenu(u8 location, MainCallback exitCallback)
+void GoToBattlePyramidBagMenu(u8 location, MainCallback exitCallback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r6, _081C4804\n\t"
-        "	ldr r0, _081C4808\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r6]\n\t"
-        "	cmp r4, #4\n\t"
-        "	beq _081C47BA\n\t"
-        "	ldr r0, _081C480C\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "_081C47BA:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _081C47C2\n\t"
-        "	ldr r0, _081C480C\n\t"
-        "	str r5, [r0]\n\t"
-        "_081C47C2:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _081C4810\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081C4814\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081C4818\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0xb\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081C481C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #5\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, _081C4820\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4804: .4byte gPyramidBagMenu\n\t"
-        "_081C4808: .4byte 0x0000098C\n\t"
-        "_081C480C: .4byte gPyramidBagMenuState\n\t"
-        "_081C4810: .4byte 0x00000814\n\t"
-        "_081C4814: .4byte 0x00000816\n\t"
-        "_081C4818: .4byte 0x00000804\n\t"
-        "_081C481C: .4byte 0x0000080F\n\t"
-        "_081C4820: .4byte sub_081C4854 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gPyramidBagMenu = AllocZeroed(sizeof(*gPyramidBagMenu));
+
+    if (location != PYRAMIDBAG_LOC_PREV)
+        gPyramidBagMenuState.location = location;
+
+    if (exitCallback != NULL)
+        gPyramidBagMenuState.exitCallback = exitCallback;
+
+    gPyramidBagMenu->newScreenCallback = NULL;
+    gPyramidBagMenu->toSwapPos = POS_NONE;
+    gPyramidBagMenu->scrollIndicatorsTaskId = TASK_NONE;
+
+    memset(gPyramidBagMenu->spriteIds, SPRITE_NONE, sizeof(gPyramidBagMenu->spriteIds));
+    memset(gPyramidBagMenu->windowIds, WINDOW_NONE, sizeof(gPyramidBagMenu->windowIds));
+
+    SetMainCallback2(CB2_LoadPyramidBagMenu);
 }
 
-__attribute__((naked)) void sub_081C4824(void)
+static void CB2_PyramidBag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl DoScheduledBgTilemapCopiesToVram\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void sub_081C4840(void)
+static void VBlankCB_PyramidBag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
 }
 
-__attribute__((naked)) void sub_081C4854(void)
+static void CB2_LoadPyramidBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "_081C4856:\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081C487A\n\t"
-        "	bl sub_081C4880\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081C487A\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C4856\n\t"
-        "_081C487A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    while (MenuHelpers_ShouldWaitForLinkRecv() != TRUE
+        && LoadPyramidBagMenu() != TRUE
+        && MenuHelpers_IsLinkActive() != TRUE);
 }
 
-__attribute__((naked)) void sub_081C4880(void)
+static bool8 LoadPyramidBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _081C48A0\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bls _081C4894\n\t"
-        "	b _081C49C4\n\t"
-        "_081C4894:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081C48A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C48A0: .4byte gMain\n\t"
-        "_081C48A4: .4byte _081C48A8\n\t"
-        "_081C48A8:\n\t"
-        "	.4byte _081C48EC\n\t"
-        "	.4byte _081C48F6\n\t"
-        "	.4byte _081C48FC\n\t"
-        "	.4byte _081C4902\n\t"
-        "	.4byte _081C4914\n\t"
-        "	.4byte _081C491A\n\t"
-        "	.4byte _081C492A\n\t"
-        "	.4byte _081C4944\n\t"
-        "	.4byte _081C4950\n\t"
-        "	.4byte _081C4956\n\t"
-        "	.4byte _081C4964\n\t"
-        "	.4byte _081C496A\n\t"
-        "	.4byte _081C4970\n\t"
-        "	.4byte _081C4976\n\t"
-        "	.4byte _081C497C\n\t"
-        "	.4byte _081C4982\n\t"
-        "	.4byte _081C4990\n\t"
-        "_081C48EC:\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	bl ClearScheduledBgCopiesToVram\n\t"
-        "	b _081C49AA\n\t"
-        "_081C48F6:\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	b _081C49AA\n\t"
-        "_081C48FC:\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4902:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	ldr r2, _081C4910\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	b _081C49A8\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4910: .4byte gPaletteFade\n\t"
-        "_081C4914:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	b _081C49AA\n\t"
-        "_081C491A:\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C49AA\n\t"
-        "	bl ResetTasks\n\t"
-        "	b _081C49AA\n\t"
-        "_081C492A:\n\t"
-        "	bl sub_081C49E4\n\t"
-        "	ldr r0, _081C493C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C4940\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _081C49AA\n\t"
-        "	.align 2, 0\n\t"
-        "_081C493C: .4byte gPyramidBagMenu\n\t"
-        "_081C4940: .4byte 0x00000984\n\t"
-        "_081C4944:\n\t"
-        "	bl sub_081C4A40\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C49DC\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4950:\n\t"
-        "	bl sub_081C63F0\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4956:\n\t"
-        "	bl UpdatePyramidBagList\n\t"
-        "	bl UpdatePyramidBagCursorPos\n\t"
-        "	bl sub_081C521C\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4964:\n\t"
-        "	bl SetBagItemsListTemplate\n\t"
-        "	b _081C49AA\n\t"
-        "_081C496A:\n\t"
-        "	bl sub_081C4EF4\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4970:\n\t"
-        "	bl sub_081C66B4\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4976:\n\t"
-        "	bl AddScrollArrow\n\t"
-        "	b _081C49AA\n\t"
-        "_081C497C:\n\t"
-        "	bl sub_081C67CC\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4982:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	b _081C49AA\n\t"
-        "_081C4990:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r2, _081C49BC\n\t"
-        "	ldrb r1, [r2, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "_081C49A8:\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "_081C49AA:\n\t"
-        "	ldr r1, _081C49C0\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081C49DC\n\t"
-        "	.align 2, 0\n\t"
-        "_081C49BC: .4byte gPaletteFade\n\t"
-        "_081C49C0: .4byte gMain\n\t"
-        "_081C49C4:\n\t"
-        "	ldr r0, _081C49D4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _081C49D8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081C49DE\n\t"
-        "	.align 2, 0\n\t"
-        "_081C49D4: .4byte sub_081C4840 + 1\n\t"
-        "_081C49D8: .4byte sub_081C4824 + 1\n\t"
-        "_081C49DC:\n\t"
-        "	movs r0, #0\n\t"
-        "_081C49DE:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+        case 0:
+            SetVBlankHBlankCallbacksToNull();
+            ClearScheduledBgCopiesToVram();
+            gMain.state++;
+            break;
+        case 1:
+            ScanlineEffect_Stop();
+            gMain.state++;
+            break;
+        case 2:
+            FreeAllSpritePalettes();
+            gMain.state++;
+            break;
+        case 3:
+            ResetPaletteFade();
+            gPaletteFade.bufferTransferDisabled = TRUE;
+            gMain.state++;
+            break;
+        case 4:
+            ResetSpriteData();
+            gMain.state++;
+            break;
+        case 5:
+            if (!MenuHelpers_IsLinkActive())
+                ResetTasks();
+            gMain.state++;
+            break;
+        case 6:
+            InitPyramidBagBgs();
+            gPyramidBagMenu->state = 0;
+            gMain.state++;
+            break;
+        case 7:
+            if (LoadPyramidBagGfx())
+                gMain.state++;
+            break;
+        case 8:
+            InitPyramidBagWindows();
+            gMain.state++;
+            break;
+        case 9:
+            UpdatePyramidBagList();
+            UpdatePyramidBagCursorPos();
+            InitPyramidBagScroll();
+            gMain.state++;
+            break;
+        case 10:
+            SetBagItemsListTemplate();
+            gMain.state++;
+            break;
+        case 11:
+            CreatePyramidBagInputTask();
+            gMain.state++;
+            break;
+        case 12:
+            CreatePyramidBagSprite();
+            gMain.state++;
+            break;
+        case 13:
+            AddScrollArrows();
+            gMain.state++;
+            break;
+        case 14:
+            CreateSwapLine();
+            gMain.state++;
+            break;
+        case 15:
+            BlendPalettes(PALETTES_ALL, 16, 0);
+            gMain.state++;
+            break;
+        case 16:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+            gPaletteFade.bufferTransferDisabled = FALSE;
+            gMain.state++;
+            break;
+        default:
+            SetVBlankCallback(VBlankCB_PyramidBag);
+            SetMainCallback2(CB2_PyramidBag);
+            return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_081C49E4(void)
+static void InitPyramidBagBgs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetVramOamAndBgCntRegs\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _081C4A38\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _081C4A3C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	bl ResetAllBgsCoordinates\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4A38: .4byte sBgTemplates\n\t"
-        "_081C4A3C: .4byte gPyramidBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetVramOamAndBgCntRegs();
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+    SetBgTilemapBuffer(2, gPyramidBagMenu->tilemapBuffer);
+    ResetAllBgsCoordinates();
+    ScheduleBgCopyTilemapToVram(2);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 |
+                                  DISPCNT_OBJ_1D_MAP |
+                                  DISPCNT_OBJ_ON);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
 
-__attribute__((naked)) void sub_081C4A40(void)
+static bool8 LoadPyramidBagGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _081C4A60\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081C4A64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _081C4AF8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081C4A68\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4A60: .4byte gPyramidBagMenu\n\t"
-        "_081C4A64: .4byte 0x00000984\n\t"
-        "_081C4A68: .4byte _081C4A6C\n\t"
-        "_081C4A6C:\n\t"
-        "	.4byte _081C4A80\n\t"
-        "	.4byte _081C4A9C\n\t"
-        "	.4byte _081C4AC0\n\t"
-        "	.4byte _081C4AD0\n\t"
-        "	.4byte _081C4ADC\n\t"
-        "_081C4A80:\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	ldr r1, _081C4A98\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	b _081C4AE0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4A98: .4byte gBagScreen_Gfx\n\t"
-        "_081C4A9C:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081C4B10\n\t"
-        "	ldr r0, _081C4AB8\n\t"
-        "	ldr r4, _081C4ABC\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #4\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _081C4AE4\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4AB8: .4byte gBattlePyramidBagTilemap\n\t"
-        "_081C4ABC: .4byte gPyramidBagMenu\n\t"
-        "_081C4AC0:\n\t"
-        "	ldr r0, _081C4ACC\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	b _081C4AE0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4ACC: .4byte gBattlePyramidBagInterface_Pal\n\t"
-        "_081C4AD0:\n\t"
-        "	ldr r0, _081C4AD8\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	b _081C4AE0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4AD8: .4byte sSpriteSheet_PyramidBag\n\t"
-        "_081C4ADC:\n\t"
-        "	bl sub_081C6658\n\t"
-        "_081C4AE0:\n\t"
-        "	ldr r0, _081C4AF0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "_081C4AE4:\n\t"
-        "	ldr r0, _081C4AF4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081C4B10\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4AF0: .4byte gPyramidBagMenu\n\t"
-        "_081C4AF4: .4byte 0x00000984\n\t"
-        "_081C4AF8:\n\t"
-        "	bl LoadListMenuSwapLineGfx\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081C4B0C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081C4B12\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4B0C: .4byte 0x00000984\n\t"
-        "_081C4B10:\n\t"
-        "	movs r0, #0\n\t"
-        "_081C4B12:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gPyramidBagMenu->state)
+    {
+    case 0:
+        ResetTempTileDataBuffers();
+        DecompressAndCopyTileDataToVram(2, gBagScreen_Gfx, 0, 0, 0);
+        gPyramidBagMenu->state++;
+        break;
+    case 1:
+        if (FreeTempTileDataBuffersIfPossible() != TRUE)
+        {
+            LZDecompressWram(gBattlePyramidBagTilemap, gPyramidBagMenu->tilemapBuffer);
+            gPyramidBagMenu->state++;
+        }
+        break;
+    case 2:
+        LoadCompressedPalette(gBattlePyramidBagInterface_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+        gPyramidBagMenu->state++;
+        break;
+    case 3:
+        LoadCompressedSpriteSheet(&sSpriteSheet_PyramidBag);
+        gPyramidBagMenu->state++;
+        break;
+    case 4:
+        LoadPyramidBagPalette();
+        gPyramidBagMenu->state++;
+        break;
+    default:
+        LoadListMenuSwapLineGfx();
+        gPyramidBagMenu->state = 0;
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void SetBagItemsListTemplate(void)
+static void SetBagItemsListTemplate(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _081C4BE4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081C4BE8\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _081C4BEC\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _081C4BF0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r4, _081C4BF4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _081C4B8A\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_081C4B4C:\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r4, r1, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C4BF8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl PyramidBag_CopyItemName\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	ldr r3, _081C4BFC\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r4, _081C4C00\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r6, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _081C4BF4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _081C4B4C\n\t"
-        "_081C4B8A:\n\t"
-        "	ldr r5, _081C4BF0\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r1, _081C4BF8\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081C4C04\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	ldr r3, _081C4BFC\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r4, _081C4C00\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r2, _081C4C08\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldr r0, _081C4C0C\n\t"
-        "	ldm r0!, {r4, r6, r7}\n\t"
-        "	stm r1!, {r4, r6, r7}\n\t"
-        "	ldm r0!, {r4, r6, r7}\n\t"
-        "	stm r1!, {r4, r6, r7}\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r6, _081C4BF4\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	adds r3, r1, r3\n\t"
-        "	str r3, [r2]\n\t"
-        "	ldr r7, _081C4C10\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4BE4: .4byte gSaveBlock2Ptr\n\t"
-        "_081C4BE8: .4byte 0x00000CA9\n\t"
-        "_081C4BEC: .4byte 0x00000E2C\n\t"
-        "_081C4BF0: .4byte gPyramidBagMenu\n\t"
-        "_081C4BF4: .4byte 0x00000821\n\t"
-        "_081C4BF8: .4byte 0x0000087C\n\t"
-        "_081C4BFC: .4byte 0x00000824\n\t"
-        "_081C4C00: .4byte 0x00000828\n\t"
-        "_081C4C04: .4byte gText_CloseBag\n\t"
-        "_081C4C08: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081C4C0C: .4byte sListMenuTemplate\n\t"
-        "_081C4C10: .4byte 0x00000822\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 *itemIds = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
+
+    for (i = 0; i < gPyramidBagMenu->listMenuCount - 1; i++)
+    {
+        CopyBagItemName(gPyramidBagMenu->itemStrings[i], itemIds[i]);
+        gPyramidBagMenu->bagListItems[i].name = gPyramidBagMenu->itemStrings[i];
+        gPyramidBagMenu->bagListItems[i].id = i;
+    }
+    StringCopy(gPyramidBagMenu->itemStrings[i], gText_CloseBag);
+    gPyramidBagMenu->bagListItems[i].name = gPyramidBagMenu->itemStrings[i];
+    gPyramidBagMenu->bagListItems[i].id = LIST_CANCEL;
+    gMultiuseListMenuTemplate = sListMenuTemplate;
+    gMultiuseListMenuTemplate.totalItems = gPyramidBagMenu->listMenuCount;
+    gMultiuseListMenuTemplate.items = gPyramidBagMenu->bagListItems;
+    gMultiuseListMenuTemplate.maxShowed = gPyramidBagMenu->listMenuMaxShown;
 }
 
-__attribute__((naked)) void PyramidBag_CopyItemName(void)
+static void CopyBagItemName(u8 *dst, u16 itemId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetItemPocket\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081C4C58\n\t"
-        "	ldr r0, _081C4C4C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	subs r1, #0x84\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _081C4C50\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r1, _081C4C54\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _081C4C60\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4C4C: .4byte gStringVar1\n\t"
-        "_081C4C50: .4byte gStringVar2\n\t"
-        "_081C4C54: .4byte gText_NumberItem_TMBerry\n\t"
-        "_081C4C58:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "_081C4C60:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetItemPocket(itemId) == POCKET_BERRIES)
+    {
+        ConvertIntToDecimalStringN(gStringVar1, ITEM_TO_BERRY(itemId), STR_CONV_MODE_LEADING_ZEROS, 2);
+        CopyItemName(itemId, gStringVar2);
+        StringExpandPlaceholders(dst, gText_NumberItem_TMBerry);
+    }
+    else
+    {
+        CopyItemName(itemId, dst);
+    }
 }
 
-__attribute__((naked)) void PyramidBagMoveCursorFunc(void)
+static void BagCursorMoved(s32 itemIndex, bool8 onInit, struct ListMenu *list)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _081C4C7E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl sub_081C66E0\n\t"
-        "_081C4C7E:\n\t"
-        "	ldr r5, _081C4CD0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _081C4CD4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081C4D0C\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	bl sub_081C67B8\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081C4CE8\n\t"
-        "	ldr r0, _081C4CD8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r3, r4, #1\n\t"
-        "	ldr r1, _081C4CDC\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r0, _081C4CE0\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _081C4CE4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl ShowItemImage\n\t"
-        "	b _081C4CF6\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4CD0: .4byte gPyramidBagMenu\n\t"
-        "_081C4CD4: .4byte 0x00000814\n\t"
-        "_081C4CD8: .4byte gSaveBlock2Ptr\n\t"
-        "_081C4CDC: .4byte 0x00000CA9\n\t"
-        "_081C4CE0: .4byte 0x00000E2C\n\t"
-        "_081C4CE4: .4byte 0x00000815\n\t"
-        "_081C4CE8:\n\t"
-        "	ldr r0, _081C4D14\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _081C4D18\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl ShowItemImage\n\t"
-        "_081C4CF6:\n\t"
-        "	ldr r0, _081C4D1C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081C4D18\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintItemDescription\n\t"
-        "_081C4D0C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4D14: .4byte 0x0000FFFF\n\t"
-        "_081C4D18: .4byte 0x00000815\n\t"
-        "_081C4D1C: .4byte gPyramidBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    if (onInit != TRUE)
+    {
+        PlaySE(SE_SELECT);
+        ShakePyramidBag();
+    }
+    if (gPyramidBagMenu->toSwapPos == POS_NONE)
+    {
+        FreeItemIconSpriteByAltId(gPyramidBagMenu->isAltIcon ^ 1);
+        if (itemIndex != LIST_CANCEL)
+            ShowItemIcon(gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode][itemIndex], gPyramidBagMenu->isAltIcon);
+        else
+            ShowItemIcon(ITEM_LIST_END, gPyramidBagMenu->isAltIcon); // Show exit arrow if on Cancel
+        gPyramidBagMenu->isAltIcon ^= 1;
+        PrintItemDescription(itemIndex);
+    }
 }
 
-__attribute__((naked)) void PrintItemQuantity(void)
+static void PrintItemQuantity(u8 windowId, u32 itemIndex, u8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081C4DB2\n\t"
-        "	ldr r0, _081C4D58\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C4D5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	beq _081C4D68\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081C4D60\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_081C52B4\n\t"
-        "	b _081C4D68\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4D58: .4byte gPyramidBagMenu\n\t"
-        "_081C4D5C: .4byte 0x00000814\n\t"
-        "_081C4D60:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl sub_081C52B4\n\t"
-        "_081C4D68:\n\t"
-        "	ldr r0, _081C4DBC\n\t"
-        "	ldr r1, _081C4DC0\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldr r2, _081C4DC4\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r2, r2, #0x1e\n\t"
-        "	lsrs r2, r2, #0x1e\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldr r2, _081C4DC8\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081C4DCC\n\t"
-        "	ldr r1, _081C4DD0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "_081C4DB2:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4DBC: .4byte gStringVar1\n\t"
-        "_081C4DC0: .4byte gSaveBlock2Ptr\n\t"
-        "_081C4DC4: .4byte 0x00000CA9\n\t"
-        "_081C4DC8: .4byte 0x00000E54\n\t"
-        "_081C4DCC: .4byte gStringVar4\n\t"
-        "_081C4DD0: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (itemIndex == LIST_CANCEL)
+        return;
+
+    if (gPyramidBagMenu->toSwapPos != POS_NONE)
+    {
+        // Performing a swap. Keep a gray selector arrow on the position to swap to
+        // and erase the selector arrow anywhere else
+        if (gPyramidBagMenu->toSwapPos == (u8)(itemIndex))
+            PrintSelectorArrowAtPos(y, COLORID_LIGHT_GRAY);
+        else
+            PrintSelectorArrowAtPos(y, COLORID_NONE);
+    }
+
+    ConvertIntToDecimalStringN(gStringVar1,
+                               gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode][itemIndex],
+                               STR_CONV_MODE_RIGHT_ALIGN,
+                               2);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    PyramidBagPrint(windowId, gStringVar4, 96, y, 0, 0, TEXT_SKIP_DRAW, COLORID_DARK_GRAY);
 }
 
-__attribute__((naked)) void PrintItemDescription(void)
+static void PrintItemDescription(s32 listMenuId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _081C4E18\n\t"
-        "	ldr r0, _081C4E0C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	ldr r1, _081C4E10\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r0, _081C4E14\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	bl GetItemDescription\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _081C4E34\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4E0C: .4byte gSaveBlock2Ptr\n\t"
-        "_081C4E10: .4byte 0x00000CA9\n\t"
-        "_081C4E14: .4byte 0x00000E2C\n\t"
-        "_081C4E18:\n\t"
-        "	ldr r0, _081C4E5C\n\t"
-        "	ldr r2, _081C4E60\n\t"
-        "	ldr r1, _081C4E64\n\t"
-        "	ldrb r1, [r1, #4]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _081C4E68\n\t"
-        "	ldr r1, _081C4E6C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_081C4E34:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4E5C: .4byte gStringVar1\n\t"
-        "_081C4E60: .4byte gPyramidBagMenu_ReturnToStrings\n\t"
-        "_081C4E64: .4byte gPyramidBagMenuState\n\t"
-        "_081C4E68: .4byte gStringVar4\n\t"
-        "_081C4E6C: .4byte gText_ReturnToVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    const u8 *desc;
+    if (listMenuId != LIST_CANCEL)
+    {
+        desc = GetItemDescription(gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode][listMenuId]);
+    }
+    else
+    {
+        StringCopy(gStringVar1, gPyramidBagMenu_ReturnToStrings[gPyramidBagMenuState.location]);
+        StringExpandPlaceholders(gStringVar4, gText_ReturnToVar1);
+        desc = gStringVar4;
+    }
+    FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+    PyramidBagPrint(WIN_INFO, desc, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
 }
 
-__attribute__((naked)) void AddScrollArrow(void)
+static void AddScrollArrows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r4, _081C4EB8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081C4EBC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081C4EB0\n\t"
-        "	adds r2, #0xb\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _081C4EC0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _081C4EC4\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xac\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081C4EBC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081C4EB0:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4EB8: .4byte gPyramidBagMenu\n\t"
-        "_081C4EBC: .4byte 0x00000816\n\t"
-        "_081C4EC0: .4byte 0x00000B5E\n\t"
-        "_081C4EC4: .4byte gPyramidBagMenuState + 8\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gPyramidBagMenu->scrollIndicatorsTaskId == TASK_NONE)
+        gPyramidBagMenu->scrollIndicatorsTaskId = AddScrollIndicatorArrowPairParameterized(SCROLL_ARROW_UP, 172, 12, 148,
+                                                                                            gPyramidBagMenu->listMenuCount - gPyramidBagMenu->listMenuMaxShown,
+                                                                                            TAG_SCROLL_ARROW, TAG_SCROLL_ARROW,
+                                                                                            &gPyramidBagMenuState.scrollPosition);
 }
 
-__attribute__((naked)) void RemoveScrollArrow(void)
+static void RemoveScrollArrow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081C4EEC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _081C4EF0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081C4EE6\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081C4EF0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081C4EE6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4EEC: .4byte gPyramidBagMenu\n\t"
-        "_081C4EF0: .4byte 0x00000816\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gPyramidBagMenu->scrollIndicatorsTaskId != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(gPyramidBagMenu->scrollIndicatorsTaskId);
+        gPyramidBagMenu->scrollIndicatorsTaskId = TASK_NONE;
+    }
 }
 
-__attribute__((naked)) void sub_081C4EF4(void)
+#define tListTaskId data[0]
+#define tListPos    data[1]
+#define tQuantity   data[2]
+#define tNumToToss  data[8]
+
+static void CreatePyramidBagInputTask(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081C4F24\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C4F28\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _081C4F2C\n\t"
-        "	ldr r2, _081C4F30\n\t"
-        "	ldrh r1, [r2, #8]\n\t"
-        "	ldrh r2, [r2, #6]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4F24: .4byte Task_HandlePyramidBagInput + 1\n\t"
-        "_081C4F28: .4byte gTasks + 0x8\n\t"
-        "_081C4F2C: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081C4F30: .4byte gPyramidBagMenuState\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_HandlePyramidBagInput, 0);
+    s16 *data = gTasks[taskId].data;
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gPyramidBagMenuState.scrollPosition, gPyramidBagMenuState.cursorPosition);
 }
 
-__attribute__((naked)) void SwapItems(void)
+static void SwapItems(u8 id1, u8 id2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r2, _081C4F94\n\t"
-        "	ldr r6, [r2]\n\t"
-        "	ldr r3, _081C4F98\n\t"
-        "	adds r2, r6, r3\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsls r3, r3, #0x1e\n\t"
-        "	lsrs r2, r3, #0x1e\n\t"
-        "	lsls r4, r2, #2\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r2, _081C4F9C\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	adds r4, r6, r4\n\t"
-        "	lsrs r3, r3, #0x1e\n\t"
-        "	lsls r2, r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r3, _081C4FA0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r6, r6, r2\n\t"
-        "	lsls r5, r0, #1\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r2, r1, #1\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrh r3, [r2]\n\t"
-        "	strh r3, [r5]\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r3, [r2]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r6, r6, r1\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strb r2, [r6]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C4F94: .4byte gSaveBlock2Ptr\n\t"
-        "_081C4F98: .4byte 0x00000CA9\n\t"
-        "_081C4F9C: .4byte 0x00000E2C\n\t"
-        "_081C4FA0: .4byte 0x00000E54\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 temp;
+    u16 *itemIds = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
+    u8 *quantities = gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode];
+
+    SWAP(itemIds[id1], itemIds[id2], temp);
+    SWAP(quantities[id1], quantities[id2], temp);
 }
 
-__attribute__((naked)) void MovePyramidBagItemSlotInList(void)
+static void MovePyramidBagItemSlotInList(u8 from, u8 to)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	ldr r0, _081C501C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, _081C5020\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r2, r1, #0x1e\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _081C5024\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r6, r3, r0\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _081C5028\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	cmp r4, r5\n\t"
-        "	beq _081C505E\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r5, r4\n\t"
-        "	bls _081C502C\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r2, r4, #0x10\n\t"
-        "	cmp r4, r5\n\t"
-        "	bge _081C5050\n\t"
-        "_081C4FFE:\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r0, r2, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	blt _081C4FFE\n\t"
-        "	b _081C5050\n\t"
-        "	.align 2, 0\n\t"
-        "_081C501C: .4byte gSaveBlock2Ptr\n\t"
-        "_081C5020: .4byte 0x00000CA9\n\t"
-        "_081C5024: .4byte 0x00000E2C\n\t"
-        "_081C5028: .4byte 0x00000E54\n\t"
-        "_081C502C:\n\t"
-        "	lsls r2, r7, #0x10\n\t"
-        "	cmp r7, r5\n\t"
-        "	ble _081C5050\n\t"
-        "_081C5032:\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	subs r0, r1, #2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r0, r2, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	bgt _081C5032\n\t"
-        "_081C5050:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r2, ip\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081C505E:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 *itemIds = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
+    u8 *quantities = gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode];
+
+    if (from != to)
+    {
+        s16 i;
+        u16 firstSlotItemId = itemIds[from];
+        u8 firstSlotQuantity = quantities[from];
+
+        if (to > from)
+        {
+            to--;
+            for (i = from; i < to; i++)
+            {
+                itemIds[i] = itemIds[i + 1];
+                quantities[i] = quantities[i + 1];
+            }
+        }
+        else
+        {
+            for (i = from; i > to; i--)
+            {
+                itemIds[i] = itemIds[i - 1];
+                quantities[i] = quantities[i - 1];
+            }
+        }
+        itemIds[to] = firstSlotItemId;
+        quantities[to] = firstSlotQuantity;
+    }
 }
 
-__attribute__((naked)) void CompactItems(void)
+static void CompactItems(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r0, _081C5110\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, _081C5114\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r2, r1, #0x1e\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _081C5118\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov sb, r0\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r4, _081C511C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	mov r8, r3\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "_081C50A0:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C50B6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C50BA\n\t"
-        "_081C50B6:\n\t"
-        "	strh r3, [r2]\n\t"
-        "	strb r3, [r1]\n\t"
-        "_081C50BA:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #9\n\t"
-        "	bls _081C50A0\n\t"
-        "	movs r5, #0\n\t"
-        "_081C50C6:\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r4, #9\n\t"
-        "	bhi _081C50FA\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r6, r0, r1\n\t"
-        "_081C50D8:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C50E8\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C50F0\n\t"
-        "_081C50E8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SwapItems\n\t"
-        "_081C50F0:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #9\n\t"
-        "	bls _081C50D8\n\t"
-        "_081C50FA:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #8\n\t"
-        "	bls _081C50C6\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5110: .4byte gSaveBlock2Ptr\n\t"
-        "_081C5114: .4byte 0x00000CA9\n\t"
-        "_081C5118: .4byte 0x00000E2C\n\t"
-        "_081C511C: .4byte 0x00000E54\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+    u16 *itemIds = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
+    u8 *quantities = gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode];
+
+    for (i = 0; i < PYRAMID_BAG_ITEMS_COUNT; i++)
+    {
+        if (itemIds[i] == ITEM_NONE || quantities[i] == 0)
+        {
+            itemIds[i] = ITEM_NONE;
+            quantities[i] = 0;
+        }
+    }
+    for (i = 0; i < PYRAMID_BAG_ITEMS_COUNT - 1; i++)
+    {
+        for (j = i + 1; j < PYRAMID_BAG_ITEMS_COUNT; j++)
+        {
+            if (itemIds[i] == ITEM_NONE || quantities[i] == 0)
+                SwapItems(i, j);
+        }
+    }
 }
 
-__attribute__((naked)) void UpdatePyramidBagList(void)
+void UpdatePyramidBagList(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _081C5190\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081C5194\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081C5198\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r5, r2, r0\n\t"
-        "	bl CompactItems\n\t"
-        "	ldr r3, _081C519C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, _081C51A0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "_081C5150:\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, _081C519C\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5166\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081C5166:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #9\n\t"
-        "	bls _081C5150\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, _081C51A0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r2, #8\n\t"
-        "	bls _081C51A8\n\t"
-        "	ldr r2, _081C51A4\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081C51AE\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5190: .4byte gSaveBlock2Ptr\n\t"
-        "_081C5194: .4byte 0x00000CA9\n\t"
-        "_081C5198: .4byte 0x00000E2C\n\t"
-        "_081C519C: .4byte gPyramidBagMenu\n\t"
-        "_081C51A0: .4byte 0x00000821\n\t"
-        "_081C51A4: .4byte 0x00000822\n\t"
-        "_081C51A8:\n\t"
-        "	ldr r1, _081C51B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "_081C51AE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C51B4: .4byte 0x00000822\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 *itemIds = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
+
+    CompactItems();
+    gPyramidBagMenu->listMenuCount = 0;
+    for (i = 0; i < PYRAMID_BAG_ITEMS_COUNT; i++)
+    {
+        if (itemIds[i] != ITEM_NONE)
+            gPyramidBagMenu->listMenuCount++;
+    }
+    gPyramidBagMenu->listMenuCount++;
+    if (gPyramidBagMenu->listMenuCount > 8)
+        gPyramidBagMenu->listMenuMaxShown = 8;
+    else
+        gPyramidBagMenu->listMenuMaxShown = gPyramidBagMenu->listMenuCount;
 }
 
-__attribute__((naked)) void UpdatePyramidBagCursorPos(void)
+void UpdatePyramidBagCursorPos(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _081C5200\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r4, _081C5204\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081C51E0\n\t"
-        "	ldrh r0, [r3, #8]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _081C5208\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _081C51E0\n\t"
-        "	subs r0, r1, r2\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "_081C51E0:\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ldrh r1, [r2, #8]\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r4, _081C520C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _081C5214\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _081C5210\n\t"
-        "	strh r1, [r2, #6]\n\t"
-        "	b _081C5214\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5200: .4byte gPyramidBagMenuState\n\t"
-        "_081C5204: .4byte gPyramidBagMenu\n\t"
-        "_081C5208: .4byte 0x00000822\n\t"
-        "_081C520C: .4byte 0x00000821\n\t"
-        "_081C5210:\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r3, #6]\n\t"
-        "_081C5214:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gPyramidBagMenuState.scrollPosition != 0 && gPyramidBagMenuState.scrollPosition + gPyramidBagMenu->listMenuMaxShown > gPyramidBagMenu->listMenuCount)
+        gPyramidBagMenuState.scrollPosition = gPyramidBagMenu->listMenuCount - gPyramidBagMenu->listMenuMaxShown;
+
+    if (gPyramidBagMenuState.scrollPosition + gPyramidBagMenuState.cursorPosition >= gPyramidBagMenu->listMenuCount)
+    {
+        if (gPyramidBagMenu->listMenuCount == 0)
+            gPyramidBagMenuState.cursorPosition = 0;
+        else
+            gPyramidBagMenuState.cursorPosition = gPyramidBagMenu->listMenuCount - 1;
+    }
 }
 
-__attribute__((naked)) void sub_081C521C(void)
+// agbcc merges the two scroll-limit checks in C. JP checks before and after each step.
+static __attribute__((naked)) void InitPyramidBagScroll(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1856,2870 +886,761 @@ __attribute__((naked)) void sub_081C521C(void)
     );
 }
 
-__attribute__((naked)) void sub_081C5294(void)
+static void PrintSelectorArrow(u8 listMenuTaskId, u8 colorId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ListMenuGetYCoordForPrintingArrowCursor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_081C52B4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 y = ListMenuGetYCoordForPrintingArrowCursor(listMenuTaskId);
+    PrintSelectorArrowAtPos(y, colorId);
 }
 
-__attribute__((naked)) void sub_081C52B4(void)
+static void PrintSelectorArrowAtPos(u8 y, u8 colorId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	bne _081C52F0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	b _081C5304\n\t"
-        "_081C52F0:\n\t"
-        "	ldr r1, _081C530C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "_081C5304:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C530C: .4byte gText_SelectorArrow2\n\t"
-        ".syntax divided\n\t"
-    );
+    if (colorId == COLORID_NONE) // If 'no color', erase arrow
+        FillWindowPixelRect(WIN_LIST, PIXEL_FILL(0), 0, y, GetMenuCursorDimensionByFont(FONT_NORMAL, 0), GetMenuCursorDimensionByFont(FONT_NORMAL, 1));
+    else
+        PyramidBagPrint(WIN_LIST, gText_SelectorArrow2, 0, y, 0, 0, 0, colorId);
 }
 
-__attribute__((naked)) void CloseBattlePyramidBag(u8 taskId)
+void CloseBattlePyramidBag(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _081C5340\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081C5344\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5340: .4byte gTasks\n\t"
-        "_081C5344: .4byte sub_081C5348 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    gTasks[taskId].func = Task_ClosePyramidBag;
 }
 
-__attribute__((naked)) void sub_081C5348(void)
+static void Task_ClosePyramidBag(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C5380\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r0, _081C5384\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C53B8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldr r4, _081C5388\n\t"
-        "	subs r2, r4, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _081C538C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5390\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _081C539A\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5380: .4byte gTasks + 0x8\n\t"
-        "_081C5384: .4byte gPaletteFade\n\t"
-        "_081C5388: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C538C: .4byte gPyramidBagMenu\n\t"
-        "_081C5390:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_081C539A:\n\t"
-        "	bl RemoveScrollArrow\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, _081C53C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_081C53B8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C53C0: .4byte gPyramidBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    if (!gPaletteFade.active)
+    {
+        DestroyListMenuTask(tListTaskId, &gPyramidBagMenuState.scrollPosition, &gPyramidBagMenuState.cursorPosition);
+
+        // If ready for a new screen (e.g. party menu for giving an item) go to that screen
+        // Otherwise exit the bag and use callback set up when the bag was first opened
+        if (gPyramidBagMenu->newScreenCallback != NULL)
+            SetMainCallback2(gPyramidBagMenu->newScreenCallback);
+        else
+            SetMainCallback2(gPyramidBagMenuState.exitCallback);
+        RemoveScrollArrow();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        FreeAllWindowBuffers();
+        Free(gPyramidBagMenu);
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void Task_HandlePyramidBagInput(void)
+static void Task_HandlePyramidBagInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C5440\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C53E6\n\t"
-        "	b _081C5512\n\t"
-        "_081C53E6:\n\t"
-        "	ldr r0, _081C5444\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C53F4\n\t"
-        "	b _081C5512\n\t"
-        "_081C53F4:\n\t"
-        "	ldr r0, _081C5448\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081C5458\n\t"
-        "	ldr r4, _081C544C\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081C540E\n\t"
-        "	b _081C5512\n\t"
-        "_081C540E:\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r2, r4, #6\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldrh r1, [r4, #8]\n\t"
-        "	ldrh r0, [r4, #6]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081C5450\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081C5454\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081C5512\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Task_BeginItemSwap\n\t"
-        "	b _081C5512\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5440: .4byte gTasks + 0x8\n\t"
-        "_081C5444: .4byte gPaletteFade\n\t"
-        "_081C5448: .4byte gMain\n\t"
-        "_081C544C: .4byte gPyramidBagMenuState\n\t"
-        "_081C5450: .4byte gPyramidBagMenu\n\t"
-        "_081C5454: .4byte 0x00000821\n\t"
-        "_081C5458:\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	ldr r1, _081C5480\n\t"
-        "	mov r8, r1\n\t"
-        "	mov r2, r8\n\t"
-        "	subs r2, #2\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _081C5484\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _081C549C\n\t"
-        "	b _081C5512\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5480: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C5484:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081C5498\n\t"
-        "	strh r4, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CloseBattlePyramidBag\n\t"
-        "	b _081C5512\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5498: .4byte gSpecialVar_ItemId\n\t"
-        "_081C549C:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r2, _081C54F8\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r0, _081C54FC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r3, r6, #1\n\t"
-        "	ldr r0, _081C5500\n\t"
-        "	adds r4, r2, r0\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r1, _081C5504\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r0, [r1]\n\t"
-        "	strh r6, [r7, #2]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _081C5508\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081C550C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C5F5C\n\t"
-        "	b _081C5512\n\t"
-        "	.align 2, 0\n\t"
-        "_081C54F8: .4byte gSpecialVar_ItemId\n\t"
-        "_081C54FC: .4byte gSaveBlock2Ptr\n\t"
-        "_081C5500: .4byte 0x00000CA9\n\t"
-        "_081C5504: .4byte 0x00000E2C\n\t"
-        "_081C5508: .4byte 0x00000E54\n\t"
-        "_081C550C:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C551C\n\t"
-        "_081C5512:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    if (MenuHelpers_ShouldWaitForLinkRecv() == TRUE || gPaletteFade.active)
+        return;
+
+    if (JOY_NEW(SELECT_BUTTON))
+    {
+        if (gPyramidBagMenuState.location != PYRAMIDBAG_LOC_PARTY)
+        {
+            ListMenuGetScrollAndRow(tListTaskId, &gPyramidBagMenuState.scrollPosition, &gPyramidBagMenuState.cursorPosition);
+            if (gPyramidBagMenuState.scrollPosition + gPyramidBagMenuState.cursorPosition != gPyramidBagMenu->listMenuCount - 1)
+            {
+                PlaySE(SE_SELECT);
+                Task_BeginItemSwap(taskId);
+            }
+        }
+    }
+    else
+    {
+        s32 listId = ListMenu_ProcessInput(tListTaskId);
+        ListMenuGetScrollAndRow(tListTaskId, &gPyramidBagMenuState.scrollPosition, &gPyramidBagMenuState.cursorPosition);
+        switch (listId)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            PlaySE(SE_SELECT);
+            gSpecialVar_ItemId = ITEM_NONE;
+            CloseBattlePyramidBag(taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            gSpecialVar_ItemId = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode][listId];
+            tListPos = listId;
+            tQuantity = gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode][listId];
+            if (gPyramidBagMenuState.location == PYRAMIDBAG_LOC_PARTY)
+                TryCloseBagToGiveItem(taskId);
+            else
+                OpenContextMenu(taskId);
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_081C551C(void)
+static void OpenContextMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C555C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl RemoveScrollArrow\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_081C5294\n\t"
-        "	ldr r0, _081C5560\n\t"
-        "	ldrb r4, [r0, #4]\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _081C5570\n\t"
-        "	cmp r4, #3\n\t"
-        "	beq _081C55C0\n\t"
-        "	ldr r0, _081C5564\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081C5568\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081C556C\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _081C55D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081C555C: .4byte gTasks + 0x8\n\t"
-        "_081C5560: .4byte gPyramidBagMenuState\n\t"
-        "_081C5564: .4byte gPyramidBagMenu\n\t"
-        "_081C5568: .4byte 0x00000818\n\t"
-        "_081C556C: .4byte sMenuActionIds_Field\n\t"
-        "_081C5570:\n\t"
-        "	ldr r0, _081C558C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemBattleUsage\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C559C\n\t"
-        "	ldr r0, _081C5590\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081C5594\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081C5598\n\t"
-        "	b _081C55CA\n\t"
-        "	.align 2, 0\n\t"
-        "_081C558C: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5590: .4byte gPyramidBagMenu\n\t"
-        "_081C5594: .4byte 0x00000818\n\t"
-        "_081C5598: .4byte sMenuActionIds_Battle\n\t"
-        "_081C559C:\n\t"
-        "	ldr r0, _081C55B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C55B8\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r1, _081C55BC\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	b _081C55D6\n\t"
-        "	.align 2, 0\n\t"
-        "_081C55B4: .4byte gPyramidBagMenu\n\t"
-        "_081C55B8: .4byte 0x00000818\n\t"
-        "_081C55BC: .4byte sMenuActionIds_BattleCannotUse\n\t"
-        "_081C55C0:\n\t"
-        "	ldr r0, _081C561C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081C5620\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081C5624\n\t"
-        "_081C55CA:\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "_081C55D4:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081C55D6:\n\t"
-        "	ldr r0, _081C5628\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081C562C\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081C5630\n\t"
-        "	ldr r1, _081C5634\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	ldr r0, _081C561C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5638\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081C563E\n\t"
-        "	.align 2, 0\n\t"
-        "_081C561C: .4byte gPyramidBagMenu\n\t"
-        "_081C5620: .4byte 0x00000818\n\t"
-        "_081C5624: .4byte sMenuActionIds_ChooseToss\n\t"
-        "_081C5628: .4byte gSpecialVar_ItemId\n\t"
-        "_081C562C: .4byte gStringVar1\n\t"
-        "_081C5630: .4byte gStringVar4\n\t"
-        "_081C5634: .4byte gText_Var1IsSelected\n\t"
-        "_081C5638:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081C564C\n\t"
-        "	movs r0, #1\n\t"
-        "_081C563E:\n\t"
-        "	bl sub_081C64E4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_081C56A8\n\t"
-        "	b _081C565E\n\t"
-        "_081C564C:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_081C64E4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #2\n\t"
-        "	bl sub_081C5724\n\t"
-        "_081C565E:\n\t"
-        "	ldr r0, _081C567C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081C5688\n\t"
-        "	ldr r0, _081C5680\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081C5684\n\t"
-        "	b _081C5694\n\t"
-        "	.align 2, 0\n\t"
-        "_081C567C: .4byte gPyramidBagMenu\n\t"
-        "_081C5680: .4byte gTasks\n\t"
-        "_081C5684: .4byte HandleMenuActionInput + 1\n\t"
-        "_081C5688:\n\t"
-        "	ldr r0, _081C56A0\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081C56A4\n\t"
-        "_081C5694:\n\t"
-        "	str r0, [r1]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C56A0: .4byte gTasks\n\t"
-        "_081C56A4: .4byte HandleFewMenuActionsInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    RemoveScrollArrow();
+    PrintSelectorArrow(tListTaskId, COLORID_LIGHT_GRAY);
+    switch (gPyramidBagMenuState.location)
+    {
+    default:
+//  case PYRAMIDBAG_LOC_FIELD:
+//  case PYRAMIDBAG_LOC_PARTY:
+        gPyramidBagMenu->menuActionIds = sMenuActionIds_Field;
+        gPyramidBagMenu->menuActionsCount = ARRAY_COUNT(sMenuActionIds_Field);
+        break;
+    case PYRAMIDBAG_LOC_BATTLE:
+        if (GetItemBattleUsage(gSpecialVar_ItemId) != ITEM_B_USE_NONE)
+        {
+            gPyramidBagMenu->menuActionIds = sMenuActionIds_Battle;
+            gPyramidBagMenu->menuActionsCount = ARRAY_COUNT(sMenuActionIds_Battle);
+        }
+        else
+        {
+            gPyramidBagMenu->menuActionIds = sMenuActionIds_BattleCannotUse;
+            gPyramidBagMenu->menuActionsCount = ARRAY_COUNT(sMenuActionIds_BattleCannotUse);
+        }
+        break;
+    case PYRAMIDBAG_LOC_CHOOSE_TOSS:
+        gPyramidBagMenu->menuActionIds = sMenuActionIds_ChooseToss;
+        gPyramidBagMenu->menuActionsCount = ARRAY_COUNT(sMenuActionIds_ChooseToss);
+        break;
+    }
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    StringExpandPlaceholders(gStringVar4, gText_Var1IsSelected);
+    FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+    PyramidBagPrint(WIN_INFO, gStringVar4, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
+    if (gPyramidBagMenu->menuActionsCount == 1)
+        PrintMenuActionText_SingleRow(OpenMenuActionWindowById(MENU_WIN_1x1));
+    else if (gPyramidBagMenu->menuActionsCount == 2)
+        PrintMenuActionText_SingleRow(OpenMenuActionWindowById(MENU_WIN_1x2));
+    else
+        PrintMenuActionText_MultiRow(OpenMenuActionWindowById(MENU_WIN_2x2), 2, 2);
+
+    if (gPyramidBagMenu->menuActionsCount == 2 * 2) // Assumes any non 2x2 menu is single-row
+        gTasks[taskId].func = HandleMenuActionInput_2x2;
+    else
+        gTasks[taskId].func = HandleMenuActionInput_SingleRow;
 }
 
-__attribute__((naked)) void sub_081C56A8(void)
+static void PrintMenuActionText_SingleRow(u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r6, _081C5718\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r5, #0x82\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _081C571C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _081C5720\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTexts\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5718: .4byte gPyramidBagMenu\n\t"
-        "_081C571C: .4byte sMenuActions\n\t"
-        "_081C5720: .4byte 0x00000818\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionTexts(windowId, FONT_NORMAL, 8, 2, 0, 0x10, gPyramidBagMenu->menuActionsCount, sMenuActions, gPyramidBagMenu->menuActionIds);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_HEIGHT), gPyramidBagMenu->menuActionsCount, 0);
 }
 
-__attribute__((naked)) void sub_081C5724(void)
+static void PrintMenuActionText_MultiRow(u8 windowId, u8 horizontalCount, u8 verticalCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0x30\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	ldr r0, _081C5788\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _081C578C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C5790\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionGrid\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuGridDefaultCursorHeight\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5788: .4byte sMenuActions\n\t"
-        "_081C578C: .4byte gPyramidBagMenu\n\t"
-        "_081C5790: .4byte 0x00000818\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionGrid(windowId, FONT_NORMAL, 8, 2, 48, horizontalCount, verticalCount, sMenuActions, gPyramidBagMenu->menuActionIds);
+    InitMenuGridDefaultCursorHeight(windowId, FONT_NORMAL, 0, 2, 48, horizontalCount, verticalCount, 0);
 }
 
-__attribute__((naked)) void HandleFewMenuActionsInput(void)
+static void HandleMenuActionInput_SingleRow(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081C57FC\n\t"
-        "	bl Menu_ProcessInputNoWrap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081C57FC\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081C57D4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081C57D0\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081C57FC\n\t"
-        "	.align 2, 0\n\t"
-        "_081C57D0: .4byte sMenuActions\n\t"
-        "_081C57D4:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _081C5804\n\t"
-        "	ldr r0, _081C5808\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081C580C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081C57FC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081C57FC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5804: .4byte sMenuActions\n\t"
-        "_081C5808: .4byte gPyramidBagMenu\n\t"
-        "_081C580C: .4byte 0x00000818\n\t"
-        ".syntax divided\n\t"
-    );
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        s32 id = Menu_ProcessInputNoWrap();
+        switch (id)
+        {
+        case MENU_NOTHING_CHOSEN:
+            break;
+        case MENU_B_PRESSED:
+            PlaySE(SE_SELECT);
+            sMenuActions[ACTION_CANCEL].func.void_u8(taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            if (sMenuActions[gPyramidBagMenu->menuActionIds[id]].func.void_u8 != NULL)
+                sMenuActions[gPyramidBagMenu->menuActionIds[id]].func.void_u8(taskId);
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void HandleMenuActionInput(void)
+static void HandleMenuActionInput_2x2(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5824\n\t"
-        "	b _081C598C\n\t"
-        "_081C5824:\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r5, _081C5868\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C586C\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _081C5842\n\t"
-        "	b _081C598C\n\t"
-        "_081C5842:\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl IsValidMenuAction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C5854\n\t"
-        "	b _081C598C\n\t"
-        "_081C5854:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081C598C\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5868: .4byte gMain\n\t"
-        "_081C586C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C58B0\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	ldr r0, _081C58AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x82\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _081C588C\n\t"
-        "	b _081C598C\n\t"
-        "_081C588C:\n\t"
-        "	adds r0, r1, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl IsValidMenuAction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081C598C\n\t"
-        "	.align 2, 0\n\t"
-        "_081C58AC: .4byte gPyramidBagMenu\n\t"
-        "_081C58B0:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C58C4\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C58EC\n\t"
-        "_081C58C4:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl IsValidMenuAction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081C5926\n\t"
-        "_081C58EC:\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C5902\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081C592E\n\t"
-        "_081C5902:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C598C\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl IsValidMenuAction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_081C5926:\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081C598C\n\t"
-        "_081C592E:\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5974\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r2, _081C5968\n\t"
-        "	ldr r0, _081C596C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	ldr r3, _081C5970\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081C598C\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5968: .4byte sMenuActions\n\t"
-        "_081C596C: .4byte gPyramidBagMenu\n\t"
-        "_081C5970: .4byte 0x00000818\n\t"
-        "_081C5974:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C598C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081C5994\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081C598C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5994: .4byte sMenuActions\n\t"
-        ".syntax divided\n\t"
-    );
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        s8 id = Menu_GetCursorPos();
+        if (JOY_NEW(DPAD_UP))
+        {
+            if (id > 0 && IsValidMenuAction(id - 2))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_UP);
+            }
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            if (id < gPyramidBagMenu->menuActionsCount - 2 && IsValidMenuAction(id + 2))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_DOWN);
+            }
+        }
+        else if (JOY_NEW(DPAD_LEFT) || GetLRKeysPressed() == MENU_L_PRESSED)
+        {
+            if (id & 1 && IsValidMenuAction(id - 1))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_LEFT, MENU_CURSOR_DELTA_NONE);
+            }
+        }
+        else if (JOY_NEW(DPAD_RIGHT) || GetLRKeysPressed() == MENU_R_PRESSED)
+        {
+            if (!(id & 1) && IsValidMenuAction(id + 1))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_RIGHT, MENU_CURSOR_DELTA_NONE);
+            }
+        }
+        else if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            if (sMenuActions[gPyramidBagMenu->menuActionIds[id]].func.void_u8 != NULL)
+                sMenuActions[gPyramidBagMenu->menuActionIds[id]].func.void_u8(taskId);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            sMenuActions[ACTION_CANCEL].func.void_u8(taskId);
+        }
+    }
 }
 
-__attribute__((naked)) void IsValidMenuAction(void)
+static bool8 IsValidMenuAction(s8 actionTableId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	blt _081C59CC\n\t"
-        "	ldr r0, _081C59C4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r3, #0x82\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _081C59CC\n\t"
-        "	ldr r3, _081C59C8\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _081C59CC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081C59CE\n\t"
-        "	.align 2, 0\n\t"
-        "_081C59C4: .4byte gPyramidBagMenu\n\t"
-        "_081C59C8: .4byte 0x00000818\n\t"
-        "_081C59CC:\n\t"
-        "	movs r0, #0\n\t"
-        "_081C59CE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (actionTableId < 0)
+        return FALSE;
+    else if (actionTableId > gPyramidBagMenu->menuActionsCount)
+        return FALSE;
+    else if (gPyramidBagMenu->menuActionIds[actionTableId] == ACTION_DUMMY)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_081C59D4(void)
+static void CloseMenuActionWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081C59F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C59F4\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_081C652C\n\t"
-        "	b _081C5A06\n\t"
-        "	.align 2, 0\n\t"
-        "_081C59F0: .4byte gPyramidBagMenu\n\t"
-        "_081C59F4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081C5A00\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081C652C\n\t"
-        "	b _081C5A06\n\t"
-        "_081C5A00:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_081C652C\n\t"
-        "_081C5A06:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gPyramidBagMenu->menuActionsCount == 1)
+        CloseMenuActionWindowById(MENU_WIN_1x1);
+    else if (gPyramidBagMenu->menuActionsCount == 2)
+        CloseMenuActionWindowById(MENU_WIN_1x2);
+    else
+        CloseMenuActionWindowById(MENU_WIN_2x2);
 }
 
-__attribute__((naked)) void BagAction_UseOnField(void)
+static void BagAction_UseOnField(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _081C5A48\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemPocket\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _081C5A38\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081C5A38\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _081C5A38\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl ItemIsMail\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5A54\n\t"
-        "_081C5A38:\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	ldr r1, _081C5A4C\n\t"
-        "	ldr r2, _081C5A50\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DisplayItemMessageInBattlePyramid\n\t"
-        "	b _081C5A7E\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5A48: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5A4C: .4byte gText_DadsAdvice\n\t"
-        "_081C5A50: .4byte Task_CloseBattlePyramidBagMessage + 1\n\t"
-        "_081C5A54:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemFieldFunc\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5A7E\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemFieldFunc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081C5A7E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 pocketId = GetItemPocket(gSpecialVar_ItemId);
+
+    if (pocketId == POCKET_KEY_ITEMS
+        || pocketId == POCKET_POKE_BALLS
+        || pocketId == POCKET_TM_HM
+        || ItemIsMail(gSpecialVar_ItemId) == TRUE)
+    {
+        CloseMenuActionWindow();
+        DisplayItemMessageInBattlePyramid(taskId, gText_DadsAdvice, Task_CloseBattlePyramidBagMessage);
+    }
+    else if (GetItemFieldFunc(gSpecialVar_ItemId) != NULL)
+    {
+        CloseMenuActionWindow();
+        FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+        ScheduleBgCopyTilemapToVram(0);
+        GetItemFieldFunc(gSpecialVar_ItemId)(taskId);
+    }
 }
 
-__attribute__((naked)) void BagAction_Cancel(void)
+static void BagAction_Cancel(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C5AC4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl PrintItemDescription\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081C5294\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5AC4: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    CloseMenuActionWindow();
+    PrintItemDescription(tListPos);
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
+    PrintSelectorArrow(tListTaskId, COLORID_DARK_GRAY);
+    SetTaskToMainPyramidBagInputHandler(taskId);
 }
 
-__attribute__((naked)) void SetTaskToMainPyramidBagInputHandler(void)
+static void SetTaskToMainPyramidBagInputHandler(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl AddScrollArrow\n\t"
-        "	ldr r1, _081C5AE8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081C5AEC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5AE8: .4byte gTasks\n\t"
-        "_081C5AEC: .4byte Task_HandlePyramidBagInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    AddScrollArrows();
+    gTasks[taskId].func = Task_HandlePyramidBagInput;
 }
 
-__attribute__((naked)) void BagAction_Toss(void)
+static void BagAction_Toss(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r6, r0, #3\n\t"
-        "	ldr r7, _081C5B1C\n\t"
-        "	adds r4, r6, r7\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5B20\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C5B7C\n\t"
-        "	b _081C5B60\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5B1C: .4byte gTasks + 0x8\n\t"
-        "_081C5B20:\n\t"
-        "	ldr r0, _081C5B68\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081C5B6C\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081C5B70\n\t"
-        "	ldr r1, _081C5B74\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	bl sub_081C5C30\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _081C5B78\n\t"
-        "	str r1, [r0]\n\t"
-        "_081C5B60:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5B68: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5B6C: .4byte gStringVar1\n\t"
-        "_081C5B70: .4byte gStringVar4\n\t"
-        "_081C5B74: .4byte gText_TossHowManyVar1s\n\t"
-        "_081C5B78: .4byte sub_081C5CC4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    CloseMenuActionWindow();
+    tNumToToss = 1;
+    if (tQuantity == 1)
+    {
+        AskConfirmToss(taskId);
+    }
+    else
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        StringExpandPlaceholders(gStringVar4, gText_TossHowManyVar1s);
+        FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+        PyramidBagPrint(WIN_INFO, gStringVar4, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
+        ShowNumToToss();
+        gTasks[taskId].func = Task_ChooseHowManyToToss;
+    }
 }
 
-__attribute__((naked)) void sub_081C5B7C(void)
+static void AskConfirmToss(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C5BE0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _081C5BE4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081C5BE8\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081C5BEC\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081C5BF0\n\t"
-        "	ldr r1, _081C5BF4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	ldr r1, _081C5BF8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C656C\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5BE0: .4byte gTasks + 0x8\n\t"
-        "_081C5BE4: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5BE8: .4byte gStringVar1\n\t"
-        "_081C5BEC: .4byte gStringVar2\n\t"
-        "_081C5BF0: .4byte gStringVar4\n\t"
-        "_081C5BF4: .4byte gText_ConfirmTossItems\n\t"
-        "_081C5BF8: .4byte sYesNoTossFuncions\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    ConvertIntToDecimalStringN(gStringVar2, tNumToToss, STR_CONV_MODE_LEFT_ALIGN, 2);
+    StringExpandPlaceholders(gStringVar4, gText_ConfirmTossItems);
+    FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+    PyramidBagPrint(WIN_INFO, gStringVar4, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
+    CreatePyramidBagYesNo(taskId, &sYesNoTossFuncions);
 }
 
-__attribute__((naked)) void DontTossItem(void)
+static void DontTossItem(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C5C2C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl PrintItemDescription\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081C5294\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5C2C: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    PrintItemDescription(tListPos);
+    PrintSelectorArrow(tListTaskId, COLORID_DARK_GRAY);
+    SetTaskToMainPyramidBagInputHandler(taskId);
 }
 
-__attribute__((naked)) void sub_081C5C30(void)
+static void ShowNumToToss(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _081C5C70\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081C5C74\n\t"
-        "	ldr r1, _081C5C78\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_081C64AC\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5C70: .4byte gStringVar1\n\t"
-        "_081C5C74: .4byte gStringVar4\n\t"
-        "_081C5C78: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    ConvertIntToDecimalStringN(gStringVar1, 1, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    DrawTossNumberWindow(WIN_TOSS_NUM);
+    AddTextPrinterParameterized(WIN_TOSS_NUM, FONT_NORMAL, gStringVar4, 8, 2, 0, NULL);
 }
 
-__attribute__((naked)) void sub_081C5C7C(void)
+static void UpdateNumToToss(s16 num)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _081C5CB8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081C5CBC\n\t"
-        "	ldr r1, _081C5CC0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5CB8: .4byte gStringVar1\n\t"
-        "_081C5CBC: .4byte gStringVar4\n\t"
-        "_081C5CC0: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    ConvertIntToDecimalStringN(gStringVar1, num, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    AddTextPrinterParameterized(WIN_TOSS_NUM, FONT_NORMAL, gStringVar4, 8, 2, 0, NULL);
 }
 
-__attribute__((naked)) void sub_081C5CC4(void)
+static void Task_ChooseHowManyToToss(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C5CF4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5CF8\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl sub_081C5C7C\n\t"
-        "	b _081C5D54\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5CF4: .4byte gTasks + 0x8\n\t"
-        "_081C5CF8:\n\t"
-        "	ldr r0, _081C5D28\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5D2C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C5B7C\n\t"
-        "	b _081C5D54\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5D28: .4byte gMain\n\t"
-        "_081C5D2C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5D54\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DontTossItem\n\t"
-        "_081C5D54:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (AdjustQuantityAccordingToDPadInput(&tNumToToss, tQuantity) == TRUE)
+    {
+        UpdateNumToToss(tNumToToss);
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        // Toss
+        PlaySE(SE_SELECT);
+        ClearStdWindowAndFrameToTransparent(WIN_TOSS_NUM, FALSE);
+        ClearWindowTilemap(WIN_TOSS_NUM);
+        ScheduleBgCopyTilemapToVram(1);
+        AskConfirmToss(taskId);
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        // Cancel tossing
+        PlaySE(SE_SELECT);
+        ClearStdWindowAndFrameToTransparent(WIN_TOSS_NUM, FALSE);
+        ClearWindowTilemap(WIN_TOSS_NUM);
+        ScheduleBgCopyTilemapToVram(1);
+        DontTossItem(taskId);
+    }
 }
 
-__attribute__((naked)) void TossItem(void)
+static void TossItem(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r5, _081C5DC0\n\t"
-        "	adds r6, r4, r5\n\t"
-        "	ldr r0, _081C5DC4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081C5DC8\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081C5DCC\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r6, _081C5DD0\n\t"
-        "	ldr r1, _081C5DD4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	subs r5, #8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, _081C5DD8\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5DC0: .4byte gTasks + 0x8\n\t"
-        "_081C5DC4: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5DC8: .4byte gStringVar1\n\t"
-        "_081C5DCC: .4byte gStringVar2\n\t"
-        "_081C5DD0: .4byte gStringVar4\n\t"
-        "_081C5DD4: .4byte gText_ThrewAwayVar2Var1s\n\t"
-        "_081C5DD8: .4byte sub_081C5DDC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    ConvertIntToDecimalStringN(gStringVar2, tNumToToss, STR_CONV_MODE_LEFT_ALIGN, 2);
+    StringExpandPlaceholders(gStringVar4, gText_ThrewAwayVar2Var1s);
+    FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+    PyramidBagPrint(WIN_INFO, gStringVar4, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
+    gTasks[taskId].func = Task_TossItem;
 }
 
-__attribute__((naked)) void sub_081C5DDC(void)
+static void Task_TossItem(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C5E44\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r6, _081C5E48\n\t"
-        "	subs r7, r6, #2\n\t"
-        "	ldr r0, _081C5E4C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5E3E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081C5E50\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r4, #0x10]\n\t"
-        "	bl RemovePyramidBagItem\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	bl UpdatePyramidBagList\n\t"
-        "	bl UpdatePyramidBagCursorPos\n\t"
-        "	bl SetBagItemsListTemplate\n\t"
-        "	ldr r0, _081C5E54\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "_081C5E3E:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5E44: .4byte gTasks + 0x8\n\t"
-        "_081C5E48: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C5E4C: .4byte gMain\n\t"
-        "_081C5E50: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5E54: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollOffset = &gPyramidBagMenuState.scrollPosition;
+    u16 *selectedRow = &gPyramidBagMenuState.cursorPosition;
+
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        RemovePyramidBagItem(gSpecialVar_ItemId, tNumToToss);
+        DestroyListMenuTask(tListTaskId, scrollOffset, selectedRow);
+        UpdatePyramidBagList();
+        UpdatePyramidBagCursorPos();
+        SetBagItemsListTemplate();
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollOffset, *selectedRow);
+        ScheduleBgCopyTilemapToVram(0);
+        SetTaskToMainPyramidBagInputHandler(taskId);
+    }
 }
 
-__attribute__((naked)) void BagAction_Give(void)
+static void BagAction_Give(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	ldr r5, _081C5E80\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl ItemIsMail\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081C5E8C\n\t"
-        "	ldr r1, _081C5E84\n\t"
-        "	ldr r2, _081C5E88\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DisplayItemMessageInBattlePyramid\n\t"
-        "	b _081C5EB6\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5E80: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5E84: .4byte gText_CantWriteMail\n\t"
-        "_081C5E88: .4byte sub_081C5EFC + 1\n\t"
-        "_081C5E8C:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C5EB0\n\t"
-        "	ldr r0, _081C5EA8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081C5EAC\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CloseBattlePyramidBag\n\t"
-        "	b _081C5EB6\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5EA8: .4byte gPyramidBagMenu\n\t"
-        "_081C5EAC: .4byte CB2_ChooseMonToGiveItem + 1\n\t"
-        "_081C5EB0:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081C5EBC\n\t"
-        "_081C5EB6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    CloseMenuActionWindow();
+    if (ItemIsMail(gSpecialVar_ItemId) == TRUE)
+    {
+        DisplayItemMessageInBattlePyramid(taskId, gText_CantWriteMail, Task_WaitCloseErrorMessage);
+    }
+    else if (!GetItemImportance(gSpecialVar_ItemId))
+    {
+        gPyramidBagMenu->newScreenCallback = CB2_ChooseMonToGiveItem;
+        CloseBattlePyramidBag(taskId);
+    }
+    else
+    {
+        ShowCantHoldMessage(taskId);
+    }
 }
 
-__attribute__((naked)) void sub_081C5EBC(void)
+static void ShowCantHoldMessage(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081C5EE8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081C5EEC\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r5, _081C5EF0\n\t"
-        "	ldr r1, _081C5EF4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _081C5EF8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DisplayItemMessageInBattlePyramid\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5EE8: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5EEC: .4byte gStringVar1\n\t"
-        "_081C5EF0: .4byte gStringVar4\n\t"
-        "_081C5EF4: .4byte gText_Var1CantBeHeld\n\t"
-        "_081C5EF8: .4byte sub_081C5EFC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    StringExpandPlaceholders(gStringVar4, gText_Var1CantBeHeld);
+    DisplayItemMessageInBattlePyramid(taskId, gStringVar4, Task_WaitCloseErrorMessage);
 }
 
-__attribute__((naked)) void sub_081C5EFC(void)
+static void Task_WaitCloseErrorMessage(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _081C5F20\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5F1A\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_CloseBattlePyramidBagMessage\n\t"
-        "_081C5F1A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5F20: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        Task_CloseBattlePyramidBagMessage(taskId);
+    }
 }
 
-__attribute__((naked)) void Task_CloseBattlePyramidBagMessage(u8 taskId)
+void Task_CloseBattlePyramidBagMessage(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C5F58\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl sub_081C65DC\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl PrintItemDescription\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081C5294\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5F58: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    CloseBattlePyramidBagTextWindow();
+    PrintItemDescription(tListPos);
+    PrintSelectorArrow(tListTaskId, COLORID_DARK_GRAY);
+    SetTaskToMainPyramidBagInputHandler(taskId);
 }
 
-__attribute__((naked)) void sub_081C5F5C(void)
+static void TryCloseBagToGiveItem(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	ldr r5, _081C5F80\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl IsWritingMailAllowed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C5F8C\n\t"
-        "	ldr r1, _081C5F84\n\t"
-        "	ldr r2, _081C5F88\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DisplayItemMessageInBattlePyramid\n\t"
-        "	b _081C5FA6\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5F80: .4byte gSpecialVar_ItemId\n\t"
-        "_081C5F84: .4byte gText_CantWriteMail\n\t"
-        "_081C5F88: .4byte sub_081C5EFC + 1\n\t"
-        "_081C5F8C:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C5FA0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CloseBattlePyramidBag\n\t"
-        "	b _081C5FA6\n\t"
-        "_081C5FA0:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081C5EBC\n\t"
-        "_081C5FA6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!IsWritingMailAllowed(gSpecialVar_ItemId))
+        DisplayItemMessageInBattlePyramid(taskId, gText_CantWriteMail, Task_WaitCloseErrorMessage);
+    else if (!GetItemImportance(gSpecialVar_ItemId))
+        CloseBattlePyramidBag(taskId);
+    else
+        ShowCantHoldMessage(taskId);
 }
 
-__attribute__((naked)) void BagAction_UseInBattle(void)
+static void BagAction_UseInBattle(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _081C5FD8\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemBattleFunc\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C5FD0\n\t"
-        "	bl sub_081C59D4\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemBattleFunc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081C5FD0:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5FD8: .4byte gSpecialVar_ItemId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetItemBattleFunc(gSpecialVar_ItemId) != NULL)
+    {
+        CloseMenuActionWindow();
+        GetItemBattleFunc(gSpecialVar_ItemId)(taskId);
+    }
 }
 
-__attribute__((naked)) void Task_BeginItemSwap(void)
+static void Task_BeginItemSwap(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081C609C\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	add r1, sb\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r0, _081C60A0\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r1, [r2, #2]\n\t"
-        "	ldr r0, _081C60A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081C60A8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ListMenuSetTemplateField\n\t"
-        "	ldr r0, _081C60AC\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r2, [r0, r1]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r1, _081C60B0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _081C60B4\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldr r1, _081C60B8\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r6, _081C60BC\n\t"
-        "	ldr r1, _081C60C0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintOnWindow_Font1\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_081C5294\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	bl sub_081C680C\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	add sb, r0\n\t"
-        "	add r4, sb\n\t"
-        "	ldr r0, _081C60C4\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C609C: .4byte gTasks + 0x8\n\t"
-        "_081C60A0: .4byte gPyramidBagMenuState\n\t"
-        "_081C60A4: .4byte gPyramidBagMenu\n\t"
-        "_081C60A8: .4byte 0x00000814\n\t"
-        "_081C60AC: .4byte gSaveBlock2Ptr\n\t"
-        "_081C60B0: .4byte 0x00000CA9\n\t"
-        "_081C60B4: .4byte 0x00000E2C\n\t"
-        "_081C60B8: .4byte gStringVar1\n\t"
-        "_081C60BC: .4byte gStringVar4\n\t"
-        "_081C60C0: .4byte gText_MoveVar1Where\n\t"
-        "_081C60C4: .4byte Task_ItemSwapHandleInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    tListPos = gPyramidBagMenuState.scrollPosition + gPyramidBagMenuState.cursorPosition;
+    gPyramidBagMenu->toSwapPos = tListPos;
+    ListMenuSetTemplateField(tListTaskId, LISTFIELD_CURSORKIND, CURSOR_INVISIBLE);
+    CopyItemName(gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode][tListPos], gStringVar1);
+    StringExpandPlaceholders(gStringVar4, gText_MoveVar1Where);
+    FillWindowPixelBuffer(WIN_INFO, PIXEL_FILL(0));
+    PyramidBagPrint(WIN_INFO, gStringVar4, 0, 2, 0, 0, 0, COLORID_DARK_GRAY);
+    PrintSelectorArrow(tListTaskId, COLORID_LIGHT_GRAY);
+    UpdateSwapLinePos(tListPos);
+    gTasks[taskId].func = Task_ItemSwapHandleInput;
 }
 
-__attribute__((naked)) void Task_ItemSwapHandleInput(void)
+static void Task_ItemSwapHandleInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C6104\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081C6174\n\t"
-        "	ldr r7, _081C6108\n\t"
-        "	ldrh r1, [r7, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C6110\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, _081C610C\n\t"
-        "	subs r2, r1, #2\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	b _081C6158\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6104: .4byte gTasks + 0x8\n\t"
-        "_081C6108: .4byte gMain\n\t"
-        "_081C610C: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C6110:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r4, _081C6144\n\t"
-        "	subs r2, r4, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_081C67E8\n\t"
-        "	subs r4, #8\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	bl sub_081C680C\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _081C6148\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _081C6168\n\t"
-        "	b _081C6174\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6144: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C6148:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrh r1, [r7, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C6160\n\t"
-        "_081C6158:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PerformItemSwap\n\t"
-        "	b _081C6174\n\t"
-        "_081C6160:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081C622C\n\t"
-        "	b _081C6174\n\t"
-        "_081C6168:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PerformItemSwap\n\t"
-        "_081C6174:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        if (JOY_NEW(SELECT_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            ListMenuGetScrollAndRow(tListTaskId, &gPyramidBagMenuState.scrollPosition, &gPyramidBagMenuState.cursorPosition);
+            PerformItemSwap(taskId);
+        }
+        else
+        {
+            s32 id = ListMenu_ProcessInput(tListTaskId);
+            ListMenuGetScrollAndRow(tListTaskId, &gPyramidBagMenuState.scrollPosition, &gPyramidBagMenuState.cursorPosition);
+            SetSwapLineInvisibility(FALSE);
+            UpdateSwapLinePos(gPyramidBagMenuState.cursorPosition);
+            switch (id)
+            {
+            case LIST_NOTHING_CHOSEN:
+                break;
+            case LIST_CANCEL:
+                PlaySE(SE_SELECT);
+                if (JOY_NEW(A_BUTTON))
+                    PerformItemSwap(taskId);
+                else
+                    CancelItemSwap(taskId);
+                break;
+            default:
+                PlaySE(SE_SELECT);
+                PerformItemSwap(taskId);
+                break;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void PerformItemSwap(void)
+static void PerformItemSwap(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C61B8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r7, _081C61BC\n\t"
-        "	subs r0, r7, #2\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r3, #2\n\t"
-        "	ldrsh r1, [r5, r3]\n\t"
-        "	cmp r1, r4\n\t"
-        "	beq _081C61AE\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081C61C0\n\t"
-        "_081C61AE:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081C622C\n\t"
-        "	b _081C6214\n\t"
-        "	.align 2, 0\n\t"
-        "_081C61B8: .4byte gTasks + 0x8\n\t"
-        "_081C61BC: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C61C0:\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl MovePyramidBagItemSlotInList\n\t"
-        "	ldr r0, _081C6220\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C6224\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081C67E8\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r3, #2\n\t"
-        "	ldrsh r0, [r5, r3]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bge _081C61F8\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	subs r1, #8\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "_081C61F8:\n\t"
-        "	bl SetBagItemsListTemplate\n\t"
-        "	ldr r0, _081C6228\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "_081C6214:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6220: .4byte gPyramidBagMenu\n\t"
-        "_081C6224: .4byte 0x00000814\n\t"
-        "_081C6228: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollOffset = &gPyramidBagMenuState.scrollPosition;
+    u16 *selectedRow = &gPyramidBagMenuState.cursorPosition;
+    u16 swapPos = *scrollOffset + *selectedRow;
+
+    if (tListPos == swapPos || tListPos == swapPos - 1)
+    {
+        CancelItemSwap(taskId);
+    }
+    else
+    {
+        MovePyramidBagItemSlotInList(tListPos, swapPos);
+        gPyramidBagMenu->toSwapPos = POS_NONE;
+        SetSwapLineInvisibility(TRUE);
+        DestroyListMenuTask(tListTaskId, scrollOffset, selectedRow);
+        if (tListPos < swapPos)
+            gPyramidBagMenuState.cursorPosition--;
+        SetBagItemsListTemplate();
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollOffset, *selectedRow);
+        SetTaskToMainPyramidBagInputHandler(taskId);
+    }
 }
 
-__attribute__((naked)) void sub_081C622C(void)
+static void CancelItemSwap(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081C6298\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r5, _081C629C\n\t"
-        "	subs r7, r5, #2\n\t"
-        "	ldr r0, _081C62A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C62A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081C67E8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r2, [r4, r0]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _081C6276\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	subs r1, #8\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "_081C6276:\n\t"
-        "	bl SetBagItemsListTemplate\n\t"
-        "	ldr r0, _081C62A8\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl SetTaskToMainPyramidBagInputHandler\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6298: .4byte gTasks + 0x8\n\t"
-        "_081C629C: .4byte gPyramidBagMenuState + 8\n\t"
-        "_081C62A0: .4byte gPyramidBagMenu\n\t"
-        "_081C62A4: .4byte 0x00000814\n\t"
-        "_081C62A8: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollOffset = &gPyramidBagMenuState.scrollPosition;
+    u16 *selectedRow = &gPyramidBagMenuState.cursorPosition;
+
+    gPyramidBagMenu->toSwapPos = POS_NONE;
+    SetSwapLineInvisibility(TRUE);
+    DestroyListMenuTask(tListTaskId, scrollOffset, selectedRow);
+    if (tListPos < *scrollOffset + *selectedRow)
+        gPyramidBagMenuState.cursorPosition--;
+    SetBagItemsListTemplate();
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollOffset, *selectedRow);
+    SetTaskToMainPyramidBagInputHandler(taskId);
 }
 
-__attribute__((naked)) void TryStoreHeldItemsInPyramidBag(void)
+void TryStoreHeldItemsInPyramidBag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _081C6388\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl Alloc\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl Alloc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _081C638C\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r4, _081C6390\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _081C6394\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memcpy\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _081C6398\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memcpy\n\t"
-        "	movs r6, #0\n\t"
-        "_081C6310:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	add r0, sb\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C63A0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081C63A0\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _081C6394\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memcpy\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _081C6398\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Free\n\t"
-        "	ldr r1, _081C639C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081C63DE\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6388: .4byte gPlayerParty\n\t"
-        "_081C638C: .4byte gSaveBlock2Ptr\n\t"
-        "_081C6390: .4byte 0x00000CA9\n\t"
-        "_081C6394: .4byte 0x00000E2C\n\t"
-        "_081C6398: .4byte 0x00000E54\n\t"
-        "_081C639C: .4byte gSpecialVar_Result\n\t"
-        "_081C63A0:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bls _081C6310\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r4, #0x64\n\t"
-        "_081C63B4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	add r0, sb\n\t"
-        "	movs r1, #0xc\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bls _081C63B4\n\t"
-        "	ldr r1, _081C63EC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Free\n\t"
-        "_081C63DE:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C63EC: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    struct Pokemon *party = gPlayerParty;
+    u16 *newItems = Alloc(PYRAMID_BAG_ITEMS_COUNT * sizeof(*newItems));
+    u8 *newQuantities = Alloc(PYRAMID_BAG_ITEMS_COUNT * sizeof(*newQuantities));
+    u16 heldItem;
+
+    memcpy(newItems, gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode], PYRAMID_BAG_ITEMS_COUNT * sizeof(*newItems));
+    memcpy(newQuantities, gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode], PYRAMID_BAG_ITEMS_COUNT * sizeof(*newQuantities));
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        heldItem = GetMonData(&party[i], MON_DATA_HELD_ITEM);
+        if (heldItem != ITEM_NONE && !AddBagItem(heldItem, 1))
+        {
+            // Cant store party held items in pyramid bag because bag is full
+            memcpy(gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode], newItems, PYRAMID_BAG_ITEMS_COUNT * sizeof(*newItems));
+            memcpy(gSaveBlock2Ptr->frontier.pyramidBag.quantity[gSaveBlock2Ptr->frontier.lvlMode], newQuantities, PYRAMID_BAG_ITEMS_COUNT * sizeof(*newQuantities));
+            Free(newItems);
+            Free(newQuantities);
+            gSpecialVar_Result = 1;
+            return;
+        }
+    }
+
+    heldItem = ITEM_NONE;
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        SetMonData(&party[i], MON_DATA_HELD_ITEM, &heldItem);
+    gSpecialVar_Result = 0;
+    Free(newItems);
+    Free(newQuantities);
 }
 
-__attribute__((naked)) void sub_081C63F0(void)
+static void InitPyramidBagWindows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081C644C\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	bl LoadMessageBoxGfx\n\t"
-        "	ldr r0, _081C6450\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r4, #0\n\t"
-        "_081C641C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _081C641C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C644C: .4byte sWindowTemplates\n\t"
-        "_081C6450: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    InitWindows(sWindowTemplates);
+    DeactivateAllTextPrinters();
+    LoadUserWindowBorderGfx(0, 0x1, BG_PLTT_ID(14));
+    LoadMessageBoxGfx(0, 0xA, BG_PLTT_ID(13));
+    LoadPalette(gStandardMenuPalette, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+
+    for (i = 0; i < ARRAY_COUNT(sWindowTemplates); i++)
+        FillWindowPixelBuffer(i, PIXEL_FILL(0));
+
+    PutWindowTilemap(WIN_LIST);
+    PutWindowTilemap(WIN_INFO);
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
 }
 
-__attribute__((naked)) void PrintOnWindow_Font1(void)
+static void PyramidBagPrint(u8 windowId, const u8 *src, u8 x, u8 y, u8 letterSpacing, u8 lineSpacing, u8 speed, u8 colorTableId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	ldr r6, [sp, #0x2c]\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	mov r8, r5\n\t"
-        "	ldr r5, [sp, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r5, _081C64A8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C64A8: .4byte sTextColors\n\t"
-        ".syntax divided\n\t"
-    );
+    AddTextPrinterParameterized4(windowId, FONT_NORMAL, x, y, letterSpacing, lineSpacing, sTextColors[colorTableId], speed, src);
 }
 
-__attribute__((naked)) void sub_081C64AC(void)
+static void DrawTossNumberWindow(u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, 1, 0xE);
+    ScheduleBgCopyTilemapToVram(1);
 }
 
-__attribute__((naked)) void sub_081C64C8(void)
+static u8 UNUSED GetMenuActionWindowId(u8 windowArrayId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081C64DC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _081C64E0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081C64DC: .4byte gPyramidBagMenu\n\t"
-        "_081C64E0: .4byte 0x0000080F\n\t"
-        ".syntax divided\n\t"
-    );
+    return gPyramidBagMenu->windowIds[windowArrayId];
 }
 
-__attribute__((naked)) void sub_081C64E4(void)
+static u8 OpenMenuActionWindowById(u8 windowArrayId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _081C6520\n\t"
-        "	ldr r3, _081C6524\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081C6518\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	ldr r1, _081C6528\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "_081C6518:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6520: .4byte gPyramidBagMenu\n\t"
-        "_081C6524: .4byte 0x0000080F\n\t"
-        "_081C6528: .4byte sWindowTemplates_MenuActions\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *windowId = &gPyramidBagMenu->windowIds[windowArrayId];
+    if (*windowId == WINDOW_NONE)
+    {
+        *windowId = AddWindow(&sWindowTemplates_MenuActions[windowArrayId]);
+        DrawStdFrameWithCustomTileAndPalette(*windowId, FALSE, 1, 0xE);
+        ScheduleBgCopyTilemapToVram(1);
+    }
+    return *windowId;
 }
 
-__attribute__((naked)) void sub_081C652C(void)
+static void CloseMenuActionWindowById(u8 windowArrayId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081C6564\n\t"
-        "	ldr r2, _081C6568\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081C655E\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081C655E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6564: .4byte gPyramidBagMenu\n\t"
-        "_081C6568: .4byte 0x0000080F\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *windowId = &gPyramidBagMenu->windowIds[windowArrayId];
+    if (*windowId != WINDOW_NONE)
+    {
+        ClearStdWindowAndFrameToTransparent(*windowId, FALSE);
+        ClearWindowTilemap(*windowId);
+        RemoveWindow(*windowId);
+        ScheduleBgCopyTilemapToVram(1);
+        *windowId = WINDOW_NONE;
+    }
 }
 
-__attribute__((naked)) void sub_081C656C(void)
+static void CreatePyramidBagYesNo(u8 taskId, const struct YesNoFuncTable *yesNoTable)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081C6594\n\t"
-        "	movs r2, #2\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #1\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r2, #0xe\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateYesNoMenuWithCallbacks\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6594: .4byte sWindowTemplates_MenuActions + 0x20\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateYesNoMenuWithCallbacks(taskId, &sWindowTemplates_MenuActions[MENU_WIN_YESNO], 1, 0, 2, 1, 0xE, yesNoTable);
 }
 
-__attribute__((naked)) void DisplayItemMessageInBattlePyramid(u8 taskId, const u8 *str, TaskFunc callback)
+void DisplayItemMessageInBattlePyramid(u8 taskId, const u8 *str, TaskFunc callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #0xa\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DisplayMessageAndContinueTask\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelBuffer(WIN_MSG, PIXEL_FILL(1));
+    DisplayMessageAndContinueTask(taskId, WIN_MSG, 0xA, 0xD, FONT_NORMAL, GetPlayerTextSpeedDelay(), str, callback);
+    ScheduleBgCopyTilemapToVram(1);
 }
 
-__attribute__((naked)) void sub_081C65DC(void)
+static void CloseBattlePyramidBagTextWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearDialogWindowAndFrameToTransparent(WIN_MSG, FALSE);
+    // This ClearWindowTilemap call is redundant, since ClearDialogWindowAndFrameToTransparent already calls it.
+    ClearWindowTilemap(WIN_MSG);
+    ScheduleBgCopyTilemapToVram(1);
 }
 
-__attribute__((naked)) void sub_081C65F8(void)
+static void FreeItemIconSprite(u8 spriteArrId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _081C6648\n\t"
-        "	ldr r2, _081C664C\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081C6640\n\t"
-        "	ldr r0, _081C6650\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _081C6654\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5]\n\t"
-        "_081C6640:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6648: .4byte gPyramidBagMenu\n\t"
-        "_081C664C: .4byte 0x00000804\n\t"
-        "_081C6650: .4byte 0x00001024\n\t"
-        "_081C6654: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *spriteId = &gPyramidBagMenu->spriteIds[spriteArrId];
+    if (*spriteId != SPRITE_NONE)
+    {
+        // spriteArrId is PBAG_SPRITE_ITEM_ICON / PBAG_SPRITE_ITEM_ICON_ALT here (1-2)
+        // so tag will be TAG_ITEM_ICON / TAG_ITEM_ICON_ALT
+        FreeSpriteTilesByTag(TAG_ITEM_ICON - 1 + spriteArrId);
+        FreeSpritePaletteByTag(TAG_ITEM_ICON - 1 + spriteArrId);
+        FreeSpriteOamMatrix(&gSprites[*spriteId]);
+        DestroySprite(&gSprites[*spriteId]);
+        *spriteId = SPRITE_NONE;
+    }
 }
 
-__attribute__((naked)) void sub_081C6658(void)
+static void LoadPyramidBagPalette(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl Alloc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _081C66A0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r0, _081C66A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C66A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x19\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _081C66AC\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r1, _081C66B0\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Free\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C66A0: .4byte gBattlePyramidBag_Pal\n\t"
-        "_081C66A4: .4byte gSaveBlock2Ptr\n\t"
-        "_081C66A8: .4byte 0x00000CA9\n\t"
-        "_081C66AC: .4byte 0xFFFF0000\n\t"
-        "_081C66B0: .4byte 0x00001024\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SpritePalette spritePalette;
+    u16 *palPtr = Alloc(2 * PLTT_SIZE_4BPP);
+
+    LZDecompressWram(gBattlePyramidBag_Pal, palPtr);
+    spritePalette.data = palPtr + PLTT_ID(gSaveBlock2Ptr->frontier.lvlMode);
+    spritePalette.tag = TAG_PYRAMID_BAG;
+    LoadSpritePalette(&spritePalette);
+    Free(palPtr);
 }
 
-__attribute__((naked)) void sub_081C66B4(void)
+static void CreatePyramidBagSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081C66D4\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _081C66D8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _081C66DC\n\t"
-        "	movs r1, #0x44\n\t"
-        "	movs r2, #0x38\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	strb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C66D4: .4byte gPyramidBagMenu\n\t"
-        "_081C66D8: .4byte 0x00000804\n\t"
-        "_081C66DC: .4byte sSpriteTemplate_PyramidBag\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *spriteId = &gPyramidBagMenu->spriteIds[PBAG_SPRITE_BAG];
+    *spriteId = CreateSprite(&sSpriteTemplate_PyramidBag, 68, 56, 0);
 }
 
-__attribute__((naked)) void sub_081C66E0(void)
+static void ShakePyramidBag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081C6718\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C671C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081C6720\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C6710\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	ldr r0, _081C6724\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "_081C6710:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6718: .4byte gPyramidBagMenu\n\t"
-        "_081C671C: .4byte 0x00000804\n\t"
-        "_081C6720: .4byte gSprites\n\t"
-        "_081C6724: .4byte sub_081C6728 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Sprite *sprite = &gSprites[gPyramidBagMenu->spriteIds[PBAG_SPRITE_BAG]];
+    if (sprite->affineAnimEnded)
+    {
+        StartSpriteAffineAnim(sprite, ANIM_BAG_SHAKE);
+        sprite->callback = SpriteCB_BagWaitForShake;
+    }
 }
 
-__attribute__((naked)) void sub_081C6728(void)
+static void SpriteCB_BagWaitForShake(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081C6744\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	ldr r0, _081C674C\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "_081C6744:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C674C: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->affineAnimEnded)
+    {
+        StartSpriteAffineAnim(sprite, ANIM_BAG_STILL);
+        sprite->callback = SpriteCallbackDummy;
+    }
 }
 
-__attribute__((naked)) void ShowItemImage(void)
+static void ShowItemIcon(u16 itemId, bool8 isAlt)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldr r0, _081C67A8\n\t"
-        "	ldr r2, _081C67AC\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081C67A0\n\t"
-        "	ldr r0, _081C67B0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl AddItemIconSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _081C67A0\n\t"
-        "	strb r2, [r5]\n\t"
-        "	ldr r1, _081C67B4\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	movs r1, #0x58\n\t"
-        "	strh r1, [r0, #0x26]\n\t"
-        "_081C67A0:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C67A8: .4byte gPyramidBagMenu\n\t"
-        "_081C67AC: .4byte 0x00000805\n\t"
-        "_081C67B0: .4byte 0x00001025\n\t"
-        "_081C67B4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 itemSpriteId;
+    u8 *spriteId = &gPyramidBagMenu->spriteIds[isAlt + PBAG_SPRITE_ITEM_ICON];
+    if (*spriteId == SPRITE_NONE)
+    {
+        FreeSpriteTilesByTag(TAG_ITEM_ICON + isAlt);
+        FreeSpritePaletteByTag(TAG_ITEM_ICON + isAlt);
+        itemSpriteId = AddItemIconSprite(TAG_ITEM_ICON + isAlt, TAG_ITEM_ICON + isAlt, itemId);
+        if (itemSpriteId != MAX_SPRITES)
+        {
+            *spriteId = itemSpriteId;
+            gSprites[itemSpriteId].x2 = 24;
+            gSprites[itemSpriteId].y2 = 88;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_081C67B8(void)
+static void FreeItemIconSpriteByAltId(bool8 isAlt)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_081C65F8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    FreeItemIconSprite(isAlt + PBAG_SPRITE_ITEM_ICON);
 }
 
-__attribute__((naked)) void sub_081C67CC(void)
+static void CreateSwapLine(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081C67E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C67E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateSwapLineSprites\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C67E0: .4byte gPyramidBagMenu\n\t"
-        "_081C67E4: .4byte 0x00000807\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateSwapLineSprites(&gPyramidBagMenu->spriteIds[PBAG_SPRITE_SWAP_LINE_START], NUM_SWAP_LINE_SPRITES);
 }
 
-__attribute__((naked)) void sub_081C67E8(void)
+static void SetSwapLineInvisibility(bool8 invisible)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _081C6804\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C6808\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	bl SetSwapLineSpritesInvisibility\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6804: .4byte gPyramidBagMenu\n\t"
-        "_081C6808: .4byte 0x00000807\n\t"
-        ".syntax divided\n\t"
-    );
+    SetSwapLineSpritesInvisibility(&gPyramidBagMenu->spriteIds[PBAG_SPRITE_SWAP_LINE_START], NUM_SWAP_LINE_SPRITES, invisible);
 }
 
-__attribute__((naked)) void sub_081C680C(void)
+static void UpdateSwapLinePos(u8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	ldr r0, _081C6830\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081C6834\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r3, r3, #4\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r1, #0x88\n\t"
-        "	movs r2, #0x78\n\t"
-        "	bl UpdateSwapLineSpritesPos\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C6830: .4byte gPyramidBagMenu\n\t"
-        "_081C6834: .4byte 0x00000807\n\t"
-        ".syntax divided\n\t"
-    );
+    UpdateSwapLineSpritesPos(&gPyramidBagMenu->spriteIds[PBAG_SPRITE_SWAP_LINE_START], NUM_SWAP_LINE_SPRITES | SWAP_LINE_HAS_MARGIN, 120, (y + 1) * 16);
 }
