@@ -1,14 +1,9 @@
 #ifndef GUARD_CONFIG_H
 #define GUARD_CONFIG_H
 
-// In the Generation 3 games, Asserts were used in various debug builds.
-// Ruby/Sapphire and Emerald do not have these asserts while Fire Red
-// still has them in the ROM. This is because the developers forgot
-// to define NDEBUG before release, however this has been changed as
-// Ruby's actual debug build does not use the AGBPrint features.
+// JP retains AGBPrint and the allocator assertions. Other modules
+// use the release configuration by default.
 #define NDEBUG
-
-// Comment out NDEBUG to enable the JP AGBPrint routines in libisagbprn.
 
 #define ENGLISH
 

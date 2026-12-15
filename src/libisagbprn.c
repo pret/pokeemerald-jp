@@ -1,14 +1,8 @@
 #include <stdarg.h>
+#include <stdio.h>
 #include "gba/gba.h"
+#include "config.h"
 #include "malloc.h"
-
-// I/O register alias for use inside inline asm strings. The C macro
-// REG_ADDR_WAITCNT cannot be expanded in asm text, so define the same value
-// as an assembler symbol here.
-__asm__(".equ REG_ADDR_WAITCNT, 0x04000204");
-// AGBPrint memory addresses for inline assembly.
-__asm__(".equ AGB_PRINT_STRUCT_ADDR, 0x09FE20F8");
-__asm__(".equ AGB_PRINT_PROTECT_ADDR, 0x09FE2FFE");
 
 #define AGB_PRINT_FLUSH_ADDR 0x9FE209D
 #define AGB_PRINT_STRUCT_ADDR 0x9FE20F8
@@ -23,12 +17,15 @@ struct AGBPrintStruct
     u16 m_nPut;
 };
 
-// JP 0x08295600: kept as asm (agbcc -O0 register allocation differs from the
-// official library build: it uses r0-r3 for the clearing temps, the JP ROM
-// uses r4 and a different pPrint reload register).
+typedef void (*LPFN_PRINT_FLUSH)(void);
+
+void AGBPrintFlush1Block(void);
+
+#define AGB_PRINT_STRINGIFY_(value) #value
+#define AGB_PRINT_STRINGIFY(value) AGB_PRINT_STRINGIFY_(value)
+
 #ifndef NONMATCHING
-// Verified: the official -O0 AGBPrintInit spills locals and evaluates in an order
-// agbcc -O0 cannot reproduce, so the byte-exact naked asm stays the default.
+// At -O0 agbcc allocates different registers for the JP initializer.
 __attribute__((naked)) void AGBPrintInit(void)
 {
     __asm__(".syntax unified\n\t"
@@ -96,9 +93,9 @@ __attribute__((naked)) void AGBPrintInit(void)
             "pop {r0}\n\t"
             "bx r0\n\t"
             ".align 2, 0\n\t"
-            "_0829567C: .4byte AGB_PRINT_STRUCT_ADDR\n\t"
-            "_08295680: .4byte REG_ADDR_WAITCNT\n\t"
-            "_08295684: .4byte AGB_PRINT_PROTECT_ADDR\n\t"
+            "_0829567C: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_STRUCT_ADDR) "\n\t"
+            "_08295680: .4byte " AGB_PRINT_STRINGIFY(REG_ADDR_WAITCNT) "\n\t"
+            "_08295684: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_PROTECT_ADDR) "\n\t"
             ".syntax divided\n");
 }
 #else
@@ -186,14 +183,10 @@ __asm__(".text\n\t"
         "pop {r0}\n\t"
         "bx r0\n\t"
         ".align 2, 0\n\t"
-        "_082957CC: .4byte REG_ADDR_WAITCNT\n\t"
-        "_082957D0: .4byte AGB_PRINT_STRUCT_ADDR\n\t"
+        "_082957CC: .4byte " AGB_PRINT_STRINGIFY(REG_ADDR_WAITCNT) "\n\t"
+        "_082957D0: .4byte " AGB_PRINT_STRINGIFY(AGB_PRINT_STRUCT_ADDR) "\n\t"
         ".size AGBPutc, .-AGBPutc\n\t"
         ".syntax divided\n");
-
-typedef void (*LPFN_PRINT_FLUSH)(void);
-
-int vsprintf(char *buf, const char *format, va_list arg);
 
 void AGBPrint(const char *pBuf)
 {
