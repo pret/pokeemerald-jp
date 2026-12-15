@@ -54,12 +54,6 @@ enum {
     WIN_MSG,
 };
 
-enum {
-    ARROW_DOWN,
-    ARROW_UP,
-    ARROW_RIGHT,
-};
-
 struct ResetRtcInputMap
 {
     /*0x0*/ u8 dataIndex;
@@ -75,11 +69,7 @@ static void VBlankCB(void);
 static void Task_ResetRtcScreen(u8 taskId);
 static void InitResetRtcScreenBgAndWindows(void);
 
-
-#define sTaskId data[0]
-#define sState  data[1]
-
-static const struct BgTemplate sBgTemplates[]  =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -88,42 +78,41 @@ static const struct BgTemplate sBgTemplates[]  =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
-static const struct WindowTemplate sWindowTemplates[]  =
+static const struct WindowTemplate sWindowTemplates[] =
 {
-    {
+    [WIN_TIME] = {
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 1,
         .width = 19,
         .height = 9,
         .paletteNum = 15,
-        .baseBlock = 0x155,
+        .baseBlock = 0x155
     },
-    {
+    [WIN_MSG] = {
         .bg = 0,
         .tilemapLeft = 4,
         .tilemapTop = 15,
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 0xFD,
+        .baseBlock = 0xFD
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
-static const struct WindowTemplate sInputTimeWindow  =
-{
+static const struct WindowTemplate sInputTimeWindow = {
     .bg = 0,
     .tilemapLeft = 4,
     .tilemapTop = 9,
     .width = 21,
     .height = 2,
     .paletteNum = 15,
-    .baseBlock = 0xD3,
+    .baseBlock = 0xD3
 };
 
 const u8 gText_Day[] = _("にち");
@@ -132,7 +121,7 @@ const u8 gText_Colon3[] = _(":");
 
 const u8 gText_Confirm2[] = _("けってい");
 
-static const struct ResetRtcInputMap sInputMap[]  =
+static const struct ResetRtcInputMap sInputMap[] =
 {
     [SELECTION_DAYS - 1] = {
         .dataIndex = DATAIDX_DAYS,
@@ -176,7 +165,7 @@ static const struct ResetRtcInputMap sInputMap[]  =
     },
 };
 
-static const struct OamData sOamData_Arrow  =
+static const struct OamData sOamData_Arrow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -193,49 +182,53 @@ static const struct OamData sOamData_Arrow  =
     .affineParam = 0,
 };
 
-static const u8 sArrowDown_Gfx[]  = INCGFX_U8("graphics/reset_rtc_screen/arrow_down.png", ".4bpp");
+static const u8 sArrowDown_Gfx[] = INCGFX_U8("graphics/reset_rtc_screen/arrow_down.png", ".4bpp");
+static const u8 sArrowRight_Gfx[] = INCGFX_U8("graphics/reset_rtc_screen/arrow_right.png", ".4bpp");
+static const u16 sArrow_Pal[] = INCGFX_U16("graphics/reset_rtc_screen/arrow.pal", ".gbapal");
 
-static const u8 sArrowRight_Gfx[]  = INCGFX_U8("graphics/reset_rtc_screen/arrow_right.png", ".4bpp");
-
-static const u16 sArrow_Pal[]  = INCGFX_U16("graphics/reset_rtc_screen/arrow.pal", ".gbapal");
-
-static const struct SpriteFrameImage sPicTable_Arrow[]  =
+static const struct SpriteFrameImage sPicTable_Arrow[] =
 {
     obj_frame_tiles(sArrowDown_Gfx),
     obj_frame_tiles(sArrowRight_Gfx)
 };
 
-static const struct SpritePalette sSpritePalette_Arrow  =
+static const struct SpritePalette sSpritePalette_Arrow =
 {
     sArrow_Pal, PALTAG_ARROW
 };
 
-static const union AnimCmd sAnim_Arrow_Down[]  =
+static const union AnimCmd sAnim_Arrow_Down[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_Arrow_Up[]  =
+static const union AnimCmd sAnim_Arrow_Up[] =
 {
     ANIMCMD_FRAME(0, 30, .vFlip = TRUE),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_Arrow_Right[]  =
+static const union AnimCmd sAnim_Arrow_Right[] =
 {
     ANIMCMD_FRAME(1, 30),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Arrow[]  =
+enum {
+    ARROW_DOWN,
+    ARROW_UP,
+    ARROW_RIGHT,
+};
+
+static const union AnimCmd *const sAnims_Arrow[] =
 {
     [ARROW_DOWN]  = sAnim_Arrow_Down,
     [ARROW_UP]    = sAnim_Arrow_Up,
     [ARROW_RIGHT] = sAnim_Arrow_Right,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Arrow  =
+static const struct SpriteTemplate sSpriteTemplate_Arrow =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_ARROW,
@@ -245,6 +238,9 @@ static const struct SpriteTemplate sSpriteTemplate_Arrow  =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
+
+#define sTaskId data[0]
+#define sState  data[1]
 
 static void SpriteCB_Cursor_UpOrRight(struct Sprite *sprite)
 {
@@ -459,9 +455,7 @@ static void Task_ResetRtc_HandleInput(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
     u8 selection = tSelection;
-    // Preserve the JP biased literal without inventing an unused array element.
-    const struct ResetRtcInputMap *selectionInfo = (const struct ResetRtcInputMap *)
-        ((const u8 *)&sInputMap + selection * sizeof(sInputMap[0]) - sizeof(sInputMap[0]));
+    const struct ResetRtcInputMap *selectionInfo = &sInputMap[selection - 1];
 
     if (JOY_NEW(B_BUTTON))
     {
@@ -552,7 +546,7 @@ static void InitResetRtcScreenBgAndWindows(void)
 {
     ClearScheduledBgCopiesToVram();
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates, 1);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
     ScheduleBgCopyTilemapToVram(0);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
     ShowBg(0);
@@ -750,6 +744,3 @@ static void Task_ResetRtcScreen(u8 taskId)
         }
     }
 }
-
-#undef tState
-#undef tSubTaskId
