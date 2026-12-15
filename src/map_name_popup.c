@@ -329,27 +329,33 @@ void HideMapNamePopUpWindow(void)
 static void ShowMapNamePopUpWindow(void)
 {
     u8 mapDisplayHeader[24];
+    u8 *withoutPrefixPtr;
     u16 textLength;
     u8 x;
+    const u8 *mapDisplayHeaderSource;
 
     if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
     {
         if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP)
         {
-            StringCopy(&(mapDisplayHeader[3]), sBattlePyramid_MapHeaderStrings[FRONTIER_STAGES_PER_CHALLENGE]);
+            withoutPrefixPtr = &(mapDisplayHeader[3]);
+            mapDisplayHeaderSource = sBattlePyramid_MapHeaderStrings[FRONTIER_STAGES_PER_CHALLENGE];
         }
         else
         {
-            StringCopy(&(mapDisplayHeader[3]), sBattlePyramid_MapHeaderStrings[gSaveBlock2Ptr->frontier.curChallengeBattleNum]);
+            withoutPrefixPtr = &(mapDisplayHeader[3]);
+            mapDisplayHeaderSource = sBattlePyramid_MapHeaderStrings[gSaveBlock2Ptr->frontier.curChallengeBattleNum];
         }
+        StringCopy(withoutPrefixPtr, mapDisplayHeaderSource);
     }
     else
     {
-        GetMapName(&(mapDisplayHeader[3]), gMapHeader.regionMapSectionId, 0);
+        withoutPrefixPtr = &(mapDisplayHeader[3]);
+        GetMapName(withoutPrefixPtr, gMapHeader.regionMapSectionId, 0);
     }
     AddMapNamePopUpWindow();
     LoadMapNamePopUpWindowBg();
-    textLength = StringLength(&(mapDisplayHeader[3]));
+    textLength = StringLength(withoutPrefixPtr);
     x = (10 - textLength) << 2;
     mapDisplayHeader[0] = EXT_CTRL_CODE_BEGIN;
     mapDisplayHeader[1] = EXT_CTRL_CODE_HIGHLIGHT;
