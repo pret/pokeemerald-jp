@@ -10,6 +10,15 @@
 #include "gpu_regs.h"
 #include "constants/rgb.h"
 
+/*
+    There are 3 "categories" of Battle Frontier transition
+    1. The full logo is used (B_TRANSITION_FRONTIER_LOGO_*)
+    2. Small squares with the logo on it are used (B_TRANSITION_FRONTIER_SQUARES_*)
+    3. The balls that make up the logo come together to form the full logo (B_TRANSITION_FRONTIER_CIRCLES_*)
+
+    This file handles category 3. Functions for the other two are handled in battle_transition.c
+*/
+
 typedef bool8 (*TransitionStateFunc)(struct Task *task);
 
 static void SpriteCB_LogoCircleSlide(struct Sprite *sprite);
@@ -40,13 +49,25 @@ static const u32 sLogoCenter_Gfx[] = INCGFX_U32("graphics/battle_transitions/fro
 static const u32 sLogoCenter_Tilemap[] = INCGFX_U32("graphics/battle_transitions/frontier_logo_center.bin", ".lz");
 static const u32 sLogoCircles_Gfx[] = INCGFX_U32("graphics/battle_transitions/frontier_logo_circles.png", ".4bpp.lz");
 static const u16 sLogo_Pal[] = INCGFX_U16("graphics/battle_transitions/frontier_logo_circles.png", ".gbapal");
+
+// Unused Empty data.
 static const u8 sFiller[0x1C0] = {0};
 
 static const struct OamData sOamData_LogoCircles =
 {
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
     .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
     .size = SPRITE_SIZE(64x64),
-    .priority = 1
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
 };
 
 static const struct CompressedSpriteSheet sSpriteSheet_LogoCircles =
@@ -62,9 +83,23 @@ static const struct SpritePalette sSpritePalette_LogoCircles =
     .tag = PALTAG_LOGO_CIRCLES
 };
 
-static const union AnimCmd sAnim_LogoCircle_Top[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_LogoCircle_Left[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_LogoCircle_Right[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_LogoCircle_Top[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_LogoCircle_Left[] =
+{
+    ANIMCMD_FRAME(64, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_LogoCircle_Right[] =
+{
+    ANIMCMD_FRAME(128, 1),
+    ANIMCMD_END
+};
 
 static const union AnimCmd *const sAnimTable_LogoCircles[] =
 {
@@ -81,23 +116,81 @@ static const struct SpriteTemplate sSpriteTemplate_LogoCircles =
     .anims = sAnimTable_LogoCircles,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy
+    .callback = SpriteCallbackDummy,
 };
 
-#define FRONTIER_STATE_TABLE(name, create, end) \
-const TransitionStateFunc name[] = \
-{ Circles_Init, create, WaitForLogoCirclesAnim, FadeInCenterLogoCircle, end }
+static const TransitionStateFunc sFrontierCirclesMeet_Funcs[] =
+{
+    Circles_Init,
+    CirclesMeet_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesMeet_End
+};
 
-FRONTIER_STATE_TABLE(sFrontierCirclesMeet_Funcs, CirclesMeet_CreateSprites, CirclesMeet_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesCross_Funcs, CirclesCross_CreateSprites, CirclesCross_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesAsymmetricSpiral_Funcs, CirclesAsymmetricSpiral_CreateSprites, CirclesAsymmetricSpiral_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesSymmetricSpiral_Funcs, CirclesSymmetricSpiral_CreateSprites, CirclesSymmetricSpiral_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesMeetInSeq_Funcs, CirclesMeetInSeq_CreateSprites, CirclesMeetInSeq_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesCrossInSeq_Funcs, CirclesCrossInSeq_CreateSprites, CirclesCrossInSeq_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesAsymmetricSpiralInSeq_Funcs, CirclesAsymmetricSpiralInSeq_CreateSprites, CirclesAsymmetricSpiralInSeq_End);
-FRONTIER_STATE_TABLE(sFrontierCirclesSymmetricSpiralInSeq_Funcs, CirclesSymmetricSpiralInSeq_CreateSprites, CirclesSymmetricSpiralInSeq_End);
+static const TransitionStateFunc sFrontierCirclesCross_Funcs[] =
+{
+    Circles_Init,
+    CirclesCross_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesCross_End
+};
 
-#undef FRONTIER_STATE_TABLE
+static const TransitionStateFunc sFrontierCirclesAsymmetricSpiral_Funcs[] =
+{
+    Circles_Init,
+    CirclesAsymmetricSpiral_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesAsymmetricSpiral_End
+};
+
+static const TransitionStateFunc sFrontierCirclesSymmetricSpiral_Funcs[] =
+{
+    Circles_Init,
+    CirclesSymmetricSpiral_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesSymmetricSpiral_End
+};
+
+static const TransitionStateFunc sFrontierCirclesMeetInSeq_Funcs[] =
+{
+    Circles_Init,
+    CirclesMeetInSeq_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesMeetInSeq_End
+};
+
+static const TransitionStateFunc sFrontierCirclesCrossInSeq_Funcs[] =
+{
+    Circles_Init,
+    CirclesCrossInSeq_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesCrossInSeq_End
+};
+
+static const TransitionStateFunc sFrontierCirclesAsymmetricSpiralInSeq_Funcs[] =
+{
+    Circles_Init,
+    CirclesAsymmetricSpiralInSeq_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesAsymmetricSpiralInSeq_End
+};
+
+static const TransitionStateFunc sFrontierCirclesSymmetricSpiralInSeq_Funcs[] =
+{
+    Circles_Init,
+    CirclesSymmetricSpiralInSeq_CreateSprites,
+    WaitForLogoCirclesAnim,
+    FadeInCenterLogoCircle,
+    CirclesSymmetricSpiralInSeq_End
+};
+
 // Task data
 #define tState           data[0]
 #define tTimer           data[1]

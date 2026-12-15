@@ -103,12 +103,22 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
 // JP uses a 12-letter phrase.  Each letter contributes 6 bits, so the whole
 // phrase exactly fills the 9-byte (72-bit) wallpaper data array.
 #define JP_WALDA_PHRASE_LENGTH 12
-#define WALLPAPER_DATA_SIZE 9
 #define BITS_PER_LETTER 6
+#define BG_COLOR_LO  data[0]
+#define BG_COLOR_HI  data[1]
+#define FG_COLOR_LO  data[2]
+#define FG_COLOR_HI  data[3]
+#define ICON_ID      data[4]
+#define PATTERN_ID   data[5]
+#define TID_CHECK_HI data[6]
+#define TID_CHECK_LO data[7]
+#define KEY          data[8]
+#define NUM_WALLPAPER_DATA_BYTES 9
+#define TO_BIT_OFFSET(i)  (2 + (8 * (i)))
 
 static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *iconId, u8 *patternId, u16 trainerId, const u8 *phrase)
 {
-    u8 data[WALLPAPER_DATA_SIZE];
+    u8 data[NUM_WALLPAPER_DATA_BYTES];
     u8 charsByTableId[JP_WALDA_PHRASE_LENGTH];
     s32 i;
 
@@ -122,24 +132,24 @@ static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *
 
     // Use the given phrase to populate the wallpaper data array
     for (i = 0; i < JP_WALDA_PHRASE_LENGTH; i++)
-        SetWallpaperDataFromLetter(data, charsByTableId, BITS_PER_LETTER * i, 2 + 8 * i, BITS_PER_LETTER);
+        SetWallpaperDataFromLetter(data, charsByTableId, BITS_PER_LETTER * i, TO_BIT_OFFSET(i), BITS_PER_LETTER);
 
     // Perform some relatively arbitrary changes to the wallpaper data using the last byte (KEY)
-    RotateWallpaperDataLeft(data, WALLPAPER_DATA_SIZE, 21);
-    RotateWallpaperDataLeft(data, WALLPAPER_DATA_SIZE - 1, data[8] & 0xF);
-    MaskWallpaperData(data, WALLPAPER_DATA_SIZE - 1, data[8] >> 4);
+    RotateWallpaperDataLeft(data, NUM_WALLPAPER_DATA_BYTES, 21);
+    RotateWallpaperDataLeft(data, NUM_WALLPAPER_DATA_BYTES - 1, KEY & 0xF);
+    MaskWallpaperData(data, NUM_WALLPAPER_DATA_BYTES - 1, KEY >> 4);
 
     // Reject the results of any phrase that are 'incompatible' with the player's trainer id
-    if (data[6] != (data[0] ^ data[2] ^ data[4] ^ (trainerId >> 8)))
+    if (TID_CHECK_HI != (BG_COLOR_LO ^ FG_COLOR_LO ^ ICON_ID ^ (trainerId >> 8)))
         return FALSE;
-    if (data[7] != (data[1] ^ data[3] ^ data[5] ^ (trainerId & 0xFF)))
+    if (TID_CHECK_LO != (BG_COLOR_HI ^ FG_COLOR_HI ^ PATTERN_ID ^ (trainerId & 0xFF)))
         return FALSE;
 
     // Successful phrase, save resulting wallpaper
-    memcpy(backgroundClr, &data[0], 2);
-    memcpy(foregroundClr, &data[2], 2);
-    *iconId = data[4];
-    *patternId = data[5];
+    memcpy(backgroundClr, &BG_COLOR_LO, 2);
+    memcpy(foregroundClr, &FG_COLOR_LO, 2);
+    *iconId = ICON_ID;
+    *patternId = PATTERN_ID;
 
     return TRUE;
 }
