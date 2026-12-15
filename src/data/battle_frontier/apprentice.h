@@ -294,9 +294,6 @@ extern const u8 gText_ApprenticeChallenge13[];
 extern const u8 gText_ApprenticeChallenge14[];
 extern const u8 gText_ApprenticeChallenge15[];
 
-
-// Japanese-language ApprenticeTrainer records. Their ROM layout is 0x30 bytes.
-
 const struct ApprenticeTrainer gApprentices[NUM_APPRENTICES] =
 {
     {
@@ -429,7 +426,7 @@ const struct ApprenticeTrainer gApprentices[NUM_APPRENTICES] =
     },
 };
 
-// Sequence of four messages for the first meeting with the apprentice.
+// Sequence of 4 messages for the first meeting with the apprentice
 static const u8 *const sApprenticeFirstMeetingTexts[NUM_APPRENTICES][4] =
 {
     {gText_ApprenticePleaseTeach0,  gText_ApprenticeRejectTeaching0,  gText_ApprenticeWhichLevelMode0,  gText_ApprenticeLevelModeThanks0},
@@ -937,7 +934,6 @@ static const bool8 sValidApprenticeMoves[MOVES_COUNT] =
 // WHICH_MOVE has max 5 occurrences, defined as NUM_WHICH_MOVE_QUESTIONS
 // WHICH_FIRST has max 1 occurrence, lead mon should only be chosen once
 // WHICH_SPEECH has max 1 occurrence, as the apprentice leaves after its asked
-// The compiler emits the three JP alignment bytes after this 10-byte table.
 static const u8 sQuestionPossibilities[MAX_APPRENTICE_QUESTIONS] =
 {
     QUESTION_ID_WHAT_ITEM,
@@ -949,39 +945,38 @@ static const u8 sQuestionPossibilities[MAX_APPRENTICE_QUESTIONS] =
     QUESTION_ID_WHICH_MOVE,
     QUESTION_ID_WHICH_MOVE,
     QUESTION_ID_WHICH_FIRST,
-    QUESTION_ID_WIN_SPEECH,
+    QUESTION_ID_WIN_SPEECH
 };
 
-// Exact JP Thumb entries. Individual handlers retain their current decomp labels.
-static const u32 sApprenticeFunctions[] =
+static void (*const sApprenticeFunctions[])(void) =
 {
-    [APPRENTICE_FUNC_GAVE_LVLMODE]        = 0x081A0805,
-    [APPRENTICE_FUNC_SET_LVLMODE]         = 0x081A082D,
-    [APPRENTICE_FUNC_SET_ID]              = 0x081A0841,
-    [APPRENTICE_FUNC_SHUFFLE_SPECIES]     = 0x0819FB39,
-    [APPRENTICE_FUNC_RANDOMIZE_QUESTIONS] = 0x081A084D,
-    [APPRENTICE_FUNC_ANSWERED_QUESTION]   = 0x081A0859,
-    [APPRENTICE_FUNC_IS_FINAL_QUESTION]   = 0x081A0899,
-    [APPRENTICE_FUNC_MENU]                = 0x081A08E9,
-    [APPRENTICE_FUNC_PRINT_MSG]           = 0x081A0B65,
-    [APPRENTICE_FUNC_RESET]               = 0x081A0745,
-    [APPRENTICE_FUNC_CHECK_GONE]          = 0x081A1545,
-    [APPRENTICE_FUNC_GET_QUESTION]        = 0x081A0B89,
-    [APPRENTICE_FUNC_GET_NUM_PARTY_MONS]  = 0x081A087D,
-    [APPRENTICE_FUNC_SET_PARTY_MON]       = 0x081A0C09,
-    [APPRENTICE_FUNC_INIT_QUESTION_DATA]  = 0x081A0C9D,
-    [APPRENTICE_FUNC_FREE_QUESTION_DATA]  = 0x081A0EBD,
-    [APPRENTICE_FUNC_BUFFER_STRING]       = 0x081A0ED5,
-    [APPRENTICE_FUNC_SET_MOVE]            = 0x081A0C49,
-    [APPRENTICE_FUNC_SET_LEAD_MON]        = 0x081A1105,
-    [APPRENTICE_FUNC_OPEN_BAG]            = 0x081A1125,
-    [APPRENTICE_FUNC_TRY_SET_HELD_ITEM]   = 0x081A1131,
-    [APPRENTICE_FUNC_SAVE]                = 0x081A1345,
-    [APPRENTICE_FUNC_SET_GFX_SAVED]       = 0x081A1419,
-    [APPRENTICE_FUNC_SET_GFX]             = 0x081A14B1,
-    [APPRENTICE_FUNC_SHOULD_LEAVE]        = 0x081A1551,
-    [APPRENTICE_FUNC_SHIFT_SAVED]         = 0x081A127D,
+    [APPRENTICE_FUNC_GAVE_LVLMODE]        = Script_GivenApprenticeLvlMode,
+    [APPRENTICE_FUNC_SET_LVLMODE]         = Script_SetApprenticeLvlMode,
+    [APPRENTICE_FUNC_SET_ID]              = Script_SetApprenticeId,
+    [APPRENTICE_FUNC_SHUFFLE_SPECIES]     = ShuffleApprenticeSpecies,
+    [APPRENTICE_FUNC_RANDOMIZE_QUESTIONS] = Script_SetRandomQuestionData,
+    [APPRENTICE_FUNC_ANSWERED_QUESTION]   = IncrementQuestionsAnswered,
+    [APPRENTICE_FUNC_IS_FINAL_QUESTION]   = IsFinalQuestion,
+    [APPRENTICE_FUNC_MENU]                = Script_CreateApprenticeMenu,
+    [APPRENTICE_FUNC_PRINT_MSG]           = Script_PrintApprenticeMessage,
+    [APPRENTICE_FUNC_RESET]               = Script_ResetPlayerApprentice,
+    [APPRENTICE_FUNC_CHECK_GONE]          = GetShouldCheckApprenticeGone,
+    [APPRENTICE_FUNC_GET_QUESTION]        = ApprenticeGetQuestion,
+    [APPRENTICE_FUNC_GET_NUM_PARTY_MONS]  = GetNumApprenticePartyMonsAssigned,
+    [APPRENTICE_FUNC_SET_PARTY_MON]       = SetApprenticePartyMon,
+    [APPRENTICE_FUNC_INIT_QUESTION_DATA]  = InitQuestionData,
+    [APPRENTICE_FUNC_FREE_QUESTION_DATA]  = FreeQuestionData,
+    [APPRENTICE_FUNC_BUFFER_STRING]       = ApprenticeBufferString,
+    [APPRENTICE_FUNC_SET_MOVE]            = SetApprenticeMonMove,
+    [APPRENTICE_FUNC_SET_LEAD_MON]        = SetLeadApprenticeMon,
+    [APPRENTICE_FUNC_OPEN_BAG]            = Script_ApprenticeOpenBagMenu,
+    [APPRENTICE_FUNC_TRY_SET_HELD_ITEM]   = TrySetApprenticeHeldItem,
+    [APPRENTICE_FUNC_SAVE]                = SaveApprentice,
+    [APPRENTICE_FUNC_SET_GFX_SAVED]       = SetSavedApprenticeTrainerGfxId,
+    [APPRENTICE_FUNC_SET_GFX]             = SetPlayerApprenticeTrainerGfxId,
+    [APPRENTICE_FUNC_SHOULD_LEAVE]        = GetShouldApprenticeLeave,
+    [APPRENTICE_FUNC_SHIFT_SAVED]         = ShiftSavedApprentices,
 };
 
-// The first Apprentice can only be one of these.
+// The first Apprentice can only be one of these
 static const u8 sInitialApprenticeIds[8] = {0, 1, 2, 3, 6, 7, 8, 9};

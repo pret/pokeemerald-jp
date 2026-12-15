@@ -163,7 +163,7 @@ __attribute__((naked)) void CB2_GoToItemDepositMenu(void)
     );
 }
 
-__attribute__((naked)) void sub_081AA9A0(void)
+__attribute__((naked)) void ApprenticeOpenBagMenu(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6694,7 +6694,7 @@ __attribute__((naked)) void bag_menu_leave_maybe_3(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081ADC8C: .4byte gFieldCallback\n\t"
-        "_081ADC90: .4byte Apprentice_EnableBothScriptContexts + 1\n\t"
+        "_081ADC90: .4byte Apprentice_ScriptContext_Enable + 1\n\t"
         "_081ADC94: .4byte CB2_ReturnToField + 1\n\t"
         ".syntax divided\n\t"
     );
