@@ -1,22 +1,87 @@
 #include "global.h"
 #include "battle_dome.h"
-#include "bg.h"
-#include "constants/battle_dome.h"
-#include "constants/moves.h"
+#include "battle.h"
+#include "battle_main.h"
+#include "battle_setup.h"
+#include "battle_tower.h"
+#include "frontier_util.h"
+#include "battle_message.h"
 #include "event_data.h"
+#include "overworld.h"
+#include "util.h"
+#include "malloc.h"
+#include "string_util.h"
+#include "random.h"
+#include "task.h"
+#include "main.h"
+#include "gpu_regs.h"
+#include "text.h"
+#include "bg.h"
 #include "window.h"
-#include "graphics.h"
-#include "sprite.h"
-#include "scanline_effect.h"
 #include "strings.h"
+#include "palette.h"
+#include "decompress.h"
+#include "party_menu.h"
+#include "menu.h"
+#include "sound.h"
+#include "pokemon_icon.h"
+#include "data.h"
+#include "international_string_util.h"
+#include "trainer_pokemon_sprites.h"
+#include "scanline_effect.h"
+#include "script_pokemon_util.h"
+#include "graphics.h"
+#include "constants/battle_dome.h"
 #include "constants/frontier_util.h"
+#include "constants/moves.h"
+#include "constants/trainers.h"
+#include "constants/abilities.h"
+#include "constants/songs.h"
+#include "constants/battle_frontier.h"
+#include "constants/rgb.h"
 
-EWRAM_DATA u32 gPlayerPartyLostHP = 0; // never read
-static EWRAM_DATA u32 sPlayerPartyMaxHP = 0; // never read
-static EWRAM_DATA struct TourneyTreeInfoCard *sInfoCard = {0};
-static EWRAM_DATA u8 *sTilemapBuffer = NULL;
+#define TAG_BUTTONS 0
 
-// Window IDs for the tourney tree.
+// Enough space to hold 2 match info cards worth of trainers and their parties
+#define NUM_INFOCARD_SPRITES ((FRONTIER_PARTY_SIZE + 1) * 4)
+#define NUM_INFOCARD_TRAINERS 2
+
+// An 'Info Card' is a trainer or match information page that can be viewed on the Tourney Tree
+struct TourneyTreeInfoCard
+{
+    u8 spriteIds[NUM_INFOCARD_SPRITES];
+    u8 pos;
+    u8 tournamentIds[NUM_INFOCARD_TRAINERS];
+};
+
+struct TourneyTreeLineSection
+{
+    u8 x;
+    u8 y;
+    u16 tile;
+};
+
+#define DOME_TRAINERS gSaveBlock2Ptr->frontier.domeTrainers
+#define DOME_MONS     gSaveBlock2Ptr->frontier.domeMonIds
+
+#define tState              data[0]
+
+// Task data for Task_ShowTourneyTree
+#define tNotInteractive     data[1]
+#define tIsPrevTourneyTree  data[4]
+
+// Task data for Task_ShowTourneyInfoCard
+#define tTournamentId       data[1]
+#define tMode               data[2]
+#define tPrevTaskId         data[3]
+
+enum {
+    EFFECTIVENESS_MODE_GOOD,
+    EFFECTIVENESS_MODE_BAD,
+    EFFECTIVENESS_MODE_AI_VS_AI,
+};
+
+// Window IDs for the tourney tree
 enum {
     TOURNEYWIN_NAMES_LEFT,
     TOURNEYWIN_NAMES_RIGHT,
@@ -24,28 +89,83 @@ enum {
 };
 
 // Window IDs for the trainer (WIN_TRAINER_*) and match (WIN_MATCH_*) info cards.
-// All 9 have a duplicate window at WIN + NUM_INFO_CARD_WINDOWS for the alternate info card.
+// All 9 have a duplicate window at WIN + NUM_INFO_CARD_WINDOWS used by the alternate info card
 enum {
     WIN_TRAINER_NAME,
     WIN_TRAINER_MON1_NAME,
-    WIN_TRAINER_MON2_NAME,
-    WIN_TRAINER_MON3_NAME,
-    WIN_TRAINER_FLAVOR_TEXT = WIN_TRAINER_MON1_NAME + FRONTIER_PARTY_SIZE,
+    WIN_TRAINER_MON2_NAME, // Used implicitly
+    WIN_TRAINER_MON3_NAME, // Used implicitly
+    WIN_TRAINER_FLAVOR_TEXT = WIN_TRAINER_MON1_NAME + FRONTIER_PARTY_SIZE, // Trainer's potential, battle style, and stat texts
     WIN_MATCH_NUMBER,
     WIN_MATCH_TRAINER_NAME_LEFT,
     WIN_MATCH_TRAINER_NAME_RIGHT,
     WIN_MATCH_WIN_TEXT,
-    NUM_INFO_CARD_WINDOWS,
+    NUM_INFO_CARD_WINDOWS
 };
 
-static void (*const sBattleDomeFunctions[])(void);
+static u8 GetDomeTrainerMonIvs(u16);
+static void SwapDomeTrainers(int, int, u16 *);
+static void CalcDomeMonStats(u16, int, int, u8, u8, int *);
+static void CreateDomeOpponentMons(u16);
+static int SelectOpponentMons_Good(u16, bool8);
+static int SelectOpponentMons_Bad(u16, bool8);
+static int GetTypeEffectivenessPoints(int, int, int);
+static int SelectOpponentMonsFromParty(int *, bool8);
+static void Task_ShowTourneyInfoCard(u8);
+static void Task_HandleInfoCardInput(u8);
+static u8 Task_GetInfoCardInput(u8);
+static void SetFacilityTrainerAndMonPtrs(void);
+static int TrainerIdToTournamentId(u16);
+static u16 TrainerIdOfPlayerOpponent(void);
+static void Task_ShowTourneyTree(u8);
+static void Task_HandleStaticTourneyTreeInput(u8);
+static void CB2_TourneyTree(void);
+static void VblankCb_TourneyInfoCard(void);
+static void DisplayMatchInfoOnCard(u8, u8);
+static void DisplayTrainerInfoOnCard(u8, u8);
+static int BufferDomeWinString(u8, u8 *);
+static u8 GetDomeBrainTrainerPicId(void);
+static u8 GetDomeBrainTrainerClass(void);
+static void CopyDomeBrainTrainerName(u8 *);
+static void CopyDomeTrainerName(u8 *, u16);
+static void HblankCb_TourneyTree(void);
+static void VblankCb_TourneyTree(void);
+static u8 UpdateTourneyTreeCursor(u8);
+static void DecideRoundWinners(u8);
+static u8 GetOpposingNPCTournamentIdByRound(u8, u8);
+static void DrawTourneyAdvancementLine(u8, u8);
+static void SpriteCB_HorizontalScrollArrow(struct Sprite *);
+static void SpriteCB_VerticalScrollArrow(struct Sprite *);
+static void InitDomeChallenge(void);
+static void GetDomeData(void);
+static void SetDomeData(void);
+static void BufferDomeRoundText(void);
+static void BufferDomeOpponentName(void);
+static void InitDomeOpponentParty(void);
+static void ShowDomeOpponentInfo(void);
+static void ShowDomeTourneyTree(void);
+static void ShowPreviousDomeTourneyTree(void);
+static void SetDomeOpponentId(void);
+static void SetDomeOpponentGraphicsId(void);
+static void ShowNonInteractiveDomeTourneyTree(void);
+static void ResolveDomeRoundWinners(void);
+static void SaveDomeChallenge(void);
+static void IncrementDomeStreaks(void);
+static void ResetSketchedMoves(void);
+static void RestoreDomePlayerPartyHeldItems(void);
+static void ReduceDomePlayerPartyToSelectedMons(void);
+static void GetPlayerSeededBeforeOpponent(void);
+static void BufferLastDomeWinnerName(void);
+static void InitRandomTourneyTreeResults(void);
+static void InitDomeTrainers(void);
 
-void CallBattleDomeFunction(void)
-{
-    sBattleDomeFunctions[gSpecialVar_0x8004]();
-}
+EWRAM_DATA u32 gPlayerPartyLostHP = 0; // never read
+static EWRAM_DATA u32 sPlayerPartyMaxHP = 0; // never read
+static EWRAM_DATA struct TourneyTreeInfoCard *sInfoCard = {0};
+static EWRAM_DATA u8 *sTilemapBuffer = NULL;
 
-
+// Each move has an array of points for different move characteristics which contribute to a tourney trainers listed battle style (see sBattleStyleThresholds)
+// All move points are either 1 or 0, so theyre essentially flags saying whether or not the move has that characteristic
 static const u8 sBattleStyleMovePoints[MOVES_COUNT][NUM_MOVE_POINT_TYPES] =
 {
     [MOVE_NONE]          = {0},
@@ -405,7 +525,6 @@ static const u8 sBattleStyleMovePoints[MOVES_COUNT][NUM_MOVE_POINT_TYPES] =
     [MOVE_PSYCHO_BOOST]  = {[MOVE_POINTS_DMG] = 1, [MOVE_POINTS_POWERFUL] = 1, [MOVE_POINTS_STRONG] = 1, [MOVE_POINTS_LOW_PP] = 1, [MOVE_POINTS_EFFECT] = 1},
 };
 
-
 // This array is searched in-order to determine what battle style a tourney trainer uses.
 // If the sum of the points for the party's moves meets/exceeds all the point totals of an element, then they use that battle style
 static const u8 sBattleStyleThresholds[NUM_BATTLE_STYLES - 1][NUM_MOVE_POINT_TYPES] =
@@ -459,7 +578,7 @@ static const u8 sUnusedArray[] =
 // 2nd array is for round count. For some reason this array contains an inaccessible Round 5 which is identical to Round 4
 // 3rd array is movement direction (see the MOVE_DIR_* constants in UpdateTourneyTreeCursor)
 // The values are sprite IDs for the cursor position to move to, with 0xFF being an invalid move
-static const u8 sTourneyTreeCursorMovementMap[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT + 1][DOME_ROUNDS_COUNT + 1][4] =
+static const u8 sTourneyTreeCursorMovementMap[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT + 1][DOME_ROUNDS_COUNT + 1][4]=
 {
     [0]  = {{   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}},
     [1]  = {{   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}},
@@ -777,14188 +896,566 @@ static const struct WindowTemplate sInfoCardWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((naked)) void InitDomeChallenge(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r4, _0818E6BC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0818E6C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r5, r0, #0x1e\n\t"
-        "	ldr r0, _0818E6C4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _0818E6C8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r6, #0\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r2, #0xa\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r0, _0818E6C0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _0818E6C0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r0, _0818E6CC\n\t"
-        "	adds r3, r4, r0\n\t"
-        "	ldr r2, _0818E6D0\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818E69A\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _0818E6D4\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r6, [r1]\n\t"
-        "_0818E69A:\n\t"
-        "	ldr r0, _0818E6D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetDynamicWarp\n\t"
-        "	ldr r0, _0818E6DC\n\t"
-        "	strh r6, [r0]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E6BC: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E6C0: .4byte 0x00000CA9\n\t"
-        "_0818E6C4: .4byte 0x000040CE\n\t"
-        "_0818E6C8: .4byte 0x00000CA8\n\t"
-        "_0818E6CC: .4byte 0x00000CDC\n\t"
-        "_0818E6D0: .4byte sWinStreakFlags\n\t"
-        "_0818E6D4: .4byte 0x00000D0C\n\t"
-        "_0818E6D8: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E6DC: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDomeData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0818E710\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E714\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r5, r0, #0x1e\n\t"
-        "	ldr r0, _0818E718\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _0818E71C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _0818E704\n\t"
-        "	b _0818E96C\n\t"
-        "_0818E704:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0818E720\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E710: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E714: .4byte 0x00000CA9\n\t"
-        "_0818E718: .4byte 0x000040CE\n\t"
-        "_0818E71C: .4byte gSpecialVar_0x8005\n\t"
-        "_0818E720: .4byte _0818E724\n\t"
-        "_0818E724:\n\t"
-        "	.4byte _0818E74C\n\t"
-        "	.4byte _0818E770\n\t"
-        "	.4byte _0818E7A4\n\t"
-        "	.4byte _0818E7C0\n\t"
-        "	.4byte _0818E7DC\n\t"
-        "	.4byte _0818E7F4\n\t"
-        "	.4byte _0818E810\n\t"
-        "	.4byte _0818E89C\n\t"
-        "	.4byte _0818E92C\n\t"
-        "	.4byte _0818E950\n\t"
-        "_0818E74C:\n\t"
-        "	ldr r3, _0818E764\n\t"
-        "	ldr r0, _0818E768\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _0818E76C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	b _0818E96C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E764: .4byte gSpecialVar_Result\n\t"
-        "_0818E768: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E76C: .4byte 0x00000D0C\n\t"
-        "_0818E770:\n\t"
-        "	ldr r4, _0818E794\n\t"
-        "	ldr r0, _0818E798\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _0818E79C\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r3, _0818E7A0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ands r1, r0\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	strh r0, [r4]\n\t"
-        "	b _0818E96C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E794: .4byte gSpecialVar_Result\n\t"
-        "_0818E798: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E79C: .4byte 0x00000CDC\n\t"
-        "_0818E7A0: .4byte sWinStreakFlags\n\t"
-        "_0818E7A4:\n\t"
-        "	ldr r1, _0818E7B4\n\t"
-        "	ldr r0, _0818E7B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E7BC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E7B4: .4byte gSpecialVar_Result\n\t"
-        "_0818E7B8: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E7BC: .4byte 0x00000D08\n\t"
-        "_0818E7C0:\n\t"
-        "	ldr r1, _0818E7D0\n\t"
-        "	ldr r0, _0818E7D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E7D8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E7D0: .4byte gSpecialVar_Result\n\t"
-        "_0818E7D4: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E7D8: .4byte 0x00000D08\n\t"
-        "_0818E7DC:\n\t"
-        "	ldr r1, _0818E7E8\n\t"
-        "	ldr r0, _0818E7EC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E7F0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	b _0818E916\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E7E8: .4byte gSpecialVar_Result\n\t"
-        "_0818E7EC: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E7F0: .4byte 0x00000D08\n\t"
-        "_0818E7F4:\n\t"
-        "	ldr r1, _0818E804\n\t"
-        "	ldr r0, _0818E808\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E80C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E804: .4byte gSpecialVar_Result\n\t"
-        "_0818E808: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E80C: .4byte 0x00000D08\n\t"
-        "_0818E810:\n\t"
-        "	ldr r0, _0818E834\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0818E860\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0818E844\n\t"
-        "	ldr r1, _0818E838\n\t"
-        "	ldr r0, _0818E83C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E840\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E834: .4byte 0x000040CE\n\t"
-        "_0818E838: .4byte gSpecialVar_Result\n\t"
-        "_0818E83C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E840: .4byte 0x00000D08\n\t"
-        "_0818E844:\n\t"
-        "	ldr r1, _0818E854\n\t"
-        "	ldr r0, _0818E858\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E85C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E854: .4byte gSpecialVar_Result\n\t"
-        "_0818E858: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E85C: .4byte 0x00000D08\n\t"
-        "_0818E860:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0818E880\n\t"
-        "	ldr r1, _0818E874\n\t"
-        "	ldr r0, _0818E878\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E87C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E874: .4byte gSpecialVar_Result\n\t"
-        "_0818E878: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E87C: .4byte 0x00000D08\n\t"
-        "_0818E880:\n\t"
-        "	ldr r1, _0818E890\n\t"
-        "	ldr r0, _0818E894\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E898\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E890: .4byte gSpecialVar_Result\n\t"
-        "_0818E894: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E898: .4byte 0x00000D08\n\t"
-        "_0818E89C:\n\t"
-        "	ldr r0, _0818E8C0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0818E8EC\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0818E8D0\n\t"
-        "	ldr r1, _0818E8C4\n\t"
-        "	ldr r0, _0818E8C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E8CC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r0, r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0818E96C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E8C0: .4byte 0x000040CE\n\t"
-        "_0818E8C4: .4byte gSpecialVar_Result\n\t"
-        "_0818E8C8: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E8CC: .4byte 0x00000D08\n\t"
-        "_0818E8D0:\n\t"
-        "	ldr r1, _0818E8E0\n\t"
-        "	ldr r0, _0818E8E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E8E8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E8E0: .4byte gSpecialVar_Result\n\t"
-        "_0818E8E4: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E8E8: .4byte 0x00000D08\n\t"
-        "_0818E8EC:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0818E90C\n\t"
-        "	ldr r1, _0818E900\n\t"
-        "	ldr r0, _0818E904\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E908\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	b _0818E91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E900: .4byte gSpecialVar_Result\n\t"
-        "_0818E904: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E908: .4byte 0x00000D08\n\t"
-        "_0818E90C:\n\t"
-        "	ldr r1, _0818E920\n\t"
-        "	ldr r0, _0818E924\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E928\n\t"
-        "	adds r0, r0, r3\n\t"
-        "_0818E916:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "_0818E91A:\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0818E96C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E920: .4byte gSpecialVar_Result\n\t"
-        "_0818E924: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E928: .4byte 0x00000D08\n\t"
-        "_0818E92C:\n\t"
-        "	bl ClearSelectedPartyOrder\n\t"
-        "	ldr r2, _0818E948\n\t"
-        "	ldr r0, _0818E94C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xcb\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	strb r1, [r2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	b _0818E96C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E948: .4byte gSelectedOrderFromParty\n\t"
-        "_0818E94C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E950:\n\t"
-        "	ldr r2, _0818E974\n\t"
-        "	ldr r0, _0818E978\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _0818E97C\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r3, _0818E980\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_0818E96C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E974: .4byte gSpecialVar_Result\n\t"
-        "_0818E978: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E97C: .4byte 0x00000D0A\n\t"
-        "_0818E980: .4byte 0x0000FFFD\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetDomeData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0818E9B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E9B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r4, r0, #0x1e\n\t"
-        "	ldr r0, _0818E9BC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _0818E9C0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bls _0818E9A8\n\t"
-        "	b _0818EC7A\n\t"
-        "_0818E9A8:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0818E9C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E9B4: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E9B8: .4byte 0x00000CA9\n\t"
-        "_0818E9BC: .4byte 0x000040CE\n\t"
-        "_0818E9C0: .4byte gSpecialVar_0x8005\n\t"
-        "_0818E9C4: .4byte _0818E9C8\n\t"
-        "_0818E9C8:\n\t"
-        "	.4byte _0818E9EC\n\t"
-        "	.4byte _0818EA10\n\t"
-        "	.4byte _0818EA6C\n\t"
-        "	.4byte _0818EA90\n\t"
-        "	.4byte _0818EAB8\n\t"
-        "	.4byte _0818EAD4\n\t"
-        "	.4byte _0818EAFC\n\t"
-        "	.4byte _0818EBAC\n\t"
-        "	.4byte _0818EC64\n\t"
-        "_0818E9EC:\n\t"
-        "	ldr r0, _0818EA04\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0818EA08\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _0818EA0C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _0818EC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EA04: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EA08: .4byte 0x00000D0C\n\t"
-        "_0818EA0C: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EA10:\n\t"
-        "	ldr r0, _0818EA34\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818EA44\n\t"
-        "	ldr r0, _0818EA38\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0818EA3C\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r3, _0818EA40\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _0818EC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EA34: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EA38: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EA3C: .4byte 0x00000CDC\n\t"
-        "_0818EA40: .4byte sWinStreakFlags\n\t"
-        "_0818EA44:\n\t"
-        "	ldr r0, _0818EA60\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _0818EA64\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r3, _0818EA68\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _0818EC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EA60: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EA64: .4byte 0x00000CDC\n\t"
-        "_0818EA68: .4byte sWinStreakMasks\n\t"
-        "_0818EA6C:\n\t"
-        "	ldr r0, _0818EA84\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0818EA88\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0818EA8C\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EBD0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EA84: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EA88: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EA8C: .4byte 0x00000D08\n\t"
-        "_0818EA90:\n\t"
-        "	ldr r0, _0818EAAC\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EAB0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EAB4\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EAAC: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EAB0: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EAB4: .4byte 0x00000D08\n\t"
-        "_0818EAB8:\n\t"
-        "	ldr r0, _0818EAC8\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EACC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0818EAD0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	b _0818EC44\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EAC8: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EACC: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EAD0: .4byte 0x00000D08\n\t"
-        "_0818EAD4:\n\t"
-        "	ldr r0, _0818EAF0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EAF4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EAF8\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EAF0: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EAF4: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EAF8: .4byte 0x00000D08\n\t"
-        "_0818EAFC:\n\t"
-        "	ldr r0, _0818EB28\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0818EB5C\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0818EB38\n\t"
-        "	ldr r0, _0818EB2C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EB30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EB34\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EB28: .4byte 0x000040CE\n\t"
-        "_0818EB2C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EB30: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EB34: .4byte 0x00000D08\n\t"
-        "_0818EB38:\n\t"
-        "	ldr r0, _0818EB50\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EB54\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EB58\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EB50: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EB54: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EB58: .4byte 0x00000D08\n\t"
-        "_0818EB5C:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0818EB88\n\t"
-        "	ldr r0, _0818EB7C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EB80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0818EB84\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EB7C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EB80: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EB84: .4byte 0x00000D08\n\t"
-        "_0818EB88:\n\t"
-        "	ldr r0, _0818EBA0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0818EBA4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0818EBA8\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EBD0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EBA0: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EBA4: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EBA8: .4byte 0x00000D08\n\t"
-        "_0818EBAC:\n\t"
-        "	ldr r0, _0818EBD8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0818EC0C\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0818EBE8\n\t"
-        "	ldr r0, _0818EBDC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0818EBE0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _0818EBE4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "_0818EBD0:\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _0818EC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EBD8: .4byte 0x000040CE\n\t"
-        "_0818EBDC: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EBE0: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EBE4: .4byte 0x00000D08\n\t"
-        "_0818EBE8:\n\t"
-        "	ldr r0, _0818EC00\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EC04\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EC08\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EC00: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EC04: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EC08: .4byte 0x00000D08\n\t"
-        "_0818EC0C:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0818EC38\n\t"
-        "	ldr r0, _0818EC2C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EC30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0818EC34\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0818EC50\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EC2C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EC30: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EC34: .4byte 0x00000D08\n\t"
-        "_0818EC38:\n\t"
-        "	ldr r0, _0818EC58\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0818EC5C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0818EC60\n\t"
-        "	adds r3, r3, r2\n\t"
-        "_0818EC44:\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_0818EC50:\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0818EC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EC58: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EC5C: .4byte gSpecialVar_0x8006\n\t"
-        "_0818EC60: .4byte 0x00000D08\n\t"
-        "_0818EC64:\n\t"
-        "	ldr r0, _0818EC80\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0818EC84\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r0, #0xcb\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	strh r1, [r2]\n\t"
-        "_0818EC7A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EC80: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EC84: .4byte gSelectedOrderFromParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDomeTrainers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x3c\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	ldr r4, _0818EE48\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _0818EE4C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r0, #1\n\t"
-        "	ldr r3, _0818EE50\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0818EE54\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldr r5, _0818EE58\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r7, _0818EE5C\n\t"
-        "	adds r3, r2, r7\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldr r5, _0818EE60\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r3, _0818EE64\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x19\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov sl, r7\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r0, _0818EE68\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r4, #0\n\t"
-        "_0818ED16:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _0818EE6C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r3, #0x64\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	add r0, sb\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r5, r8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r7, _0818EE70\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r7, r0, #4\n\t"
-        "	adds r6, r7, #0\n\t"
-        "_0818ED44:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _0818EE6C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r3, #0x64\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	add r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _0818EE74\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _0818ED44\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _0818EE48\n\t"
-        "_0818ED78:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _0818EE6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	add r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r2, r5, r7\n\t"
-        "	ldr r3, _0818EE78\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _0818ED78\n\t"
-        "	mov r5, r8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0818EE6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0x64\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	add r0, sb\n\t"
-        "	bl GetNature\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r3, _0818EE7C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r5, #1\n\t"
-        "	add sl, r5\n\t"
-        "	mov r7, sl\n\t"
-        "	cmp r7, #2\n\t"
-        "	ble _0818ED16\n\t"
-        "	mov sl, r5\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "	movs r1, #6\n\t"
-        "	str r1, [sp, #0x38]\n\t"
-        "_0818EDDA:\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #5\n\t"
-        "	ble _0818EE88\n\t"
-        "_0818EDE0:\n\t"
-        "	bl GetCurrentFacilityWinStreak\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetRandomScaledFrontierTrainerId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r5, #1\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _0818EE26\n\t"
-        "	ldr r3, _0818EE48\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r7, _0818EE80\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _0818EE26\n\t"
-        "	ldr r3, _0818EE5C\n\t"
-        "_0818EE0E:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _0818EE26\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0818EE0E\n\t"
-        "_0818EE26:\n\t"
-        "	cmp r5, sl\n\t"
-        "	bne _0818EDE0\n\t"
-        "	ldr r0, _0818EE48\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldr r2, _0818EE5C\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldr r5, _0818EE60\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldr r7, _0818EE84\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	b _0818EEEE\n\t"
-        "	.align 2, 0\n\t"
-        "_0818EE48: .4byte gSaveBlock2Ptr\n\t"
-        "_0818EE4C: .4byte 0x00000CA9\n\t"
-        "_0818EE50: .4byte 0x00000D0A\n\t"
-        "_0818EE54: .4byte 0x000040CE\n\t"
-        "_0818EE58: .4byte 0x00000D0B\n\t"
-        "_0818EE5C: .4byte 0x00000D24\n\t"
-        "_0818EE60: .4byte 0x000003FF\n\t"
-        "_0818EE64: .4byte 0x00000D25\n\t"
-        "_0818EE68: .4byte gPlayerParty - 100\n\t"
-        "_0818EE6C: .4byte 0x00000CAA\n\t"
-        "_0818EE70: .4byte 0x00000D64\n\t"
-        "_0818EE74: .4byte 0x00000EFC\n\t"
-        "_0818EE78: .4byte 0x00000F04\n\t"
-        "_0818EE7C: .4byte 0x00000F0A\n\t"
-        "_0818EE80: .4byte 0x00000D28\n\t"
-        "_0818EE84: .4byte 0xFFFFFC00\n\t"
-        "_0818EE88:\n\t"
-        "	bl GetCurrentFacilityWinStreak\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetRandomScaledFrontierTrainerId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r5, #1\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _0818EED0\n\t"
-        "	ldr r1, _0818F22C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _0818F230\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _0818EED0\n\t"
-        "	ldr r3, _0818F234\n\t"
-        "_0818EEB8:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _0818EED0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0818EEB8\n\t"
-        "_0818EED0:\n\t"
-        "	cmp r5, sl\n\t"
-        "	bne _0818EE88\n\t"
-        "	ldr r5, _0818F22C\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r7, [sp, #0x34]\n\t"
-        "	adds r3, r3, r7\n\t"
-        "	ldr r0, _0818F234\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r1, _0818F238\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldr r5, _0818F23C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "_0818EEEE:\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r3]\n\t"
-        "	movs r5, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	str r4, [sp, #0x2c]\n\t"
-        "	ldr r7, [sp, #0x38]\n\t"
-        "	str r7, [sp, #0x20]\n\t"
-        "_0818EEFE:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	str r1, [sp, #0x24]\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "_0818EF0A:\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	lsrs r0, r3, #0x10\n\t"
-        "	bl GetRandomFrontierMonFromSet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r7, r5\n\t"
-        "	bge _0818EF5C\n\t"
-        "	ldr r0, _0818F22C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _0818F240\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "_0818EF30:\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	cmp r3, r6\n\t"
-        "	beq _0818EF5C\n\t"
-        "	ldr r2, _0818F244\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r8, r0\n\t"
-        "	beq _0818EF5C\n\t"
-        "	cmp ip, r0\n\t"
-        "	beq _0818EF5C\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	ldrb r2, [r2, #0xa]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _0818EF5C\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, r5\n\t"
-        "	blt _0818EF30\n\t"
-        "_0818EF5C:\n\t"
-        "	cmp r7, r5\n\t"
-        "	bne _0818EF0A\n\t"
-        "	ldr r3, _0818F22C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [sp, #0x38]\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r5, _0818F240\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	add r2, sp\n\t"
-        "	adds r2, #8\n\t"
-        "	ldr r0, _0818F244\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _0818EEFE\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r7, [sp, #0x34]\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	ldr r0, _0818F248\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r3, #5\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r5, _0818F22C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	ldr r7, _0818F248\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	subs r3, #0x14\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r5, [sp, #0x34]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r5, #4\n\t"
-        "	str r5, [sp, #0x34]\n\t"
-        "	ldr r7, [sp, #0x38]\n\t"
-        "	adds r7, #6\n\t"
-        "	str r7, [sp, #0x38]\n\t"
-        "	movs r0, #1\n\t"
-        "	add sl, r0\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bgt _0818EFD8\n\t"
-        "	b _0818EDDA\n\t"
-        "_0818EFD8:\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	strh r7, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r6, _0818F24C\n\t"
-        "	ldr r5, _0818F250\n\t"
-        "_0818EFE6:\n\t"
-        "	ldr r0, _0818F22C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	ldr r3, _0818F254\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r4, r0, #1\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0818F258\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3d\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	add sl, r0\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #2\n\t"
-        "	ble _0818EFE6\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r5, #0x1f\n\t"
-        "_0818F0B4:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F0BE\n\t"
-        "	adds r4, #1\n\t"
-        "_0818F0BE:\n\t"
-        "	asrs r7, r7, #1\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _0818F0B4\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __divsi3\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	movs r5, #1\n\t"
-        "	mov sl, r5\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r6, #2\n\t"
-        "	movs r7, #2\n\t"
-        "	str r7, [sp, #0x30]\n\t"
-        "_0818F0F0:\n\t"
-        "	movs r7, #0\n\t"
-        "	strh r7, [r6]\n\t"
-        "	ldr r1, _0818F22C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _0818F234\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	bl GetDomeTrainerMonIvs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, [sp, #0x30]\n\t"
-        "	mov sb, r0\n\t"
-        "_0818F118:\n\t"
-        "	ldr r1, _0818F22C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r4, sb\n\t"
-        "	add r4, sl\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	ldr r2, _0818F240\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r3, _0818F244\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrb r3, [r1, #0xb]\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	mov r2, r8\n\t"
-        "	bl CalcDomeMonStats\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0x10]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0x14]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r3, _0818F22C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _0818F240\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r2, _0818F244\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r3, _0818F250\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _0818F24C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _0818F118\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r5, #0x1f\n\t"
-        "_0818F1A8:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F1B2\n\t"
-        "	adds r4, #1\n\t"
-        "_0818F1B2:\n\t"
-        "	asrs r7, r7, #1\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _0818F1A8\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r6]\n\t"
-        "	adds r6, #2\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	adds r5, #2\n\t"
-        "	str r5, [sp, #0x30]\n\t"
-        "	movs r7, #1\n\t"
-        "	add sl, r7\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	ble _0818F0F0\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _0818F238\n\t"
-        "	mov r8, r2\n\t"
-        "_0818F1E6:\n\t"
-        "	mov r5, sl\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bgt _0818F282\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r4, r0, r1\n\t"
-        "_0818F1FC:\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blo _0818F21E\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0818F27A\n\t"
-        "	ldr r0, _0818F22C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r2, _0818F234\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r2, r0, #0x16\n\t"
-        "	lsrs r0, r2, #0x16\n\t"
-        "	cmp r0, r8\n\t"
-        "	bne _0818F25E\n\t"
-        "_0818F21E:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	bl SwapDomeTrainers\n\t"
-        "	b _0818F25C\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F22C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F230: .4byte 0x00000D28\n\t"
-        "_0818F234: .4byte 0x00000D24\n\t"
-        "_0818F238: .4byte 0x000003FF\n\t"
-        "_0818F23C: .4byte 0xFFFFFC00\n\t"
-        "_0818F240: .4byte 0x00000D64\n\t"
-        "_0818F244: .4byte gFacilityTrainerMons\n\t"
-        "_0818F248: .4byte 0x00000D25\n\t"
-        "_0818F24C: .4byte gBitTable\n\t"
-        "_0818F250: .4byte gSpeciesInfo\n\t"
-        "_0818F254: .4byte 0x00000CAA\n\t"
-        "_0818F258: .4byte gPlayerParty\n\t"
-        "_0818F25C:\n\t"
-        "	b _0818F27A\n\t"
-        "_0818F25E:\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r1, _0818F2F0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	cmp r0, r2\n\t"
-        "	bls _0818F27A\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	bl SwapDomeTrainers\n\t"
-        "_0818F27A:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	ble _0818F1FC\n\t"
-        "_0818F282:\n\t"
-        "	mov sl, r7\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	ble _0818F1E6\n\t"
-        "	bl sub_081A33A0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F34A\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r0, _0818F2F4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r4, _0818F2F0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r3, _0818F2F8\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r6, _0818F2FC\n\t"
-        "	cmp r1, r3\n\t"
-        "	beq _0818F2D0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "_0818F2B2:\n\t"
-        "	movs r7, #1\n\t"
-        "	add sl, r7\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bgt _0818F2D0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	mov r7, sl\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0818F2B2\n\t"
-        "_0818F2D0:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F308\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldr r3, _0818F2F0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _0818F300\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r7, _0818F304\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	b _0818F31A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F2F0: .4byte 0x00000D24\n\t"
-        "_0818F2F4: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F2F8: .4byte 0x000003FF\n\t"
-        "_0818F2FC: .4byte sTrainerNamePositions\n\t"
-        "_0818F300: .4byte 0xFFFFFC00\n\t"
-        "_0818F304: .4byte 0x000003FE\n\t"
-        "_0818F308:\n\t"
-        "	movs r5, #1\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldr r0, _0818F368\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _0818F36C\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r3, _0818F370\n\t"
-        "	adds r1, r3, #0\n\t"
-        "_0818F31A:\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov sl, r7\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r4, r0, #1\n\t"
-        "_0818F328:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetFrontierBrainMonSpecies\n\t"
-        "	ldr r1, _0818F374\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _0818F378\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	add sl, r3\n\t"
-        "	mov r5, sl\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _0818F328\n\t"
-        "_0818F34A:\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	bl Free\n\t"
-        "	add sp, #0x3c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F368: .4byte 0x00000D28\n\t"
-        "_0818F36C: .4byte 0xFFFFFC00\n\t"
-        "_0818F370: .4byte 0x000003FE\n\t"
-        "_0818F374: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F378: .4byte 0x00000D64\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CalcDomeMonStats(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	ldr r2, [sp, #0x40]\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r5, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	movs r2, #5\n\t"
-        "_0818F3A8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F3B2\n\t"
-        "	adds r1, #1\n\t"
-        "_0818F3B2:\n\t"
-        "	lsrs r4, r4, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0818F3A8\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #5\n\t"
-        "_0818F3D2:\n\t"
-        "	mov r0, ip\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F3E0\n\t"
-        "	str r3, [r1]\n\t"
-        "_0818F3E0:\n\t"
-        "	lsls r0, r4, #0x19\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r1, #4\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0818F3D2\n\t"
-        "	ldr r0, _0818F3F8\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _0818F3FC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0818F426\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F3F8: .4byte SPECIAL_ScriptCheckFreePokemonStorageSpace\n\t"
-        "_0818F3FC:\n\t"
-        "	mov r2, sl\n\t"
-        "	subs r0, r2, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0818F55C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F416\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F416:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, #0xa\n\t"
-        "_0818F426:\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1]\n\t"
-        "	mov r2, sl\n\t"
-        "	subs r0, r2, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0818F55C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F444\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F444:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #5\n\t"
-        "	mov r0, r8\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ModifyStatByNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F47C\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F47C:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #5\n\t"
-        "	mov r0, r8\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	movs r2, #2\n\t"
-        "	bl ModifyStatByNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F4B4\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F4B4:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #5\n\t"
-        "	mov r0, r8\n\t"
-        "	str r1, [r0, #0xc]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	movs r2, #3\n\t"
-        "	bl ModifyStatByNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1, #0xc]\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F4EC\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F4EC:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #5\n\t"
-        "	mov r0, r8\n\t"
-        "	str r1, [r0, #0x10]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	movs r2, #4\n\t"
-        "	bl ModifyStatByNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1, #0x10]\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818F524\n\t"
-        "	adds r0, #3\n\t"
-        "_0818F524:\n\t"
-        "	asrs r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #5\n\t"
-        "	mov r2, r8\n\t"
-        "	str r1, [r2, #0x14]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	movs r2, #5\n\t"
-        "	bl ModifyStatByNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1, #0x14]\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F55C: .4byte gSpeciesInfo\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SwapDomeTrainers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r3, r0, #1\n\t"
-        "	mov ip, r3\n\t"
-        "	adds r4, r3, r2\n\t"
-        "	ldrh r5, [r4]\n\t"
-        "	lsls r7, r1, #1\n\t"
-        "	mov sb, r7\n\t"
-        "	add r2, sb\n\t"
-        "	ldrh r3, [r2]\n\t"
-        "	strh r3, [r4]\n\t"
-        "	strh r5, [r2]\n\t"
-        "	ldr r2, _0818F5FC\n\t"
-        "	ldr r5, [r2]\n\t"
-        "	lsls r6, r0, #2\n\t"
-        "	adds r6, r5, r6\n\t"
-        "	ldr r3, _0818F600\n\t"
-        "	adds r6, r6, r3\n\t"
-        "	ldrh r7, [r6]\n\t"
-        "	mov sl, r7\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r2, r2, #0x16\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r2, r1, #2\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	adds r5, r5, r3\n\t"
-        "	ldrh r4, [r5]\n\t"
-        "	lsls r4, r4, #0x16\n\t"
-        "	lsrs r4, r4, #0x16\n\t"
-        "	ldr r3, _0818F604\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	mov r7, sl\n\t"
-        "	ands r2, r7\n\t"
-        "	orrs r2, r4\n\t"
-        "	strh r2, [r6]\n\t"
-        "	mov r2, r8\n\t"
-        "	lsrs r2, r2, #0x16\n\t"
-        "	mov r8, r2\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	ands r3, r2\n\t"
-        "	mov r7, r8\n\t"
-        "	orrs r3, r7\n\t"
-        "	strh r3, [r5]\n\t"
-        "	ldr r2, _0818F5FC\n\t"
-        "	mov r8, r2\n\t"
-        "	add ip, r0\n\t"
-        "	add sb, r1\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r4, r3, #1\n\t"
-        "	mov r7, ip\n\t"
-        "	lsls r3, r7, #1\n\t"
-        "	ldr r7, _0818F608\n\t"
-        "	movs r6, #2\n\t"
-        "_0818F5D0:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	ldrh r5, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	strh r5, [r0]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r3, #2\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _0818F5D0\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F5FC: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F600: .4byte 0x00000D24\n\t"
-        "_0818F604: .4byte 0xFFFFFC00\n\t"
-        "_0818F608: .4byte 0x00000D64\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferDomeRoundText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818F62C\n\t"
-        "	ldr r2, _0818F630\n\t"
-        "	ldr r1, _0818F634\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, _0818F638\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F62C: .4byte gStringVar1\n\t"
-        "_0818F630: .4byte gRoundsStringTable\n\t"
-        "_0818F634: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F638: .4byte 0x00000CB2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferDomeOpponentName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818F664\n\t"
-        "	ldr r2, _0818F668\n\t"
-        "	ldr r1, _0818F66C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, _0818F670\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _0818F674\n\t"
-        "	ldr r1, _0818F678\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F664: .4byte gStringVar1\n\t"
-        "_0818F668: .4byte gRoundsStringTable\n\t"
-        "_0818F66C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F670: .4byte 0x00000CB2\n\t"
-        "_0818F674: .4byte gStringVar2\n\t"
-        "_0818F678: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDomeOpponentParty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r1, _0818F6C0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r4, _0818F6C4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r5, _0818F6C8\n\t"
-        "	str r0, [r5]\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r5]\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	ldr r0, _0818F6CC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl CreateDomeOpponentMons\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F6C0: .4byte gPlayerPartyLostHP\n\t"
-        "_0818F6C4: .4byte gPlayerParty\n\t"
-        "_0818F6C8: .4byte sPlayerPartyMaxHP\n\t"
-        "_0818F6CC: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateDomeOpponentMon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x30\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp, #0x28]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	bl GetDomeTrainerMonIvs\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r6, [sp, #0x2c]\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #0x64\n\t"
-        "	ldr r4, [sp, #0x10]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	muls r3, r0, r3\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	ldr r6, _0818F824\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldr r7, _0818F828\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r6, _0818F82C\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	ldr r7, _0818F830\n\t"
-        "	ldr r7, [r7]\n\t"
-        "	mov r8, r7\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	add r3, r8\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	ldrb r3, [r3, #0xc]\n\t"
-        "	ldr r6, [sp, #0x2c]\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldrh r4, [r4]\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	add r4, r8\n\t"
-        "	ldrb r4, [r4, #0xb]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r7, [sp, #0x14]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r3, _0818F82C\n\t"
-        "	mov sb, r3\n\t"
-        "	ldr r3, _0818F830\n\t"
-        "	mov r4, sl\n\t"
-        "	str r4, [sp, #0x20]\n\t"
-        "_0818F774:\n\t"
-        "	ldr r7, _0818F828\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r5, sl\n\t"
-        "	add r5, r8\n\t"
-        "	add r1, sb\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r2, r6, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r7, [sp, #0x1c]\n\t"
-        "	ldr r2, _0818F824\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	mov r2, ip\n\t"
-        "	str r3, [sp, #0x24]\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r7, _0818F828\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _0818F7D0\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0818F7D0:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _0818F774\n\t"
-        "	movs r0, #0x64\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0818F824\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, _0818F828\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	add r1, r8\n\t"
-        "	ldr r2, _0818F82C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0818F830\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _0818F834\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	add sp, #0x30\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F824: .4byte gEnemyParty\n\t"
-        "_0818F828: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F82C: .4byte 0x00000D64\n\t"
-        "_0818F830: .4byte gFacilityTrainerMons\n\t"
-        "_0818F834: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateDomeOpponentMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	mov r0, r8\n\t"
-        "	bl GetDomeTrainerMonCountInBits\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r7, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r7, r0\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0818F8A2\n\t"
-        "	movs r4, #0\n\t"
-        "_0818F87C:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F898\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateDomeOpponentMon\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_0818F898:\n\t"
-        "	asrs r5, r5, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #2\n\t"
-        "	ble _0818F87C\n\t"
-        "	b _0818F8C8\n\t"
-        "_0818F8A2:\n\t"
-        "	movs r4, #2\n\t"
-        "_0818F8A4:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818F8C0\n\t"
-        "	lsls r2, r4, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateDomeOpponentMon\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_0818F8C0:\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _0818F8A4\n\t"
-        "_0818F8C8:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDomeTrainerMonCountInBits(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0818F8FE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0818F918\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818F912\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0818FA14\n\t"
-        "	b _0818F912\n\t"
-        "_0818F8FE:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0818FA14\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818F912\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0818F918\n\t"
-        "_0818F912:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818F918(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "_0818F93A:\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "_0818F956:\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r2, r7, #1\n\t"
-        "	mov sl, r2\n\t"
-        "_0818F95C:\n\t"
-        "	ldr r0, _0818F98C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r2, _0818F990\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r2, _0818F994\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0818F998\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsls r1, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl GetFrontierBrainMonMove\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	b _0818F9BC\n\t"
-        "	.align 2, 0\n\t"
-        "_0818F98C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818F990: .4byte 0x00000D24\n\t"
-        "_0818F994: .4byte 0x000003FE\n\t"
-        "_0818F998:\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r2, _0818FA08\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _0818FA0C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "_0818F9BC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r1, _0818FA10\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetTypeEffectivenessPoints\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r5]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _0818F95C\n\t"
-        "	mov r7, sl\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _0818F956\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _0818F93A\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	bl sub_0818FB10\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FA08: .4byte 0x00000D64\n\t"
-        "_0818FA0C: .4byte gFacilityTrainerMons\n\t"
-        "_0818FA10: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818FA14(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "_0818FA36:\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "_0818FA52:\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r2, r7, #1\n\t"
-        "	mov sl, r2\n\t"
-        "_0818FA58:\n\t"
-        "	ldr r0, _0818FA88\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r2, _0818FA8C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r2, _0818FA90\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0818FA94\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsls r1, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl GetFrontierBrainMonMove\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	b _0818FAB8\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FA88: .4byte gSaveBlock2Ptr\n\t"
-        "_0818FA8C: .4byte 0x00000D24\n\t"
-        "_0818FA90: .4byte 0x000003FE\n\t"
-        "_0818FA94:\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r2, _0818FB04\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _0818FB08\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "_0818FAB8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r1, _0818FB0C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl GetTypeEffectivenessPoints\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r5]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _0818FA58\n\t"
-        "	mov r7, sl\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _0818FA52\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _0818FA36\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	bl sub_0818FB10\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FB04: .4byte 0x00000D64\n\t"
-        "_0818FB08: .4byte gFacilityTrainerMons\n\t"
-        "_0818FB0C: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818FB10(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r3, #2\n\t"
-        "	add r0, sp, #8\n\t"
-        "_0818FB2A:\n\t"
-        "	str r3, [r0]\n\t"
-        "	subs r0, #4\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _0818FB2A\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0818FB7C\n\t"
-        "	ldr r0, [r3, #8]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0818FB7C\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0818FC06\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r4, _0818FB78\n\t"
-        "_0818FB4C:\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0818FB72\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818FB72\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r3, #1\n\t"
-        "_0818FB72:\n\t"
-        "	cmp r3, #2\n\t"
-        "	bne _0818FB4C\n\t"
-        "	b _0818FC06\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FB78: .4byte gBitTable\n\t"
-        "_0818FB7C:\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sb, sp\n\t"
-        "	mov r8, sl\n\t"
-        "_0818FB82:\n\t"
-        "	adds r2, r3, #1\n\t"
-        "	cmp r2, #2\n\t"
-        "	bgt _0818FBE0\n\t"
-        "	mov r6, r8\n\t"
-        "	mov r7, sb\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r4, r0, r1\n\t"
-        "_0818FB96:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _0818FBAA\n\t"
-        "	str r1, [r6]\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r0, [r7]\n\t"
-        "	str r1, [r5]\n\t"
-        "_0818FBAA:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0818FBD6\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0818FBD6\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [r6]\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r0, [r7]\n\t"
-        "	str r1, [r5]\n\t"
-        "_0818FBD6:\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #2\n\t"
-        "	ble _0818FB96\n\t"
-        "_0818FBE0:\n\t"
-        "	movs r4, #4\n\t"
-        "	add sb, r4\n\t"
-        "	add r8, r4\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #1\n\t"
-        "	ble _0818FB82\n\t"
-        "	ldr r2, _0818FC18\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r3, #1\n\t"
-        "_0818FBF2:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, [sp, #0xc]\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _0818FBF2\n\t"
-        "_0818FC06:\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FC18: .4byte gBitTable\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetTypeEffectivenessPoints(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0818FC4C\n\t"
-        "	ldr r0, _0818FC50\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _0818FC4C\n\t"
-        "	ldr r0, _0818FC54\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818FC58\n\t"
-        "_0818FC4C:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818FDB2\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FC50: .4byte 0x0000FFFF\n\t"
-        "_0818FC54: .4byte gBattleMoves\n\t"
-        "_0818FC58:\n\t"
-        "	ldr r1, _0818FC84\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	mov sl, r1\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	mov sb, r1\n\t"
-        "	ldrb r0, [r0, #0x16]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r3, [r3, #2]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	cmp r0, #0x1a\n\t"
-        "	bne _0818FC88\n\t"
-        "	cmp r3, #4\n\t"
-        "	bne _0818FC88\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0818FD06\n\t"
-        "	movs r2, #8\n\t"
-        "	b _0818FD00\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FC84: .4byte gSpeciesInfo\n\t"
-        "_0818FC88:\n\t"
-        "	ldr r0, _0818FD14\n\t"
-        "	adds r1, r6, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r7, _0818FD14\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0818FD00\n\t"
-        "	adds r4, r1, #0\n\t"
-        "_0818FC96:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	beq _0818FCF2\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0818FCF2\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	adds r5, r6, #1\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _0818FCC8\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	bne _0818FCBA\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _0818FCC8\n\t"
-        "_0818FCBA:\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_0818FCC8:\n\t"
-        "	adds r0, r5, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _0818FCF2\n\t"
-        "	cmp sl, sb\n\t"
-        "	beq _0818FCF2\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	bne _0818FCE4\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _0818FCF2\n\t"
-        "_0818FCE4:\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_0818FCF2:\n\t"
-        "	adds r4, #3\n\t"
-        "	adds r6, #3\n\t"
-        "	ldr r1, _0818FD14\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0818FC96\n\t"
-        "_0818FD00:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818FD3C\n\t"
-        "_0818FD06:\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0818FD18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0818FD20\n\t"
-        "	b _0818FDB0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FD14: .4byte gTypeEffectiveness\n\t"
-        "_0818FD18:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0818FD70\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD20:\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	beq _0818FDA2\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	ble _0818FDA2\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	beq _0818FDA6\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	bgt _0818FD36\n\t"
-        "	cmp r2, #0x14\n\t"
-        "	beq _0818FD60\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD36:\n\t"
-        "	cmp r2, #0x50\n\t"
-        "	bne _0818FDA2\n\t"
-        "	b _0818FD5C\n\t"
-        "_0818FD3C:\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	beq _0818FD60\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	bgt _0818FD4E\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0818FD5C\n\t"
-        "	cmp r2, #5\n\t"
-        "	beq _0818FDA6\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD4E:\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	beq _0818FD64\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	ble _0818FDA2\n\t"
-        "	cmp r2, #0x50\n\t"
-        "	beq _0818FD6A\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD5C:\n\t"
-        "	movs r2, #8\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD60:\n\t"
-        "	movs r2, #2\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD64:\n\t"
-        "	movs r2, #2\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD6A:\n\t"
-        "	movs r2, #4\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD70:\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	beq _0818FDA2\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	bgt _0818FD82\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0818FD96\n\t"
-        "	cmp r2, #5\n\t"
-        "	beq _0818FD9C\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD82:\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	beq _0818FDAA\n\t"
-        "	cmp r2, #0x28\n\t"
-        "	bgt _0818FD90\n\t"
-        "	cmp r2, #0x14\n\t"
-        "	beq _0818FDA6\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD90:\n\t"
-        "	cmp r2, #0x50\n\t"
-        "	beq _0818FDAE\n\t"
-        "	b _0818FDA2\n\t"
-        "_0818FD96:\n\t"
-        "	movs r2, #0x10\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FD9C:\n\t"
-        "	movs r2, #8\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FDA2:\n\t"
-        "	movs r2, #0\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FDA6:\n\t"
-        "	movs r2, #4\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FDAA:\n\t"
-        "	movs r2, #0xc\n\t"
-        "	b _0818FDB0\n\t"
-        "_0818FDAE:\n\t"
-        "	movs r2, #0x14\n\t"
-        "_0818FDB0:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0818FDB2:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDomeTrainerMonIvs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	cmp r0, #0x63\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #6\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #9\n\t"
-        "	cmp r0, #0x8b\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #0xc\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #0xf\n\t"
-        "	cmp r0, #0xb3\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #0x12\n\t"
-        "	cmp r0, #0xc7\n\t"
-        "	bls _0818FDF6\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	cmp r0, #0xdb\n\t"
-        "	bhi _0818FDF6\n\t"
-        "	movs r1, #0x15\n\t"
-        "_0818FDF6:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TournamentIdOfOpponent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _0818FE4C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r4, _0818FE50\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r6, _0818FE54\n\t"
-        "	cmp r1, r2\n\t"
-        "	beq _0818FE34\n\t"
-        "	mov r7, ip\n\t"
-        "_0818FE1C:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bgt _0818FE34\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0818FE1C\n\t"
-        "_0818FE34:\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0818FEC8\n\t"
-        "	cmp r3, #3\n\t"
-        "	bne _0818FE58\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r1, r0, #3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r4, #8\n\t"
-        "	b _0818FE62\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FE4C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818FE50: .4byte 0x00000D24\n\t"
-        "_0818FE54: .4byte sIdToOpponentId\n\t"
-        "_0818FE58:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r4, r1, #4\n\t"
-        "_0818FE62:\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _0818FEB2\n\t"
-        "	ldr r1, _0818FE88\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r3, r5\n\t"
-        "	beq _0818FE90\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _0818FE8C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _0818FEAA\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FE88: .4byte sTourneyTreeTrainerOpponentIds\n\t"
-        "_0818FE8C: .4byte 0x00000D25\n\t"
-        "_0818FE90:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _0818FEB2\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, r5\n\t"
-        "	beq _0818FE90\n\t"
-        "	mov r3, ip\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0818FEC0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_0818FEAA:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _0818FE90\n\t"
-        "_0818FEB2:\n\t"
-        "	cmp r2, r4\n\t"
-        "	beq _0818FEE2\n\t"
-        "	ldr r0, _0818FEC4\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _0818FEEE\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FEC0: .4byte 0x00000D25\n\t"
-        "_0818FEC4: .4byte sTourneyTreeTrainerOpponentIds\n\t"
-        "_0818FEC8:\n\t"
-        "	mov r3, ip\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0818FEE8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0818FEEC\n\t"
-        "_0818FEE2:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	b _0818FEEE\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FEE8: .4byte 0x00000D25\n\t"
-        "_0818FEEC:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0818FEEE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetDomeOpponentId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl TrainerIdOfPlayerOpponent\n\t"
-        "	ldr r1, _0818FF04\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FF04: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TrainerIdOfPlayerOpponent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0818FF30\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r1, _0818FF34\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0818FF38\n\t"
-        "	bl TournamentIdOfOpponent\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _0818FF3C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FF30: .4byte gSaveBlock2Ptr\n\t"
-        "_0818FF34: .4byte 0x00000CB2\n\t"
-        "_0818FF38: .4byte 0x000003FF\n\t"
-        "_0818FF3C: .4byte 0x00000D24\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetDomeOpponentGraphicsId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818FF50\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FF50: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818FF54(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818FF88\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0818FF8C\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _0818FF90\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0818FF94\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl SaveGameFrontier\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FF88: .4byte gSaveBlock2Ptr\n\t"
-        "_0818FF8C: .4byte gSpecialVar_0x8005\n\t"
-        "_0818FF90: .4byte 0x00000CA8\n\t"
-        "_0818FF94: .4byte 0x00000CA9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdateDomeStreaks(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0818FFF8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0818FFFC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	lsls r4, r4, #0x1e\n\t"
-        "	lsrs r4, r4, #0x1e\n\t"
-        "	ldr r0, _08190000\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r3, _08190004\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r2, _08190008\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _0818FFCA\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0818FFCA:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0819000C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _0818FFDC\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0818FFDC:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r2, _08190010\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bls _0818FFF2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0818FFF2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818FFF8: .4byte gSaveBlock2Ptr\n\t"
-        "_0818FFFC: .4byte 0x00000CA9\n\t"
-        "_08190000: .4byte 0x000040CE\n\t"
-        "_08190004: .4byte 0x00000D0C\n\t"
-        "_08190008: .4byte 0x000003E6\n\t"
-        "_0819000C: .4byte 0x00000D1C\n\t"
-        "_08190010: .4byte 0x00000D14\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDomeOpponentInfo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _08190050\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08190054\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r5, [r4, #8]\n\t"
-        "	bl TrainerIdOfPlayerOpponent\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	strh r5, [r4, #0xc]\n\t"
-        "	strh r5, [r4, #0xe]\n\t"
-        "	ldr r0, _08190058\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190050: .4byte Task_ShowOpponentInfo + 1\n\t"
-        "_08190054: .4byte gTasks\n\t"
-        "_08190058: .4byte CB2_BattleDome + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ShowOpponentInfo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _08190098\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsh r5, [r6, r0]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldrsh r7, [r6, r0]\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r4, [r6, r1]\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _08190164\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _0819009C\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081900AA\n\t"
-        "	b _081903CE\n\t"
-        "	.align 2, 0\n\t"
-        "_08190098: .4byte gTasks\n\t"
-        "_0819009C:\n\t"
-        "	cmp r4, #2\n\t"
-        "	bne _081900A2\n\t"
-        "	b _081901CC\n\t"
-        "_081900A2:\n\t"
-        "	cmp r4, #3\n\t"
-        "	bne _081900A8\n\t"
-        "	b _08190290\n\t"
-        "_081900A8:\n\t"
-        "	b _081903CE\n\t"
-        "_081900AA:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #1\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0819010C\n\t"
-        "	add r0, sp, #4\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _08190110\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _08190114\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	ldr r0, _08190118\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _0819011C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08190120\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08190124\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08190128\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _0819012C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #2\n\t"
-        "	bne _08190138\n\t"
-        "	ldr r0, _08190130\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08190134\n\t"
-        "	strh r4, [r0]\n\t"
-        "	b _08190142\n\t"
-        "	.align 2, 0\n\t"
-        "_0819010C: .4byte 0x05006000\n\t"
-        "_08190110: .4byte sInfoCardBgTemplates\n\t"
-        "_08190114: .4byte sInfoCardWindowTemplates\n\t"
-        "_08190118: .4byte gBattle_BG0_X\n\t"
-        "_0819011C: .4byte gBattle_BG0_Y\n\t"
-        "_08190120: .4byte gBattle_BG1_X\n\t"
-        "_08190124: .4byte gBattle_BG1_Y\n\t"
-        "_08190128: .4byte gBattle_BG3_X\n\t"
-        "_0819012C: .4byte gBattle_BG3_Y\n\t"
-        "_08190130: .4byte gBattle_BG2_X\n\t"
-        "_08190134: .4byte gBattle_BG2_Y\n\t"
-        "_08190138:\n\t"
-        "	ldr r0, _08190158\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r1, _0819015C\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08190142:\n\t"
-        "	ldr r0, _08190160\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, sl\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _081903CE\n\t"
-        "	.align 2, 0\n\t"
-        "_08190158: .4byte gBattle_BG2_X\n\t"
-        "_0819015C: .4byte gBattle_BG2_Y\n\t"
-        "_08190160: .4byte gTasks\n\t"
-        "_08190164:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _081901C8\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0819025E\n\t"
-        "	.align 2, 0\n\t"
-        "_081901C8: .4byte gReservedSpritePaletteCount\n\t"
-        "_081901CC:\n\t"
-        "	ldr r1, _08190268\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #6\n\t"
-        "	movs r7, #0\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _0819026C\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _08190270\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r0, _08190274\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _08190278\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r0, _0819027C\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r0, _08190280\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0819023A\n\t"
-        "	ldr r0, _08190284\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "_0819023A:\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldr r1, _08190288\n\t"
-        "	ldr r2, _0819028C\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "_0819025E:\n\t"
-        "	ldrh r0, [r6, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _081903CE\n\t"
-        "	.align 2, 0\n\t"
-        "_08190268: .4byte gDomeTourneyInfoCard_Gfx\n\t"
-        "_0819026C: .4byte gDomeTourneyInfoCard_Tilemap\n\t"
-        "_08190270: .4byte gDomeTourneyInfoCardBg_Tilemap\n\t"
-        "_08190274: .4byte sTourneyTreeButtonsSpriteSheet\n\t"
-        "_08190278: .4byte gDomeTourneyTree_Pal\n\t"
-        "_0819027C: .4byte gDomeTourneyTreeButtons_Pal\n\t"
-        "_08190280: .4byte gBattleWindowTextPalette\n\t"
-        "_08190284: .4byte gDomeTourneyMatchCardBg_Pal\n\t"
-        "_08190288: .4byte gPlttBufferFaded\n\t"
-        "_0819028C: .4byte 0x05000100\n\t"
-        "_08190290:\n\t"
-        "	ldr r0, _081902F4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r4, _081902F8\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "_081902A6:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _081902A6\n\t"
-        "	bl LoadMonIconPalettes\n\t"
-        "	ldr r0, _081902FC\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _08190300\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	strh r7, [r0, #0x10]\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #2\n\t"
-        "	bne _08190304\n\t"
-        "	lsrs r1, r5, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "	ldr r0, _081902F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	b _0819030C\n\t"
-        "	.align 2, 0\n\t"
-        "_081902F4: .4byte VblankCb0_BattleDome + 1\n\t"
-        "_081902F8: .4byte sInfoCard\n\t"
-        "_081902FC: .4byte sub_08190930 + 1\n\t"
-        "_08190300: .4byte gTasks\n\t"
-        "_08190304:\n\t"
-        "	lsrs r1, r5, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "_0819030C:\n\t"
-        "	movs r1, #0xfa\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081903C8\n\t"
-        "	ldr r5, _081903E0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r1, _081903E4\n\t"
-        "	mov r8, r1\n\t"
-        "	add r4, r8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x9c\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	add r4, r8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "	ldr r5, _081903E8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _081903A2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081903A2:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xea\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	add r4, r8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "_081903C8:\n\t"
-        "	mov r0, sl\n\t"
-        "	bl DestroyTask\n\t"
-        "_081903CE:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081903E0: .4byte sVerticalScrollArrowSpriteTemplate\n\t"
-        "_081903E4: .4byte gSprites\n\t"
-        "_081903E8: .4byte sHorizontalScrollArrowSpriteTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_TrainerIconCardScrollUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x22]\n\t"
-        "	adds r1, r0, #4\n\t"
-        "	strh r1, [r2, #0x22]\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190430\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _08190418\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_08190418:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _0819044C\n\t"
-        "	ldr r0, _0819042C\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	b _0819044C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819042C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08190430:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xbf\n\t"
-        "	ble _0819044C\n\t"
-        "	ldr r0, _08190450\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0x32\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0x34]\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "_0819044C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190450: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_TrainerIconCardScrollDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x22]\n\t"
-        "	subs r1, r0, #4\n\t"
-        "	strh r1, [r2, #0x22]\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190494\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xc0\n\t"
-        "	bgt _0819047C\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_0819047C:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _081904B4\n\t"
-        "	ldr r0, _08190490\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	b _081904B4\n\t"
-        "	.align 2, 0\n\t"
-        "_08190490: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08190494:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _081904B4\n\t"
-        "	ldr r0, _081904B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0x32\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0x34]\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "_081904B4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081904B8: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_TrainerIconCardScrollLeft(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x20]\n\t"
-        "	adds r1, r0, #4\n\t"
-        "	strh r1, [r2, #0x20]\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190500\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _081904E8\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_081904E8:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _0819051C\n\t"
-        "	ldr r0, _081904FC\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	b _0819051C\n\t"
-        "	.align 2, 0\n\t"
-        "_081904FC: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08190500:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _08190520\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0819051C\n\t"
-        "	ldr r0, _08190524\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0x32\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0x34]\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "_0819051C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190520: .4byte 0x010F0000\n\t"
-        "_08190524: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_TrainerIconCardScrollRight(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x20]\n\t"
-        "	subs r1, r0, #4\n\t"
-        "	strh r1, [r2, #0x20]\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819056C\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	movs r0, #0x88\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08190552\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_08190552:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _0819058C\n\t"
-        "	ldr r0, _08190568\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	b _0819058C\n\t"
-        "	.align 2, 0\n\t"
-        "_08190568: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0819056C:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0819058C\n\t"
-        "	ldr r0, _08190590\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0x32\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0x34]\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "_0819058C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190590: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_MonIcon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x34\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081905A6\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl UpdateMonIconFrame\n\t"
-        "_081905A6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_MonIconCardScrollUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081905BE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdateMonIconFrame\n\t"
-        "_081905BE:\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	adds r1, r0, #4\n\t"
-        "	strh r1, [r4, #0x22]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190600\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _081905E6\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_081905E6:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _0819061C\n\t"
-        "	ldr r0, _081905FC\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	b _0819061C\n\t"
-        "	.align 2, 0\n\t"
-        "_081905FC: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_08190600:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xaf\n\t"
-        "	ble _0819061C\n\t"
-        "	ldr r0, _08190624\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_0819061C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190624: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_MonIconCardScrollDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819063A\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdateMonIconFrame\n\t"
-        "_0819063A:\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	subs r1, r0, #4\n\t"
-        "	strh r1, [r4, #0x22]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190678\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xb0\n\t"
-        "	bgt _0819065E\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0819065E:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bne _08190698\n\t"
-        "	ldr r0, _08190674\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	b _08190698\n\t"
-        "	.align 2, 0\n\t"
-        "_08190674: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_08190678:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _08190698\n\t"
-        "	ldr r0, _081906A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_08190698:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081906A0: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_MonIconCardScrollLeft(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081906B6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdateMonIconFrame\n\t"
-        "_081906B6:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r1, r0, #4\n\t"
-        "	strh r1, [r4, #0x20]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081906F8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _081906DE\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_081906DE:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _08190714\n\t"
-        "	ldr r0, _081906F4\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	b _08190714\n\t"
-        "	.align 2, 0\n\t"
-        "_081906F4: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_081906F8:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _08190714\n\t"
-        "	ldr r0, _0819071C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_08190714:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819071C: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpriteCb_MonIconCardScrollRight(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08190732\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdateMonIconFrame\n\t"
-        "_08190732:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r1, r0, #4\n\t"
-        "	strh r1, [r4, #0x20]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190770\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08190758\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_08190758:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _08190790\n\t"
-        "	ldr r0, _0819076C\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	b _08190790\n\t"
-        "	.align 2, 0\n\t"
-        "_0819076C: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_08190770:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _08190790\n\t"
-        "	ldr r0, _08190798\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_08190790:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190798: .4byte sInfoCard\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819079C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r6, [r3, r0]\n\t"
-        "	ldr r2, _08190840\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	movs r7, #0x10\n\t"
-        "	ldrsh r1, [r4, r7]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r1, _08190844\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _08190848\n\t"
-        "	ldr r5, [r1]\n\t"
-        "	ldr r7, _0819084C\n\t"
-        "	adds r0, r5, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r7, #0xe\n\t"
-        "	ldrsh r0, [r4, r7]\n\t"
-        "	mov sb, r2\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08190868\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190858\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	ldr r7, _08190850\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #0x1d\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _08190812\n\t"
-        "	ldr r0, _08190854\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	subs r1, #1\n\t"
-        "	lsls r0, r2, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _0819088E\n\t"
-        "_08190812:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _08190850\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08190830\n\t"
-        "	ldr r0, _08190854\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, ip\n\t"
-        "	blt _0819088E\n\t"
-        "_08190830:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, sb\n\t"
-        "	movs r7, #8\n\t"
-        "	ldrsh r0, [r0, r7]\n\t"
-        "	b _081908A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08190840: .4byte gTasks\n\t"
-        "_08190844: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08190848: .4byte gSaveBlock2Ptr\n\t"
-        "_0819084C: .4byte 0x00000CB2\n\t"
-        "_08190850: .4byte 0x00000D25\n\t"
-        "_08190854: .4byte sInfoCard\n\t"
-        "_08190858:\n\t"
-        "	ldr r0, _08190864\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819088E\n\t"
-        "	b _081908A4\n\t"
-        "	.align 2, 0\n\t"
-        "_08190864: .4byte sInfoCard\n\t"
-        "_08190868:\n\t"
-        "	movs r2, #0x30\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190884\n\t"
-        "	ldr r0, _08190880\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _0819088E\n\t"
-        "	movs r7, #8\n\t"
-        "	ldrsh r0, [r4, r7]\n\t"
-        "	b _081908A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08190880: .4byte sInfoCard\n\t"
-        "_08190884:\n\t"
-        "	ldr r0, _081908A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081908A4\n\t"
-        "_0819088E:\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _081908B8\n\t"
-        "	.align 2, 0\n\t"
-        "_081908A0: .4byte sInfoCard\n\t"
-        "_081908A4:\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "_081908A8:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081908B8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081908B8:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081908C8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	ldr r2, _081908F0\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081908F8\n\t"
-        "	ldr r0, _081908F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08190902\n\t"
-        "	b _0819091C\n\t"
-        "	.align 2, 0\n\t"
-        "_081908F0: .4byte gTasks\n\t"
-        "_081908F4: .4byte sInfoCard\n\t"
-        "_081908F8:\n\t"
-        "	ldr r0, _08190918\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0819091C\n\t"
-        "_08190902:\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0819092A\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0819092A\n\t"
-        "	.align 2, 0\n\t"
-        "_08190918: .4byte sInfoCard\n\t"
-        "_0819091C:\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0819092A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08190930(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _0819096C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r4, #0x10\n\t"
-        "	ldrsh r7, [r0, r4]\n\t"
-        "	movs r5, #8\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bls _08190962\n\t"
-        "	bl _08191E5E\n\t"
-        "_08190962:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08190970\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819096C: .4byte gTasks\n\t"
-        "_08190970: .4byte _08190974\n\t"
-        "_08190974:\n\t"
-        "	.4byte _08190998\n\t"
-        "	.4byte _081909D8\n\t"
-        "	.4byte _08190A04\n\t"
-        "	.4byte _08190AA4\n\t"
-        "	.4byte _08191C54\n\t"
-        "	.4byte _08191C94\n\t"
-        "	.4byte _08191CD4\n\t"
-        "	.4byte _08191D18\n\t"
-        "	.4byte _08191D62\n\t"
-        "_08190998:\n\t"
-        "	ldr r0, _081909D0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081909AC\n\t"
-        "	bl _08191E5E\n\t"
-        "_081909AC:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _081909D4\n\t"
-        "	mov r6, r8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_081909D0: .4byte gPaletteFade\n\t"
-        "_081909D4: .4byte gTasks\n\t"
-        "_081909D8:\n\t"
-        "	ldr r0, _081909FC\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081909E8\n\t"
-        "	bl _08191E5E\n\t"
-        "_081909E8:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _08190A00\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_081909FC: .4byte gPaletteFade\n\t"
-        "_08190A00: .4byte gTasks\n\t"
-        "_08190A04:\n\t"
-        "	mov r0, r8\n\t"
-        "	bl sub_08191E78\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #8\n\t"
-        "	bgt _08190A1A\n\t"
-        "	cmp r6, #1\n\t"
-        "	bge _08190A4C\n\t"
-        "	bl _08191E5E\n\t"
-        "_08190A1A:\n\t"
-        "	cmp r6, #9\n\t"
-        "	beq _08190A22\n\t"
-        "	bl _08191E5E\n\t"
-        "_08190A22:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _08190A48\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08190A48: .4byte gTasks\n\t"
-        "_08190A4C:\n\t"
-        "	ldr r1, _08190AA0\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r6, [r0, #0x12]\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08190A68\n\t"
-        "	movs r1, #9\n\t"
-        "_08190A68:\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #9\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _08190A8E\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_08190A74:\n\t"
-        "	lsls r4, r6, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r5\n\t"
-        "	blt _08190A74\n\t"
-        "_08190A8E:\n\t"
-        "	ldr r0, _08190AA0\n\t"
-        "	mov r1, sb\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08190AA0: .4byte gTasks\n\t"
-        "_08190AA4:\n\t"
-        "	mov r6, r8\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _08190ACC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r3, #0x12\n\t"
-        "	ldrsh r6, [r0, r3]\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08190AC0\n\t"
-        "	bl _08191E5E\n\t"
-        "_08190AC0:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08190AD0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190ACC: .4byte gTasks\n\t"
-        "_08190AD0: .4byte _08190AD4\n\t"
-        "_08190AD4:\n\t"
-        "	.4byte _08190AF4\n\t"
-        "	.4byte _08190E90\n\t"
-        "	.4byte _08191228\n\t"
-        "	.4byte _08191764\n\t"
-        "	.4byte _08190AF4\n\t"
-        "	.4byte _08190E90\n\t"
-        "	.4byte _081914D8\n\t"
-        "	.4byte _081919C4\n\t"
-        "_08190AF4:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08190B1C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08190B30\n\t"
-        "	ldr r0, _08190B20\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08190B24\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08190B28\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _08190B2C\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08190B42\n\t"
-        "	.align 2, 0\n\t"
-        "_08190B1C: .4byte gTasks\n\t"
-        "_08190B20: .4byte gBattle_BG0_X\n\t"
-        "_08190B24: .4byte gBattle_BG0_Y\n\t"
-        "_08190B28: .4byte gBattle_BG1_X\n\t"
-        "_08190B2C: .4byte gBattle_BG1_Y\n\t"
-        "_08190B30:\n\t"
-        "	ldr r0, _08190B88\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, _08190B8C\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08190B90\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08190B94\n\t"
-        "	strh r2, [r0]\n\t"
-        "_08190B42:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _08190BF8\n\t"
-        "	ldr r5, _08190B98\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08190BAC\n\t"
-        "	ldr r0, _08190B9C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _08190BA0\n\t"
-        "	movs r6, #0xa0\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r3, _08190BA4\n\t"
-        "	ldr r2, _08190BA8\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08190CE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190B88: .4byte gBattle_BG0_X\n\t"
-        "_08190B8C: .4byte gBattle_BG0_Y\n\t"
-        "_08190B90: .4byte gBattle_BG1_X\n\t"
-        "_08190B94: .4byte gBattle_BG1_Y\n\t"
-        "_08190B98: .4byte sInfoCard\n\t"
-        "_08190B9C: .4byte gBattle_BG2_X\n\t"
-        "_08190BA0: .4byte gBattle_BG2_Y\n\t"
-        "_08190BA4: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08190BA8: .4byte gTasks\n\t"
-        "_08190BAC:\n\t"
-        "	ldr r1, _08190BE8\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08190BEC\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r3, _08190BF0\n\t"
-        "	ldr r2, _08190BF4\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r6, #0xa\n\t"
-        "	ldrsh r1, [r0, r6]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r4, [r0, #0x10]\n\t"
-        "	b _08190CE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190BE8: .4byte gBattle_BG2_X\n\t"
-        "_08190BEC: .4byte gBattle_BG2_Y\n\t"
-        "_08190BF0: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08190BF4: .4byte gTasks\n\t"
-        "_08190BF8:\n\t"
-        "	ldr r6, _08190C44\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r5, [r1, #0x10]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08190C54\n\t"
-        "	ldr r4, _08190C48\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, #0x11\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	ldr r0, _08190C4C\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r1, _08190C50\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08190CE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190C44: .4byte sInfoCard\n\t"
-        "_08190C48: .4byte gTasks\n\t"
-        "_08190C4C: .4byte gBattle_BG2_X\n\t"
-        "_08190C50: .4byte gBattle_BG2_Y\n\t"
-        "_08190C54:\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _08190CA8\n\t"
-        "	ldr r4, _08190C9C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, #0x11\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	ldr r1, _08190CA0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08190CA4\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x12]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08190CE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08190C9C: .4byte gTasks\n\t"
-        "_08190CA0: .4byte gBattle_BG2_X\n\t"
-        "_08190CA4: .4byte gBattle_BG2_Y\n\t"
-        "_08190CA8:\n\t"
-        "	ldr r1, _08190D50\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08190D54\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08190D58\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r0, [r0, r4]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "_08190CE0:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _08190D5C\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r3, _08190D60\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08190D58\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov ip, r6\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r7, #1\n\t"
-        "_08190CFA:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _08190D68\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08190DAC\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08190D64\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08190DAC\n\t"
-        "	.align 2, 0\n\t"
-        "_08190D50: .4byte gBattle_BG2_X\n\t"
-        "_08190D54: .4byte gBattle_BG2_Y\n\t"
-        "_08190D58: .4byte gTasks\n\t"
-        "_08190D5C: .4byte sInfoCard\n\t"
-        "_08190D60: .4byte gSprites\n\t"
-        "_08190D64: .4byte SpriteCb_TrainerIconCardScrollUp + 1\n\t"
-        "_08190D68:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08190DAC\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08190E1C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08190DAC:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _08190CFA\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _08190E20\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _08190E24\n\t"
-        "	ldr r1, _08190E28\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_08190DCA:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08190E30\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08190E70\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08190E2C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08190E70\n\t"
-        "	.align 2, 0\n\t"
-        "_08190E1C: .4byte SpriteCb_MonIconCardScrollUp + 1\n\t"
-        "_08190E20: .4byte sInfoCard\n\t"
-        "_08190E24: .4byte gSprites\n\t"
-        "_08190E28: .4byte gTasks\n\t"
-        "_08190E2C: .4byte SpriteCb_TrainerIconCardScrollUp + 1\n\t"
-        "_08190E30:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08190E70\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08190E88\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08190E70:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08190DCA\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08190E8C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl _08191C44\n\t"
-        "	.align 2, 0\n\t"
-        "_08190E88: .4byte SpriteCb_MonIconCardScrollUp + 1\n\t"
-        "_08190E8C: .4byte gTasks\n\t"
-        "_08190E90:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08190EBC\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08190ED4\n\t"
-        "	ldr r0, _08190EC0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08190EC4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08190EC8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _08190ECC\n\t"
-        "	ldr r2, _08190ED0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08190EE8\n\t"
-        "	.align 2, 0\n\t"
-        "_08190EBC: .4byte gTasks\n\t"
-        "_08190EC0: .4byte gBattle_BG0_X\n\t"
-        "_08190EC4: .4byte gBattle_BG0_Y\n\t"
-        "_08190EC8: .4byte gBattle_BG1_X\n\t"
-        "_08190ECC: .4byte gBattle_BG1_Y\n\t"
-        "_08190ED0: .4byte 0x0000FF60\n\t"
-        "_08190ED4:\n\t"
-        "	ldr r0, _08190F28\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, _08190F2C\n\t"
-        "	ldr r3, _08190F30\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08190F34\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08190F38\n\t"
-        "	strh r2, [r0]\n\t"
-        "_08190EE8:\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _08190F98\n\t"
-        "	ldr r5, _08190F3C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08190F50\n\t"
-        "	ldr r0, _08190F40\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _08190F44\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r3, _08190F48\n\t"
-        "	ldr r2, _08190F4C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08191078\n\t"
-        "	.align 2, 0\n\t"
-        "_08190F28: .4byte gBattle_BG0_X\n\t"
-        "_08190F2C: .4byte gBattle_BG0_Y\n\t"
-        "_08190F30: .4byte 0x0000FF60\n\t"
-        "_08190F34: .4byte gBattle_BG1_X\n\t"
-        "_08190F38: .4byte gBattle_BG1_Y\n\t"
-        "_08190F3C: .4byte sInfoCard\n\t"
-        "_08190F40: .4byte gBattle_BG2_X\n\t"
-        "_08190F44: .4byte gBattle_BG2_Y\n\t"
-        "_08190F48: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08190F4C: .4byte gTasks\n\t"
-        "_08190F50:\n\t"
-        "	ldr r0, _08190F88\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08190F8C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r3, _08190F90\n\t"
-        "	ldr r2, _08190F94\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r6, #0xa\n\t"
-        "	ldrsh r1, [r0, r6]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r4, [r0, #0x10]\n\t"
-        "	b _08191078\n\t"
-        "	.align 2, 0\n\t"
-        "_08190F88: .4byte gBattle_BG2_X\n\t"
-        "_08190F8C: .4byte gBattle_BG2_Y\n\t"
-        "_08190F90: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08190F94: .4byte gTasks\n\t"
-        "_08190F98:\n\t"
-        "	ldr r6, _08190FE0\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r5, [r1, #0x10]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08190FF0\n\t"
-        "	ldr r4, _08190FE4\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, #0x11\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	ldr r0, _08190FE8\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r1, _08190FEC\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08191078\n\t"
-        "	.align 2, 0\n\t"
-        "_08190FE0: .4byte sInfoCard\n\t"
-        "_08190FE4: .4byte gTasks\n\t"
-        "_08190FE8: .4byte gBattle_BG2_X\n\t"
-        "_08190FEC: .4byte gBattle_BG2_Y\n\t"
-        "_08190FF0:\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _08191040\n\t"
-        "	ldr r4, _08191034\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, #0x11\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	ldr r1, _08191038\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0819103C\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x12]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08191078\n\t"
-        "	.align 2, 0\n\t"
-        "_08191034: .4byte gTasks\n\t"
-        "_08191038: .4byte gBattle_BG2_X\n\t"
-        "_0819103C: .4byte gBattle_BG2_Y\n\t"
-        "_08191040:\n\t"
-        "	ldr r1, _081910E8\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081910EC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081910F0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "_08191078:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _081910F4\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r3, _081910F8\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081910F0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov ip, r6\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r7, #1\n\t"
-        "_08191092:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _08191100\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191144\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081910FC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191144\n\t"
-        "	.align 2, 0\n\t"
-        "_081910E8: .4byte gBattle_BG2_X\n\t"
-        "_081910EC: .4byte gBattle_BG2_Y\n\t"
-        "_081910F0: .4byte gTasks\n\t"
-        "_081910F4: .4byte sInfoCard\n\t"
-        "_081910F8: .4byte gSprites\n\t"
-        "_081910FC: .4byte SpriteCb_TrainerIconCardScrollDown + 1\n\t"
-        "_08191100:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191144\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081911B4\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191144:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _08191092\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _081911B8\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _081911BC\n\t"
-        "	ldr r1, _081911C0\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_08191162:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _081911C8\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191208\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _081911C4\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191208\n\t"
-        "	.align 2, 0\n\t"
-        "_081911B4: .4byte SpriteCb_MonIconCardScrollDown + 1\n\t"
-        "_081911B8: .4byte sInfoCard\n\t"
-        "_081911BC: .4byte gSprites\n\t"
-        "_081911C0: .4byte gTasks\n\t"
-        "_081911C4: .4byte SpriteCb_TrainerIconCardScrollDown + 1\n\t"
-        "_081911C8:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191208\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191220\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191208:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08191162\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08191224\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl _08191C44\n\t"
-        "	.align 2, 0\n\t"
-        "_08191220: .4byte SpriteCb_MonIconCardScrollDown + 1\n\t"
-        "_08191224: .4byte gTasks\n\t"
-        "_08191228:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08191254\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08191268\n\t"
-        "	ldr r0, _08191258\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0819125C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r2, _08191260\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _08191264\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0819127E\n\t"
-        "	.align 2, 0\n\t"
-        "_08191254: .4byte gTasks\n\t"
-        "_08191258: .4byte gBattle_BG0_X\n\t"
-        "_0819125C: .4byte gBattle_BG0_Y\n\t"
-        "_08191260: .4byte gBattle_BG1_X\n\t"
-        "_08191264: .4byte gBattle_BG1_Y\n\t"
-        "_08191268:\n\t"
-        "	ldr r1, _081912C0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _081912C4\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _081912C8\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _081912CC\n\t"
-        "	strh r2, [r0]\n\t"
-        "_0819127E:\n\t"
-        "	ldr r0, _081912D0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrb r0, [r4, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081912E4\n\t"
-        "	ldr r1, _081912D4\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081912D8\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r3, _081912DC\n\t"
-        "	ldr r2, _081912E0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r1, [r0, r5]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08191322\n\t"
-        "	.align 2, 0\n\t"
-        "_081912C0: .4byte gBattle_BG0_X\n\t"
-        "_081912C4: .4byte gBattle_BG0_Y\n\t"
-        "_081912C8: .4byte gBattle_BG1_X\n\t"
-        "_081912CC: .4byte gBattle_BG1_Y\n\t"
-        "_081912D0: .4byte sInfoCard\n\t"
-        "_081912D4: .4byte gBattle_BG2_X\n\t"
-        "_081912D8: .4byte gBattle_BG2_Y\n\t"
-        "_081912DC: .4byte sTourneyTreeTrainerIds\n\t"
-        "_081912E0: .4byte gTasks\n\t"
-        "_081912E4:\n\t"
-        "	ldr r1, _08191394\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191398\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r3, _0819139C\n\t"
-        "	ldr r2, _081913A0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r1, [r0, r5]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r1, #1\n\t"
-        "	ldrb r4, [r4, #0x10]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "_08191322:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _081913A4\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r3, _081913A8\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081913A0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov ip, r6\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r7, #1\n\t"
-        "_0819133C:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _081913B0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081913F4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081913AC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _081913F4\n\t"
-        "	.align 2, 0\n\t"
-        "_08191394: .4byte gBattle_BG2_X\n\t"
-        "_08191398: .4byte gBattle_BG2_Y\n\t"
-        "_0819139C: .4byte sIdToMatchNumber\n\t"
-        "_081913A0: .4byte gTasks\n\t"
-        "_081913A4: .4byte sInfoCard\n\t"
-        "_081913A8: .4byte gSprites\n\t"
-        "_081913AC: .4byte SpriteCb_TrainerIconCardScrollLeft + 1\n\t"
-        "_081913B0:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081913F4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08191464\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_081913F4:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _0819133C\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _08191468\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _0819146C\n\t"
-        "	ldr r1, _08191470\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_08191412:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08191478\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081914B8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191474\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _081914B8\n\t"
-        "	.align 2, 0\n\t"
-        "_08191464: .4byte SpriteCb_MonIconCardScrollLeft + 1\n\t"
-        "_08191468: .4byte sInfoCard\n\t"
-        "_0819146C: .4byte gSprites\n\t"
-        "_08191470: .4byte gTasks\n\t"
-        "_08191474: .4byte SpriteCb_TrainerIconCardScrollLeft + 1\n\t"
-        "_08191478:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081914B8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _081914D0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_081914B8:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08191412\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _081914D4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	b _08191C44\n\t"
-        "	.align 2, 0\n\t"
-        "_081914D0: .4byte SpriteCb_MonIconCardScrollLeft + 1\n\t"
-        "_081914D4: .4byte gTasks\n\t"
-        "_081914D8:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08191504\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08191518\n\t"
-        "	ldr r0, _08191508\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0819150C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r2, _08191510\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _08191514\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0819152E\n\t"
-        "	.align 2, 0\n\t"
-        "_08191504: .4byte gTasks\n\t"
-        "_08191508: .4byte gBattle_BG0_X\n\t"
-        "_0819150C: .4byte gBattle_BG0_Y\n\t"
-        "_08191510: .4byte gBattle_BG1_X\n\t"
-        "_08191514: .4byte gBattle_BG1_Y\n\t"
-        "_08191518:\n\t"
-        "	ldr r1, _08191560\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08191564\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08191568\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _0819156C\n\t"
-        "	strh r2, [r0]\n\t"
-        "_0819152E:\n\t"
-        "	ldr r0, _08191570\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191580\n\t"
-        "	ldr r1, _08191574\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191578\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0819157C\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _081915B4\n\t"
-        "	.align 2, 0\n\t"
-        "_08191560: .4byte gBattle_BG0_X\n\t"
-        "_08191564: .4byte gBattle_BG0_Y\n\t"
-        "_08191568: .4byte gBattle_BG1_X\n\t"
-        "_0819156C: .4byte gBattle_BG1_Y\n\t"
-        "_08191570: .4byte sInfoCard\n\t"
-        "_08191574: .4byte gBattle_BG2_X\n\t"
-        "_08191578: .4byte gBattle_BG2_Y\n\t"
-        "_0819157C: .4byte gTasks\n\t"
-        "_08191580:\n\t"
-        "	ldr r1, _08191624\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191628\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0819162C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "_081915B4:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08191630\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r3, _08191634\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0819162C\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov ip, r6\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r7, #1\n\t"
-        "_081915CE:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _0819163C\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191680\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08191638\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191680\n\t"
-        "	.align 2, 0\n\t"
-        "_08191624: .4byte gBattle_BG2_X\n\t"
-        "_08191628: .4byte gBattle_BG2_Y\n\t"
-        "_0819162C: .4byte gTasks\n\t"
-        "_08191630: .4byte sInfoCard\n\t"
-        "_08191634: .4byte gSprites\n\t"
-        "_08191638: .4byte SpriteCb_TrainerIconCardScrollLeft + 1\n\t"
-        "_0819163C:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191680\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081916F0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191680:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _081915CE\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _081916F4\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _081916F8\n\t"
-        "	ldr r1, _081916FC\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_0819169E:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08191704\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191744\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191700\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191744\n\t"
-        "	.align 2, 0\n\t"
-        "_081916F0: .4byte SpriteCb_MonIconCardScrollLeft + 1\n\t"
-        "_081916F4: .4byte sInfoCard\n\t"
-        "_081916F8: .4byte gSprites\n\t"
-        "_081916FC: .4byte gTasks\n\t"
-        "_08191700: .4byte SpriteCb_TrainerIconCardScrollLeft + 1\n\t"
-        "_08191704:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191744\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _0819175C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191744:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _0819169E\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08191760\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	b _08191C44\n\t"
-        "	.align 2, 0\n\t"
-        "_0819175C: .4byte SpriteCb_MonIconCardScrollLeft + 1\n\t"
-        "_08191760: .4byte gTasks\n\t"
-        "_08191764:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08191790\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _081917A4\n\t"
-        "	ldr r0, _08191794\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08191798\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r2, _0819179C\n\t"
-        "	movs r6, #0xff\n\t"
-        "	lsls r6, r6, #8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _081917A0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _081917BA\n\t"
-        "	.align 2, 0\n\t"
-        "_08191790: .4byte gTasks\n\t"
-        "_08191794: .4byte gBattle_BG0_X\n\t"
-        "_08191798: .4byte gBattle_BG0_Y\n\t"
-        "_0819179C: .4byte gBattle_BG1_X\n\t"
-        "_081917A0: .4byte gBattle_BG1_Y\n\t"
-        "_081917A4:\n\t"
-        "	ldr r1, _081917D4\n\t"
-        "	movs r3, #0xff\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _081917D8\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _081917DC\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _081917E0\n\t"
-        "	strh r2, [r0]\n\t"
-        "_081917BA:\n\t"
-        "	ldr r0, _081917E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081917F0\n\t"
-        "	ldr r1, _081917E8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081917EC\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081917FA\n\t"
-        "	.align 2, 0\n\t"
-        "_081917D4: .4byte gBattle_BG0_X\n\t"
-        "_081917D8: .4byte gBattle_BG0_Y\n\t"
-        "_081917DC: .4byte gBattle_BG1_X\n\t"
-        "_081917E0: .4byte gBattle_BG1_Y\n\t"
-        "_081917E4: .4byte sInfoCard\n\t"
-        "_081917E8: .4byte gBattle_BG2_X\n\t"
-        "_081917EC: .4byte gBattle_BG2_Y\n\t"
-        "_081917F0:\n\t"
-        "	ldr r0, _08191890\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08191894\n\t"
-        "	strh r1, [r0]\n\t"
-        "_081917FA:\n\t"
-        "	ldr r4, _08191898\n\t"
-        "	ldr r5, _0819189C\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r2, _081918A0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r6, #0xa\n\t"
-        "	ldrsh r1, [r0, r6]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r1, #1\n\t"
-        "	ldrb r3, [r3, #0x10]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov r4, sb\n\t"
-        "	add r4, r8\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	ldrb r2, [r4, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, _081918A4\n\t"
-        "	mov ip, r6\n\t"
-        "	mov sl, r5\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	adds r5, #0x1c\n\t"
-        "_08191838:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _081918AC\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r3, r0, r6\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081918F2\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _081918A8\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r2, ip\n\t"
-        "	strh r2, [r0, #0x30]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _081918F2\n\t"
-        "	.align 2, 0\n\t"
-        "_08191890: .4byte gBattle_BG2_X\n\t"
-        "_08191894: .4byte gBattle_BG2_Y\n\t"
-        "_08191898: .4byte sIdToMatchNumber\n\t"
-        "_0819189C: .4byte sInfoCard\n\t"
-        "_081918A0: .4byte gTasks\n\t"
-        "_081918A4: .4byte gSprites\n\t"
-        "_081918A8: .4byte SpriteCb_TrainerIconCardScrollRight + 1\n\t"
-        "_081918AC:\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r3, r0, r6\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081918F2\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08191964\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_081918F2:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _08191838\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _08191968\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _0819196C\n\t"
-        "	ldr r1, _08191970\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_08191910:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08191978\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081919B8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191974\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _081919B8\n\t"
-        "	.align 2, 0\n\t"
-        "_08191964: .4byte SpriteCb_MonIconCardScrollRight + 1\n\t"
-        "_08191968: .4byte sInfoCard\n\t"
-        "_0819196C: .4byte gSprites\n\t"
-        "_08191970: .4byte gTasks\n\t"
-        "_08191974: .4byte SpriteCb_TrainerIconCardScrollRight + 1\n\t"
-        "_08191978:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081919B8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _081919C0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_081919B8:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08191910\n\t"
-        "	b _08191C36\n\t"
-        "	.align 2, 0\n\t"
-        "_081919C0: .4byte SpriteCb_MonIconCardScrollRight + 1\n\t"
-        "_081919C4:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _081919F0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r2, [r0, r5]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08191A04\n\t"
-        "	ldr r0, _081919F4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _081919F8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r2, _081919FC\n\t"
-        "	movs r6, #0xff\n\t"
-        "	lsls r6, r6, #8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _08191A00\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _08191A1A\n\t"
-        "	.align 2, 0\n\t"
-        "_081919F0: .4byte gTasks\n\t"
-        "_081919F4: .4byte gBattle_BG0_X\n\t"
-        "_081919F8: .4byte gBattle_BG0_Y\n\t"
-        "_081919FC: .4byte gBattle_BG1_X\n\t"
-        "_08191A00: .4byte gBattle_BG1_Y\n\t"
-        "_08191A04:\n\t"
-        "	ldr r1, _08191A4C\n\t"
-        "	movs r3, #0xff\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08191A50\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08191A54\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08191A58\n\t"
-        "	strh r2, [r0]\n\t"
-        "_08191A1A:\n\t"
-        "	ldr r0, _08191A5C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #0x10]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08191A6C\n\t"
-        "	ldr r1, _08191A60\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191A64\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191A68\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0x12]\n\t"
-        "	bl DisplayTrainerInfoOnCard\n\t"
-        "	b _08191AA0\n\t"
-        "	.align 2, 0\n\t"
-        "_08191A4C: .4byte gBattle_BG0_X\n\t"
-        "_08191A50: .4byte gBattle_BG0_Y\n\t"
-        "_08191A54: .4byte gBattle_BG1_X\n\t"
-        "_08191A58: .4byte gBattle_BG1_Y\n\t"
-        "_08191A5C: .4byte sInfoCard\n\t"
-        "_08191A60: .4byte gBattle_BG2_X\n\t"
-        "_08191A64: .4byte gBattle_BG2_Y\n\t"
-        "_08191A68: .4byte gTasks\n\t"
-        "_08191A6C:\n\t"
-        "	ldr r1, _08191B10\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191B14\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191B18\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	subs r2, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl DisplayMatchInfoOnCard\n\t"
-        "_08191AA0:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08191B1C\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r3, _08191B20\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08191B18\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov ip, r6\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r7, #1\n\t"
-        "_08191ABA:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _08191B28\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191B6C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08191B24\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191B6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08191B10: .4byte gBattle_BG2_X\n\t"
-        "_08191B14: .4byte gBattle_BG2_Y\n\t"
-        "_08191B18: .4byte gTasks\n\t"
-        "_08191B1C: .4byte sInfoCard\n\t"
-        "_08191B20: .4byte gSprites\n\t"
-        "_08191B24: .4byte SpriteCb_TrainerIconCardScrollRight + 1\n\t"
-        "_08191B28:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191B6C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08191BDC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	eors r0, r7\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191B6C:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _08191ABA\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r2, _08191BE0\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r3, _08191BE4\n\t"
-        "	ldr r1, _08191BE8\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	adds r7, #0x1c\n\t"
-        "_08191B8A:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08191BF0\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191C30\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191BEC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	b _08191C30\n\t"
-        "	.align 2, 0\n\t"
-        "_08191BDC: .4byte SpriteCb_MonIconCardScrollRight + 1\n\t"
-        "_08191BE0: .4byte sInfoCard\n\t"
-        "_08191BE4: .4byte gSprites\n\t"
-        "_08191BE8: .4byte gTasks\n\t"
-        "_08191BEC: .4byte SpriteCb_TrainerIconCardScrollRight + 1\n\t"
-        "_08191BF0:\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191C30\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _08191C4C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0, #0x30]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "_08191C30:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08191B8A\n\t"
-        "_08191C36:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08191C50\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #7\n\t"
-        "_08191C44:\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r2, [r0, #0x12]\n\t"
-        "	b _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08191C4C: .4byte SpriteCb_MonIconCardScrollRight + 1\n\t"
-        "_08191C50: .4byte gTasks\n\t"
-        "_08191C54:\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r5, _08191C84\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	beq _08191D5C\n\t"
-        "	ldr r1, _08191C88\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191C8C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191C90\n\t"
-        "	b _08191D00\n\t"
-        "	.align 2, 0\n\t"
-        "_08191C84: .4byte gTasks\n\t"
-        "_08191C88: .4byte gBattle_BG0_Y\n\t"
-        "_08191C8C: .4byte gBattle_BG1_Y\n\t"
-        "_08191C90: .4byte gBattle_BG2_Y\n\t"
-        "_08191C94:\n\t"
-        "	mov r6, r8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _08191CC4\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	beq _08191D5C\n\t"
-        "	ldr r1, _08191CC8\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191CCC\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191CD0\n\t"
-        "	b _08191D44\n\t"
-        "	.align 2, 0\n\t"
-        "_08191CC4: .4byte gTasks\n\t"
-        "_08191CC8: .4byte gBattle_BG0_Y\n\t"
-        "_08191CCC: .4byte gBattle_BG1_Y\n\t"
-        "_08191CD0: .4byte gBattle_BG2_Y\n\t"
-        "_08191CD4:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r4, _08191D08\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x41\n\t"
-        "	beq _08191D5C\n\t"
-        "	ldr r1, _08191D0C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191D10\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191D14\n\t"
-        "_08191D00:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08191D08: .4byte gTasks\n\t"
-        "_08191D0C: .4byte gBattle_BG0_X\n\t"
-        "_08191D10: .4byte gBattle_BG1_X\n\t"
-        "_08191D14: .4byte gBattle_BG2_X\n\t"
-        "_08191D18:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r6, _08191D4C\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x41\n\t"
-        "	beq _08191D5C\n\t"
-        "	ldr r1, _08191D50\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191D54\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08191D58\n\t"
-        "_08191D44:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08191E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08191D4C: .4byte gTasks\n\t"
-        "_08191D50: .4byte gBattle_BG0_X\n\t"
-        "_08191D54: .4byte gBattle_BG1_X\n\t"
-        "_08191D58: .4byte gBattle_BG2_X\n\t"
-        "_08191D5C:\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _08191E5E\n\t"
-        "_08191D62:\n\t"
-        "	ldr r0, _08191D88\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191E5E\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r4, _08191D8C\n\t"
-        "_08191D72:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _08191D90\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191DAA\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "	b _08191DAA\n\t"
-        "	.align 2, 0\n\t"
-        "_08191D88: .4byte gPaletteFade\n\t"
-        "_08191D8C: .4byte sInfoCard\n\t"
-        "_08191D90:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191DAA\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08191DC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_08191DAA:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #7\n\t"
-        "	ble _08191D72\n\t"
-        "	movs r6, #8\n\t"
-        "	ldr r4, _08191DCC\n\t"
-        "_08191DB4:\n\t"
-        "	cmp r6, #9\n\t"
-        "	bgt _08191DD0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191DEA\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "	b _08191DEA\n\t"
-        "	.align 2, 0\n\t"
-        "_08191DC8: .4byte gSprites\n\t"
-        "_08191DCC: .4byte sInfoCard\n\t"
-        "_08191DD0:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08191DEA\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08191E14\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FreeAndDestroyMonIconSprite\n\t"
-        "_08191DEA:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08191DB4\n\t"
-        "	bl FreeMonIconPalettes\n\t"
-        "	ldr r4, _08191E18\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [r4]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191E20\n\t"
-        "	ldr r0, _08191E1C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _08191E58\n\t"
-        "	.align 2, 0\n\t"
-        "_08191E14: .4byte gSprites\n\t"
-        "_08191E18: .4byte sInfoCard\n\t"
-        "_08191E1C: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        "_08191E20:\n\t"
-        "	ldr r0, _08191E70\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _08191E74\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r5, [r1, #8]\n\t"
-        "	strh r5, [r1, #0xa]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x10]\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	strh r0, [r1, #0x10]\n\t"
-        "_08191E58:\n\t"
-        "	mov r0, r8\n\t"
-        "	bl DestroyTask\n\t"
-        "_08191E5E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08191E70: .4byte Task_ShowTourneyTree + 1\n\t"
-        "_08191E74: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08191E78(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r2, _08191EF8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r6, [r0, r1]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r5, [r0, r3]\n\t"
-        "	ldr r0, _08191EFC\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r3, _08191F00\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _08191F04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _08191F08\n\t"
-        "	ldrh r4, [r1, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r4\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191ECA\n\t"
-        "	movs r7, #9\n\t"
-        "_08191ECA:\n\t"
-        "	mov r3, ip\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191ED6\n\t"
-        "	b _08192128\n\t"
-        "_08191ED6:\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08191EDC\n\t"
-        "	b _0819200C\n\t"
-        "_08191EDC:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191F16\n\t"
-        "	ldr r0, _08191F0C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191F16\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08191F10\n\t"
-        "	movs r5, #0xf\n\t"
-        "	b _08191F12\n\t"
-        "	.align 2, 0\n\t"
-        "_08191EF8: .4byte gTasks\n\t"
-        "_08191EFC: .4byte sTourneyTreeTrainerIds\n\t"
-        "_08191F00: .4byte gSaveBlock2Ptr\n\t"
-        "_08191F04: .4byte 0x00000CB2\n\t"
-        "_08191F08: .4byte gMain\n\t"
-        "_08191F0C: .4byte sInfoCard\n\t"
-        "_08191F10:\n\t"
-        "	subs r5, #1\n\t"
-        "_08191F12:\n\t"
-        "	movs r7, #1\n\t"
-        "	b _08191FBC\n\t"
-        "_08191F16:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191F3E\n\t"
-        "	ldr r0, _08191F34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08191F3E\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bne _08191F38\n\t"
-        "	movs r5, #0\n\t"
-        "	b _08191F3A\n\t"
-        "	.align 2, 0\n\t"
-        "_08191F34: .4byte sInfoCard\n\t"
-        "_08191F38:\n\t"
-        "	adds r5, #1\n\t"
-        "_08191F3A:\n\t"
-        "	movs r7, #2\n\t"
-        "	b _08191FBC\n\t"
-        "_08191F3E:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191F60\n\t"
-        "	ldr r0, _08191F5C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191F60\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	movs r7, #3\n\t"
-        "	b _08191FBC\n\t"
-        "	.align 2, 0\n\t"
-        "_08191F5C: .4byte sInfoCard\n\t"
-        "_08191F60:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191FBC\n\t"
-        "	ldr r2, _08191FE8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _08191FEC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	lsls r0, r3, #0x1d\n\t"
-        "	mov ip, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08191F98\n\t"
-        "	ldr r0, _08191FF0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r4, [r2, #0x10]\n\t"
-        "	subs r1, r4, #1\n\t"
-        "	lsls r0, r3, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _08191F98\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	strb r0, [r2, #0x10]\n\t"
-        "	movs r7, #4\n\t"
-        "_08191F98:\n\t"
-        "	ldr r3, _08191FE8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	add r0, ip\n\t"
-        "	ldr r1, _08191FEC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08191FBC\n\t"
-        "	ldr r0, _08191FF0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r1, [r3, #0x10]\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	cmp r0, r8\n\t"
-        "	bge _08191FBC\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strb r0, [r3, #0x10]\n\t"
-        "	movs r7, #4\n\t"
-        "_08191FBC:\n\t"
-        "	cmp r7, #9\n\t"
-        "	beq _08191FC2\n\t"
-        "	b _081920FC\n\t"
-        "_08191FC2:\n\t"
-        "	ldr r0, _08191FF0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r0, [r3, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08191FFC\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _08191FF4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _08191FF8\n\t"
-        "	lsrs r0, r5, #0x1f\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, #1\n\t"
-        "	ldrb r3, [r3, #0x10]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _081920DE\n\t"
-        "	.align 2, 0\n\t"
-        "_08191FE8: .4byte gSaveBlock2Ptr\n\t"
-        "_08191FEC: .4byte 0x00000D25\n\t"
-        "_08191FF0: .4byte sInfoCard\n\t"
-        "_08191FF4: .4byte gTasks\n\t"
-        "_08191FF8: .4byte sTrainerAndRoundToLastMatchCardNum\n\t"
-        "_08191FFC:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08192008\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _081920FA\n\t"
-        "	.align 2, 0\n\t"
-        "_08192008: .4byte gTasks\n\t"
-        "_0819200C:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819203A\n\t"
-        "	ldr r0, _0819202C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819203A\n\t"
-        "	cmp r5, #0x10\n\t"
-        "	bne _08192034\n\t"
-        "	ldr r0, _08192030\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	b _08192036\n\t"
-        "	.align 2, 0\n\t"
-        "_0819202C: .4byte sInfoCard\n\t"
-        "_08192030: .4byte sLastMatchCardNum\n\t"
-        "_08192034:\n\t"
-        "	subs r5, #1\n\t"
-        "_08192036:\n\t"
-        "	movs r7, #5\n\t"
-        "	b _081920A2\n\t"
-        "_0819203A:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819206A\n\t"
-        "	ldr r0, _0819205C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819206A\n\t"
-        "	ldr r0, _08192060\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08192064\n\t"
-        "	movs r5, #0x10\n\t"
-        "	b _08192066\n\t"
-        "	.align 2, 0\n\t"
-        "_0819205C: .4byte sInfoCard\n\t"
-        "_08192060: .4byte sLastMatchCardNum\n\t"
-        "_08192064:\n\t"
-        "	adds r5, #1\n\t"
-        "_08192066:\n\t"
-        "	movs r7, #6\n\t"
-        "	b _081920A2\n\t"
-        "_0819206A:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192088\n\t"
-        "	ldr r0, _08192084\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192088\n\t"
-        "	movs r7, #7\n\t"
-        "	subs r0, #1\n\t"
-        "	b _081920A0\n\t"
-        "	.align 2, 0\n\t"
-        "_08192084: .4byte sInfoCard\n\t"
-        "_08192088:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081920A2\n\t"
-        "	ldr r0, _081920C0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _081920A2\n\t"
-        "	movs r7, #8\n\t"
-        "	adds r0, #1\n\t"
-        "_081920A0:\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "_081920A2:\n\t"
-        "	cmp r7, #9\n\t"
-        "	bne _081920FC\n\t"
-        "	ldr r0, _081920C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _081920CC\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _081920C4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081920C8\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	b _081920DE\n\t"
-        "	.align 2, 0\n\t"
-        "_081920C0: .4byte sInfoCard\n\t"
-        "_081920C4: .4byte gTasks\n\t"
-        "_081920C8: .4byte sTournamentIdToPairedTrainerIds\n\t"
-        "_081920CC:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _081920F0\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r3, _081920E8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r2, _081920EC\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "_081920DE:\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _081920FC\n\t"
-        "	.align 2, 0\n\t"
-        "_081920E8: .4byte gTasks\n\t"
-        "_081920EC: .4byte sTournamentIdToPairedTrainerIds\n\t"
-        "_081920F0:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08192138\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_081920FA:\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "_081920FC:\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08192128\n\t"
-        "	cmp r7, #9\n\t"
-        "	beq _08192128\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _08192138\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "_08192128:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08192138: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DisplayTrainerInfoOnCard(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x58\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x2c]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #0x30]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl AllocZeroed\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _081921E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r2, _081921E8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldr r3, [sp, #0x1c]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192194\n\t"
-        "	movs r5, #8\n\t"
-        "	movs r4, #9\n\t"
-        "	str r4, [sp, #0x28]\n\t"
-        "	movs r4, #2\n\t"
-        "_08192194:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081921A4\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	str r3, [sp, #0x2c]\n\t"
-        "_081921A4:\n\t"
-        "	movs r0, #4\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081921B2\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	str r3, [sp, #0x30]\n\t"
-        "_081921B2:\n\t"
-        "	movs r0, #8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081921C0\n\t"
-        "	ldr r3, _081921EC\n\t"
-        "	str r3, [sp, #0x2c]\n\t"
-        "_081921C0:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081921D0\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	str r3, [sp, #0x30]\n\t"
-        "_081921D0:\n\t"
-        "	ldr r0, _081921F0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081921F4\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	bl PlayerGenderToFrontTrainerPicId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _08192212\n\t"
-        "	.align 2, 0\n\t"
-        "_081921E4: .4byte gSaveBlock2Ptr\n\t"
-        "_081921E8: .4byte 0x00000D24\n\t"
-        "_081921EC: .4byte 0xFFFFFF00\n\t"
-        "_081921F0: .4byte 0x000003FF\n\t"
-        "_081921F4:\n\t"
-        "	ldr r0, _08192204\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _08192208\n\t"
-        "	bl GetDomeBrainTrainerPicId\n\t"
-        "	b _0819220E\n\t"
-        "	.align 2, 0\n\t"
-        "_08192204: .4byte 0x000003FE\n\t"
-        "_08192208:\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "_0819220E:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_08192212:\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r2, #0x30\n\t"
-        "	ldr r3, [sp, #0x30]\n\t"
-        "	adds r3, #0x40\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r1, _081922A0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTrainerPicSprite\n\t"
-        "	ldr r1, _081922A4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r4, [sp, #0x1c]\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192258\n\t"
-        "	ldr r2, _081922A8\n\t"
-        "	ldr r0, _081922A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08192258:\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, [sp, #0x20]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x3c]\n\t"
-        "	adds r1, r5, #2\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x44]\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "	adds r3, #4\n\t"
-        "	str r3, [sp, #0x40]\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r6, _081922A4\n\t"
-        "	ldr r2, _081922A8\n\t"
-        "	mov sl, r2\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r5, r0, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sb, r3\n\t"
-        "_08192280:\n\t"
-        "	ldr r0, _081922AC\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081922BC\n\t"
-        "	ldr r0, _081922B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081922B4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081922B8\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	orrs r2, r3\n\t"
-        "	b _0819230C\n\t"
-        "	.align 2, 0\n\t"
-        "_081922A0: .4byte 0x0000FFFF\n\t"
-        "_081922A4: .4byte sInfoCard\n\t"
-        "_081922A8: .4byte gSprites\n\t"
-        "_081922AC: .4byte 0x000003FF\n\t"
-        "_081922B0: .4byte gSaveBlock2Ptr\n\t"
-        "_081922B4: .4byte 0x00000D64\n\t"
-        "_081922B8: .4byte sInfoTrainerMonX\n\t"
-        "_081922BC:\n\t"
-        "	ldr r0, _081922DC\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _081922EC\n\t"
-        "	ldr r0, _081922E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081922E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081922E8\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	orrs r2, r3\n\t"
-        "	b _0819230C\n\t"
-        "	.align 2, 0\n\t"
-        "_081922DC: .4byte 0x000003FE\n\t"
-        "_081922E0: .4byte gSaveBlock2Ptr\n\t"
-        "_081922E4: .4byte 0x00000D64\n\t"
-        "_081922E8: .4byte sInfoTrainerMonX\n\t"
-        "_081922EC:\n\t"
-        "	ldr r0, _081923C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _081923C4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _081923C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _081923CC\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	orrs r2, r1\n\t"
-        "_0819230C:\n\t"
-        "	ldr r1, _081923D0\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	ldr r1, _081923D4\n\t"
-        "	bl CreateMonIcon\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r2, #0xd\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r3, [sp, #0x1c]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192366\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08192366:\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #2\n\t"
-        "	ble _08192280\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	strb r3, [r0, #5]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r2, [r0, #7]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strb r3, [r0, #0xa]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _081923D8\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081923E0\n\t"
-        "	ldr r0, _081923DC\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	b _081923FE\n\t"
-        "	.align 2, 0\n\t"
-        "_081923C0: .4byte gSaveBlock2Ptr\n\t"
-        "_081923C4: .4byte 0x00000D64\n\t"
-        "_081923C8: .4byte gFacilityTrainerMons\n\t"
-        "_081923CC: .4byte sInfoTrainerMonX\n\t"
-        "_081923D0: .4byte sInfoTrainerMonY\n\t"
-        "_081923D4: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_081923D8: .4byte 0x000003FF\n\t"
-        "_081923DC: .4byte gFacilityClassToTrainerClass\n\t"
-        "_081923E0:\n\t"
-        "	ldr r0, _081923F0\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081923F4\n\t"
-        "	bl GetDomeBrainTrainerClass\n\t"
-        "	b _081923FA\n\t"
-        "	.align 2, 0\n\t"
-        "_081923F0: .4byte 0x000003FE\n\t"
-        "_081923F4:\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	bl GetFrontierOpponentClass\n\t"
-        "_081923FA:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_081923FE:\n\t"
-        "	ldr r2, _0819244C\n\t"
-        "	movs r0, #0xb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08192426\n\t"
-        "	ldr r3, _08192450\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r2, r7, r0\n\t"
-        "_08192416:\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r7, #1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08192416\n\t"
-        "_08192426:\n\t"
-        "	ldr r5, _08192450\n\t"
-        "	adds r1, r7, r5\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08192454\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0819245C\n\t"
-        "	ldr r0, _08192458\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	b _08192492\n\t"
-        "	.align 2, 0\n\t"
-        "_0819244C: .4byte gTrainerClassNames\n\t"
-        "_08192450: .4byte gStringVar1\n\t"
-        "_08192454: .4byte 0x000003FF\n\t"
-        "_08192458: .4byte gSaveBlock2Ptr\n\t"
-        "_0819245C:\n\t"
-        "	ldr r0, _08192478\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _08192480\n\t"
-        "	ldr r4, _0819247C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	b _08192492\n\t"
-        "	.align 2, 0\n\t"
-        "_08192478: .4byte 0x000003FE\n\t"
-        "_0819247C: .4byte gStringVar2\n\t"
-        "_08192480:\n\t"
-        "	ldr r4, _081924F4\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "_08192492:\n\t"
-        "	ldr r0, _081924F8\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r5, #0\n\t"
-        "	add r4, sp, #0x28\n\t"
-        "	ldrb r4, [r4]\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "	ldr r0, [sp, #0x44]\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r5, [r0, #0xa]\n\t"
-        "	movs r7, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	lsls r6, r0, #1\n\t"
-        "	ldr r4, _081924FC\n\t"
-        "	mov sl, r4\n\t"
-        "_081924D2:\n\t"
-        "	ldr r0, _08192500\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r1, sb\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	ldr r0, _08192504\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _08192510\n\t"
-        "	ldr r3, _08192508\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, _0819250C\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _0819254A\n\t"
-        "	.align 2, 0\n\t"
-        "_081924F4: .4byte gStringVar2\n\t"
-        "_081924F8: .4byte gStringVar1\n\t"
-        "_081924FC: .4byte gSpeciesNames\n\t"
-        "_08192500: .4byte sSpeciesNameTextYCoords\n\t"
-        "_08192504: .4byte 0x000003FF\n\t"
-        "_08192508: .4byte gSaveBlock2Ptr\n\t"
-        "_0819250C: .4byte 0x00000D64\n\t"
-        "_08192510:\n\t"
-        "	ldr r0, _08192528\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192534\n\t"
-        "	ldr r2, _0819252C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r3, _08192530\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	b _0819254A\n\t"
-        "	.align 2, 0\n\t"
-        "_08192528: .4byte 0x000003FE\n\t"
-        "_0819252C: .4byte gSaveBlock2Ptr\n\t"
-        "_08192530: .4byte 0x00000D64\n\t"
-        "_08192534:\n\t"
-        "	ldr r4, _081925A4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _081925A8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r0, _081925AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "_0819254A:\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sl\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r5, r7, #1\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "	adds r4, r5, r3\n\t"
-        "	mov r0, sb\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	cmp r7, #2\n\t"
-        "	ble _081924D2\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _081925B0\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081925B8\n\t"
-        "	ldr r0, _081925B4\n\t"
-        "	ldr r0, [r0, #0x40]\n\t"
-        "	b _081925C2\n\t"
-        "	.align 2, 0\n\t"
-        "_081925A4: .4byte gSaveBlock2Ptr\n\t"
-        "_081925A8: .4byte 0x00000D64\n\t"
-        "_081925AC: .4byte gFacilityTrainerMons\n\t"
-        "_081925B0: .4byte 0x000003FE\n\t"
-        "_081925B4: .4byte sBattleDomePotentialTexts\n\t"
-        "_081925B8:\n\t"
-        "	ldr r0, _08192628\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "_081925C2:\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	add r3, sp, #0x40\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	strb r3, [r0, #4]\n\t"
-        "	movs r1, #5\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r3, _0819262C\n\t"
-        "_081925E4:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r4, r7, #1\n\t"
-        "	str r4, [sp, #0x38]\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "	lsls r2, r7, #4\n\t"
-        "_081925F0:\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r4, r8\n\t"
-        "	mov sb, r2\n\t"
-        "_081925FA:\n\t"
-        "	ldr r0, _08192630\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192634\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r2, [sp, #0x48]\n\t"
-        "	str r3, [sp, #0x4c]\n\t"
-        "	bl GetFrontierBrainMonMove\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xc\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4]\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	b _0819268C\n\t"
-        "	.align 2, 0\n\t"
-        "_08192628: .4byte sBattleDomePotentialTexts\n\t"
-        "_0819262C: .4byte sBattleStyleMovePoints\n\t"
-        "_08192630: .4byte 0x000003FE\n\t"
-        "_08192634:\n\t"
-        "	ldr r0, _08192648\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192654\n\t"
-        "	ldr r0, _0819264C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08192650\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	add r0, sb\n\t"
-        "	b _0819267C\n\t"
-        "	.align 2, 0\n\t"
-        "_08192648: .4byte 0x000003FF\n\t"
-        "_0819264C: .4byte gSaveBlock2Ptr\n\t"
-        "_08192650: .4byte 0x00000EFC\n\t"
-        "_08192654:\n\t"
-        "	ldr r0, _0819273C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r0, [sp, #0x3c]\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #0x50]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r1, _08192740\n\t"
-        "	add r1, ip\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _08192744\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "_0819267C:\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4]\n\t"
-        "_0819268C:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _081925FA\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _081925F0\n\t"
-        "	ldr r7, [sp, #0x38]\n\t"
-        "	cmp r7, #2\n\t"
-        "	ble _081925E4\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r2, _08192748\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r3, _0819274C\n\t"
-        "	mov sl, r3\n\t"
-        "_081926AC:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r2, r0, r1\n\t"
-        "_081926BA:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081926D2\n\t"
-        "	adds r4, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081926D2\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _081926D2\n\t"
-        "	adds r6, #1\n\t"
-        "_081926D2:\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	ble _081926BA\n\t"
-        "	cmp r4, r6\n\t"
-        "	beq _081926E6\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #0x1e\n\t"
-        "	bls _081926AC\n\t"
-        "_081926E6:\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0x15\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x22\n\t"
-        "_08192704:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r0, r8\n\t"
-        "	bge _08192704\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	ldr r3, _08192750\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08192718\n\t"
-        "	b _08192858\n\t"
-        "_08192718:\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	mov sb, r4\n\t"
-        "_0819271E:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r4, r8\n\t"
-        "	mov r6, sb\n\t"
-        "_08192724:\n\t"
-        "	ldr r0, _08192754\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192758\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r0, r6, #0x18\n\t"
-        "	bl GetFrontierBrainMonEvs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _08192768\n\t"
-        "	.align 2, 0\n\t"
-        "_0819273C: .4byte gSaveBlock2Ptr\n\t"
-        "_08192740: .4byte 0x00000D64\n\t"
-        "_08192744: .4byte gFacilityTrainerMons\n\t"
-        "_08192748: .4byte sBattleDomeOpponentStyleTexts\n\t"
-        "_0819274C: .4byte sBattleStyleThresholds\n\t"
-        "_08192750: .4byte 0xFFFFFC02\n\t"
-        "_08192754: .4byte 0x000003FE\n\t"
-        "_08192758:\n\t"
-        "	ldr r0, _08192798\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r2, _0819279C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08192768:\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08192724\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldrh r4, [r3, #0xc]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r4, r8\n\t"
-        "_08192780:\n\t"
-        "	ldr r0, _081927A0\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081927A4\n\t"
-        "	mov r2, sb\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	bl GetFrontierBrainMonNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	b _081927B2\n\t"
-        "	.align 2, 0\n\t"
-        "_08192798: .4byte gSaveBlock2Ptr\n\t"
-        "_0819279C: .4byte 0x00000F04\n\t"
-        "_081927A0: .4byte 0x000003FE\n\t"
-        "_081927A4:\n\t"
-        "	ldr r0, _081927DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _081927E0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "_081927B2:\n\t"
-        "	ldr r1, _081927E4\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _081927E8\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0x6e\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xe]\n\t"
-        "	b _08192810\n\t"
-        "	.align 2, 0\n\t"
-        "_081927DC: .4byte gSaveBlock2Ptr\n\t"
-        "_081927E0: .4byte 0x00000F0A\n\t"
-        "_081927E4: .4byte gNatureStatTable\n\t"
-        "_081927E8:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08192808\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r0, #0x5a\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xe]\n\t"
-        "	ldrh r0, [r4, #0x1a]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1a]\n\t"
-        "	b _08192810\n\t"
-        "_08192808:\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	ldrh r3, [r4, #0xe]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "_08192810:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _08192780\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #0x11\n\t"
-        "	add sb, r4\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #2\n\t"
-        "	bgt _08192826\n\t"
-        "	b _0819271E\n\t"
-        "_08192826:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r7, #5\n\t"
-        "_0819282C:\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _0819282C\n\t"
-        "	movs r6, #0x64\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r7, #5\n\t"
-        "_08192840:\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _08192840\n\t"
-        "	b _081929A4\n\t"
-        "_08192858:\n\t"
-        "	ldr r4, _08192928\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #2\n\t"
-        "_08192868:\n\t"
-        "	ldr r3, _0819292C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r4, _08192930\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0xb]\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r5, #5\n\t"
-        "_08192888:\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192894\n\t"
-        "	adds r6, #1\n\t"
-        "_08192894:\n\t"
-        "	asrs r2, r2, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _08192888\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r3, _0819292C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r4, _08192930\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0xb]\n\t"
-        "	movs r3, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r5, #5\n\t"
-        "_081928C6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081928D0\n\t"
-        "	strh r6, [r1]\n\t"
-        "_081928D0:\n\t"
-        "	asrs r2, r2, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _081928C6\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldrh r4, [r3, #0xc]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r4, r8\n\t"
-        "_081928E8:\n\t"
-        "	ldr r1, _0819292C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _08192930\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0xc]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _08192934\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _08192938\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r0, #0x6e\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xe]\n\t"
-        "	b _08192960\n\t"
-        "	.align 2, 0\n\t"
-        "_08192928: .4byte gFacilityTrainerMons\n\t"
-        "_0819292C: .4byte gSaveBlock2Ptr\n\t"
-        "_08192930: .4byte 0x00000D64\n\t"
-        "_08192934: .4byte gNatureStatTable\n\t"
-        "_08192938:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08192958\n\t"
-        "	movs r3, #2\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	movs r0, #0x5a\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xe]\n\t"
-        "	ldrh r0, [r4, #0x1a]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1a]\n\t"
-        "	b _08192960\n\t"
-        "_08192958:\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "_08192960:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _081928E8\n\t"
-        "	movs r2, #2\n\t"
-        "	add sb, r2\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	blt _08192974\n\t"
-        "	b _08192868\n\t"
-        "_08192974:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r7, #5\n\t"
-        "_0819297A:\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _0819297A\n\t"
-        "	movs r6, #0x64\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r7, #5\n\t"
-        "_0819298E:\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _0819298E\n\t"
-        "_081929A4:\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r4, r8\n\t"
-        "	mov sl, r8\n\t"
-        "	mov sb, r8\n\t"
-        "_081929B0:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	ble _08192A12\n\t"
-        "	cmp r7, #2\n\t"
-        "	bne _08192A08\n\t"
-        "	mov r3, r8\n\t"
-        "	movs r0, #0xc\n\t"
-        "	ldrsh r3, [r3, r0]\n\t"
-        "	mov ip, r3\n\t"
-        "	cmp ip, r1\n\t"
-        "	bge _081929FA\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r2, [r2, #0xe]\n\t"
-        "	add r3, sp, #0x54\n\t"
-        "	strh r2, [r3]\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081929EE\n\t"
-        "	cmp ip, r0\n\t"
-        "	bge _081929E8\n\t"
-        "	add r0, sp, #0x54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	strh r6, [r2, #0xe]\n\t"
-        "	b _08192A12\n\t"
-        "_081929E8:\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r6, [r1, #0xe]\n\t"
-        "	b _08192A12\n\t"
-        "_081929EE:\n\t"
-        "	add r2, sp, #0x54\n\t"
-        "	ldrh r3, [r2]\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r3, [r2, #0xc]\n\t"
-        "	strh r6, [r2, #0xe]\n\t"
-        "	b _08192A12\n\t"
-        "_081929FA:\n\t"
-        "	mov r3, r8\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08192A12\n\t"
-        "	strh r6, [r3, #0xe]\n\t"
-        "	b _08192A12\n\t"
-        "_08192A08:\n\t"
-        "	mov r3, sb\n\t"
-        "	strh r6, [r3, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	add sb, r0\n\t"
-        "	adds r7, #1\n\t"
-        "_08192A12:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192A98\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _08192A8E\n\t"
-        "	movs r2, #0x18\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08192A4C\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08192A98\n\t"
-        "	mov r3, r8\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r2, #0x18\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192A56\n\t"
-        "	movs r1, #0x12\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r2, #0x18\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192A56\n\t"
-        "_08192A4C:\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r0, [r3, #0x12]\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	strh r6, [r3, #0x12]\n\t"
-        "	b _08192A98\n\t"
-        "_08192A56:\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08192A98\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #0x10\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192A78\n\t"
-        "	ldrh r0, [r2, #0x12]\n\t"
-        "	strh r0, [r2, #0x10]\n\t"
-        "	strh r6, [r2, #0x12]\n\t"
-        "	b _08192A98\n\t"
-        "_08192A78:\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #0x12\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192A98\n\t"
-        "	strh r6, [r2, #0x12]\n\t"
-        "	b _08192A98\n\t"
-        "_08192A8E:\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r6, [r2, #0x10]\n\t"
-        "	movs r3, #2\n\t"
-        "	add sl, r3\n\t"
-        "	adds r5, #1\n\t"
-        "_08192A98:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #5\n\t"
-        "	ble _081929B0\n\t"
-        "	cmp r7, #2\n\t"
-        "	bne _08192AC0\n\t"
-        "	ldr r0, _08192ABC\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r2, [r4, r1]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	subs r1, #1\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	b _08192B06\n\t"
-        "	.align 2, 0\n\t"
-        "_08192ABC: .4byte sStatTextOffsets\n\t"
-        "_08192AC0:\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _08192AD0\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r7, #0xf\n\t"
-        "	b _08192B06\n\t"
-        "_08192AD0:\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _08192AF4\n\t"
-        "	ldr r0, _08192AF0\n\t"
-        "	mov r3, r8\n\t"
-        "	movs r4, #0x10\n\t"
-        "	ldrsh r2, [r3, r4]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	movs r4, #0x12\n\t"
-        "	ldrsh r1, [r3, r4]\n\t"
-        "	subs r1, #1\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	adds r7, #0x15\n\t"
-        "	b _08192B06\n\t"
-        "	.align 2, 0\n\t"
-        "_08192AF0: .4byte sStatTextOffsets\n\t"
-        "_08192AF4:\n\t"
-        "	cmp r5, #1\n\t"
-        "	bne _08192B04\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r7, #0x24\n\t"
-        "	b _08192B06\n\t"
-        "_08192B04:\n\t"
-        "	movs r7, #0x2a\n\t"
-        "_08192B06:\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	ldr r3, _08192B38\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0x25\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	mov r0, r8\n\t"
-        "	bl Free\n\t"
-        "	add sp, #0x58\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08192B38: .4byte sBattleDomeOpponentStatsTexts\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08192B3C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r2, _08192BB0\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r6, [r1]\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _08192C08\n\t"
-        "	ldr r5, _08192BB4\n\t"
-        "	ldr r1, _08192BB8\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _08192BBC\n\t"
-        "	mov sb, r2\n\t"
-        "_08192B76:\n\t"
-        "	ldr r0, _08192BC0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _08192BC4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08192BF2\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	add r0, r8\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldr r1, _08192BC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #0x16\n\t"
-        "	lsrs r0, r1, #0x16\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _08192BD0\n\t"
-        "	ldr r0, _08192BCC\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08192BEC\n\t"
-        "	.align 2, 0\n\t"
-        "_08192BB0: .4byte sCompetitorRangeByMatch\n\t"
-        "_08192BB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08192BB8: .4byte 0x000003FF\n\t"
-        "_08192BBC: .4byte 0x000003FE\n\t"
-        "_08192BC0: .4byte sTourneyTreeTrainerIds2\n\t"
-        "_08192BC4: .4byte 0x00000D25\n\t"
-        "_08192BC8: .4byte 0x00000D24\n\t"
-        "_08192BCC: .4byte gStringVar1\n\t"
-        "_08192BD0:\n\t"
-        "	lsrs r0, r1, #0x16\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _08192BE4\n\t"
-        "	ldr r0, _08192BE0\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	b _08192BEC\n\t"
-        "	.align 2, 0\n\t"
-        "_08192BE0: .4byte gStringVar1\n\t"
-        "_08192BE4:\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r0, _08192C14\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "_08192BEC:\n\t"
-        "	movs r2, #1\n\t"
-        "	add r8, r2\n\t"
-        "	ldr r3, _08192C18\n\t"
-        "_08192BF2:\n\t"
-        "	adds r6, #1\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	cmp r6, r2\n\t"
-        "	blt _08192B76\n\t"
-        "_08192C08:\n\t"
-        "	mov r5, r8\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _08192C1C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08192D6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08192C14: .4byte gStringVar1\n\t"
-        "_08192C18: .4byte sCompetitorRangeByMatch\n\t"
-        "_08192C1C:\n\t"
-        "	mov ip, r3\n\t"
-        "	lsls r3, r7, #1\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r6, [r1]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _08192C3A\n\t"
-        "	b _08192D56\n\t"
-        "_08192C3A:\n\t"
-        "	ldr r5, _08192CD8\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r0, _08192CDC\n\t"
-        "	mov sb, r0\n\t"
-        "_08192C42:\n\t"
-        "	ldr r0, _08192CE0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08192D30\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsrs r2, r2, #0x1e\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r2, r1\n\t"
-        "	blo _08192D30\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	add r0, r8\n\t"
-        "	strb r4, [r0]\n\t"
-        "	movs r5, #1\n\t"
-        "	add r8, r5\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r5, [sp, #0xc]\n\t"
-        "	adds r2, r3, r5\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	mov ip, r5\n\t"
-        "	mov r0, ip\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08192CEC\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08192CE4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08192CE8\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r5, [sp, #0xc]\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r0, r2, #0x1d\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xec\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192D30\n\t"
-        "	lsrs r0, r2, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08192D30\n\t"
-        "	movs r1, #4\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	b _08192D30\n\t"
-        "	.align 2, 0\n\t"
-        "_08192CD8: .4byte gSaveBlock2Ptr\n\t"
-        "_08192CDC: .4byte 0x00000D25\n\t"
-        "_08192CE0: .4byte sTourneyTreeTrainerIds2\n\t"
-        "_08192CE4: .4byte gMoveNames\n\t"
-        "_08192CE8: .4byte gStringVar2\n\t"
-        "_08192CEC:\n\t"
-        "	ldr r5, _08192D04\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #0x16\n\t"
-        "	ldr r0, _08192D08\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192D10\n\t"
-        "	ldr r0, _08192D0C\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08192D30\n\t"
-        "	.align 2, 0\n\t"
-        "_08192D04: .4byte 0x00000D24\n\t"
-        "_08192D08: .4byte 0xFFC00000\n\t"
-        "_08192D0C: .4byte gStringVar1\n\t"
-        "_08192D10:\n\t"
-        "	ldr r0, _08192D20\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192D28\n\t"
-        "	ldr r0, _08192D24\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	b _08192D30\n\t"
-        "	.align 2, 0\n\t"
-        "_08192D20: .4byte 0xFF800000\n\t"
-        "_08192D24: .4byte gStringVar1\n\t"
-        "_08192D28:\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r0, _08192D60\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "_08192D30:\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08192D56\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r1, _08192D64\n\t"
-        "	mov ip, r1\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	cmp r6, r2\n\t"
-        "	bge _08192D56\n\t"
-        "	b _08192C42\n\t"
-        "_08192D56:\n\t"
-        "	cmp r7, #0xe\n\t"
-        "	beq _08192D68\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _08192D6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08192D60: .4byte gStringVar1\n\t"
-        "_08192D64: .4byte sCompetitorRangeByMatch\n\t"
-        "_08192D68:\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r0, #2\n\t"
-        "_08192D6C:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DisplayMatchInfoOnCard(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x3c]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x40]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #0x44]\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192DB6\n\t"
-        "	movs r7, #8\n\t"
-        "	str r7, [sp, #0x3c]\n\t"
-        "	movs r7, #9\n\t"
-        "	movs r0, #2\n\t"
-        "	mov sb, r0\n\t"
-        "_08192DB6:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192DC6\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	str r2, [sp, #0x40]\n\t"
-        "_08192DC6:\n\t"
-        "	movs r0, #4\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192DD4\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	str r0, [sp, #0x44]\n\t"
-        "_08192DD4:\n\t"
-        "	movs r0, #8\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192DE2\n\t"
-        "	ldr r2, _08192EB4\n\t"
-        "	str r2, [sp, #0x40]\n\t"
-        "_08192DE2:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192DF2\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #0x44]\n\t"
-        "_08192DF2:\n\t"
-        "	ldr r4, _08192EB8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x11\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	str r1, [sp, #0x4c]\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x24\n\t"
-        "	str r2, [sp, #0x50]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0x2c\n\t"
-        "	str r3, [sp, #0x54]\n\t"
-        "	ldr r0, [sp, #0x40]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r2, [sp, #0x44]\n\t"
-        "	adds r2, #0x58\n\t"
-        "	str r2, [sp, #0x7c]\n\t"
-        "	movs r3, #0xc\n\t"
-        "	add r3, sb\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r0, [sp, #0x40]\n\t"
-        "	adds r0, #0xc0\n\t"
-        "	str r0, [sp, #0x48]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r2, #0xd\n\t"
-        "	str r2, [sp, #0x78]\n\t"
-        "	ldr r3, [sp, #0x3c]\n\t"
-        "	adds r3, #1\n\t"
-        "	mov sb, r3\n\t"
-        "	ldr r0, [sp, #0x3c]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [sp, #0x58]\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	adds r2, #5\n\t"
-        "	str r2, [sp, #0x60]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r3, #8\n\t"
-        "	str r3, [sp, #0x70]\n\t"
-        "	adds r0, r7, #6\n\t"
-        "	str r0, [sp, #0x68]\n\t"
-        "	adds r2, r7, #7\n\t"
-        "	str r2, [sp, #0x6c]\n\t"
-        "	lsls r3, r6, #2\n\t"
-        "	str r3, [sp, #0x5c]\n\t"
-        "	adds r0, r7, #5\n\t"
-        "	str r0, [sp, #0x64]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x11\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r0, _08192EBC\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _08192EC0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r6, [r1]\n\t"
-        "_08192E70:\n\t"
-        "	ldr r1, [sp, #0x4c]\n\t"
-        "	adds r2, r3, r1\n\t"
-        "	mov r7, ip\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r7, [sp, #0x50]\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r7, _08192EC4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, _08192EC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r0, r6\n\t"
-        "	bhi _08192ECC\n\t"
-        "	lsls r0, r1, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08192ECC\n\t"
-        "	ldr r2, [sp, #0x54]\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08192ED2\n\t"
-        "	.align 2, 0\n\t"
-        "_08192EB4: .4byte 0xFFFFFF00\n\t"
-        "_08192EB8: .4byte sInfoCard\n\t"
-        "_08192EBC: .4byte gSaveBlock2Ptr\n\t"
-        "_08192EC0: .4byte sCompetitorRangeByMatch + 2\n\t"
-        "_08192EC4: .4byte 0x00000D24\n\t"
-        "_08192EC8: .4byte 0x00000D25\n\t"
-        "_08192ECC:\n\t"
-        "	ldr r7, [sp, #0x54]\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	movs r0, #0\n\t"
-        "_08192ED2:\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _08192E70\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	ldr r0, _08192EFC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192F04\n\t"
-        "	ldr r0, _08192F00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	bl PlayerGenderToFrontTrainerPicId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r3, [sp, #0x7c]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp]\n\t"
-        "	b _08192F28\n\t"
-        "	.align 2, 0\n\t"
-        "_08192EFC: .4byte 0x000003FF\n\t"
-        "_08192F00: .4byte gSaveBlock2Ptr\n\t"
-        "_08192F04:\n\t"
-        "	ldr r0, _08192F10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192F14\n\t"
-        "	bl GetDomeBrainTrainerPicId\n\t"
-        "	b _08192F1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08192F10: .4byte 0x000003FE\n\t"
-        "_08192F14:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "_08192F1C:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r3, [sp, #0x7c]\n\t"
-        "	mov r7, sl\n\t"
-        "	str r7, [sp]\n\t"
-        "_08192F28:\n\t"
-        "	ldr r1, _08192FA4\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTrainerPicSprite\n\t"
-        "	ldr r1, _08192FA8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192F64\n\t"
-        "	ldr r2, _08192FAC\n\t"
-        "	ldr r0, _08192FA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r7, [sp, #0x3c]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08192F64:\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08192F8A\n\t"
-        "	ldr r2, _08192FAC\n\t"
-        "	ldr r0, _08192FA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r2, #0x30\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "_08192F8A:\n\t"
-        "	ldr r2, [sp, #0x50]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	ldr r0, _08192FB0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192FB8\n\t"
-        "	ldr r0, _08192FB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	bl PlayerGenderToFrontTrainerPicId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _08192FE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08192FA4: .4byte 0x0000FFFF\n\t"
-        "_08192FA8: .4byte sInfoCard\n\t"
-        "_08192FAC: .4byte gSprites\n\t"
-        "_08192FB0: .4byte 0x000003FF\n\t"
-        "_08192FB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08192FB8:\n\t"
-        "	ldr r0, _08192FD0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08192FD4\n\t"
-        "	bl GetDomeBrainTrainerPicId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	ldr r3, [sp, #0x7c]\n\t"
-        "	ldr r1, [sp, #0x78]\n\t"
-        "	str r1, [sp]\n\t"
-        "	b _08192FE8\n\t"
-        "	.align 2, 0\n\t"
-        "_08192FD0: .4byte 0x000003FE\n\t"
-        "_08192FD4:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_08192FE0:\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	ldr r3, [sp, #0x7c]\n\t"
-        "	ldr r7, [sp, #0x78]\n\t"
-        "	str r7, [sp]\n\t"
-        "_08192FE8:\n\t"
-        "	ldr r1, _0819307C\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTrainerPicSprite\n\t"
-        "	ldr r1, _08193080\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	add r1, sb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193020\n\t"
-        "	ldr r2, _08193084\n\t"
-        "	ldr r0, _08193080\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08193020:\n\t"
-        "	ldr r2, [sp, #0x54]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193046\n\t"
-        "	ldr r2, _08193084\n\t"
-        "	ldr r0, _08193080\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r2, #0x30\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "_08193046:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	str r3, [sp, #0x74]\n\t"
-        "	mov r8, r5\n\t"
-        "	ldr r6, _08193080\n\t"
-        "	ldr r7, _08193084\n\t"
-        "	ldr r4, [sp, #0x58]\n\t"
-        "	mov sb, r5\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sl, r0\n\t"
-        "_0819305C:\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	ldr r0, _08193088\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08193094\n\t"
-        "	ldr r0, _0819308C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _08193090\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	b _081930E0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819307C: .4byte 0x0000FFFF\n\t"
-        "_08193080: .4byte sInfoCard\n\t"
-        "_08193084: .4byte gSprites\n\t"
-        "_08193088: .4byte 0x000003FF\n\t"
-        "_0819308C: .4byte gSaveBlock2Ptr\n\t"
-        "_08193090: .4byte 0x00000D64\n\t"
-        "_08193094:\n\t"
-        "	ldr r0, _081930B4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081930C0\n\t"
-        "	ldr r0, _081930B8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _081930BC\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	b _081930E0\n\t"
-        "	.align 2, 0\n\t"
-        "_081930B4: .4byte 0x000003FE\n\t"
-        "_081930B8: .4byte gSaveBlock2Ptr\n\t"
-        "_081930BC: .4byte 0x00000D64\n\t"
-        "_081930C0:\n\t"
-        "	ldr r0, _081931B8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _081931BC\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _081931C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "_081930E0:\n\t"
-        "	ldr r1, _081931C4\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r3, [sp, #0x40]\n\t"
-        "	orrs r2, r3\n\t"
-        "	ldr r1, _081931C8\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	ldr r1, [sp, #0x44]\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	ldr r1, _081931CC\n\t"
-        "	bl CreateMonIcon\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r3, #0xd\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193146\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08193146:\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193178\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #0x30\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r2, [r0, #0x34]\n\t"
-        "_08193178:\n\t"
-        "	adds r4, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	add sb, r3\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	bgt _08193186\n\t"
-        "	b _0819305C\n\t"
-        "_08193186:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _081931D0\n\t"
-        "	ldr r7, _081931D4\n\t"
-        "	mov r8, r7\n\t"
-        "	ldr r4, [sp, #0x60]\n\t"
-        "	mov sb, r5\n\t"
-        "	movs r7, #0\n\t"
-        "_08193194:\n\t"
-        "	ldr r0, [sp, #0x50]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r0, _081931D8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081931DC\n\t"
-        "	ldr r0, _081931B8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _081931BC\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	b _0819322A\n\t"
-        "	.align 2, 0\n\t"
-        "_081931B8: .4byte gSaveBlock2Ptr\n\t"
-        "_081931BC: .4byte 0x00000D64\n\t"
-        "_081931C0: .4byte gFacilityTrainerMons\n\t"
-        "_081931C4: .4byte sLeftTrainerMonX\n\t"
-        "_081931C8: .4byte sLeftTrainerMonY\n\t"
-        "_081931CC: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_081931D0: .4byte sInfoCard\n\t"
-        "_081931D4: .4byte gSprites\n\t"
-        "_081931D8: .4byte 0x000003FF\n\t"
-        "_081931DC:\n\t"
-        "	ldr r0, _081931FC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08193208\n\t"
-        "	ldr r0, _08193200\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, [sp, #0x4c]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _08193204\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	b _0819322A\n\t"
-        "	.align 2, 0\n\t"
-        "_081931FC: .4byte 0x000003FE\n\t"
-        "_08193200: .4byte gSaveBlock2Ptr\n\t"
-        "_08193204: .4byte 0x00000D64\n\t"
-        "_08193208:\n\t"
-        "	ldr r0, _0819335C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, [sp, #0x4c]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _08193360\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _08193364\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "_0819322A:\n\t"
-        "	ldr r1, _08193368\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r3, [sp, #0x40]\n\t"
-        "	orrs r2, r3\n\t"
-        "	ldr r1, _0819336C\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	ldr r1, [sp, #0x44]\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	str r7, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	ldr r1, _08193370\n\t"
-        "	bl CreateMonIcon\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r3, #0xd\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819328E\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0819328E:\n\t"
-        "	ldr r2, [sp, #0x54]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081932C2\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #0x30\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "_081932C2:\n\t"
-        "	adds r4, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	add sb, r3\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	bgt _081932D0\n\t"
-        "	b _08193194\n\t"
-        "_081932D0:\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #7]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	ldr r4, _08193374\n\t"
-        "	ldr r0, _08193378\n\t"
-        "	ldr r7, [sp, #0x74]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	add r1, sp, #0x70\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r4, [sp, #0x70]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	ldr r0, _0819337C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08193384\n\t"
-        "	ldr r0, _08193380\n\t"
-        "	ldr r1, _0819335C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _081933A6\n\t"
-        "	.align 2, 0\n\t"
-        "_0819335C: .4byte gSaveBlock2Ptr\n\t"
-        "_08193360: .4byte 0x00000D64\n\t"
-        "_08193364: .4byte gFacilityTrainerMons\n\t"
-        "_08193368: .4byte sRightTrainerMonX\n\t"
-        "_0819336C: .4byte sRightTrainerMonY\n\t"
-        "_08193370: .4byte SpriteCb_MonIcon + 1\n\t"
-        "_08193374: .4byte gStringVar4\n\t"
-        "_08193378: .4byte sBattleDomeWinTexts\n\t"
-        "_0819337C: .4byte 0x000003FF\n\t"
-        "_08193380: .4byte gStringVar1\n\t"
-        "_08193384:\n\t"
-        "	ldr r0, _08193394\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0819339C\n\t"
-        "	ldr r0, _08193398\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	b _081933A6\n\t"
-        "	.align 2, 0\n\t"
-        "_08193394: .4byte 0x000003FE\n\t"
-        "_08193398: .4byte gStringVar1\n\t"
-        "_0819339C:\n\t"
-        "	ldr r0, _081933E8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "_081933A6:\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	strb r1, [r0, #0xa]\n\t"
-        "	ldr r5, _081933E8\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	add r2, sp, #0x68\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	strb r2, [r0, #4]\n\t"
-        "	ldr r4, [sp, #0x68]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	ldr r3, [sp, #0x50]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	ldr r0, _081933EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081933F4\n\t"
-        "	ldr r0, _081933F0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08193412\n\t"
-        "	.align 2, 0\n\t"
-        "_081933E8: .4byte gStringVar1\n\t"
-        "_081933EC: .4byte 0x000003FF\n\t"
-        "_081933F0: .4byte gSaveBlock2Ptr\n\t"
-        "_081933F4:\n\t"
-        "	ldr r0, _08193404\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08193408\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	b _08193412\n\t"
-        "	.align 2, 0\n\t"
-        "_08193404: .4byte 0x000003FE\n\t"
-        "_08193408:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "_08193412:\n\t"
-        "	ldr r0, _0819347C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r5, #0\n\t"
-        "	add r7, sp, #0x6c\n\t"
-        "	ldrb r7, [r7]\n\t"
-        "	strb r7, [r0, #4]\n\t"
-        "	ldr r4, [sp, #0x6c]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r5, [r0, #0xa]\n\t"
-        "	ldr r0, _08193480\n\t"
-        "	ldr r1, [sp, #0x5c]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	add r2, sp, #0x64\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	strb r2, [r0, #4]\n\t"
-        "	ldr r4, [sp, #0x64]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add sp, #0x80\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819347C: .4byte gStringVar1\n\t"
-        "_08193480: .4byte sBattleDomeMatchNumberTexts\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDomeTourneyTree(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081934B4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081934B8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	strh r2, [r1, #0xa]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r2, [r1, #0x10]\n\t"
-        "	ldr r0, _081934BC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081934B4: .4byte Task_ShowTourneyTree + 1\n\t"
-        "_081934B8: .4byte gTasks\n\t"
-        "_081934BC: .4byte CB2_BattleDome + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowPreviousDomeResultsTourneyTree(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl InitDomeFacilityTrainersAndMons\n\t"
-        "	ldr r4, _08193520\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, _08193524\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	subs r1, #1\n\t"
-        "	ldr r0, _08193528\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0819352C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08193530\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08193534\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r4, [r1, #8]\n\t"
-        "	strh r4, [r1, #0xa]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x10]\n\t"
-        "	ldr r0, _08193538\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193520: .4byte gSaveBlock2Ptr\n\t"
-        "_08193524: .4byte 0x00000D0A\n\t"
-        "_08193528: .4byte 0x00000CA9\n\t"
-        "_0819352C: .4byte 0x00000CB2\n\t"
-        "_08193530: .4byte Task_ShowTourneyTree + 1\n\t"
-        "_08193534: .4byte gTasks\n\t"
-        "_08193538: .4byte CB2_BattleDome + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0819353C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _08193568\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r7, [r0, r2]\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _0819355E\n\t"
-        "	b _081937A2\n\t"
-        "_0819355E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0819356C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193568: .4byte gTasks\n\t"
-        "_0819356C: .4byte _08193570\n\t"
-        "_08193570:\n\t"
-        "	.4byte _08193590\n\t"
-        "	.4byte _081935E0\n\t"
-        "	.4byte _08193600\n\t"
-        "	.4byte _08193688\n\t"
-        "	.4byte _081937A2\n\t"
-        "	.4byte _08193700\n\t"
-        "	.4byte _081937A2\n\t"
-        "	.4byte _08193764\n\t"
-        "_08193590:\n\t"
-        "	ldr r0, _081935D4\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081935A2\n\t"
-        "	b _081937A2\n\t"
-        "_081935A2:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _081935D8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081935DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_081935D4: .4byte gPaletteFade\n\t"
-        "_081935D8: .4byte gTasks\n\t"
-        "_081935DC: .4byte gSprites\n\t"
-        "_081935E0:\n\t"
-        "	ldr r0, _081935FC\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081935EE\n\t"
-        "	b _081937A2\n\t"
-        "_081935EE:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_081935FC: .4byte gPaletteFade\n\t"
-        "_08193600:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl UpdateTourneyTreeCursor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08193610\n\t"
-        "	b _081937A2\n\t"
-        "_08193610:\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0819361C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08193640\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08193664\n\t"
-        "_0819361C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _0819363C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0819363C: .4byte gTasks\n\t"
-        "_08193640:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _08193660\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08193660: .4byte gTasks\n\t"
-        "_08193664:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _08193684\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #5\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08193684: .4byte gTasks\n\t"
-        "_08193688:\n\t"
-        "	ldr r0, _081936E8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0819369A\n\t"
-        "	b _081937A2\n\t"
-        "_0819369A:\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r4, _081936EC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r6, [r4]\n\t"
-        "	ldr r0, _081936F0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, _081936F4\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r6, [r1, #8]\n\t"
-        "	ldr r0, _081936F8\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r5, [r1, #0xe]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #4\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r0, _081936FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r3, [r0, #0x10]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_081936E8: .4byte gPaletteFade\n\t"
-        "_081936EC: .4byte sTilemapBuffer\n\t"
-        "_081936F0: .4byte Task_ShowOpponentInfo + 1\n\t"
-        "_081936F4: .4byte gTasks\n\t"
-        "_081936F8: .4byte sTourneyTreeTrainerIds\n\t"
-        "_081936FC: .4byte sInfoCard\n\t"
-        "_08193700:\n\t"
-        "	ldr r0, _08193754\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _081937A2\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r4, _08193758\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r6, [r4]\n\t"
-        "	ldr r0, _0819375C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, _08193760\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r6, [r0, #8]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	subs r1, #0x10\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	strh r5, [r0, #0xe]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _081937A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08193754: .4byte gPaletteFade\n\t"
-        "_08193758: .4byte sTilemapBuffer\n\t"
-        "_0819375C: .4byte Task_ShowOpponentInfo + 1\n\t"
-        "_08193760: .4byte gTasks\n\t"
-        "_08193764:\n\t"
-        "	ldr r0, _081937AC\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _081937A2\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r4, _081937B0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r6, [r4]\n\t"
-        "	ldr r0, _081937B4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r1, _081937B8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x16]\n\t"
-        "	bl DestroyTask\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_081937A2:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081937AC: .4byte gPaletteFade\n\t"
-        "_081937B0: .4byte sTilemapBuffer\n\t"
-        "_081937B4: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        "_081937B8: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdateTourneyTreeCursor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r1, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r1, _0819380C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r5, [r0, r1]\n\t"
-        "	ldr r0, _08193810\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08193814\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	ldr r0, _08193818\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _08193800\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193838\n\t"
-        "	cmp r5, #0x1f\n\t"
-        "	bne _0819381C\n\t"
-        "_08193800:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	b _081938BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819380C: .4byte gTasks\n\t"
-        "_08193810: .4byte gSaveBlock2Ptr\n\t"
-        "_08193814: .4byte 0x00000CB2\n\t"
-        "_08193818: .4byte gMain\n\t"
-        "_0819381C:\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bgt _0819382C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #2\n\t"
-        "	mov sb, r1\n\t"
-        "	b _081938BE\n\t"
-        "_0819382C:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #3\n\t"
-        "	mov sb, r0\n\t"
-        "	b _081938BE\n\t"
-        "_08193838:\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	bne _08193858\n\t"
-        "	ldr r0, _08193854\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08193858\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	b _081938BE\n\t"
-        "	.align 2, 0\n\t"
-        "_08193854: .4byte sTourneyTreeCursorMovementMap\n\t"
-        "_08193858:\n\t"
-        "	ldrh r0, [r3, #0x2e]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _0819387C\n\t"
-        "	ldr r0, _08193878\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0819387C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081938BC\n\t"
-        "	.align 2, 0\n\t"
-        "_08193878: .4byte sTourneyTreeCursorMovementMap\n\t"
-        "_0819387C:\n\t"
-        "	ldrh r0, [r3, #0x2e]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _081938A0\n\t"
-        "	ldr r0, _0819389C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081938A0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r8, r1\n\t"
-        "	b _081938BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819389C: .4byte sTourneyTreeCursorMovementMap\n\t"
-        "_081938A0:\n\t"
-        "	ldrh r0, [r3, #0x2e]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _081938BE\n\t"
-        "	ldr r0, _08193914\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081938BE\n\t"
-        "	movs r0, #3\n\t"
-        "_081938BC:\n\t"
-        "	mov r8, r0\n\t"
-        "_081938BE:\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _08193906\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _08193918\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r2, _08193914\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r5, [r1]\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r1, _0819391C\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "_08193906:\n\t"
-        "	mov r0, sb\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08193914: .4byte sTourneyTreeCursorMovementMap\n\t"
-        "_08193918: .4byte gSprites\n\t"
-        "_0819391C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowNonInteractiveDomeTourneyTree(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08193950\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08193954\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r2, [r1, #0x10]\n\t"
-        "	ldr r0, _08193958\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193950: .4byte Task_ShowTourneyTree + 1\n\t"
-        "_08193954: .4byte gTasks\n\t"
-        "_08193958: .4byte CB2_BattleDome + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResolveDomeRoundWinners(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r7, _081939D8\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081939F0\n\t"
-        "	ldr r5, _081939DC\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r4, _081939E0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r6, _081939E4\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r2, _081939E8\n\t"
-        "	mov r8, r2\n\t"
-        "	add r1, r8\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r3, #3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ands r2, r3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	movs r1, #0x19\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r3, #0xec\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081939EC\n\t"
-        "	ldrh r0, [r0, #0x22]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	add r2, r8\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _08193A8E\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DecideRoundWinners\n\t"
-        "	b _08193A8E\n\t"
-        "	.align 2, 0\n\t"
-        "_081939D8: .4byte gSpecialVar_0x8005\n\t"
-        "_081939DC: .4byte gTrainerBattleOpponent_A\n\t"
-        "_081939E0: .4byte gSaveBlock2Ptr\n\t"
-        "_081939E4: .4byte 0x00000D25\n\t"
-        "_081939E8: .4byte 0x00000CB2\n\t"
-        "_081939EC: .4byte gBattleResults\n\t"
-        "_081939F0:\n\t"
-        "	ldr r5, _08193A98\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r4, _08193A9C\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r6, _08193AA0\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r2, _08193AA4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r3, #3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ands r2, r3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	movs r1, #0x19\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r3, #0xec\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08193AA8\n\t"
-        "	ldrh r0, [r0, #0x24]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08193AAC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #9\n\t"
-        "	beq _08193A58\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bne _08193A72\n\t"
-        "_08193A58:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_08193A72:\n\t"
-        "	ldr r0, _08193A9C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08193AA4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	cmp r4, #3\n\t"
-        "	bgt _08193A8E\n\t"
-        "_08193A80:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DecideRoundWinners\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _08193A80\n\t"
-        "_08193A8E:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193A98: .4byte 0x000003FF\n\t"
-        "_08193A9C: .4byte gSaveBlock2Ptr\n\t"
-        "_08193AA0: .4byte 0x00000D25\n\t"
-        "_08193AA4: .4byte 0x00000CB2\n\t"
-        "_08193AA8: .4byte gBattleResults\n\t"
-        "_08193AAC: .4byte gBattleOutcome\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetWinningMove(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x84\n\t"
-        "	str r0, [sp, #0x48]\n\t"
-        "	str r1, [sp, #0x4c]\n\t"
-        "	lsls r4, r2, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x54]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x58]\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #0x50]\n\t"
-        "	add r3, sp, #0x30\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r5, [sp, #0x4c]\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	str r5, [sp, #0x70]\n\t"
-        "	subs r4, #1\n\t"
-        "	str r4, [sp, #0x78]\n\t"
-        "_08193AE2:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, [sp, #0x50]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp, #0x74]\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	str r2, [sp, #0x6c]\n\t"
-        "	ldr r3, [sp, #0x50]\n\t"
-        "	adds r3, #1\n\t"
-        "	str r3, [sp, #0x60]\n\t"
-        "_08193AF8:\n\t"
-        "	ldr r4, [sp, #0x74]\n\t"
-        "	add r4, sb\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _08193B34\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, [sp, #0x6c]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldr r2, _08193B38\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	ldr r1, _08193B3C\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08193B40\n\t"
-        "	ldr r3, [sp, #0x50]\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	mov r5, sb\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetFrontierBrainMonMove\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	add r1, sl\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08193B6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08193B34: .4byte gSaveBlock2Ptr\n\t"
-        "_08193B38: .4byte 0x00000D24\n\t"
-        "_08193B3C: .4byte 0xFF800000\n\t"
-        "_08193B40:\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	add r2, sl\n\t"
-        "	ldr r1, [sp, #0x48]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [sp, #0x50]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r5, _08193B8C\n\t"
-        "	adds r1, r3, r5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _08193B90\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "_08193B6C:\n\t"
-        "	ldr r0, _08193B94\n\t"
-        "	ldr r1, [sp, #0x74]\n\t"
-        "	add r1, sb\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, sl\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r6, [r1, #1]\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _08193B98\n\t"
-        "	movs r6, #0x28\n\t"
-        "	b _08193BB0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193B8C: .4byte 0x00000D64\n\t"
-        "_08193B90: .4byte gFacilityTrainerMons\n\t"
-        "_08193B94: .4byte gBattleMoves\n\t"
-        "_08193B98:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _08193BA0\n\t"
-        "	movs r6, #0x3c\n\t"
-        "	b _08193BB0\n\t"
-        "_08193BA0:\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	cmp r1, #0x78\n\t"
-        "	beq _08193BAA\n\t"
-        "	cmp r1, #0x99\n\t"
-        "	bne _08193BB0\n\t"
-        "_08193BAA:\n\t"
-        "	lsrs r0, r6, #0x1f\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	asrs r6, r0, #1\n\t"
-        "_08193BB0:\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r4, #1\n\t"
-        "	str r4, [sp, #0x64]\n\t"
-        "	ldr r5, [sp, #0x70]\n\t"
-        "	ldr r2, [sp, #0x4c]\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x5c]\n\t"
-        "_08193BC2:\n\t"
-        "	lsls r7, r1, #1\n\t"
-        "	adds r1, #1\n\t"
-        "	str r1, [sp, #0x68]\n\t"
-        "	ldr r3, [sp, #0x5c]\n\t"
-        "	adds r3, r3, r7\n\t"
-        "	mov r8, r3\n\t"
-        "_08193BCE:\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r5, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r5, r0\n\t"
-        "	ldr r2, _08193C38\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r4, _08193C3C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	add r0, r8\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	ldr r3, _08193C40\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	str r2, [sp, #0x7c]\n\t"
-        "	str r3, [sp, #0x80]\n\t"
-        "	bl GetNatureFromPersonality\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x7c]\n\t"
-        "	ldr r3, [sp, #0x80]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08193BCE\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, [sp, #0x5c]\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	ldr r4, _08193C3C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08193C48\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r5, _08193C44\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r0, #0x17]\n\t"
-        "	b _08193C54\n\t"
-        "	.align 2, 0\n\t"
-        "_08193C38: .4byte gSaveBlock2Ptr\n\t"
-        "_08193C3C: .4byte 0x00000D64\n\t"
-        "_08193C40: .4byte gFacilityTrainerMons\n\t"
-        "_08193C44: .4byte gSpeciesInfo\n\t"
-        "_08193C48:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _08193C78\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #0x16]\n\t"
-        "_08193C54:\n\t"
-        "	ldr r4, [sp, #0x74]\n\t"
-        "	add r4, sb\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	add r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl AI_TypeCalc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _08193C7C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	b _08193CB8\n\t"
-        "	.align 2, 0\n\t"
-        "_08193C78: .4byte gSpeciesInfo\n\t"
-        "_08193C7C:\n\t"
-        "	movs r0, #0x29\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08193CBE\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08193C96\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	b _08193CAA\n\t"
-        "_08193C96:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08193CB2\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	lsrs r1, r6, #0x1f\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	asrs r1, r1, #1\n\t"
-        "_08193CAA:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _08193CBE\n\t"
-        "_08193CB2:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r0\n\t"
-        "_08193CB8:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	str r0, [r1]\n\t"
-        "_08193CBE:\n\t"
-        "	ldr r1, [sp, #0x68]\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _08193CC6\n\t"
-        "	b _08193BC2\n\t"
-        "_08193CC6:\n\t"
-        "	ldr r2, [sp, #0x74]\n\t"
-        "	add r2, sb\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, [sp, #0x54]\n\t"
-        "	cmp r3, r1\n\t"
-        "	bge _08193CE4\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x58]\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x54]\n\t"
-        "	b _08193D02\n\t"
-        "_08193CE4:\n\t"
-        "	ldr r4, [sp, #0x54]\n\t"
-        "	cmp r4, r1\n\t"
-        "	bne _08193D02\n\t"
-        "	ldr r5, [sp, #0x58]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	add r1, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhs _08193D02\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x58]\n\t"
-        "_08193D02:\n\t"
-        "	ldr r0, [sp, #0x64]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _08193D0C\n\t"
-        "	b _08193AF8\n\t"
-        "_08193D0C:\n\t"
-        "	ldr r1, [sp, #0x60]\n\t"
-        "	str r1, [sp, #0x50]\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _08193D16\n\t"
-        "	b _08193AE2\n\t"
-        "_08193D16:\n\t"
-        "	ldr r2, [sp, #0x58]\n\t"
-        "	mov sb, r2\n\t"
-        "	b _08193D62\n\t"
-        "_08193D1C:\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sb, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r4, sl\n\t"
-        "	mov r3, sl\n\t"
-        "	mov r2, sp\n\t"
-        "_08193D28:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r5, [sp, #0x54]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _08193D3A\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x54]\n\t"
-        "	b _08193D50\n\t"
-        "_08193D3A:\n\t"
-        "	ldr r5, [sp, #0x54]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08193D50\n\t"
-        "	mov r5, sb\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r5, [r3]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bhs _08193D50\n\t"
-        "	mov sb, r1\n\t"
-        "_08193D50:\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0xb\n\t"
-        "	ble _08193D28\n\t"
-        "	ldr r0, [sp, #0x50]\n\t"
-        "	ldr r1, [sp, #0x78]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08193DD4\n\t"
-        "_08193D62:\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #0x50]\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r7, r3, #2\n\t"
-        "	ldr r4, [sp, #0x78]\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _08193DAA\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	mov r5, sl\n\t"
-        "	adds r6, r5, r0\n\t"
-        "	ldr r0, [sp, #0x48]\n\t"
-        "	lsls r5, r0, #0x18\n\t"
-        "_08193D7A:\n\t"
-        "	ldr r0, _08193DFC\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r2, [sp, #0x50]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r0, r5, #0x18\n\t"
-        "	bl sub_08194FE8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	movs r3, #0xec\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrh r4, [r6]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08193DAA\n\t"
-        "	ldr r0, [sp, #0x50]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x50]\n\t"
-        "	ldr r1, [sp, #0x78]\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _08193D7A\n\t"
-        "_08193DAA:\n\t"
-        "	ldr r2, [sp, #0x50]\n\t"
-        "	ldr r3, [sp, #0x78]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _08193DD4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r1, r4, r7\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #0x54]\n\t"
-        "	mov sb, r5\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r1, #0xb\n\t"
-        "_08193DC4:\n\t"
-        "	ldm r2!, {r0}\n\t"
-        "	add sb, r0\n\t"
-        "	subs r1, #1\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _08193DC4\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08193D1C\n\t"
-        "_08193DD4:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08193DE4\n\t"
-        "	ldr r2, [sp, #0x58]\n\t"
-        "	mov sb, r2\n\t"
-        "_08193DE4:\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	add r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	add sp, #0x84\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08193DFC: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ShowTourneyTree(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _08193E3C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r4, [r0, r3]\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _08193E30\n\t"
-        "	b _08194466\n\t"
-        "_08193E30:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08193E40\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08193E3C: .4byte gTasks\n\t"
-        "_08193E40: .4byte _08193E44\n\t"
-        "_08193E44:\n\t"
-        "	.4byte _08193E5C\n\t"
-        "	.4byte _08193EFC\n\t"
-        "	.4byte _08193F6C\n\t"
-        "	.4byte _0819405C\n\t"
-        "	.4byte _081940B0\n\t"
-        "	.4byte _0819436C\n\t"
-        "_08193E5C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #3\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #0x14]\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _08193EDC\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _08193EE0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _08193EE4\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	ldr r0, _08193EE8\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08193EEC\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08193EF0\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _08193EF4\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r1, _08193EF8\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	b _0819401C\n\t"
-        "	.align 2, 0\n\t"
-        "_08193EDC: .4byte 0x05006000\n\t"
-        "_08193EE0: .4byte sTourneyTreeBgTemplates\n\t"
-        "_08193EE4: .4byte sTourneyTreeWindowTemplates\n\t"
-        "_08193EE8: .4byte gBattle_BG0_X\n\t"
-        "_08193EEC: .4byte gBattle_BG0_Y\n\t"
-        "_08193EF0: .4byte gBattle_BG1_X\n\t"
-        "_08193EF4: .4byte gBattle_BG1_Y\n\t"
-        "_08193EF8: .4byte gTasks\n\t"
-        "_08193EFC:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _08193F60\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0x9f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _08193F64\n\t"
-        "	movs r0, #0x42\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0x9f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _08193F68\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	b _0819401C\n\t"
-        "	.align 2, 0\n\t"
-        "_08193F60: .4byte 0x00005860\n\t"
-        "_08193F64: .4byte 0x00009098\n\t"
-        "_08193F68: .4byte gTasks\n\t"
-        "_08193F6C:\n\t"
-        "	ldr r4, _0819402C\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r0, _08194030\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r1, _08194034\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #6\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _08194038\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _0819403C\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _08194040\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r0, _08194044\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r0, _08194048\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r0, _0819404C\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	str r6, [sp, #0x18]\n\t"
-        "	add r0, sp, #0x18\n\t"
-        "	ldr r1, _08194050\n\t"
-        "	ldr r2, _08194054\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, _08194058\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "_0819401C:\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _08194466\n\t"
-        "	.align 2, 0\n\t"
-        "_0819402C: .4byte sTilemapBuffer\n\t"
-        "_08194030: .4byte gDomeTourneyTree_Tilemap\n\t"
-        "_08194034: .4byte gDomeTourneyTree_Gfx\n\t"
-        "_08194038: .4byte gDomeTourneyLine_Gfx\n\t"
-        "_0819403C: .4byte gDomeTourneyLineDown_Tilemap\n\t"
-        "_08194040: .4byte gDomeTourneyLineUp_Tilemap\n\t"
-        "_08194044: .4byte gDomeTourneyTree_Pal\n\t"
-        "_08194048: .4byte gDomeTourneyTreeButtons_Pal\n\t"
-        "_0819404C: .4byte gBattleWindowTextPalette\n\t"
-        "_08194050: .4byte gPlttBufferFaded\n\t"
-        "_08194054: .4byte 0x05000100\n\t"
-        "_08194058: .4byte gTasks\n\t"
-        "_0819405C:\n\t"
-        "	ldr r0, _0819409C\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08194092\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _081940A0\n\t"
-        "_08194072:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ldrb r2, [r4, #1]\n\t"
-        "	ldr r0, _081940A4\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x1e\n\t"
-        "	bls _08194072\n\t"
-        "	ldr r0, _081940A8\n\t"
-        "	movs r1, #0xda\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "_08194092:\n\t"
-        "	ldr r1, _081940AC\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0819434A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819409C: .4byte sTourneyTreeButtonsSpriteSheet\n\t"
-        "_081940A0: .4byte sTourneyTreePokeballCoords\n\t"
-        "_081940A4: .4byte sTourneyTreePokeballSpriteTemplate\n\t"
-        "_081940A8: .4byte sCancelButtonSpriteTemplate\n\t"
-        "_081940AC: .4byte 0x00007F40\n\t"
-        "_081940B0:\n\t"
-        "	add r0, sp, #4\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	ldr r0, _0819414C\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r2, [r0, #7]\n\t"
-        "	strb r1, [r0, #0xa]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	subs r1, #0x12\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	add r4, sp, #4\n\t"
-        "	movs r3, #0xf\n\t"
-        "	mov sb, r3\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x24]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0xf\n\t"
-        "_0819410C:\n\t"
-        "	ldr r2, _08194150\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r3, _08194154\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r0, _08194158\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08194164\n\t"
-        "	ldr r1, _08194150\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldr r3, _0819415C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _0819417C\n\t"
-        "	ldr r3, _08194160\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _081941D4\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	subs r1, #2\n\t"
-        "	b _0819418A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819414C: .4byte gText_BattleTourney\n\t"
-        "_08194150: .4byte gSaveBlock2Ptr\n\t"
-        "_08194154: .4byte 0x00000D24\n\t"
-        "_08194158: .4byte gDisplayedStringBattle\n\t"
-        "_0819415C: .4byte 0x00000D25\n\t"
-        "_08194160: .4byte 0x00000CB2\n\t"
-        "_08194164:\n\t"
-        "	mov r3, sl\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _081941D4\n\t"
-        "	ldr r0, _08194194\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldr r1, _08194198\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819419C\n\t"
-        "_0819417C:\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r0, r1, #0x1e\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081941D4\n\t"
-        "	subs r1, r0, #1\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "_0819418A:\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_08194490\n\t"
-        "	b _081941D4\n\t"
-        "	.align 2, 0\n\t"
-        "_08194194: .4byte gSaveBlock2Ptr\n\t"
-        "_08194198: .4byte 0x00000D25\n\t"
-        "_0819419C:\n\t"
-        "	ldr r3, _081941BC\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081941D4\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _081941C0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r3, #0x10\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081941C4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	b _081941C8\n\t"
-        "	.align 2, 0\n\t"
-        "_081941BC: .4byte 0x00000CB2\n\t"
-        "_081941C0: .4byte gTasks\n\t"
-        "_081941C4:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r1, r0, #1\n\t"
-        "_081941C8:\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_08194490\n\t"
-        "_081941D4:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _081941F4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08194200\n\t"
-        "	ldr r2, _081941F8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r3, _081941FC\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	b _0819420E\n\t"
-        "	.align 2, 0\n\t"
-        "_081941F4: .4byte gTasks\n\t"
-        "_081941F8: .4byte gSaveBlock2Ptr\n\t"
-        "_081941FC: .4byte 0x00000CB2\n\t"
-        "_08194200:\n\t"
-        "	ldr r1, _0819427C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _08194280\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r3, r0, #1\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_0819420E:\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819422E\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldr r1, _08194284\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	ldr r0, _08194280\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _08194246\n\t"
-        "_0819422E:\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0819429A\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r2, _08194284\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r0, r3\n\t"
-        "	bgt _0819429A\n\t"
-        "_08194246:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	ldr r3, _08194284\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819429A\n\t"
-        "	ldr r2, _08194288\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r3, _0819428C\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08194290\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x30\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	ldrb r1, [r4, #0xd]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	b _081942E0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819427C: .4byte gSaveBlock2Ptr\n\t"
-        "_08194280: .4byte 0x00000CB2\n\t"
-        "_08194284: .4byte 0x00000D25\n\t"
-        "_08194288: .4byte 0x00000D24\n\t"
-        "_0819428C: .4byte 0x000003FF\n\t"
-        "_08194290:\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	b _081942D4\n\t"
-        "_0819429A:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _081942C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r2, _081942C8\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081942CC\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x30\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	ldrb r1, [r4, #0xd]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	b _081942E0\n\t"
-        "	.align 2, 0\n\t"
-        "_081942C4: .4byte 0x00000D24\n\t"
-        "_081942C8: .4byte 0x000003FF\n\t"
-        "_081942CC:\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0xe0\n\t"
-        "_081942D4:\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	ldrb r1, [r4, #0xd]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0xd0\n\t"
-        "_081942E0:\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	ldr r0, _08194304\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819430C\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	ldrb r2, [r4, #0xa]\n\t"
-        "	ldr r1, _08194308\n\t"
-        "	bl GetStringWidth\n\t"
-        "	ldrb r1, [r4, #0xa]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	movs r0, #0x40\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	b _0819430E\n\t"
-        "	.align 2, 0\n\t"
-        "_08194304: .4byte sTrainerNamePositions\n\t"
-        "_08194308: .4byte gDisplayedStringBattle\n\t"
-        "_0819430C:\n\t"
-        "	movs r0, #4\n\t"
-        "_0819430E:\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	ldr r0, _0819435C\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _08194360\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	ldr r2, _08194364\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	adds r3, #2\n\t"
-        "	str r3, [sp, #0x20]\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	adds r7, #4\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	blt _0819434A\n\t"
-        "	b _0819410C\n\t"
-        "_0819434A:\n\t"
-        "	ldr r0, _08194368\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _08194466\n\t"
-        "	.align 2, 0\n\t"
-        "_0819435C: .4byte gDisplayedStringBattle\n\t"
-        "_08194360: .4byte sTrainerNamePositions\n\t"
-        "_08194364: .4byte sTrainerNamePositions + 1\n\t"
-        "_08194368: .4byte gTasks\n\t"
-        "_0819436C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _081943D8\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	ldr r0, _081943DC\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	cmp r4, #2\n\t"
-        "	bne _08194400\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _081943E8\n\t"
-        "	ldr r0, _081943E0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r2, _081943E4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	strh r3, [r1, #8]\n\t"
-        "	strh r3, [r1, #0xa]\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x10]\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	b _0819441C\n\t"
-        "	.align 2, 0\n\t"
-        "_081943D8: .4byte HblankCb_TourneyTree + 1\n\t"
-        "_081943DC: .4byte VblankCb1_BattleDome + 1\n\t"
-        "_081943E0: .4byte sub_0819353C + 1\n\t"
-        "_081943E4: .4byte gTasks\n\t"
-        "_081943E8:\n\t"
-        "	ldr r0, _081943F8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _081943FC\n\t"
-        "	b _08194410\n\t"
-        "	.align 2, 0\n\t"
-        "_081943F8: .4byte sub_081944F4 + 1\n\t"
-        "_081943FC: .4byte gTasks\n\t"
-        "_08194400:\n\t"
-        "	ldr r1, _08194478\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r5, [r0, r3]\n\t"
-        "_08194410:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_0819441C:\n\t"
-        "	bl ScanlineEffect_Clear\n\t"
-        "	ldr r0, _0819447C\n\t"
-        "	ldr r2, _08194480\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	movs r5, #0x5a\n\t"
-        "_0819442C:\n\t"
-        "	strh r2, [r0]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _0819442C\n\t"
-        "	movs r5, #0x5b\n\t"
-        "	ldr r3, _08194484\n\t"
-        "	ldr r0, _0819447C\n\t"
-        "	ldr r2, _08194488\n\t"
-        "	ldr r4, _0819448C\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	adds r0, #0xb6\n\t"
-        "_08194448:\n\t"
-        "	strh r2, [r0]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x9f\n\t"
-        "	ble _08194448\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	ldr r2, [r3, #8]\n\t"
-        "	bl ScanlineEffect_SetParams\n\t"
-        "	mov r0, r8\n\t"
-        "	bl DestroyTask\n\t"
-        "_08194466:\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194478: .4byte gTasks\n\t"
-        "_0819447C: .4byte gScanlineEffectRegBuffers\n\t"
-        "_08194480: .4byte 0x00001F0A\n\t"
-        "_08194484: .4byte sTourneyTreeScanlineEffectParams\n\t"
-        "_08194488: .4byte 0x00001F09\n\t"
-        "_0819448C: .4byte 0x00000836\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08194490(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r4, _081944EC\n\t"
-        "	lsls r2, r1, #2\n\t"
-        "	lsls r3, r0, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r2, _081944F0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081944DC\n\t"
-        "	movs r7, #1\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r5, r4, #2\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_081944BE:\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldrb r3, [r4, #1]\n\t"
-        "	str r7, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r5, #4\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _081944BE\n\t"
-        "_081944DC:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081944EC: .4byte sTourneyTreeLineSections\n\t"
-        "_081944F0: .4byte sTourneyTreeLineSectionArrayCounts\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081944F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _08194524\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0819451A\n\t"
-        "	b _0819473C\n\t"
-        "_0819451A:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08194528\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194524: .4byte gTasks\n\t"
-        "_08194528: .4byte _0819452C\n\t"
-        "_0819452C:\n\t"
-        "	.4byte _08194540\n\t"
-        "	.4byte _08194564\n\t"
-        "	.4byte _081946D4\n\t"
-        "	.4byte _081946EE\n\t"
-        "	.4byte _08194724\n\t"
-        "_08194540:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _08194560\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819473C\n\t"
-        "	.align 2, 0\n\t"
-        "_08194560: .4byte gTasks\n\t"
-        "_08194564:\n\t"
-        "	ldr r0, _0819460C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08194572\n\t"
-        "	b _0819473C\n\t"
-        "_08194572:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	strb r3, [r0, #5]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r2, [r0, #7]\n\t"
-        "	strb r3, [r0, #0xa]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	subs r1, #0x50\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	movs r0, #0xb0\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r0, _08194610\n\t"
-        "	mov r8, r0\n\t"
-        "_081945B8:\n\t"
-        "	ldr r1, _08194614\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r4, r7, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _08194618\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r0, _0819461C\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "	ldr r0, _08194614\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldr r2, _08194620\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	lsls r2, r3, #0x1b\n\t"
-        "	lsrs r2, r2, #0x1e\n\t"
-        "	ldr r0, _08194624\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	mov sb, r4\n\t"
-        "	adds r1, r7, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0819468A\n\t"
-        "	lsls r0, r3, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0819468A\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	ldr r2, _08194628\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08194660\n\t"
-        "	movs r4, #0\n\t"
-        "	b _08194636\n\t"
-        "	.align 2, 0\n\t"
-        "_0819460C: .4byte gPaletteFade\n\t"
-        "_08194610: .4byte gStringVar1\n\t"
-        "_08194614: .4byte gSaveBlock2Ptr\n\t"
-        "_08194618: .4byte 0x00000D24\n\t"
-        "_0819461C: .4byte gDisplayedStringBattle\n\t"
-        "_08194620: .4byte 0x00000D25\n\t"
-        "_08194624: .4byte 0x00000CB2\n\t"
-        "_08194628: .4byte sTrainerNamePositions\n\t"
-        "_0819462C:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "_08194636:\n\t"
-        "	ldr r0, _0819465C\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #5\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	cmp r4, r1\n\t"
-        "	blt _0819462C\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, _0819465C\n\t"
-        "	bl StringAppend\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0819466A\n\t"
-        "	.align 2, 0\n\t"
-        "_0819465C: .4byte gDisplayedStringBattle\n\t"
-        "_08194660:\n\t"
-        "	ldr r0, _081946BC\n\t"
-        "	ldr r1, _081946C0\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #4\n\t"
-        "_0819466A:\n\t"
-        "	strb r0, [r6, #8]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldr r1, _081946C4\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r6, #4]\n\t"
-        "	ldr r2, _081946C8\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r6, #9]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "_0819468A:\n\t"
-        "	ldr r0, _081946CC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r2, _081946D0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _081946B2\n\t"
-        "	subs r2, #0x73\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r4, r0, #1\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_08194490\n\t"
-        "_081946B2:\n\t"
-        "	mov r7, sl\n\t"
-        "	cmp r7, #0xf\n\t"
-        "	bgt _081946BA\n\t"
-        "	b _081945B8\n\t"
-        "_081946BA:\n\t"
-        "	b _0819473C\n\t"
-        "	.align 2, 0\n\t"
-        "_081946BC: .4byte gStringVar1\n\t"
-        "_081946C0: .4byte gDisplayedStringBattle\n\t"
-        "_081946C4: .4byte sTrainerNamePositions\n\t"
-        "_081946C8: .4byte sTrainerNamePositions + 1\n\t"
-        "_081946CC: .4byte gSaveBlock2Ptr\n\t"
-        "_081946D0: .4byte 0x00000D25\n\t"
-        "_081946D4:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1, #0xe]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819473C\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0819473C\n\t"
-        "_081946EE:\n\t"
-        "	ldr r0, _0819471C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819473C\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _08194720\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0819473C\n\t"
-        "	.align 2, 0\n\t"
-        "_0819471C: .4byte gMain\n\t"
-        "_08194720: .4byte gTasks\n\t"
-        "_08194724:\n\t"
-        "	ldr r0, _0819474C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819473C\n\t"
-        "	ldr r0, _08194750\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819473C:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819474C: .4byte gPaletteFade\n\t"
-        "_08194750: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_BattleDome(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	bl RunTasks\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void VblankCb0_BattleDome(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x80\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x80\n\t"
-        "	movs r2, #2\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r0, _081947D4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _081947D8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _081947DC\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _081947E0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _081947E4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _081947E8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081947D4: .4byte gBattle_BG0_X\n\t"
-        "_081947D8: .4byte gBattle_BG0_Y\n\t"
-        "_081947DC: .4byte gBattle_BG1_X\n\t"
-        "_081947E0: .4byte gBattle_BG1_Y\n\t"
-        "_081947E4: .4byte gBattle_BG2_X\n\t"
-        "_081947E8: .4byte gBattle_BG2_Y\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HblankCb_TourneyTree(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0819480C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bls _081948C8\n\t"
-        "	cmp r0, #0x31\n\t"
-        "	bhi _0819481C\n\t"
-        "	ldr r1, _08194810\n\t"
-        "	ldr r2, _08194814\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _08194818\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819480C: .4byte 0x04000006\n\t"
-        "_08194810: .4byte 0x04000048\n\t"
-        "_08194814: .4byte 0x00003B3B\n\t"
-        "_08194818: .4byte 0x989B5558\n\t"
-        "_0819481C:\n\t"
-        "	cmp r0, #0x39\n\t"
-        "	bls _081948C8\n\t"
-        "	cmp r0, #0x4a\n\t"
-        "	bhi _08194840\n\t"
-        "	ldr r1, _08194834\n\t"
-        "	ldr r2, _08194838\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _0819483C\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_08194834: .4byte 0x04000048\n\t"
-        "_08194838: .4byte 0x00003B3B\n\t"
-        "_0819483C: .4byte 0x90985860\n\t"
-        "_08194840:\n\t"
-        "	cmp r0, #0x51\n\t"
-        "	bhi _08194860\n\t"
-        "	ldr r1, _08194854\n\t"
-        "	ldr r2, _08194858\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _0819485C\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_08194854: .4byte 0x04000048\n\t"
-        "_08194858: .4byte 0x00003B3B\n\t"
-        "_0819485C: .4byte 0x989B5558\n\t"
-        "_08194860:\n\t"
-        "	cmp r0, #0x5e\n\t"
-        "	bls _081948C8\n\t"
-        "	cmp r0, #0x66\n\t"
-        "	bhi _08194884\n\t"
-        "	ldr r1, _08194878\n\t"
-        "	ldr r2, _0819487C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _08194880\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_08194878: .4byte 0x04000048\n\t"
-        "_0819487C: .4byte 0x00003737\n\t"
-        "_08194880: .4byte 0x989B5558\n\t"
-        "_08194884:\n\t"
-        "	cmp r0, #0x76\n\t"
-        "	bhi _081948A4\n\t"
-        "	ldr r1, _08194898\n\t"
-        "	ldr r2, _0819489C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _081948A0\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_08194898: .4byte 0x04000048\n\t"
-        "_0819489C: .4byte 0x00003737\n\t"
-        "_081948A0: .4byte 0x90985860\n\t"
-        "_081948A4:\n\t"
-        "	cmp r0, #0x7e\n\t"
-        "	bls _081948C8\n\t"
-        "	cmp r1, #0x86\n\t"
-        "	bhi _081948C8\n\t"
-        "	ldr r1, _081948BC\n\t"
-        "	ldr r2, _081948C0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _081948C4\n\t"
-        "	b _081948D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081948BC: .4byte 0x04000048\n\t"
-        "_081948C0: .4byte 0x00003737\n\t"
-        "_081948C4: .4byte 0x989B5558\n\t"
-        "_081948C8:\n\t"
-        "	ldr r1, _081948DC\n\t"
-        "	ldr r2, _081948E0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #8\n\t"
-        "	movs r0, #0\n\t"
-        "_081948D4:\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081948DC: .4byte 0x04000048\n\t"
-        "_081948E0: .4byte 0x00003F3F\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void VblankCb1_BattleDome(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08194938\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0819493C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _08194940\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _08194944\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x80\n\t"
-        "	movs r2, #2\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x80\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ChangeBgY\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194938: .4byte gBattle_BG0_X\n\t"
-        "_0819493C: .4byte gBattle_BG0_Y\n\t"
-        "_08194940: .4byte gBattle_BG1_X\n\t"
-        "_08194944: .4byte gBattle_BG1_Y\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDomeFacilityTrainersAndMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08194958\n\t"
-        "	ldr r0, _0819495C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08194960\n\t"
-        "	ldr r0, _08194964\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08194958: .4byte gFacilityTrainerMons\n\t"
-        "_0819495C: .4byte gBattleFrontierMons\n\t"
-        "_08194960: .4byte gFacilityTrainers\n\t"
-        "_08194964: .4byte gBattleFrontierTrainers\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RestoreDomePlayerParty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r3, #0\n\t"
-        "_08194976:\n\t"
-        "	ldr r0, _081949B0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081949B4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, _081949B8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	mov r0, sl\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r2, #0x8e\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	muls r7, r1, r7\n\t"
-        "_081949A8:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _081949BE\n\t"
-        "	.align 2, 0\n\t"
-        "_081949B0: .4byte gSaveBlock2Ptr\n\t"
-        "_081949B4: .4byte gSelectedOrderFromParty\n\t"
-        "_081949B8: .4byte 0x00000CAA\n\t"
-        "_081949BC:\n\t"
-        "	adds r5, #1\n\t"
-        "_081949BE:\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _081949EA\n\t"
-        "	ldr r1, _08194A3C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	movs r2, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	ldr r2, _08194A40\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081949BC\n\t"
-        "_081949EA:\n\t"
-        "	cmp r5, #4\n\t"
-        "	bne _08194A00\n\t"
-        "	lsls r2, r6, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r1, _08194A40\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	movs r1, #0xa6\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "_08194A00:\n\t"
-        "	mov r6, r8\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _081949A8\n\t"
-        "	ldr r2, _08194A3C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r2, #0x64\n\t"
-        "	mov r1, sl\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x8e\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldr r2, _08194A40\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	cmp r3, #1\n\t"
-        "	ble _08194976\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194A3C: .4byte gSaveBlock1Ptr\n\t"
-        "_08194A40: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RestoreDomePlayerPartyHeldItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _08194AA0\n\t"
-        "	movs r6, #0x64\n\t"
-        "	movs r5, #0\n\t"
-        "_08194A50:\n\t"
-        "	ldr r0, _08194AA4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08194AA8\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, _08194AAC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	movs r0, #0x8e\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08194AB0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r5, #0x64\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #1\n\t"
-        "	ble _08194A50\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194AA0: .4byte gSaveBlock1Ptr\n\t"
-        "_08194AA4: .4byte gSaveBlock2Ptr\n\t"
-        "_08194AA8: .4byte gSelectedOrderFromParty\n\t"
-        "_08194AAC: .4byte 0x00000CAA\n\t"
-        "_08194AB0: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReduceDomePlayerPartyToSelectedMons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ReducePlayerPartyToSelectedMons\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetPlayerSeededBeforeOpponent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08194ADC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08194AE0\n\t"
-        "	bl TrainerIdToDomeTournamentId\n\t"
-        "	cmp r4, r0\n\t"
-        "	ble _08194AE8\n\t"
-        "	ldr r1, _08194AE4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08194AEC\n\t"
-        "	.align 2, 0\n\t"
-        "_08194ADC: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08194AE0: .4byte 0x000003FF\n\t"
-        "_08194AE4: .4byte gSpecialVar_Result\n\t"
-        "_08194AE8:\n\t"
-        "	ldr r1, _08194AF4\n\t"
-        "	movs r0, #2\n\t"
-        "_08194AEC:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194AF4: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferLastDomeWinnerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl InitDomeFacilityTrainersAndMons\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _08194B48\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _08194B4C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08194B2A\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "_08194B14:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bgt _08194B2A\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08194B14\n\t"
-        "_08194B2A:\n\t"
-        "	ldr r0, _08194B50\n\t"
-        "	ldr r1, _08194B48\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _08194B54\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	bl CopyDomeTrainerName\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194B48: .4byte gSaveBlock2Ptr\n\t"
-        "_08194B4C: .4byte 0x00000D25\n\t"
-        "_08194B50: .4byte gStringVar1\n\t"
-        "_08194B54: .4byte 0x00000D24\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08194B58(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x40\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldr r4, _08194BE8\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r5, _08194BEC\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r6, _08194BF0\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmn r1, r0\n\t"
-        "	beq _08194B8C\n\t"
-        "	ldr r1, _08194BF4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08194B8C\n\t"
-        "	b _08194F3E\n\t"
-        "_08194B8C:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _08194BF8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r0, r2, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sl, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #0x38]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #0x3c]\n\t"
-        "_08194BCC:\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _08194BFC\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	b _08194C30\n\t"
-        "	.align 2, 0\n\t"
-        "_08194BE8: .4byte gSaveBlock2Ptr\n\t"
-        "_08194BEC: .4byte 0x00000D0A\n\t"
-        "_08194BF0: .4byte 0x00000D0B\n\t"
-        "_08194BF4: .4byte 0x00000CA8\n\t"
-        "_08194BF8: .4byte 0x00000CA9\n\t"
-        "_08194BFC:\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #0xe\n\t"
-        "	bgt _08194C1A\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0xa\n\t"
-        "	b _08194C30\n\t"
-        "_08194C1A:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0x1e\n\t"
-        "_08194C30:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, sl\n\t"
-        "	bge _08194C64\n\t"
-        "	ldr r2, _08194EA0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r3, _08194EA4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08194C64\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	ldr r2, _08194EA4\n\t"
-        "_08194C4C:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, sl\n\t"
-        "	bge _08194C64\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08194C4C\n\t"
-        "_08194C64:\n\t"
-        "	cmp r6, sl\n\t"
-        "	bne _08194BCC\n\t"
-        "	ldr r5, _08194EA0\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r0, [sp, #0x38]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r1, _08194EA4\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldr r2, _08194EA8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldr r5, _08194EAC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r3]\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	str r4, [sp, #0x30]\n\t"
-        "	ldr r0, [sp, #0x3c]\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "_08194C92:\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	str r1, [sp, #0x24]\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	str r2, [sp, #0x2c]\n\t"
-        "	lsls r3, r6, #1\n\t"
-        "	str r3, [sp, #0x28]\n\t"
-        "_08194C9E:\n\t"
-        "	ldr r4, [sp, #0x30]\n\t"
-        "	lsrs r0, r4, #0x10\n\t"
-        "	bl GetRandomFrontierMonFromSet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r7, r6\n\t"
-        "	bge _08194CF4\n\t"
-        "	ldr r0, _08194EA0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08194EB0\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	mov ip, r3\n\t"
-        "	ldr r4, _08194EB4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "_08194CC8:\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	cmp r3, r5\n\t"
-        "	beq _08194CF4\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r8, r0\n\t"
-        "	beq _08194CF4\n\t"
-        "	cmp ip, r0\n\t"
-        "	beq _08194CF4\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	ldrb r2, [r2, #0xa]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08194CF4\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, r6\n\t"
-        "	blt _08194CC8\n\t"
-        "_08194CF4:\n\t"
-        "	cmp r7, r6\n\t"
-        "	bne _08194C9E\n\t"
-        "	ldr r3, _08194EA0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r3, _08194EB4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	add r2, sp\n\t"
-        "	adds r2, #8\n\t"
-        "	ldr r3, _08194EB0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r6, [sp, #0x24]\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _08194C92\n\t"
-        "	ldr r4, _08194EA0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r5, [sp, #0x38]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldr r0, _08194EB8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r4, #5\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r5, _08194EA0\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, [sp, #0x38]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, _08194EB8\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	subs r4, #0x14\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r5, [sp, #0x38]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r0, _08194EB8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r5, #4\n\t"
-        "	str r5, [sp, #0x38]\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	adds r1, #6\n\t"
-        "	str r1, [sp, #0x3c]\n\t"
-        "	movs r2, #1\n\t"
-        "	add sl, r2\n\t"
-        "	mov r4, sl\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bgt _08194D78\n\t"
-        "	b _08194BCC\n\t"
-        "_08194D78:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r5, [sp, #0x18]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "_08194D82:\n\t"
-        "	movs r7, #0\n\t"
-        "	strh r7, [r5]\n\t"
-        "	ldr r1, _08194EA0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _08194EA4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	bl GetDomeTrainerMonIvs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r4, [sp, #0x34]\n\t"
-        "	mov sb, r4\n\t"
-        "_08194DAA:\n\t"
-        "	ldr r1, _08194EA0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r4, sb\n\t"
-        "	add r4, sl\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	ldr r2, _08194EB4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r3, _08194EB0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrb r3, [r1, #0xb]\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0x32\n\t"
-        "	mov r2, r8\n\t"
-        "	bl CalcDomeMonStats\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0x10]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0x14]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r3, _08194EA0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _08194EB4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r2, _08194EB0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r3, _08194EBC\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _08194EC0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	orrs r7, r0\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _08194DAA\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r6, #0x1f\n\t"
-        "_08194E3A:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08194E44\n\t"
-        "	adds r4, #1\n\t"
-        "_08194E44:\n\t"
-        "	asrs r7, r7, #1\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _08194E3A\n\t"
-        "	movs r1, #0x32\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __divsi3\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r5]\n\t"
-        "	adds r5, #2\n\t"
-        "	ldr r2, [sp, #0x34]\n\t"
-        "	adds r2, #2\n\t"
-        "	str r2, [sp, #0x34]\n\t"
-        "	movs r3, #1\n\t"
-        "	add sl, r3\n\t"
-        "	mov r4, sl\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	ble _08194D82\n\t"
-        "	movs r5, #0\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r7, [sp, #0x18]\n\t"
-        "_08194E76:\n\t"
-        "	mov r6, sl\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	bgt _08194EF8\n\t"
-        "	mov r8, r7\n\t"
-        "	ldr r5, _08194EA4\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "_08194E88:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhs _08194EC4\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	bl SwapDomeTrainers\n\t"
-        "	b _08194EF0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194EA0: .4byte gSaveBlock2Ptr\n\t"
-        "_08194EA4: .4byte 0x00000D24\n\t"
-        "_08194EA8: .4byte 0x000003FF\n\t"
-        "_08194EAC: .4byte 0xFFFFFC00\n\t"
-        "_08194EB0: .4byte gFacilityTrainerMons\n\t"
-        "_08194EB4: .4byte 0x00000D64\n\t"
-        "_08194EB8: .4byte 0x00000D25\n\t"
-        "_08194EBC: .4byte gSpeciesInfo\n\t"
-        "_08194EC0: .4byte gBitTable\n\t"
-        "_08194EC4:\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08194EF0\n\t"
-        "	ldr r0, _08194F50\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r2, r2, #0x16\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	cmp r2, r0\n\t"
-        "	bls _08194EF0\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	bl SwapDomeTrainers\n\t"
-        "_08194EF0:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _08194E88\n\t"
-        "_08194EF8:\n\t"
-        "	adds r7, #2\n\t"
-        "	movs r4, #1\n\t"
-        "	add sl, r4\n\t"
-        "	mov r5, sl\n\t"
-        "	cmp r5, #0xe\n\t"
-        "	ble _08194E76\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "_08194F14:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DecideRoundWinners\n\t"
-        "	movs r2, #1\n\t"
-        "	add sl, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _08194F14\n\t"
-        "	ldr r0, _08194F50\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r4, _08194F54\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r5, [sp, #0x14]\n\t"
-        "	orrs r0, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08194F3E:\n\t"
-        "	add sp, #0x40\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08194F50: .4byte gSaveBlock2Ptr\n\t"
-        "_08194F54: .4byte 0x00000CA9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int TrainerIdToDomeTournamentId(u16 trainerId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _08194F98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08194F9C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08194F8E\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "_08194F76:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bgt _08194F8E\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08194F76\n\t"
-        "_08194F8E:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08194F98: .4byte gSaveBlock2Ptr\n\t"
-        "_08194F9C: .4byte 0x00000D24\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TrainerIdToTournamentId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _08194FE0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08194FE4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08194FD6\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "_08194FBE:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bgt _08194FD6\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08194FBE\n\t"
-        "_08194FD6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08194FE0: .4byte gSaveBlock2Ptr\n\t"
-        "_08194FE4: .4byte 0x00000D24\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08194FE8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r2, _08195024\n\t"
-        "	ldr r0, _08195028\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sp\n\t"
-        "	bl sub_08192B3C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0819502C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08195030\n\t"
-        "	.align 2, 0\n\t"
-        "_08195024: .4byte sTrainerAndRoundToLastMatchCardNum\n\t"
-        "_08195028: .4byte sTournamentIdToPairedTrainerIds\n\t"
-        "_0819502C:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "_08195030:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecideRoundWinners(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x40\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "_0819505E:\n\t"
-        "	ldr r2, _081950F0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldr r3, _081950F4\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	adds r2, r5, #1\n\t"
-        "	str r2, [sp, #0x24]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08195078\n\t"
-        "	b _08195476\n\t"
-        "_08195078:\n\t"
-        "	subs r3, #1\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #0x16\n\t"
-        "	ldr r0, _081950F8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08195088\n\t"
-        "	b _08195476\n\t"
-        "_08195088:\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	bl TournamentIdOfOpponent\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _081950F0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldr r1, _081950FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	ldr r1, _08195100\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08195104\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	beq _08195104\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldr r3, _081950F4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r3, #4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081950F0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081950F4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r3, #0x1d\n\t"
-        "	ands r0, r3\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r3, _081950F0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	lsls r2, r5, #1\n\t"
-        "	movs r3, #0xec\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _08195474\n\t"
-        "	.align 2, 0\n\t"
-        "_081950F0: .4byte gSaveBlock2Ptr\n\t"
-        "_081950F4: .4byte 0x00000D25\n\t"
-        "_081950F8: .4byte 0xFFC00000\n\t"
-        "_081950FC: .4byte 0x00000D24\n\t"
-        "_08195100: .4byte 0xFF800000\n\t"
-        "_08195104:\n\t"
-        "	ldr r4, _0819516C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldr r1, _08195170\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	ldr r1, _08195174\n\t"
-        "	str r2, [sp, #0x30]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0819517C\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	beq _0819517C\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldr r3, _08195178\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r3, #4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _08195178\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x19\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	movs r3, #0xec\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r5, #1\n\t"
-        "	str r5, [sp, #0x24]\n\t"
-        "	b _08195476\n\t"
-        "	.align 2, 0\n\t"
-        "_0819516C: .4byte gSaveBlock2Ptr\n\t"
-        "_08195170: .4byte 0x00000D24\n\t"
-        "_08195174: .4byte 0xFF800000\n\t"
-        "_08195178: .4byte 0x00000D25\n\t"
-        "_0819517C:\n\t"
-        "	adds r5, #1\n\t"
-        "	str r5, [sp, #0x24]\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	cmp r5, #0xff\n\t"
-        "	bne _08195188\n\t"
-        "	b _08195476\n\t"
-        "_08195188:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	str r1, [sp, #0x2c]\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "_081951A4:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "_081951AA:\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r7, r5, #1\n\t"
-        "	ldr r4, [sp, #0x18]\n\t"
-        "_081951B0:\n\t"
-        "	ldr r2, _08195370\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _08195374\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r2, [sp, #0x38]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, _08195378\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #2\n\t"
-        "	bl GetTypeEffectivenessPoints\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _081951B0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _081951AA\n\t"
-        "	ldr r2, _08195370\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r3, _08195374\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r5, r8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _0819537C\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r1, #4]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	ldr r5, [sp, #0xc]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	add sb, r0\n\t"
-        "	movs r1, #1\n\t"
-        "	add sl, r1\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #2\n\t"
-        "	ble _081951A4\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	adds r5, r5, r3\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov sl, r5\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	ldr r5, [sp, #0x28]\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "_08195268:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r3, r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	add sl, r1\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	mov r8, r2\n\t"
-        "_08195278:\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r7, r5, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	str r5, [sp, #0x3c]\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "_08195282:\n\t"
-        "	ldr r5, _08195370\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _08195374\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r5, _08195378\n\t"
-        "	mov sb, r5\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #2\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	bl GetTypeEffectivenessPoints\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _08195282\n\t"
-        "	ldr r5, [sp, #0x3c]\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _08195278\n\t"
-        "	ldr r2, _08195370\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r5, [sp, #0x1c]\n\t"
-        "	adds r1, r3, r5\n\t"
-        "	ldr r2, _08195374\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _0819537C\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r5, [r1, #2]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r1, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	mov r5, sl\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _08195268\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r1, r0\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	cmp r2, r0\n\t"
-        "	ble _08195384\n\t"
-        "	ldr r3, _08195370\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r0, _08195380\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r3, _08195380\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r5, #0x19\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	ands r0, r5\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r3, _08195370\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	movs r5, #0xec\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _08195474\n\t"
-        "	.align 2, 0\n\t"
-        "_08195370: .4byte gSaveBlock2Ptr\n\t"
-        "_08195374: .4byte 0x00000D64\n\t"
-        "_08195378: .4byte gFacilityTrainerMons\n\t"
-        "_0819537C: .4byte gSpeciesInfo\n\t"
-        "_08195380: .4byte 0x00000D25\n\t"
-        "_08195384:\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	ldr r5, [sp, #0x10]\n\t"
-        "	cmp r3, r5\n\t"
-        "	bge _081953DC\n\t"
-        "	ldr r0, _081953D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	lsls r2, r3, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r5, _081953D8\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r3, #4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r5, _081953D4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _081953D8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x19\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r5, #0xec\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _08195474\n\t"
-        "	.align 2, 0\n\t"
-        "_081953D4: .4byte gSaveBlock2Ptr\n\t"
-        "_081953D8: .4byte 0x00000D25\n\t"
-        "_081953DC:\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	cmp r3, r5\n\t"
-        "	ble _08195430\n\t"
-        "	ldr r0, _08195428\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, _0819542C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r5, #4\n\t"
-        "	orrs r0, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _08195428\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x19\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r5, _08195428\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xec\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	b _08195472\n\t"
-        "	.align 2, 0\n\t"
-        "_08195428: .4byte gSaveBlock2Ptr\n\t"
-        "_0819542C: .4byte 0x00000D25\n\t"
-        "_08195430:\n\t"
-        "	ldr r5, _08195490\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, _08195494\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r5, #4\n\t"
-        "	orrs r0, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _08195490\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x19\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	bl GetWinningMove\n\t"
-        "	ldr r5, _08195490\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xec\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "_08195472:\n\t"
-        "	adds r1, r1, r3\n\t"
-        "_08195474:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08195476:\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bgt _0819547E\n\t"
-        "	b _0819505E\n\t"
-        "_0819547E:\n\t"
-        "	add sp, #0x40\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08195490: .4byte gSaveBlock2Ptr\n\t"
-        "_08195494: .4byte 0x00000D25\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyDomeTrainerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	ldr r0, _081954B4\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081954B8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CopyDomeBrainTrainerName\n\t"
-        "	b _08195502\n\t"
-        "	.align 2, 0\n\t"
-        "_081954B4: .4byte 0x000003FE\n\t"
-        "_081954B8:\n\t"
-        "	ldr r0, _081954D4\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081954DC\n\t"
-        "	ldr r0, _081954D8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "_081954C2:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _081954C2\n\t"
-        "	b _081954FC\n\t"
-        "	.align 2, 0\n\t"
-        "_081954D4: .4byte 0x000003FF\n\t"
-        "_081954D8: .4byte gSaveBlock2Ptr\n\t"
-        "_081954DC:\n\t"
-        "	ldr r0, _08195508\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _081954FC\n\t"
-        "	ldr r0, _0819550C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, r0, #4\n\t"
-        "_081954EE:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _081954EE\n\t"
-        "_081954FC:\n\t"
-        "	adds r1, r6, r4\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08195502:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08195508: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_0819550C: .4byte gFacilityTrainers\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 GetDomeBrainTrainerPicId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0819551C\n\t"
-        "	ldr r1, _08195520\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0819551C: .4byte gTrainers\n\t"
-        "_08195520: .4byte 0x000064C3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDomeBrainTrainerClass(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08195530\n\t"
-        "	ldr r1, _08195534\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08195530: .4byte gTrainers\n\t"
-        "_08195534: .4byte 0x000064C1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyDomeBrainTrainerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _0819555C\n\t"
-        "_08195540:\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #6\n\t"
-        "	ble _08195540\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819555C: .4byte 0x082E9D00\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-#define TAG_BUTTONS 0
-
-struct TourneyTreeLineSection
-{
-    u8 x;
-    u8 y;
-    u16 tile;
+static const struct ScanlineEffectParams sTourneyTreeScanlineEffectParams =
+{
+    .dmaDest = &REG_BG3CNT,
+    .dmaControl = SCANLINE_EFFECT_DMACNT_16BIT,
+    .initState = 1,
 };
+
+static const struct CompressedSpriteSheet sTourneyTreeButtonsSpriteSheet[] =
+{
+    {.data = gDomeTourneyTreeButtons_Gfx, .size = 0x0400, .tag = TAG_BUTTONS},
+    {},
+};
+
+// Unused
+static const struct CompressedSpritePalette sTourneyTreeButtonsSpritePal[] =
+{
+    {.data = gDomeTourneyTreeButtons_Pal, .tag = TAG_BUTTONS},
+    {},
+};
+
+static const struct OamData sOamData_TourneyTreePokeball =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
+// For Exit/Cancel buttons
+static const struct OamData sOamData_TourneyTreeCloseButton =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 1,
+    .affineParam = 0,
+};
+
+static const struct OamData sOamData_VerticalScrollArrow =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 2,
+    .affineParam = 0,
+};
+
+static const struct OamData sOamData_HorizontalScrollArrow =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 2,
+    .affineParam = 0,
+};
+
+static const union AnimCmd sSpriteAnim_TourneyTreePokeballNormal[] =
+{
+    ANIMCMD_FRAME(20, 1),
+    ANIMCMD_END,
+};
+static const union AnimCmd sSpriteAnim_TourneyTreePokeballSelected[] =
+{
+    ANIMCMD_FRAME(24, 1),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd *const sSpriteAnimTable_TourneyTreePokeball[] =
+{
+    sSpriteAnim_TourneyTreePokeballNormal,
+    sSpriteAnim_TourneyTreePokeballSelected,
+};
+
+// Sprite template for the pokeballs on the tourney tree that act as buttons to view a trainer/match info card
+static const struct SpriteTemplate sTourneyTreePokeballSpriteTemplate =
+{
+    .tileTag = TAG_BUTTONS,
+    .paletteTag = TAG_NONE,
+    .oam = &sOamData_TourneyTreePokeball,
+    .anims = sSpriteAnimTable_TourneyTreePokeball,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy
+};
+
+static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonNormal[] =
+{
+    ANIMCMD_FRAME(8, 1),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonSelected[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd *const sSpriteAnimTable_TourneyTreeCancelButton[] =
+{
+    sSpriteAnim_TourneyTreeCancelButtonNormal,
+    sSpriteAnim_TourneyTreeCancelButtonSelected,
+};
+
+static const struct SpriteTemplate sCancelButtonSpriteTemplate =
+{
+    .tileTag = TAG_BUTTONS,
+    .paletteTag = TAG_NONE,
+    .oam = &sOamData_TourneyTreeCloseButton,
+    .anims = sSpriteAnimTable_TourneyTreeCancelButton,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy
+};
+
+static const union AnimCmd sSpriteAnim_UpArrow[] =
+{
+    ANIMCMD_FRAME(18, 1),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd sSpriteAnim_DownArrow[] =
+{
+    ANIMCMD_FRAME(18, 1, .vFlip = TRUE),
+    ANIMCMD_END,
+ };
+
+static const union AnimCmd sSpriteAnim_LeftArrow[] =
+{
+    ANIMCMD_FRAME(16, 1, .hFlip = TRUE),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd sSpriteAnim_RightArrow[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd *const sSpriteAnimTable_VerticalScrollArrow[] =
+{
+    sSpriteAnim_UpArrow,
+    sSpriteAnim_DownArrow,
+};
+
+static const union AnimCmd *const sSpriteAnimTable_HorizontalScrollArrow[] =
+{
+    sSpriteAnim_LeftArrow,
+    sSpriteAnim_RightArrow,
+};
+
+static const struct SpriteTemplate sHorizontalScrollArrowSpriteTemplate =
+{
+    .tileTag = TAG_BUTTONS,
+    .paletteTag = TAG_NONE,
+    .oam = &sOamData_HorizontalScrollArrow,
+    .anims = sSpriteAnimTable_HorizontalScrollArrow,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_HorizontalScrollArrow
+};
+
+static const struct SpriteTemplate sVerticalScrollArrowSpriteTemplate =
+{
+    .tileTag = TAG_BUTTONS,
+    .paletteTag = TAG_NONE,
+    .oam = &sOamData_VerticalScrollArrow,
+    .anims = sSpriteAnimTable_VerticalScrollArrow,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_VerticalScrollArrow
+};
+
+// Organized by seed starting position, i.e. seed 0 battles seed 8 first
+static const u8 sTourneyTreeTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] = {0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
+
+static void (*const sBattleDomeFunctions[])(void) =
+{
+    [BATTLE_DOME_FUNC_INIT]                     = InitDomeChallenge,
+    [BATTLE_DOME_FUNC_GET_DATA]                 = GetDomeData,
+    [BATTLE_DOME_FUNC_SET_DATA]                 = SetDomeData,
+    [BATTLE_DOME_FUNC_GET_ROUND_TEXT]           = BufferDomeRoundText,
+    [BATTLE_DOME_FUNC_GET_OPPONENT_NAME]        = BufferDomeOpponentName,
+    [BATTLE_DOME_FUNC_INIT_OPPONENT_PARTY]      = InitDomeOpponentParty,
+    [BATTLE_DOME_FUNC_SHOW_OPPONENT_INFO]       = ShowDomeOpponentInfo,
+    [BATTLE_DOME_FUNC_SHOW_TOURNEY_TREE]        = ShowDomeTourneyTree,
+    [BATTLE_DOME_FUNC_SHOW_PREV_TOURNEY_TREE]   = ShowPreviousDomeTourneyTree,
+    [BATTLE_DOME_FUNC_SET_OPPONENT_ID]          = SetDomeOpponentId,
+    [BATTLE_DOME_FUNC_SET_OPPONENT_GFX]         = SetDomeOpponentGraphicsId,
+    [BATTLE_DOME_FUNC_SHOW_STATIC_TOURNEY_TREE] = ShowNonInteractiveDomeTourneyTree,
+    [BATTLE_DOME_FUNC_RESOLVE_WINNERS]          = ResolveDomeRoundWinners,
+    [BATTLE_DOME_FUNC_SAVE]                     = SaveDomeChallenge,
+    [BATTLE_DOME_FUNC_INCREMENT_STREAK]         = IncrementDomeStreaks,
+    [BATTLE_DOME_FUNC_SET_TRAINERS]             = SetFacilityTrainerAndMonPtrs,
+    [BATTLE_DOME_FUNC_RESET_SKETCH]             = ResetSketchedMoves,
+    [BATTLE_DOME_FUNC_RESTORE_HELD_ITEMS]       = RestoreDomePlayerPartyHeldItems,
+    [BATTLE_DOME_FUNC_REDUCE_PARTY]             = ReduceDomePlayerPartyToSelectedMons,
+    [BATTLE_DOME_FUNC_COMPARE_SEEDS]            = GetPlayerSeededBeforeOpponent,
+    [BATTLE_DOME_FUNC_GET_WINNER_NAME]          = BufferLastDomeWinnerName,
+    [BATTLE_DOME_FUNC_INIT_RESULTS_TREE]        = InitRandomTourneyTreeResults,
+    [BATTLE_DOME_FUNC_INIT_TRAINERS]            = InitDomeTrainers,
+};
+
+static const u32 sWinStreakFlags[][2] =
+{
+    {STREAK_DOME_SINGLES_50, STREAK_DOME_SINGLES_OPEN},
+    {STREAK_DOME_DOUBLES_50, STREAK_DOME_DOUBLES_OPEN},
+};
+
+static const u32 sWinStreakMasks[][2] =
+{
+    {~(STREAK_DOME_SINGLES_50), ~(STREAK_DOME_SINGLES_OPEN)},
+    {~(STREAK_DOME_DOUBLES_50), ~(STREAK_DOME_DOUBLES_OPEN)},
+};
+
+// TODO: The below two arrays probably need better names. The one below for example is only true of sIdToOpponentId[i][0]
+static const u8 sIdToOpponentId[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
+{
+    [0]  = { 8,  0,  4,  8},
+    [1]  = { 9, 12,  8,  0},
+    [2]  = {10,  8, 12,  0},
+    [3]  = {11,  4,  0,  8},
+    [4]  = {12,  0,  4,  8},
+    [5]  = {13, 12,  8,  0},
+    [6]  = {14,  8, 12,  0},
+    [7]  = {15,  4,  0,  8},
+    [8]  = { 0,  0,  4,  8},
+    [9]  = { 1, 12,  8,  0},
+    [10] = { 2,  8, 12,  0},
+    [11] = { 3,  4,  0,  8},
+    [12] = { 4,  0,  4,  8},
+    [13] = { 5, 12,  8,  0},
+    [14] = { 6,  8, 12,  0},
+    [15] = { 7,  4,  0,  8},
+};
+
+// sTourneyTreeTrainerIds with every other pair swapped
+static const u8 sTourneyTreeTrainerOpponentIds[DOME_TOURNAMENT_TRAINERS_COUNT] = { 0, 8, 4, 12, 7, 15, 3, 11, 2, 10, 6, 14, 5, 13, 1, 9 };
+
+// The match number - 1 that a given tournament trainer will participate in for a given round
+static const u8 sIdToMatchNumber[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
+{
+    { 0,  8, 12, 14},
+    { 0,  8, 12, 14},
+    { 1,  8, 12, 14},
+    { 1,  8, 12, 14},
+    { 2,  9, 12, 14},
+    { 2,  9, 12, 14},
+    { 3,  9, 12, 14},
+    { 3,  9, 12, 14},
+    { 4, 10, 13, 14},
+    { 4, 10, 13, 14},
+    { 5, 10, 13, 14},
+    { 5, 10, 13, 14},
+    { 6, 11, 13, 14},
+    { 6, 11, 13, 14},
+    { 7, 11, 13, 14},
+    { 7, 11, 13, 14},
+};
+
+static const u8 sLastMatchCardNum[DOME_ROUNDS_COUNT] =
+{
+    [DOME_ROUND1]    = 23,
+    [DOME_ROUND2]    = 27,
+    [DOME_SEMIFINAL] = 29,
+    [DOME_FINAL]     = 30
+};
+
+static const u8 sTrainerAndRoundToLastMatchCardNum[DOME_TOURNAMENT_TRAINERS_COUNT / 2][DOME_ROUNDS_COUNT] =
+{
+    {16, 24, 28, 30},
+    {17, 24, 28, 30},
+    {18, 25, 28, 30},
+    {19, 25, 28, 30},
+    {20, 26, 29, 30},
+    {21, 26, 29, 30},
+    {22, 27, 29, 30},
+    {23, 27, 29, 30},
+};
+
+static const u8 sTournamentIdToPairedTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] = {0, 15, 8, 7, 3, 12, 11, 4, 1, 14, 9, 6, 2, 13, 10, 5};
+
+// The first line of text on a trainers info card. It describes their potential to win, based on their seed in the tournament tree.
+// Dome Ace Tucker has their own separate potential text.
+static const u8 *const sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT + 1] =
+{
+    BattleDome_Text_Potential1, // Highest potential
+    BattleDome_Text_Potential2,
+    BattleDome_Text_Potential3,
+    BattleDome_Text_Potential4,
+    BattleDome_Text_Potential5,
+    BattleDome_Text_Potential6,
+    BattleDome_Text_Potential7,
+    BattleDome_Text_Potential8,
+    BattleDome_Text_Potential9,
+    BattleDome_Text_Potential10,
+    BattleDome_Text_Potential11,
+    BattleDome_Text_Potential12,
+    BattleDome_Text_Potential13,
+    BattleDome_Text_Potential14,
+    BattleDome_Text_Potential15,
+    BattleDome_Text_Potential16, // Lowest potential
+    BattleDome_Text_PotentialDomeAceTucker,
+};
+
+// The second line of text on a trainers info card. It gives information about their battle style (dependent on their party's moves).
+static const u8 *const sBattleDomeOpponentStyleTexts[NUM_BATTLE_STYLES] =
+{
+    [DOME_BATTLE_STYLE_RISKY]           = BattleDome_Text_StyleRiskDisaster,
+    [DOME_BATTLE_STYLE_STALL]           = BattleDome_Text_StyleEndureLongBattles,
+    [DOME_BATTLE_STYLE_VARIED]          = BattleDome_Text_StyleVariesTactics,
+    [DOME_BATTLE_STYLE_COMBO_HIGH]      = BattleDome_Text_StyleToughWinningPattern,
+    [DOME_BATTLE_STYLE_RARE_MOVES]      = BattleDome_Text_StyleUsesVeryRareMove,   // Seems like the text for these two was swapped
+    [DOME_BATTLE_STYLE_RARE_MOVE]       = BattleDome_Text_StyleUsesStartlingMoves, //
+    [DOME_BATTLE_STYLE_HP]              = BattleDome_Text_StyleConstantlyWatchesHP,
+    [DOME_BATTLE_STYLE_STORE_POWER]     = BattleDome_Text_StyleStoresAndLoosesPower,
+    [DOME_BATTLE_STYLE_ENFEEBLE_LOW]    = BattleDome_Text_StyleEnfeeblesFoes,
+    [DOME_BATTLE_STYLE_LUCK]            = BattleDome_Text_StylePrefersLuckTactics,
+    [DOME_BATTLE_STYLE_REGAL]           = BattleDome_Text_StyleRegalAtmosphere,
+    [DOME_BATTLE_STYLE_LOW_PP]          = BattleDome_Text_StylePowerfulLowPPMoves,
+    [DOME_BATTLE_STYLE_STATUS_ATK]      = BattleDome_Text_StyleEnfeebleThenAttack,
+    [DOME_BATTLE_STYLE_ENDURE]          = BattleDome_Text_StyleBattlesWhileEnduring,
+    [DOME_BATTLE_STYLE_STATUS]          = BattleDome_Text_StyleUpsetsFoesEmotionally,
+    [DOME_BATTLE_STYLE_STRAIGHTFORWARD] = BattleDome_Text_StyleStrongAndStraightforward,
+    [DOME_BATTLE_STYLE_AGGRESSIVE]      = BattleDome_Text_StyleAggressivelyStrongMoves,
+    [DOME_BATTLE_STYLE_DEF]             = BattleDome_Text_StyleCleverlyDodgesAttacks,
+    [DOME_BATTLE_STYLE_ENFEEBLE_HIGH]   = BattleDome_Text_StyleUsesUpsettingMoves,
+    [DOME_BATTLE_STYLE_POPULAR_POWER]   = BattleDome_Text_StyleUsesPopularMoves,
+    [DOME_BATTLE_STYLE_COMBO_LOW]       = BattleDome_Text_StyleHasPowerfulComboMoves,
+    [DOME_BATTLE_STYLE_ACCURATE]        = BattleDome_Text_StyleUsesHighProbabilityMoves,
+    [DOME_BATTLE_STYLE_POWERFUL]        = BattleDome_Text_StyleAggressivelySpectacularMoves,
+    [DOME_BATTLE_STYLE_ATK_OVER_DEF]    = BattleDome_Text_StyleEmphasizesOffenseOverDefense,
+    [DOME_BATTLE_STYLE_DEF_OVER_ATK]    = BattleDome_Text_StyleEmphasizesDefenseOverOffense,
+    [DOME_BATTLE_STYLE_POPULAR_STRONG]  = BattleDome_Text_StyleAttacksQuicklyStrongMoves,
+    [DOME_BATTLE_STYLE_EFFECTS]         = BattleDome_Text_StyleUsesAddedEffectMoves,
+    [DOME_BATTLE_STYLE_BALANCED]        = BattleDome_Text_StyleUsesBalancedMixOfMoves,
+    [DOME_BATTLE_STYLE_UNUSED1]         = BattleDome_Text_StyleSampleMessage1,
+    [DOME_BATTLE_STYLE_UNUSED2]         = BattleDome_Text_StyleSampleMessage2,
+    [DOME_BATTLE_STYLE_UNUSED3]         = BattleDome_Text_StyleSampleMessage3,
+    [DOME_BATTLE_STYLE_UNUSED4]         = BattleDome_Text_StyleSampleMessage4,
+};
+
+// The third line of text on a trainers info card. It that gives information about their party's stat spread (based on their Pokémon's effort values and Nature).
+static const u8 *const sBattleDomeOpponentStatsTexts[] =
+{
+    BattleDome_Text_EmphasizesHPAndAtk,      // DOME_TEXT_TWO_GOOD_STATS and DOME_TEXT_HP start here
+    BattleDome_Text_EmphasizesHPAndDef,
+    BattleDome_Text_EmphasizesHPAndSpeed,
+    BattleDome_Text_EmphasizesHPAndSpAtk,
+    BattleDome_Text_EmphasizesHPAndSpDef,
+    BattleDome_Text_EmphasizesAtkAndDef,     // DOME_TEXT_ATK starts here
+    BattleDome_Text_EmphasizesAtkAndSpeed,
+    BattleDome_Text_EmphasizesAtkAndSpAtk,
+    BattleDome_Text_EmphasizesAtkAndSpDef,
+    BattleDome_Text_EmphasizesDefAndSpeed,   // DOME_TEXT_DEF starts here
+    BattleDome_Text_EmphasizesDefAndSpAtk,
+    BattleDome_Text_EmphasizesDefAndSpDef,
+    BattleDome_Text_EmphasizesSpeedAndSpAtk, // DOME_TEXT_SPEED starts here
+    BattleDome_Text_EmphasizesSpeedAndSpDef,
+    BattleDome_Text_EmphasizesSpAtkAndSpDef, // DOME_TEXT_SPATK starts here
+    BattleDome_Text_EmphasizesHP,            // DOME_TEXT_ONE_GOOD_STAT starts here
+    BattleDome_Text_EmphasizesAtk,
+    BattleDome_Text_EmphasizesDef,
+    BattleDome_Text_EmphasizesSpeed,
+    BattleDome_Text_EmphasizesSpAtk,
+    BattleDome_Text_EmphasizesSpDef,
+    BattleDome_Text_NeglectsHPAndAtk,        // DOME_TEXT_TWO_BAD_STATS starts here
+    BattleDome_Text_NeglectsHPAndDef,
+    BattleDome_Text_NeglectsHPAndSpeed,
+    BattleDome_Text_NeglectsHPAndSpAtk,
+    BattleDome_Text_NeglectsHPAndSpDef,
+    BattleDome_Text_NeglectsAtkAndDef,
+    BattleDome_Text_NeglectsAtkAndSpeed,
+    BattleDome_Text_NeglectsAtkAndSpAtk,
+    BattleDome_Text_NeglectsAtkAndSpDef,
+    BattleDome_Text_NeglectsDefAndSpeed,
+    BattleDome_Text_NeglectsDefAndSpAtk,
+    BattleDome_Text_NeglectsDefAndSpDef,
+    BattleDome_Text_NeglectsSpeedAndSpAtk,
+    BattleDome_Text_NeglectsSpeedAndSpDef,
+    BattleDome_Text_NeglectsSpAtkAndSpDef,
+    BattleDome_Text_NeglectsHP,              // DOME_TEXT_ONE_BAD_STAT starts here
+    BattleDome_Text_NeglectsAtk,
+    BattleDome_Text_NeglectsDef,
+    BattleDome_Text_NeglectsSpeed,
+    BattleDome_Text_NeglectsSpAtk,
+    BattleDome_Text_NeglectsSpDef,
+    [DOME_TEXT_WELL_BALANCED] = BattleDome_Text_RaisesMonsWellBalanced,
+};
+
+static const u8 sInfoTrainerMonX[FRONTIER_PARTY_SIZE] = {104, 136, 104};
+static const u8 sInfoTrainerMonY[FRONTIER_PARTY_SIZE] = { 38,  62,  78};
+static const u8 sSpeciesNameTextYCoords[] = {1, 5, 1};
+
+// Offsets within sBattleDomeOpponentStatsTexts for stat combinations
+// SPDEF has no offset because by then all stat combinations have been reached, so it has no combination texts
+static const u8 sStatTextOffsets[NUM_STATS - 1] =
+{
+    DOME_TEXT_HP,
+    DOME_TEXT_ATK,
+    DOME_TEXT_DEF,
+    DOME_TEXT_SPEED,
+    DOME_TEXT_SPATK
+};
+
+static const u8 *const sBattleDomeMatchNumberTexts[DOME_TOURNAMENT_MATCHES_COUNT] =
+{
+    BattleDome_Text_Round1Match1,
+    BattleDome_Text_Round1Match2,
+    BattleDome_Text_Round1Match3,
+    BattleDome_Text_Round1Match4,
+    BattleDome_Text_Round1Match5,
+    BattleDome_Text_Round1Match6,
+    BattleDome_Text_Round1Match7,
+    BattleDome_Text_Round1Match8,
+    BattleDome_Text_Round2Match1,
+    BattleDome_Text_Round2Match2,
+    BattleDome_Text_Round2Match3,
+    BattleDome_Text_Round2Match4,
+    BattleDome_Text_SemifinalMatch1,
+    BattleDome_Text_SemifinalMatch2,
+    BattleDome_Text_FinalMatch,
+};
+
+static const u8 *const sBattleDomeWinTexts[] =
+{
+    [DOME_TEXT_NO_WINNER_YET]    = BattleDome_Text_LetTheBattleBegin,
+    [DOME_TEXT_WON_USING_MOVE]   = BattleDome_Text_TrainerWonUsingMove,
+    [DOME_TEXT_CHAMP_USING_MOVE] = BattleDome_Text_TrainerBecameChamp,
+    [DOME_TEXT_WON_ON_FORFEIT]   = BattleDome_Text_TrainerWonByDefault,
+    [DOME_TEXT_CHAMP_ON_FORFEIT] = BattleDome_Text_TrainerWonOutrightByDefault,
+    [DOME_TEXT_WON_NO_MOVES]     = BattleDome_Text_TrainerWonNoMoves,
+    [DOME_TEXT_CHAMP_NO_MOVES]   = BattleDome_Text_TrainerWonOutrightNoMoves,
+};
+
+static const u8 sLeftTrainerMonX[FRONTIER_PARTY_SIZE]  = { 96,  96,  96};
+static const u8 sLeftTrainerMonY[FRONTIER_PARTY_SIZE]  = { 56,  80, 104};
+static const u8 sRightTrainerMonX[FRONTIER_PARTY_SIZE] = {144, 144, 144};
+static const u8 sRightTrainerMonY[FRONTIER_PARTY_SIZE] = { 56,  80, 104};
+
+// Duplicate of sTourneyTreeTrainerIds
+static const u8 sTourneyTreeTrainerIds2[DOME_TOURNAMENT_TRAINERS_COUNT] = {0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
+
+// The number of possible trainers that could be competing in a given match
 #define NUM_POSSIBLE_MATCH_TRAINERS(round) (DOME_TOURNAMENT_TRAINERS_COUNT / (1 << (DOME_ROUNDS_COUNT - round - 1)))
+
+// The range of tournament trainers to check as possible participants in a given match
+// Given by the offset in sCompetitorRangeByMatch[][0], the number of trainers in sCompetitorRangeByMatch[][1], and the round
+static const u8 sCompetitorRangeByMatch[DOME_TOURNAMENT_MATCHES_COUNT][3] =
+{
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 0,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 1,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 2,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 3,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 4,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 5,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 6,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 7,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 0,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 1,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 2,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 3,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL) * 0, NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL), DOME_SEMIFINAL},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL) * 1, NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL), DOME_SEMIFINAL},
+    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL) * 0,     NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL),     DOME_FINAL},
+};
+
 #define NAME_ROW_HEIGHT 16
 
+// 1st value is the windowId, 2nd value is the y coord
+static const u8 sTrainerNamePositions[DOME_TOURNAMENT_TRAINERS_COUNT][2] =
+{
+    { TOURNEYWIN_NAMES_LEFT,  0 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 7 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 0 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  7 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  3 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 4 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 3 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  4 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  1 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 6 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 1 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  6 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  2 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 5 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_RIGHT, 2 * NAME_ROW_HEIGHT + 1},
+    { TOURNEYWIN_NAMES_LEFT,  5 * NAME_ROW_HEIGHT + 1},
+};
+
+// Coords for the pokeballs on the tourney tree that act as buttons to view trainer/match info
+static const u8 sTourneyTreePokeballCoords[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT][2] =
+{
+    { 68,  33}, // Left side trainers
+    { 68,  49},
+    { 68,  65},
+    { 68,  81},
+    { 68,  97},
+    { 68, 113},
+    { 68, 129},
+    { 68, 145},
+    {172,  33}, // Right side trainers
+    {172,  49},
+    {172,  65},
+    {172,  81},
+    {172,  97},
+    {172, 113},
+    {172, 129},
+    {172, 145},
+    { 87,  41}, // Left side Round 1 matches
+    { 87,  73},
+    { 87, 105},
+    { 87, 137},
+    {153,  41}, // Right side Round 1 matches
+    {153,  73},
+    {153, 105},
+    {153, 137},
+    { 95,  57}, // Left side Round 2 matches
+    { 95, 121},
+    {145,  57}, // Right side Round 2 matches
+    {145, 121},
+    {103,  89}, // Left side semifinal match
+    {137,  89}, // Right side semifinal match
+    {120,  89}, // Final match
+};
+
+// Tile values from tourney_tree.png for the highlighted lines of the tourney tree.
+// These tiles will be used to replace the existing, unhighlighted line tiles on the tourney tree tilemap.
 #define LINE_PAL           (6 << 12)
 #define LINE_H             (LINE_PAL | 0x21) // Horizontal
 #define LINE_CORNER_R      (LINE_PAL | 0x23) // Horizontal into a right-side vertical
@@ -15155,559 +1652,6 @@ struct TourneyTreeLineSection
     {.tile = LINE_H_LOGO4, .y = 11, .x = 16}, \
     {.tile = LINE_H_LOGO3, .y = 11, .x = 15},
 
-
-
-static const struct ScanlineEffectParams sTourneyTreeScanlineEffectParams =
-{
-    .dmaDest = &REG_BG3CNT,
-    .dmaControl = SCANLINE_EFFECT_DMACNT_16BIT,
-    .initState = 1,
-};
-
-static const struct CompressedSpriteSheet sTourneyTreeButtonsSpriteSheet[] =
-{
-    {.data = gDomeTourneyTreeButtons_Gfx, .size = 0x0400, .tag = TAG_BUTTONS},
-    {},
-};
-
-static const struct CompressedSpritePalette sTourneyTreeButtonsSpritePal[] =
-{
-    {.data = gDomeTourneyTreeButtons_Pal, .tag = TAG_BUTTONS},
-    {},
-};
-
-static const struct OamData sOamData_TourneyTreePokeball =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_TourneyTreeCloseButton =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 1,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_VerticalScrollArrow =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 2,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_HorizontalScrollArrow =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 2,
-    .affineParam = 0,
-};
-
-static const union AnimCmd sSpriteAnim_TourneyTreePokeballNormal[] =
-{
-    ANIMCMD_FRAME(20, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sSpriteAnim_TourneyTreePokeballSelected[] =
-{
-    ANIMCMD_FRAME(24, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sSpriteAnimTable_TourneyTreePokeball[] =
-{
-    sSpriteAnim_TourneyTreePokeballNormal,
-    sSpriteAnim_TourneyTreePokeballSelected,
-};
-
-static const struct SpriteTemplate sTourneyTreePokeballSpriteTemplate =
-{
-    .tileTag = TAG_BUTTONS,
-    .paletteTag = TAG_NONE,
-    .oam = &sOamData_TourneyTreePokeball,
-    .anims = sSpriteAnimTable_TourneyTreePokeball,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy
-};
-
-static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonNormal[] =
-{
-    ANIMCMD_FRAME(8, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonSelected[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sSpriteAnimTable_TourneyTreeCancelButton[] =
-{
-    sSpriteAnim_TourneyTreeCancelButtonNormal,
-    sSpriteAnim_TourneyTreeCancelButtonSelected,
-};
-
-static const struct SpriteTemplate sCancelButtonSpriteTemplate =
-{
-    .tileTag = TAG_BUTTONS,
-    .paletteTag = TAG_NONE,
-    .oam = &sOamData_TourneyTreeCloseButton,
-    .anims = sSpriteAnimTable_TourneyTreeCancelButton,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy
-};
-
-static const union AnimCmd sSpriteAnim_UpArrow[] =
-{
-    ANIMCMD_FRAME(18, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sSpriteAnim_DownArrow[] =
-{
-    ANIMCMD_FRAME(18, 1, .vFlip = TRUE),
-    ANIMCMD_END,
- };
-
-static const union AnimCmd sSpriteAnim_LeftArrow[] =
-{
-    ANIMCMD_FRAME(16, 1, .hFlip = TRUE),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd sSpriteAnim_RightArrow[] =
-{
-    ANIMCMD_FRAME(16, 1),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sSpriteAnimTable_VerticalScrollArrow[] =
-{
-    sSpriteAnim_UpArrow,
-    sSpriteAnim_DownArrow,
-};
-
-static const union AnimCmd *const sSpriteAnimTable_HorizontalScrollArrow[] =
-{
-    sSpriteAnim_LeftArrow,
-    sSpriteAnim_RightArrow,
-};
-
-static const struct SpriteTemplate sHorizontalScrollArrowSpriteTemplate =
-{
-    .tileTag = TAG_BUTTONS,
-    .paletteTag = TAG_NONE,
-    .oam = &sOamData_HorizontalScrollArrow,
-    .anims = sSpriteAnimTable_HorizontalScrollArrow,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_0819079C
-};
-
-static const struct SpriteTemplate sVerticalScrollArrowSpriteTemplate =
-{
-    .tileTag = TAG_BUTTONS,
-    .paletteTag = TAG_NONE,
-    .oam = &sOamData_VerticalScrollArrow,
-    .anims = sSpriteAnimTable_VerticalScrollArrow,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_081908C8
-};
-
-static const u8 sTourneyTreeTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
-{0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
-
-static void (*const sBattleDomeFunctions[])(void) =
-{
-    [BATTLE_DOME_FUNC_INIT]                     = InitDomeChallenge,
-    [BATTLE_DOME_FUNC_GET_DATA]                 = GetDomeData,
-    [BATTLE_DOME_FUNC_SET_DATA]                 = SetDomeData,
-    [BATTLE_DOME_FUNC_GET_ROUND_TEXT]           = BufferDomeRoundText,
-    [BATTLE_DOME_FUNC_GET_OPPONENT_NAME]        = BufferDomeOpponentName,
-    [BATTLE_DOME_FUNC_INIT_OPPONENT_PARTY]      = InitDomeOpponentParty,
-    [BATTLE_DOME_FUNC_SHOW_OPPONENT_INFO]       = ShowDomeOpponentInfo,
-    [BATTLE_DOME_FUNC_SHOW_TOURNEY_TREE]        = ShowDomeTourneyTree,
-    [BATTLE_DOME_FUNC_SHOW_PREV_TOURNEY_TREE]   = ShowPreviousDomeResultsTourneyTree,
-    [BATTLE_DOME_FUNC_SET_OPPONENT_ID]          = SetDomeOpponentId,
-    [BATTLE_DOME_FUNC_SET_OPPONENT_GFX]         = SetDomeOpponentGraphicsId,
-    [BATTLE_DOME_FUNC_SHOW_STATIC_TOURNEY_TREE] = ShowNonInteractiveDomeTourneyTree,
-    [BATTLE_DOME_FUNC_RESOLVE_WINNERS]          = ResolveDomeRoundWinners,
-    [BATTLE_DOME_FUNC_SAVE]                     = sub_0818FF54,
-    [BATTLE_DOME_FUNC_INCREMENT_STREAK]         = UpdateDomeStreaks,
-    [BATTLE_DOME_FUNC_SET_TRAINERS]             = InitDomeFacilityTrainersAndMons,
-    [BATTLE_DOME_FUNC_RESET_SKETCH]             = RestoreDomePlayerParty,
-    [BATTLE_DOME_FUNC_RESTORE_HELD_ITEMS]       = RestoreDomePlayerPartyHeldItems,
-    [BATTLE_DOME_FUNC_REDUCE_PARTY]             = ReduceDomePlayerPartyToSelectedMons,
-    [BATTLE_DOME_FUNC_COMPARE_SEEDS]            = GetPlayerSeededBeforeOpponent,
-    [BATTLE_DOME_FUNC_GET_WINNER_NAME]          = BufferLastDomeWinnerName,
-    [BATTLE_DOME_FUNC_INIT_RESULTS_TREE]        = sub_08194B58,
-    [BATTLE_DOME_FUNC_INIT_TRAINERS]            = InitDomeTrainers,
-};
-
-static const u32 sWinStreakFlags[][2] =
-{
-    {STREAK_DOME_SINGLES_50, STREAK_DOME_SINGLES_OPEN},
-    {STREAK_DOME_DOUBLES_50, STREAK_DOME_DOUBLES_OPEN},
-};
-
-static const u32 sWinStreakMasks[][2] =
-{
-    {~(STREAK_DOME_SINGLES_50), ~(STREAK_DOME_SINGLES_OPEN)},
-    {~(STREAK_DOME_DOUBLES_50), ~(STREAK_DOME_DOUBLES_OPEN)},
-};
-
-static const u8 sIdToOpponentId[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
-{
-    [0]  = { 8,  0,  4,  8},
-    [1]  = { 9, 12,  8,  0},
-    [2]  = {10,  8, 12,  0},
-    [3]  = {11,  4,  0,  8},
-    [4]  = {12,  0,  4,  8},
-    [5]  = {13, 12,  8,  0},
-    [6]  = {14,  8, 12,  0},
-    [7]  = {15,  4,  0,  8},
-    [8]  = { 0,  0,  4,  8},
-    [9]  = { 1, 12,  8,  0},
-    [10] = { 2,  8, 12,  0},
-    [11] = { 3,  4,  0,  8},
-    [12] = { 4,  0,  4,  8},
-    [13] = { 5, 12,  8,  0},
-    [14] = { 6,  8, 12,  0},
-    [15] = { 7,  4,  0,  8},
-};
-
-static const u8 sTourneyTreeTrainerOpponentIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
-{ 0, 8, 4, 12, 7, 15, 3, 11, 2, 10, 6, 14, 5, 13, 1, 9 };
-
-static const u8 sIdToMatchNumber[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
-{
-    { 0,  8, 12, 14},
-    { 0,  8, 12, 14},
-    { 1,  8, 12, 14},
-    { 1,  8, 12, 14},
-    { 2,  9, 12, 14},
-    { 2,  9, 12, 14},
-    { 3,  9, 12, 14},
-    { 3,  9, 12, 14},
-    { 4, 10, 13, 14},
-    { 4, 10, 13, 14},
-    { 5, 10, 13, 14},
-    { 5, 10, 13, 14},
-    { 6, 11, 13, 14},
-    { 6, 11, 13, 14},
-    { 7, 11, 13, 14},
-    { 7, 11, 13, 14},
-};
-
-static const u8 sLastMatchCardNum[DOME_ROUNDS_COUNT] =
-{
-    [DOME_ROUND1]    = 23,
-    [DOME_ROUND2]    = 27,
-    [DOME_SEMIFINAL] = 29,
-    [DOME_FINAL]     = 30
-};
-
-static const u8 sTrainerAndRoundToLastMatchCardNum[DOME_TOURNAMENT_TRAINERS_COUNT / 2][DOME_ROUNDS_COUNT] =
-{
-    {16, 24, 28, 30},
-    {17, 24, 28, 30},
-    {18, 25, 28, 30},
-    {19, 25, 28, 30},
-    {20, 26, 29, 30},
-    {21, 26, 29, 30},
-    {22, 27, 29, 30},
-    {23, 27, 29, 30},
-};
-
-static const u8 sTournamentIdToPairedTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
-{0, 15, 8, 7, 3, 12, 11, 4, 1, 14, 9, 6, 2, 13, 10, 5};
-
-static const u8 *const sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT + 1] =
-{
-    BattleDome_Text_Potential1,
-    BattleDome_Text_Potential2,
-    BattleDome_Text_Potential3,
-    BattleDome_Text_Potential4,
-    BattleDome_Text_Potential5,
-    BattleDome_Text_Potential6,
-    BattleDome_Text_Potential7,
-    BattleDome_Text_Potential8,
-    BattleDome_Text_Potential9,
-    BattleDome_Text_Potential10,
-    BattleDome_Text_Potential11,
-    BattleDome_Text_Potential12,
-    BattleDome_Text_Potential13,
-    BattleDome_Text_Potential14,
-    BattleDome_Text_Potential15,
-    BattleDome_Text_Potential16,
-    BattleDome_Text_PotentialDomeAceTucker,
-};
-
-static const u8 *const sBattleDomeOpponentStyleTexts[NUM_BATTLE_STYLES] =
-{
-    [DOME_BATTLE_STYLE_RISKY]           = BattleDome_Text_StyleRiskDisaster,
-    [DOME_BATTLE_STYLE_STALL]           = BattleDome_Text_StyleEndureLongBattles,
-    [DOME_BATTLE_STYLE_VARIED]          = BattleDome_Text_StyleVariesTactics,
-    [DOME_BATTLE_STYLE_COMBO_HIGH]      = BattleDome_Text_StyleToughWinningPattern,
-    [DOME_BATTLE_STYLE_RARE_MOVES]      = BattleDome_Text_StyleUsesVeryRareMove,
-    [DOME_BATTLE_STYLE_RARE_MOVE]       = BattleDome_Text_StyleUsesStartlingMoves,
-    [DOME_BATTLE_STYLE_HP]              = BattleDome_Text_StyleConstantlyWatchesHP,
-    [DOME_BATTLE_STYLE_STORE_POWER]     = BattleDome_Text_StyleStoresAndLoosesPower,
-    [DOME_BATTLE_STYLE_ENFEEBLE_LOW]    = BattleDome_Text_StyleEnfeeblesFoes,
-    [DOME_BATTLE_STYLE_LUCK]            = BattleDome_Text_StylePrefersLuckTactics,
-    [DOME_BATTLE_STYLE_REGAL]           = BattleDome_Text_StyleRegalAtmosphere,
-    [DOME_BATTLE_STYLE_LOW_PP]          = BattleDome_Text_StylePowerfulLowPPMoves,
-    [DOME_BATTLE_STYLE_STATUS_ATK]      = BattleDome_Text_StyleEnfeebleThenAttack,
-    [DOME_BATTLE_STYLE_ENDURE]          = BattleDome_Text_StyleBattlesWhileEnduring,
-    [DOME_BATTLE_STYLE_STATUS]          = BattleDome_Text_StyleUpsetsFoesEmotionally,
-    [DOME_BATTLE_STYLE_STRAIGHTFORWARD] = BattleDome_Text_StyleStrongAndStraightforward,
-    [DOME_BATTLE_STYLE_AGGRESSIVE]      = BattleDome_Text_StyleAggressivelyStrongMoves,
-    [DOME_BATTLE_STYLE_DEF]             = BattleDome_Text_StyleCleverlyDodgesAttacks,
-    [DOME_BATTLE_STYLE_ENFEEBLE_HIGH]   = BattleDome_Text_StyleUsesUpsettingMoves,
-    [DOME_BATTLE_STYLE_POPULAR_POWER]   = BattleDome_Text_StyleUsesPopularMoves,
-    [DOME_BATTLE_STYLE_COMBO_LOW]       = BattleDome_Text_StyleHasPowerfulComboMoves,
-    [DOME_BATTLE_STYLE_ACCURATE]        = BattleDome_Text_StyleUsesHighProbabilityMoves,
-    [DOME_BATTLE_STYLE_POWERFUL]        = BattleDome_Text_StyleAggressivelySpectacularMoves,
-    [DOME_BATTLE_STYLE_ATK_OVER_DEF]    = BattleDome_Text_StyleEmphasizesOffenseOverDefense,
-    [DOME_BATTLE_STYLE_DEF_OVER_ATK]    = BattleDome_Text_StyleEmphasizesDefenseOverOffense,
-    [DOME_BATTLE_STYLE_POPULAR_STRONG]  = BattleDome_Text_StyleAttacksQuicklyStrongMoves,
-    [DOME_BATTLE_STYLE_EFFECTS]         = BattleDome_Text_StyleUsesAddedEffectMoves,
-    [DOME_BATTLE_STYLE_BALANCED]        = BattleDome_Text_StyleUsesBalancedMixOfMoves,
-    [DOME_BATTLE_STYLE_UNUSED1]         = BattleDome_Text_StyleSampleMessage1,
-    [DOME_BATTLE_STYLE_UNUSED2]         = BattleDome_Text_StyleSampleMessage2,
-    [DOME_BATTLE_STYLE_UNUSED3]         = BattleDome_Text_StyleSampleMessage3,
-    [DOME_BATTLE_STYLE_UNUSED4]         = BattleDome_Text_StyleSampleMessage4,
-};
-
-static const u8 *const sBattleDomeOpponentStatsTexts[] =
-{
-    BattleDome_Text_EmphasizesHPAndAtk,
-    BattleDome_Text_EmphasizesHPAndDef,
-    BattleDome_Text_EmphasizesHPAndSpeed,
-    BattleDome_Text_EmphasizesHPAndSpAtk,
-    BattleDome_Text_EmphasizesHPAndSpDef,
-    BattleDome_Text_EmphasizesAtkAndDef,
-    BattleDome_Text_EmphasizesAtkAndSpeed,
-    BattleDome_Text_EmphasizesAtkAndSpAtk,
-    BattleDome_Text_EmphasizesAtkAndSpDef,
-    BattleDome_Text_EmphasizesDefAndSpeed,
-    BattleDome_Text_EmphasizesDefAndSpAtk,
-    BattleDome_Text_EmphasizesDefAndSpDef,
-    BattleDome_Text_EmphasizesSpeedAndSpAtk,
-    BattleDome_Text_EmphasizesSpeedAndSpDef,
-    BattleDome_Text_EmphasizesSpAtkAndSpDef,
-    BattleDome_Text_EmphasizesHP,
-    BattleDome_Text_EmphasizesAtk,
-    BattleDome_Text_EmphasizesDef,
-    BattleDome_Text_EmphasizesSpeed,
-    BattleDome_Text_EmphasizesSpAtk,
-    BattleDome_Text_EmphasizesSpDef,
-    BattleDome_Text_NeglectsHPAndAtk,
-    BattleDome_Text_NeglectsHPAndDef,
-    BattleDome_Text_NeglectsHPAndSpeed,
-    BattleDome_Text_NeglectsHPAndSpAtk,
-    BattleDome_Text_NeglectsHPAndSpDef,
-    BattleDome_Text_NeglectsAtkAndDef,
-    BattleDome_Text_NeglectsAtkAndSpeed,
-    BattleDome_Text_NeglectsAtkAndSpAtk,
-    BattleDome_Text_NeglectsAtkAndSpDef,
-    BattleDome_Text_NeglectsDefAndSpeed,
-    BattleDome_Text_NeglectsDefAndSpAtk,
-    BattleDome_Text_NeglectsDefAndSpDef,
-    BattleDome_Text_NeglectsSpeedAndSpAtk,
-    BattleDome_Text_NeglectsSpeedAndSpDef,
-    BattleDome_Text_NeglectsSpAtkAndSpDef,
-    BattleDome_Text_NeglectsHP,
-    BattleDome_Text_NeglectsAtk,
-    BattleDome_Text_NeglectsDef,
-    BattleDome_Text_NeglectsSpeed,
-    BattleDome_Text_NeglectsSpAtk,
-    BattleDome_Text_NeglectsSpDef,
-    [DOME_TEXT_WELL_BALANCED] = BattleDome_Text_RaisesMonsWellBalanced,
-};
-
-static const u8 sInfoTrainerMonX[FRONTIER_PARTY_SIZE] =
-{104, 136, 104};
-
-static const u8 sInfoTrainerMonY[FRONTIER_PARTY_SIZE] =
-{ 38,  62,  78};
-
-static const u8 sSpeciesNameTextYCoords[] =
-{1, 5, 1};
-
-static const u8 sStatTextOffsets[NUM_STATS - 1] =
-{
-    DOME_TEXT_HP,
-    DOME_TEXT_ATK,
-    DOME_TEXT_DEF,
-    DOME_TEXT_SPEED,
-    DOME_TEXT_SPATK
-};
-
-static const u8 *const sBattleDomeMatchNumberTexts[DOME_TOURNAMENT_MATCHES_COUNT] =
-{
-    BattleDome_Text_Round1Match1,
-    BattleDome_Text_Round1Match2,
-    BattleDome_Text_Round1Match3,
-    BattleDome_Text_Round1Match4,
-    BattleDome_Text_Round1Match5,
-    BattleDome_Text_Round1Match6,
-    BattleDome_Text_Round1Match7,
-    BattleDome_Text_Round1Match8,
-    BattleDome_Text_Round2Match1,
-    BattleDome_Text_Round2Match2,
-    BattleDome_Text_Round2Match3,
-    BattleDome_Text_Round2Match4,
-    BattleDome_Text_SemifinalMatch1,
-    BattleDome_Text_SemifinalMatch2,
-    BattleDome_Text_FinalMatch,
-};
-
-static const u8 *const sBattleDomeWinTexts[] =
-{
-    [DOME_TEXT_NO_WINNER_YET]    = BattleDome_Text_LetTheBattleBegin,
-    [DOME_TEXT_WON_USING_MOVE]   = BattleDome_Text_TrainerWonUsingMove,
-    [DOME_TEXT_CHAMP_USING_MOVE] = BattleDome_Text_TrainerBecameChamp,
-    [DOME_TEXT_WON_ON_FORFEIT]   = BattleDome_Text_TrainerWonByDefault,
-    [DOME_TEXT_CHAMP_ON_FORFEIT] = BattleDome_Text_TrainerWonOutrightByDefault,
-    [DOME_TEXT_WON_NO_MOVES]     = BattleDome_Text_TrainerWonNoMoves,
-    [DOME_TEXT_CHAMP_NO_MOVES]   = BattleDome_Text_TrainerWonOutrightNoMoves,
-};
-
-static const u8 sLeftTrainerMonX[FRONTIER_PARTY_SIZE] =
-{ 96,  96,  96};
-
-static const u8 sLeftTrainerMonY[FRONTIER_PARTY_SIZE] =
-{ 56,  80, 104};
-
-static const u8 sRightTrainerMonX[FRONTIER_PARTY_SIZE] =
-{144, 144, 144};
-
-static const u8 sRightTrainerMonY[FRONTIER_PARTY_SIZE] =
-{ 56,  80, 104};
-
-static const u8 sTourneyTreeTrainerIds2[DOME_TOURNAMENT_TRAINERS_COUNT] =
-{0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
-
-static const u8 sCompetitorRangeByMatch[DOME_TOURNAMENT_MATCHES_COUNT][3] =
-{
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 0,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 1,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 2,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 3,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 4,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 5,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 6,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 7,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 0,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 1,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 2,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2) * 3,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND2),    DOME_ROUND2},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL) * 0, NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL), DOME_SEMIFINAL},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL) * 1, NUM_POSSIBLE_MATCH_TRAINERS(DOME_SEMIFINAL), DOME_SEMIFINAL},
-    { NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL) * 0,     NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL),     DOME_FINAL},
-};
-
-static const u8 sTrainerNamePositions[DOME_TOURNAMENT_TRAINERS_COUNT][2] =
-{
-    { TOURNEYWIN_NAMES_LEFT,  0 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 7 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 0 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  7 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  3 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 4 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 3 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  4 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  1 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 6 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 1 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  6 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  2 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 5 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_RIGHT, 2 * NAME_ROW_HEIGHT + 1},
-    { TOURNEYWIN_NAMES_LEFT,  5 * NAME_ROW_HEIGHT + 1},
-};
-
-static const u8 sTourneyTreePokeballCoords[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT][2] =
-{
-    { 68,  33},
-    { 68,  49},
-    { 68,  65},
-    { 68,  81},
-    { 68,  97},
-    { 68, 113},
-    { 68, 129},
-    { 68, 145},
-    {172,  33},
-    {172,  49},
-    {172,  65},
-    {172,  81},
-    {172,  97},
-    {172, 113},
-    {172, 129},
-    {172, 145},
-    { 87,  41},
-    { 87,  73},
-    { 87, 105},
-    { 87, 137},
-    {153,  41},
-    {153,  73},
-    {153, 105},
-    {153, 137},
-    { 95,  57},
-    { 95, 121},
-    {145,  57},
-    {145, 121},
-    {103,  89},
-    {137,  89},
-    {120,  89},
-};
 
 static const struct TourneyTreeLineSection sLineSectionTrainer1Round1[] =
 {
@@ -16164,3 +2108,4563 @@ static const u8 sTourneyTreeLineSectionArrayCounts[DOME_TOURNAMENT_TRAINERS_COUN
     {ARRAY_COUNT(sLineSectionTrainer15Round1), ARRAY_COUNT(sLineSectionTrainer15Round2), ARRAY_COUNT(sLineSectionTrainer15Semifinal), ARRAY_COUNT(sLineSectionTrainer15Final)},
     {ARRAY_COUNT(sLineSectionTrainer16Round1), ARRAY_COUNT(sLineSectionTrainer16Round2), ARRAY_COUNT(sLineSectionTrainer16Semifinal), ARRAY_COUNT(sLineSectionTrainer16Final)},
 };
+
+void CallBattleDomeFunction(void)
+{
+    sBattleDomeFunctions[gSpecialVar_0x8004]();
+}
+
+static void InitDomeChallenge(void)
+{
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    gSaveBlock2Ptr->frontier.challengeStatus = 0;
+    gSaveBlock2Ptr->frontier.curChallengeBattleNum = 0;
+    gSaveBlock2Ptr->frontier.challengePaused = FALSE;
+    gSaveBlock2Ptr->frontier.disableRecordBattle = FALSE;
+    if (!(gSaveBlock2Ptr->frontier.winStreakActiveFlags & sWinStreakFlags[battleMode][lvlMode]))
+        gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] = 0;
+
+    SetDynamicWarp(0, gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE);
+    gTrainerBattleOpponent_A = 0;
+}
+
+static void GetDomeData(void)
+{
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    switch (gSpecialVar_0x8005)
+    {
+    case DOME_DATA_WIN_STREAK:
+        gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode];
+        break;
+    case DOME_DATA_WIN_STREAK_ACTIVE:
+        gSpecialVar_Result = ((gSaveBlock2Ptr->frontier.winStreakActiveFlags & sWinStreakFlags[battleMode][lvlMode]) != 0);
+        break;
+    case DOME_DATA_ATTEMPTED_SINGLES_50:
+        gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedSingles50;
+        break;
+    case DOME_DATA_ATTEMPTED_SINGLES_OPEN:
+        gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedSinglesOpen;
+        break;
+    case DOME_DATA_HAS_WON_SINGLES_50:
+        gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonSingles50;
+        break;
+    case DOME_DATA_HAS_WON_SINGLES_OPEN:
+        gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonSinglesOpen;
+        break;
+    case DOME_DATA_ATTEMPTED_CHALLENGE:
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedDoublesOpen;
+            else
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedDoubles50;
+        }
+        else
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedSinglesOpen;
+            else
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeAttemptedSingles50;
+        }
+        break;
+    case DOME_DATA_HAS_WON_CHALLENGE:
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonDoublesOpen;
+            else
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonDoubles50;
+        }
+        else
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonSinglesOpen;
+            else
+                gSpecialVar_Result = gSaveBlock2Ptr->frontier.domeHasWonSingles50;
+        }
+        break;
+    case DOME_DATA_SELECTED_MONS:
+        ClearSelectedPartyOrder();
+        gSelectedOrderFromParty[0] = gSaveBlock2Ptr->frontier.selectedPartyMons[3];
+        gSelectedOrderFromParty[1] = gSaveBlock2Ptr->frontier.selectedPartyMons[3] >> 8;
+        break;
+    case DOME_DATA_PREV_TOURNEY_TYPE:
+        gSpecialVar_Result = (gSaveBlock2Ptr->frontier.domeLvlMode * 2) - 3 + gSaveBlock2Ptr->frontier.domeBattleMode;
+        break;
+    }
+}
+
+static void SetDomeData(void)
+{
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    switch (gSpecialVar_0x8005)
+    {
+    case DOME_DATA_WIN_STREAK:
+        gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] = gSpecialVar_0x8006;
+        break;
+    case DOME_DATA_WIN_STREAK_ACTIVE:
+        if (gSpecialVar_0x8006)
+            gSaveBlock2Ptr->frontier.winStreakActiveFlags |= sWinStreakFlags[battleMode][lvlMode];
+        else
+            gSaveBlock2Ptr->frontier.winStreakActiveFlags &= sWinStreakMasks[battleMode][lvlMode];
+        break;
+    case DOME_DATA_ATTEMPTED_SINGLES_50:
+        gSaveBlock2Ptr->frontier.domeAttemptedSingles50 = gSpecialVar_0x8006;
+        break;
+    case DOME_DATA_ATTEMPTED_SINGLES_OPEN:
+        gSaveBlock2Ptr->frontier.domeAttemptedSinglesOpen = gSpecialVar_0x8006;
+        break;
+    case DOME_DATA_HAS_WON_SINGLES_50:
+        gSaveBlock2Ptr->frontier.domeHasWonSingles50 = gSpecialVar_0x8006;
+        break;
+    case DOME_DATA_HAS_WON_SINGLES_OPEN:
+        gSaveBlock2Ptr->frontier.domeHasWonSinglesOpen = gSpecialVar_0x8006;
+        break;
+    case DOME_DATA_ATTEMPTED_CHALLENGE:
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSaveBlock2Ptr->frontier.domeAttemptedDoublesOpen = gSpecialVar_0x8006;
+            else
+                gSaveBlock2Ptr->frontier.domeAttemptedDoubles50 = gSpecialVar_0x8006;
+        }
+        else
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSaveBlock2Ptr->frontier.domeAttemptedSinglesOpen = gSpecialVar_0x8006;
+            else
+                gSaveBlock2Ptr->frontier.domeAttemptedSingles50 = gSpecialVar_0x8006;
+        }
+        break;
+    case DOME_DATA_HAS_WON_CHALLENGE:
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSaveBlock2Ptr->frontier.domeHasWonDoublesOpen = gSpecialVar_0x8006;
+            else
+                gSaveBlock2Ptr->frontier.domeHasWonDoubles50 = gSpecialVar_0x8006;
+        }
+        else
+        {
+            if (lvlMode != FRONTIER_LVL_50)
+                gSaveBlock2Ptr->frontier.domeHasWonSinglesOpen = gSpecialVar_0x8006;
+            else
+                gSaveBlock2Ptr->frontier.domeHasWonSingles50 = gSpecialVar_0x8006;
+        }
+        break;
+    case DOME_DATA_SELECTED_MONS:
+        gSaveBlock2Ptr->frontier.selectedPartyMons[3] = T1_READ_16(gSelectedOrderFromParty);
+        break;
+    }
+}
+
+static void InitDomeTrainers(void)
+{
+    int i, j, k;
+    int monLevel;
+    int species[FRONTIER_PARTY_SIZE];
+    int monTypesBits, monTypesCount;
+    int trainerId;
+    int monId;
+    u16 *rankingScores;
+    int *statValues;
+    u8 ivs = 0;
+
+    species[0] = 0;
+    species[1] = 0;
+    species[2] = 0;
+    rankingScores = AllocZeroed(sizeof(u16) * DOME_TOURNAMENT_TRAINERS_COUNT);
+    statValues = AllocZeroed(sizeof(int) * NUM_STATS);
+
+    gSaveBlock2Ptr->frontier.domeLvlMode = gSaveBlock2Ptr->frontier.lvlMode + 1;
+    gSaveBlock2Ptr->frontier.domeBattleMode = VarGet(VAR_FRONTIER_BATTLE_MODE) + 1;
+    DOME_TRAINERS[0].trainerId = TRAINER_PLAYER;
+    DOME_TRAINERS[0].isEliminated = FALSE;
+    DOME_TRAINERS[0].eliminatedAt = 0;
+    DOME_TRAINERS[0].forfeited = FALSE;
+
+    // Store the data used to display party information on the player's tourney page
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        DOME_MONS[0][i] = GetMonData(&gPlayerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1], MON_DATA_SPECIES, NULL);
+        for (j = 0; j < MAX_MON_MOVES; j++)
+            gSaveBlock2Ptr->frontier.domePlayerPartyData[i].moves[j] = GetMonData(&gPlayerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1], MON_DATA_MOVE1 + j, NULL);
+        for (j = 0; j < NUM_STATS; j++)
+            gSaveBlock2Ptr->frontier.domePlayerPartyData[i].evs[j] = GetMonData(&gPlayerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1], MON_DATA_HP_EV + j, NULL);
+
+        gSaveBlock2Ptr->frontier.domePlayerPartyData[i].nature = GetNature(&gPlayerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1]);
+    }
+
+    // Populate the tourney roster with random frontier trainers (dependent on streak)
+    for (i = 1; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        // Choose trainer. First 5/16 trainers are easier than the rest
+        if (i > 5)
+        {
+            do
+            {
+                trainerId = GetRandomScaledFrontierTrainerId(GetCurrentFacilityWinStreak(), 0);
+                for (j = 1; j < i; j++)
+                {
+                    if (DOME_TRAINERS[j].trainerId == trainerId)
+                        break;
+                }
+            } while (j != i);
+            DOME_TRAINERS[i].trainerId = trainerId;
+        }
+        else
+        {
+            do
+            {
+                trainerId = GetRandomScaledFrontierTrainerId(GetCurrentFacilityWinStreak() + 1, 0);
+                for (j = 1; j < i; j++)
+                {
+                    if (DOME_TRAINERS[j].trainerId == trainerId)
+                        break;
+                }
+            } while (j != i);
+            DOME_TRAINERS[i].trainerId = trainerId;
+        }
+
+        // Choose party
+        for (j = 0; j < FRONTIER_PARTY_SIZE; j++)
+        {
+            do
+            {
+                monId = GetRandomFrontierMonFromSet(trainerId);
+                for (k = 0; k < j; k++)
+                {
+                    // Make sure the mon is valid.
+                    int alreadySelectedMonId = DOME_MONS[i][k];
+                    if (alreadySelectedMonId == monId
+                        || species[0] == gFacilityTrainerMons[monId].species
+                        || species[1] == gFacilityTrainerMons[monId].species
+                        || gFacilityTrainerMons[alreadySelectedMonId].itemTableId == gFacilityTrainerMons[monId].itemTableId)
+                        break;
+                }
+            } while (k != j);
+
+            DOME_MONS[i][j] = monId;
+            species[j] = gFacilityTrainerMons[monId].species;
+        }
+
+        DOME_TRAINERS[i].isEliminated = FALSE;
+        DOME_TRAINERS[i].eliminatedAt = 0;
+        DOME_TRAINERS[i].forfeited = FALSE;
+    }
+
+    // rankingScores is used to determine the seed (ranking) of the trainers
+    // rankingScores[0] is for the player, rankingScores[1-15] are for the opponent trainers
+
+    // Calculate player's ranking score
+    monTypesBits = 0;
+    rankingScores[0] = 0;
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        // trainerId var re-used here as index of selected mons
+        trainerId = gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1;
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_ATK, NULL);
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_DEF, NULL);
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_SPATK, NULL);
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_SPDEF, NULL);
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_SPEED, NULL);
+        rankingScores[0] += GetMonData(&gPlayerParty[trainerId], MON_DATA_MAX_HP, NULL);
+        monTypesBits |= gBitTable[gSpeciesInfo[GetMonData(&gPlayerParty[trainerId], MON_DATA_SPECIES, NULL)].types[0]];
+        monTypesBits |= gBitTable[gSpeciesInfo[GetMonData(&gPlayerParty[trainerId], MON_DATA_SPECIES, NULL)].types[1]];
+    }
+
+    // Count the number of types in the players party, to factor into the ranking
+    for (monTypesCount = 0, j = 0; j < 32; j++)
+    {
+        if (monTypesBits & 1)
+            monTypesCount++;
+        monTypesBits >>= 1;
+    }
+
+    monLevel = SetFacilityPtrsGetLevel();
+    rankingScores[0] += (monTypesCount * monLevel) / 20;
+
+    // Calculate rankingScores for the opponent trainers
+    for (i = 1; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        monTypesBits = 0;
+        rankingScores[i] = 0;
+        ivs = GetDomeTrainerMonIvs(DOME_TRAINERS[i].trainerId);
+        for (j = 0; j < FRONTIER_PARTY_SIZE; j++)
+        {
+            CalcDomeMonStats(gFacilityTrainerMons[DOME_MONS[i][j]].species,
+                             monLevel, ivs,
+                             gFacilityTrainerMons[DOME_MONS[i][j]].evSpread,
+                             gFacilityTrainerMons[DOME_MONS[i][j]].nature,
+                             statValues);
+
+            rankingScores[i] += statValues[STAT_ATK];
+            rankingScores[i] += statValues[STAT_DEF];
+            rankingScores[i] += statValues[STAT_SPATK];
+            rankingScores[i] += statValues[STAT_SPDEF];
+            rankingScores[i] += statValues[STAT_SPEED];
+            rankingScores[i] += statValues[STAT_HP];
+            monTypesBits |= gBitTable[gSpeciesInfo[gFacilityTrainerMons[DOME_MONS[i][j]].species].types[0]];
+            monTypesBits |= gBitTable[gSpeciesInfo[gFacilityTrainerMons[DOME_MONS[i][j]].species].types[1]];
+        }
+
+        for (monTypesCount = 0, j = 0; j < 32; j++)
+        {
+            if (monTypesBits & 1)
+                monTypesCount++;
+            monTypesBits >>= 1;
+        }
+        rankingScores[i] += (monTypesCount * monLevel) / 20;
+    }
+
+    // Seed tourney trainers according to their ranking
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT - 1; i++)
+    {
+        for (j = i + 1; j < DOME_TOURNAMENT_TRAINERS_COUNT; j++)
+        {
+            if (rankingScores[i] < rankingScores[j])
+            {
+                SwapDomeTrainers(i, j, rankingScores);
+            }
+            else
+            {
+                if (rankingScores[i] == rankingScores[j])
+                {
+                    if (DOME_TRAINERS[j].trainerId == TRAINER_PLAYER)
+                        SwapDomeTrainers(i, j, rankingScores);
+                    else if (DOME_TRAINERS[i].trainerId > DOME_TRAINERS[j].trainerId)
+                        SwapDomeTrainers(i, j, rankingScores);
+                }
+            }
+        }
+    }
+
+    // Add Frontier Brain to the tourney if they should be fought at the end of it
+    if (GetFrontierBrainStatus() != FRONTIER_BRAIN_NOT_READY)
+    {
+        for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+        {
+            if (DOME_TRAINERS[i].trainerId == TRAINER_PLAYER)
+                break;
+        }
+
+        if (sTrainerNamePositions[i][0] != TOURNEYWIN_NAMES_LEFT)
+        {
+            j = 0;
+            DOME_TRAINERS[j].trainerId = TRAINER_FRONTIER_BRAIN;
+        }
+        else
+        {
+            j = 1;
+            DOME_TRAINERS[j].trainerId = TRAINER_FRONTIER_BRAIN;
+        }
+
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+            DOME_MONS[j][i] = GetFrontierBrainMonSpecies(i);
+    }
+
+    Free(rankingScores);
+    Free(statValues);
+}
+
+#define CALC_STAT(base, statIndex)                                                          \
+{                                                                                           \
+    u8 baseStat = gSpeciesInfo[species].base;                                                 \
+    stats[statIndex] = (((2 * baseStat + ivs + evs[statIndex] / 4) * level) / 100) + 5;     \
+    stats[statIndex] = (u8) ModifyStatByNature(nature, stats[statIndex], statIndex);        \
+}
+
+static void CalcDomeMonStats(u16 species, int level, int ivs, u8 evBits, u8 nature, int *stats)
+{
+    int i, count;
+    u8 bits;
+    u16 resultingEvs;
+    int evs[NUM_STATS];
+
+    count = 0, bits = evBits;
+    for (i = 0; i < NUM_STATS; bits >>= 1, i++)
+    {
+        if (bits & 1)
+            count++;
+    }
+
+    resultingEvs = MAX_TOTAL_EVS / count;
+    for (i = 0; i < NUM_STATS; bits <<= 1, i++)
+    {
+        evs[i] = 0;
+        if (evBits & bits)
+            evs[i] = resultingEvs;
+    }
+
+    if (species == SPECIES_SHEDINJA)
+    {
+        stats[STAT_HP] = 1;
+    }
+    else
+    {
+        int n = 2 * gSpeciesInfo[species].baseHP;
+        stats[STAT_HP] = (((n + ivs + evs[STAT_HP] / 4) * level) / 100) + level + 10;
+    }
+
+    CALC_STAT(baseAttack, STAT_ATK);
+    CALC_STAT(baseDefense, STAT_DEF);
+    CALC_STAT(baseSpeed, STAT_SPEED);
+    CALC_STAT(baseSpAttack, STAT_SPATK);
+    CALC_STAT(baseSpDefense, STAT_SPDEF);
+}
+
+static void SwapDomeTrainers(int id1, int id2, u16 *statsArray)
+{
+    int i;
+    u16 temp;
+
+    SWAP(statsArray[id1], statsArray[id2], temp);
+    SWAP(DOME_TRAINERS[id1].trainerId, DOME_TRAINERS[id2].trainerId, temp);
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        SWAP(DOME_MONS[id1][i], DOME_MONS[id2][i], temp);
+}
+
+static void BufferDomeRoundText(void)
+{
+    StringCopy(gStringVar1, gRoundsStringTable[gSaveBlock2Ptr->frontier.curChallengeBattleNum]);
+}
+
+static void BufferDomeOpponentName(void)
+{
+    StringCopy(gStringVar1, gRoundsStringTable[gSaveBlock2Ptr->frontier.curChallengeBattleNum]);
+    CopyDomeTrainerName(gStringVar2, gTrainerBattleOpponent_A);
+}
+
+static void InitDomeOpponentParty(void)
+{
+    gPlayerPartyLostHP = 0;
+    sPlayerPartyMaxHP =  GetMonData(&gPlayerParty[0], MON_DATA_MAX_HP, NULL);
+    sPlayerPartyMaxHP += GetMonData(&gPlayerParty[1], MON_DATA_MAX_HP, NULL);
+    CalculatePlayerPartyCount();
+    CreateDomeOpponentMons(TrainerIdToTournamentId(gTrainerBattleOpponent_A));
+}
+
+static void CreateDomeOpponentMon(u8 monPartyId, u16 tournamentTrainerId, u8 tournamentMonId, u32 otId)
+{
+    int i;
+    u8 friendship = MAX_FRIENDSHIP;
+    #ifdef BUGFIX
+    u8 fixedIv = GetDomeTrainerMonIvs(DOME_TRAINERS[tournamentTrainerId].trainerId);
+    #else
+    u8 fixedIv = GetDomeTrainerMonIvs(tournamentTrainerId); // BUG: Using the wrong ID. As a result, all Pokémon have ivs of 3.
+    #endif
+    u8 level = SetFacilityPtrsGetLevel();
+    CreateMonWithEVSpreadNatureOTID(&gEnemyParty[monPartyId],
+                                         gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].species,
+                                         level,
+                                         gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].nature,
+                                         fixedIv,
+                                         gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].evSpread, otId);
+
+    friendship = MAX_FRIENDSHIP;
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        SetMonMoveSlot(&gEnemyParty[monPartyId],
+                       gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].moves[i], i);
+        if (gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].moves[i] == MOVE_FRUSTRATION)
+            friendship = 0;
+    }
+
+    SetMonData(&gEnemyParty[monPartyId], MON_DATA_FRIENDSHIP, &friendship);
+    SetMonData(&gEnemyParty[monPartyId], MON_DATA_HELD_ITEM,
+               &gBattleFrontierHeldItems[gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][tournamentMonId]].itemTableId]);
+}
+
+static void CreateDomeOpponentMons(u16 tournamentTrainerId)
+{
+    u8 monsCount = 0;
+    u32 otId = 0;
+    int i, selectedMonBits;
+
+    ZeroEnemyPartyMons();
+    selectedMonBits = GetDomeTrainerSelectedMons(tournamentTrainerId);
+    otId = Random32();
+
+    if (Random() % 10 > 5)
+    {
+        // Create mon if it was selected, starting from front
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        {
+            if (selectedMonBits & 1)
+            {
+                CreateDomeOpponentMon(monsCount, tournamentTrainerId, i, otId);
+                monsCount++;
+            }
+            selectedMonBits >>= 1;
+        }
+    }
+    else
+    {
+        // Create mon if it was selected, starting from back
+        for (i = FRONTIER_PARTY_SIZE - 1; i >= 0; i--)
+        {
+            if (selectedMonBits & (1 << (FRONTIER_PARTY_SIZE - 1)))
+            {
+                CreateDomeOpponentMon(monsCount, tournamentTrainerId, i, otId);
+                monsCount++;
+            }
+            selectedMonBits <<= 1;
+        }
+    }
+}
+
+// Returns a bitmask representing which 2 of the trainer's 3 Pokémon to select.
+// The choice is calculated solely depending on the type effectiveness of their
+// movesets against the player's Pokémon.
+// There is a 50% chance of either a "good" or "bad" selection mode being used.
+// In the good mode movesets are preferred which are more effective against the
+// player, and in the bad mode the opposite is true. If all 3 Pokémon tie, the
+// other mode will be tried. If they tie again, the Pokémon selection is random.
+int GetDomeTrainerSelectedMons(u16 tournamentTrainerId)
+{
+    int selectedMonBits;
+    if (Random() & 1)
+    {
+        selectedMonBits = SelectOpponentMons_Good(tournamentTrainerId, FALSE);
+        if (selectedMonBits == 0)
+            selectedMonBits = SelectOpponentMons_Bad(tournamentTrainerId, TRUE);
+    }
+    else
+    {
+        selectedMonBits = SelectOpponentMons_Bad(tournamentTrainerId, FALSE);
+        if (selectedMonBits == 0)
+            selectedMonBits = SelectOpponentMons_Good(tournamentTrainerId, TRUE);
+    }
+
+    return selectedMonBits;
+}
+
+static int SelectOpponentMons_Good(u16 tournamentTrainerId, bool8 allowRandom)
+{
+    int i, moveIndex, playerMonId;
+    int partyMovePoints[FRONTIER_PARTY_SIZE];
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        partyMovePoints[i] = 0;
+        for (moveIndex = 0; moveIndex < MAX_MON_MOVES; moveIndex++)
+        {
+            for (playerMonId = 0; playerMonId < FRONTIER_PARTY_SIZE; playerMonId++)
+            {
+                if (DOME_TRAINERS[tournamentTrainerId].trainerId == TRAINER_FRONTIER_BRAIN)
+                {
+                    partyMovePoints[i] += GetTypeEffectivenessPoints(GetFrontierBrainMonMove(i, moveIndex),
+                                            GetMonData(&gPlayerParty[playerMonId], MON_DATA_SPECIES, NULL), EFFECTIVENESS_MODE_GOOD);
+                }
+                else
+                {
+                    partyMovePoints[i] += GetTypeEffectivenessPoints(gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][i]].moves[moveIndex],
+                                            GetMonData(&gPlayerParty[playerMonId], MON_DATA_SPECIES, NULL), EFFECTIVENESS_MODE_GOOD);
+                }
+            }
+        }
+    }
+    return SelectOpponentMonsFromParty(partyMovePoints, allowRandom);
+}
+
+// Identical to function above, but uses EFFECTIVENESS_MODE_BAD
+static int SelectOpponentMons_Bad(u16 tournamentTrainerId, bool8 allowRandom)
+{
+    int i, moveIndex, playerMonId;
+    int partyMovePoints[FRONTIER_PARTY_SIZE];
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        partyMovePoints[i] = 0;
+        for (moveIndex = 0; moveIndex < MAX_MON_MOVES; moveIndex++)
+        {
+            for (playerMonId = 0; playerMonId < FRONTIER_PARTY_SIZE; playerMonId++)
+            {
+                if (DOME_TRAINERS[tournamentTrainerId].trainerId == TRAINER_FRONTIER_BRAIN)
+                {
+                    partyMovePoints[i] += GetTypeEffectivenessPoints(GetFrontierBrainMonMove(i, moveIndex),
+                                            GetMonData(&gPlayerParty[playerMonId], MON_DATA_SPECIES, NULL), EFFECTIVENESS_MODE_BAD);
+                }
+                else
+                {
+                    partyMovePoints[i] += GetTypeEffectivenessPoints(gFacilityTrainerMons[DOME_MONS[tournamentTrainerId][i]].moves[moveIndex],
+                                            GetMonData(&gPlayerParty[playerMonId], MON_DATA_SPECIES, NULL), EFFECTIVENESS_MODE_BAD);
+                }
+            }
+        }
+    }
+    return SelectOpponentMonsFromParty(partyMovePoints, allowRandom);
+}
+
+static int SelectOpponentMonsFromParty(int *partyMovePoints, bool8 allowRandom)
+{
+    int i, j;
+    int selectedMonBits = 0;
+    int partyPositions[FRONTIER_PARTY_SIZE];
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        partyPositions[i] = i;
+
+    // All party mons have equal move score totals, choose randomly
+    if (partyMovePoints[0] == partyMovePoints[1]
+     && partyMovePoints[0] == partyMovePoints[2])
+    {
+        if (allowRandom)
+        {
+            i = 0;
+            while (i != DOME_BATTLE_PARTY_SIZE)
+            {
+                u32 rand = Random() & FRONTIER_PARTY_SIZE;
+                if (rand != FRONTIER_PARTY_SIZE && !(selectedMonBits & gBitTable[rand]))
+                {
+                    selectedMonBits |= gBitTable[rand];
+                    i++;
+                }
+            }
+        }
+    }
+    else
+    {
+        for (i = 0; i < DOME_BATTLE_PARTY_SIZE; i++)
+        {
+            for (j = i + 1; j < FRONTIER_PARTY_SIZE; j++)
+            {
+                int temp;
+
+                if (partyMovePoints[i] < partyMovePoints[j])
+                {
+                    SWAP(partyMovePoints[i], partyMovePoints[j],temp)
+                    SWAP(partyPositions[i], partyPositions[j], temp)
+                }
+
+                if (partyMovePoints[i] == partyMovePoints[j] && (Random() & 1))
+                {
+                    SWAP(partyMovePoints[i], partyMovePoints[j],temp)
+                    SWAP(partyPositions[i], partyPositions[j], temp)
+                }
+            }
+        }
+
+        for (i = 0; i < DOME_BATTLE_PARTY_SIZE; i++)
+        {
+            selectedMonBits |= gBitTable[partyPositions[i]];
+        }
+    }
+
+    return selectedMonBits;
+}
+
+#define TYPE_x0     0
+#define TYPE_x0_25  5
+#define TYPE_x0_50  10
+#define TYPE_x1     20
+#define TYPE_x2     40
+#define TYPE_x4     80
+
+static int GetTypeEffectivenessPoints(int move, int targetSpecies, int mode)
+{
+    int defType1, defType2, defAbility, moveType;
+    int i = 0;
+    int typePower = TYPE_x1;
+
+    if (move == MOVE_NONE || move == MOVE_UNAVAILABLE || gBattleMoves[move].power == 0)
+        return 0;
+
+    defType1 = gSpeciesInfo[targetSpecies].types[0];
+    defType2 = gSpeciesInfo[targetSpecies].types[1];
+    defAbility = gSpeciesInfo[targetSpecies].abilities[0];
+    moveType = gBattleMoves[move].type;
+
+    if (defAbility == ABILITY_LEVITATE && moveType == TYPE_GROUND)
+    {
+        // They likely meant to return here, as 8 is the number of points normally used in this mode for moves with no effect.
+        // Because there's no return the value instead gets interpreted by the switch, and the number of points becomes 0.
+        if (mode == EFFECTIVENESS_MODE_BAD)
+        {
+            typePower = 8;
+        #ifdef BUGFIX
+            return typePower;
+        #endif
+        }
+    }
+    else
+    {
+        // Calculate a "type power" value to determine the benefit of using this type move against the target.
+        // This value will then be used to get the number of points to assign to the move.
+        while (TYPE_EFFECT_ATK_TYPE(i) != TYPE_ENDTABLE)
+        {
+            if (TYPE_EFFECT_ATK_TYPE(i) == TYPE_FORESIGHT)
+            {
+                i += 3;
+                continue;
+            }
+            if (TYPE_EFFECT_ATK_TYPE(i) == moveType)
+            {
+                // BUG: the value of TYPE_x2 does not exist in gTypeEffectiveness, so if defAbility is ABILITY_WONDER_GUARD, the conditional always fails
+                #ifndef BUGFIX
+                    #define WONDER_GUARD_EFFECTIVENESS TYPE_x2
+                #else
+                    #define WONDER_GUARD_EFFECTIVENESS TYPE_MUL_SUPER_EFFECTIVE
+                #endif
+                if (TYPE_EFFECT_DEF_TYPE(i) == defType1)
+                    if ((defAbility == ABILITY_WONDER_GUARD && TYPE_EFFECT_MULTIPLIER(i) == WONDER_GUARD_EFFECTIVENESS) || defAbility != ABILITY_WONDER_GUARD)
+                        typePower = (typePower * TYPE_EFFECT_MULTIPLIER(i)) / 10;
+                if (TYPE_EFFECT_DEF_TYPE(i) == defType2 && defType1 != defType2)
+                    if ((defAbility == ABILITY_WONDER_GUARD && TYPE_EFFECT_MULTIPLIER(i) == WONDER_GUARD_EFFECTIVENESS) || defAbility != ABILITY_WONDER_GUARD)
+                        typePower = (typePower * TYPE_EFFECT_MULTIPLIER(i)) / 10;
+            }
+            i += 3;
+        }
+    }
+
+    switch (mode)
+    {
+    case EFFECTIVENESS_MODE_GOOD:
+        // Weights moves that more effective.
+        switch (typePower)
+        {
+        case TYPE_x0:
+        case TYPE_x0_25:
+        case TYPE_x0_50:
+        default:
+            typePower = 0;
+            break;
+        case TYPE_x1:
+            typePower = 2;
+            break;
+        case TYPE_x2:
+            typePower = 4;
+            break;
+        case TYPE_x4:
+            typePower = 8;
+            break;
+        }
+        break;
+    case EFFECTIVENESS_MODE_BAD:
+        // Weights moves that are less effective.
+        // Odd that there's no limit on this being used, even the Frontier Brain could end up using this.
+        switch (typePower)
+        {
+        case TYPE_x0:
+            typePower = 8;
+            break;
+        case TYPE_x0_25:
+            typePower = 4;
+            break;
+        case TYPE_x0_50:
+            typePower = 2;
+            break;
+        default:
+        case TYPE_x1:
+            typePower = 0;
+            break;
+        case TYPE_x2:
+            typePower = -2;
+            break;
+        case TYPE_x4:
+            typePower = -4;
+            break;
+        }
+        break;
+    case EFFECTIVENESS_MODE_AI_VS_AI:
+        // Used as part of calculating the winner in a battle between two AIs.
+        // Weights moves that are more effective much more strongly in both directions.
+        switch (typePower)
+        {
+        case TYPE_x0:
+            typePower = -16;
+            break;
+        case TYPE_x0_25:
+            typePower = -8;
+            break;
+        case TYPE_x0_50:
+        default:
+            typePower = 0;
+            break;
+        case TYPE_x1:
+            typePower = 4;
+            break;
+        case TYPE_x2:
+            typePower = 12;
+            break;
+        case TYPE_x4:
+            typePower = 20;
+            break;
+        }
+        break;
+    }
+
+    return typePower;
+}
+
+// Duplicate of GetFrontierTrainerFixedIvs
+// NOTE: In CreateDomeOpponentMon a tournament trainer ID (0-15) is passed instead, resulting in all IVs of 3
+//       To fix, see CreateDomeOpponentMon
+static u8 GetDomeTrainerMonIvs(u16 trainerId)
+{
+    u8 fixedIv;
+
+    if (trainerId <= FRONTIER_TRAINER_JILL)         // 0 - 99
+        fixedIv = 3;
+    else if (trainerId <= FRONTIER_TRAINER_CHLOE)   // 100 - 119
+        fixedIv = 6;
+    else if (trainerId <= FRONTIER_TRAINER_SOFIA)   // 120 - 139
+        fixedIv = 9;
+    else if (trainerId <= FRONTIER_TRAINER_JAZLYN)  // 140 - 159
+        fixedIv = 12;
+    else if (trainerId <= FRONTIER_TRAINER_ALISON)  // 160 - 179
+        fixedIv = 15;
+    else if (trainerId <= FRONTIER_TRAINER_LAMAR)   // 180 - 199
+        fixedIv = 18;
+    else if (trainerId <= FRONTIER_TRAINER_TESS)    // 200 - 219
+        fixedIv = 21;
+    else                                            // 220+ (- 299)
+        fixedIv = MAX_PER_STAT_IVS;
+
+    return fixedIv;
+}
+
+static int TournamentIdOfOpponent(int roundId, int trainerId)
+{
+    int i, j, opponentMax;
+
+    // Get trainer's tournament id
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        if (DOME_TRAINERS[i].trainerId == trainerId)
+            break;
+    }
+
+    // Get trainer's opponent's tournament id
+    if (roundId != DOME_ROUND1)
+    {
+        if (roundId == DOME_FINAL)
+            opponentMax = sIdToOpponentId[i][roundId] + 8;
+        else
+            opponentMax = sIdToOpponentId[i][roundId] + 4;
+
+        // Get first non-eliminated trainer in range of possible opponents
+        for (j = sIdToOpponentId[i][roundId]; j < opponentMax; j++)
+        {
+            if (sTourneyTreeTrainerOpponentIds[j] != i && !DOME_TRAINERS[sTourneyTreeTrainerOpponentIds[j]].isEliminated)
+                break;
+        }
+
+        if (j != opponentMax)
+            return sTourneyTreeTrainerOpponentIds[j];
+        else
+            return 0xFF; // Already eliminated
+    }
+    else
+    {
+        if (!DOME_TRAINERS[sIdToOpponentId[i][roundId]].isEliminated)
+            return sIdToOpponentId[i][roundId];
+        else
+            return 0xFF; // Already eliminated
+    }
+}
+
+static void SetDomeOpponentId(void)
+{
+    gTrainerBattleOpponent_A = TrainerIdOfPlayerOpponent();
+}
+
+// While not an issue in-game, this will overflow if called after the player's opponent for the current round has been eliminated
+static u16 TrainerIdOfPlayerOpponent(void)
+{
+    return DOME_TRAINERS[TournamentIdOfOpponent(gSaveBlock2Ptr->frontier.curChallengeBattleNum, TRAINER_PLAYER)].trainerId;
+}
+
+static void SetDomeOpponentGraphicsId(void)
+{
+    SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+}
+
+static void SaveDomeChallenge(void)
+{
+    gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
+    VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
+    gSaveBlock2Ptr->frontier.challengePaused = TRUE;
+    SaveGameFrontier();
+}
+
+static void IncrementDomeStreaks(void)
+{
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    if (gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] < 999)
+        gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode]++;
+    if (gSaveBlock2Ptr->frontier.domeTotalChampionships[battleMode][lvlMode] < 999)
+        gSaveBlock2Ptr->frontier.domeTotalChampionships[battleMode][lvlMode]++;
+
+    if (gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode] > gSaveBlock2Ptr->frontier.domeRecordWinStreaks[battleMode][lvlMode])
+        gSaveBlock2Ptr->frontier.domeRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode];
+}
+
+// For showing the opponent info card of the upcoming trainer
+static void ShowDomeOpponentInfo(void)
+{
+    u8 taskId = CreateTask(Task_ShowTourneyInfoCard, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tTournamentId = TrainerIdToTournamentId(TrainerIdOfPlayerOpponent());
+    gTasks[taskId].tMode = INFOCARD_NEXT_OPPONENT;
+    gTasks[taskId].tPrevTaskId = 0;
+
+    SetMainCallback2(CB2_TourneyTree);
+}
+
+// For showing the opponent info card or the match info card
+static void Task_ShowTourneyInfoCard(u8 taskId)
+{
+    int i;
+    int tournamentId = gTasks[taskId].tTournamentId;
+    int mode = gTasks[taskId].tMode;
+    int id = gTasks[taskId].tPrevTaskId;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        SetHBlankCallback(NULL);
+        SetVBlankCallback(NULL);
+        EnableInterrupts(INTR_FLAG_VBLANK);
+        CpuFill32(0, (void *)VRAM, VRAM_SIZE);
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sInfoCardBgTemplates, ARRAY_COUNT(sInfoCardBgTemplates));
+        InitWindows(sInfoCardWindowTemplates);
+        DeactivateAllTextPrinters();
+        gBattle_BG0_X = 0;
+        gBattle_BG0_Y = 0;
+        gBattle_BG1_X = 0;
+        gBattle_BG1_Y = 0;
+        gBattle_BG3_X = 0;
+        gBattle_BG3_Y = 0;
+        if (mode == INFOCARD_MATCH)
+            gBattle_BG2_X = 0, gBattle_BG2_Y = 0;
+        else
+            gBattle_BG2_X = 0, gBattle_BG2_Y = DISPLAY_HEIGHT;
+
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        SetGpuReg(REG_OFFSET_WIN0H, 0);
+        SetGpuReg(REG_OFFSET_WIN0V, 0);
+        SetGpuReg(REG_OFFSET_WIN1H, 0);
+        SetGpuReg(REG_OFFSET_WIN1V, 0);
+        SetGpuReg(REG_OFFSET_WININ, 0);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR);
+        ResetPaletteFade();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 4;
+        gTasks[taskId].tState++;
+        break;
+    case 2:
+        DecompressAndLoadBgGfxUsingHeap(2, gDomeTourneyInfoCard_Gfx, 0x2000, 0, 0);
+        DecompressAndLoadBgGfxUsingHeap(2, gDomeTourneyInfoCard_Tilemap, 0x2000, 0, 1);
+        DecompressAndLoadBgGfxUsingHeap(3, gDomeTourneyInfoCardBg_Tilemap, 0x800, 0, 1);
+        LoadCompressedSpriteSheet(sTourneyTreeButtonsSpriteSheet);
+        LoadCompressedPalette(gDomeTourneyTree_Pal, BG_PLTT_OFFSET, BG_PLTT_SIZE);
+        LoadCompressedPalette(gDomeTourneyTreeButtons_Pal, OBJ_PLTT_OFFSET, OBJ_PLTT_SIZE);
+        LoadCompressedPalette(gBattleWindowTextPalette, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        if (mode == INFOCARD_MATCH)
+            LoadCompressedPalette(gDomeTourneyMatchCardBg_Pal, BG_PLTT_ID(5), PLTT_SIZE_4BPP); // Changes the moving info card bg to orange when in match card mode
+        CpuFill32(0, gPlttBufferFaded, PLTT_SIZE);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        ShowBg(3);
+        gTasks[taskId].tState++;
+        break;
+    case 3:
+        SetVBlankCallback(VblankCb_TourneyInfoCard);
+        sInfoCard = AllocZeroed(sizeof(*sInfoCard));
+        for (i = 0; i < NUM_INFOCARD_SPRITES; i++)
+            sInfoCard->spriteIds[i] = SPRITE_NONE;
+        LoadMonIconPalettes();
+        i = CreateTask(Task_HandleInfoCardInput, 0);
+        gTasks[i].data[0] = 0;
+        gTasks[i].data[2] = 0;
+        gTasks[i].data[3] = mode;
+        gTasks[i].data[4] = id;
+        if (mode == INFOCARD_MATCH)
+        {
+            DisplayMatchInfoOnCard(0, tournamentId);
+            sInfoCard->pos = 1;
+        }
+        else
+        {
+            DisplayTrainerInfoOnCard(0, tournamentId);
+        }
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_BG_ALL_ON | DISPCNT_OBJ_1D_MAP);
+        if (mode != INFOCARD_NEXT_OPPONENT)
+        {
+            // Scroll up arrow
+            id = CreateSprite(&sVerticalScrollArrowSpriteTemplate, 120, 4, 0);
+            StartSpriteAnim(&gSprites[id], 0);
+            gSprites[id].data[0] = i;
+
+            // Scroll down arrow
+            id = CreateSprite(&sVerticalScrollArrowSpriteTemplate, 120, 156, 0);
+            StartSpriteAnim(&gSprites[id], 1);
+            gSprites[id].data[0] = i;
+
+            // Scroll left arrow
+            id = CreateSprite(&sHorizontalScrollArrowSpriteTemplate, 6, 80, 0);
+            StartSpriteAnim(&gSprites[id], 0);
+            gSprites[id].data[0] = i;
+            gSprites[id].data[1] = 0;
+            if (mode == INFOCARD_TRAINER)
+                gSprites[id].invisible = TRUE;
+
+            // Scroll right arrow
+            id = CreateSprite(&sHorizontalScrollArrowSpriteTemplate, 234, 80, 0);
+            StartSpriteAnim(&gSprites[id], 1);
+            gSprites[id].data[0] = i;
+            gSprites[id].data[1] = 1;
+        }
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+// Note: Card scrolling up means the current card goes down and another one appears from top.
+// The same is true for scrolling left.
+// That means that the sprite needs to move with the moving card in the opposite scrolling direction.
+static void SpriteCB_TrainerIconCardScrollUp(struct Sprite *sprite)
+{
+    sprite->y += 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->y >= -32)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 40)
+            sprite->callback = SpriteCallbackDummy;
+    }
+    else
+    {
+        if (sprite->y >= 192)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyTrainerPicSprite(sprite->data[3]);
+        }
+    }
+}
+
+static void SpriteCB_TrainerIconCardScrollDown(struct Sprite *sprite)
+{
+    sprite->y -= 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->y <= 192)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 40)
+            sprite->callback = SpriteCallbackDummy;
+    }
+    else
+    {
+        if (sprite->y <= -32)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyTrainerPicSprite(sprite->data[3]);
+        }
+    }
+}
+
+static void SpriteCB_TrainerIconCardScrollLeft(struct Sprite *sprite)
+{
+    sprite->x += 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->x >= -32)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 64)
+            sprite->callback = SpriteCallbackDummy;
+    }
+    else
+    {
+        if (sprite->x >= DISPLAY_WIDTH + 32)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyTrainerPicSprite(sprite->data[3]);
+        }
+    }
+}
+
+static void SpriteCB_TrainerIconCardScrollRight(struct Sprite *sprite)
+{
+    sprite->x -= 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->x <= DISPLAY_WIDTH + 32)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 64)
+            sprite->callback = SpriteCallbackDummy;
+    }
+    else
+    {
+        if (sprite->x <= -32)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyTrainerPicSprite(sprite->data[3]);
+        }
+    }
+}
+
+#define sMonIconStill data[3]
+
+static void SpriteCB_MonIconDomeInfo(struct Sprite *sprite)
+{
+    if (!sprite->sMonIconStill)
+        UpdateMonIconFrame(sprite);
+}
+
+static void SpriteCB_MonIconCardScrollUp(struct Sprite *sprite)
+{
+    if (!sprite->sMonIconStill)
+        UpdateMonIconFrame(sprite);
+    sprite->y += 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->y >= -16)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 40)
+            sprite->callback = SpriteCB_MonIconDomeInfo;
+    }
+    else
+    {
+        if (sprite->y >= 176)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyMonIconSprite(sprite);
+        }
+    }
+}
+
+static void SpriteCB_MonIconCardScrollDown(struct Sprite *sprite)
+{
+    if (!sprite->sMonIconStill)
+        UpdateMonIconFrame(sprite);
+    sprite->y -= 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->y <= 176)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 40)
+            sprite->callback = SpriteCB_MonIconDomeInfo;
+    }
+    else
+    {
+        if (sprite->y <= -16)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyMonIconSprite(sprite);
+        }
+    }
+}
+
+static void SpriteCB_MonIconCardScrollLeft(struct Sprite *sprite)
+{
+    if (!sprite->sMonIconStill)
+        UpdateMonIconFrame(sprite);
+    sprite->x += 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->x >= -16)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 64)
+            sprite->callback = SpriteCB_MonIconDomeInfo;
+    }
+    else
+    {
+        if (sprite->x >= DISPLAY_WIDTH + 16)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyMonIconSprite(sprite);
+        }
+    }
+}
+
+static void SpriteCB_MonIconCardScrollRight(struct Sprite *sprite)
+{
+    if (!sprite->sMonIconStill)
+        UpdateMonIconFrame(sprite);
+    sprite->x -= 4;
+    if (sprite->data[0] != 0)
+    {
+        if (sprite->x <= DISPLAY_WIDTH + 16)
+            sprite->invisible = FALSE;
+        if (++sprite->data[1] == 64)
+            sprite->callback = SpriteCB_MonIconDomeInfo;
+    }
+    else
+    {
+        if (sprite->x <= -16)
+        {
+            sInfoCard->spriteIds[sprite->data[2]] = SPRITE_NONE;
+            FreeAndDestroyMonIconSprite(sprite);
+        }
+    }
+}
+
+static void SpriteCB_HorizontalScrollArrow(struct Sprite *sprite)
+{
+    int taskId1 = sprite->data[0];
+    int arrId = gTasks[gTasks[taskId1].data[4]].data[1];
+    int tournmanetTrainerId = sTourneyTreeTrainerIds[arrId];
+    int roundId = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+
+    if (gTasks[taskId1].data[3] == 1)
+    {
+        if (sprite->data[1])
+        {
+            if ((DOME_TRAINERS[tournmanetTrainerId].isEliminated
+                && sInfoCard->pos - 1 < DOME_TRAINERS[tournmanetTrainerId].eliminatedAt))
+            {
+                sprite->invisible = FALSE;
+            }
+            else if (!DOME_TRAINERS[tournmanetTrainerId].isEliminated
+                     && sInfoCard->pos - 1 < roundId)
+            {
+                sprite->invisible = FALSE;
+            }
+            else
+            {
+                if (gTasks[taskId1].data[0] == 2)
+                    sprite->invisible = TRUE;
+            }
+        }
+        else
+        {
+            if (sInfoCard->pos != 0)
+            {
+                sprite->invisible = FALSE;
+            }
+            else
+            {
+                if (gTasks[taskId1].data[0] == 2)
+                    sprite->invisible = TRUE;
+            }
+        }
+    }
+    else
+    {
+        if (sprite->data[1])
+        {
+            if (sInfoCard->pos > 1)
+            {
+                if (gTasks[taskId1].data[0] == 2)
+                    sprite->invisible = TRUE;
+            }
+            else
+            {
+                sprite->invisible = FALSE;
+            }
+        }
+        else
+        {
+            if (sInfoCard->pos != 0)
+            {
+                sprite->invisible = FALSE;
+            }
+            else
+            {
+                if (gTasks[taskId1].data[0] == 2)
+                    sprite->invisible = TRUE;
+            }
+        }
+    }
+}
+
+static void SpriteCB_VerticalScrollArrow(struct Sprite *sprite)
+{
+    int taskId1 = sprite->data[0];
+
+    if (gTasks[taskId1].data[3] == 1)
+    {
+        if (sInfoCard->pos != 0)
+        {
+            if (gTasks[taskId1].data[0] == 2)
+                sprite->invisible = TRUE;
+        }
+        else
+        {
+            sprite->invisible = FALSE;
+        }
+    }
+    else
+    {
+        if (sInfoCard->pos != 1)
+        {
+            if (gTasks[taskId1].data[0] == 2)
+                sprite->invisible = TRUE;
+        }
+        else
+        {
+            sprite->invisible = FALSE;
+        }
+    }
+}
+
+// Task states for Task_HandleInfoCardInput
+#define STATE_FADE_IN      0
+#define STATE_WAIT_FADE    1
+#define STATE_GET_INPUT    2
+#define STATE_REACT_INPUT  3
+#define STATE_MOVE_UP      4
+#define STATE_MOVE_DOWN    5
+#define STATE_MOVE_LEFT    6
+#define STATE_MOVE_RIGHT   7
+#define STATE_CLOSE_CARD   8
+
+#define tUsingAlternateSlot data[2] // CARD_ALTERNATE_SLOT
+
+static void Task_HandleInfoCardInput(u8 taskId)
+{
+    int i;
+    int windowId = 0;
+    int mode = gTasks[taskId].data[3];
+    int taskId2 = gTasks[taskId].data[4];
+    int trainerTourneyId = 0;
+    int matchNo = 0;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_FADE_IN:
+        if (!gPaletteFade.active)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK);
+            gTasks[taskId].tState = STATE_WAIT_FADE;
+        }
+        break;
+    case STATE_WAIT_FADE:
+        if (!gPaletteFade.active)
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        break;
+    case STATE_GET_INPUT:
+        i = Task_GetInfoCardInput(taskId);
+        switch (i)
+        {
+        case INFOCARD_INPUT_AB:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tState = STATE_CLOSE_CARD;
+            break;
+        case TRAINERCARD_INPUT_UP ... TRAINERCARD_INPUT_RIGHT:
+        case MATCHCARD_INPUT_UP ... MATCHCARD_INPUT_RIGHT:
+            gTasks[taskId].data[5] = i;
+            if (gTasks[taskId].tUsingAlternateSlot)
+                windowId = NUM_INFO_CARD_WINDOWS;
+            else
+                windowId = 0;
+
+            for (i = windowId; i < windowId + NUM_INFO_CARD_WINDOWS; i++)
+            {
+                CopyWindowToVram(i, COPYWIN_GFX);
+                FillWindowPixelBuffer(i, PIXEL_FILL(0));
+            }
+            gTasks[taskId].tState = STATE_REACT_INPUT;
+            break;
+        case INFOCARD_INPUT_NONE:
+            break;
+        }
+        break;
+    case STATE_REACT_INPUT:
+        i = gTasks[taskId].data[5];
+        switch (i)
+        {
+        case TRAINERCARD_INPUT_UP:
+        case MATCHCARD_INPUT_UP:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = DISPLAY_HEIGHT;
+            }
+            else
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = DISPLAY_HEIGHT;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (i == TRAINERCARD_INPUT_UP)
+            {
+                if (sInfoCard->pos == 0)
+                {
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT * 2;
+                    trainerTourneyId = sTourneyTreeTrainerIds[gTasks[taskId2].data[1]];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_UP, trainerTourneyId);
+                }
+                else
+                {
+                    gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                    gBattle_BG2_Y = 0;
+                    trainerTourneyId = sTourneyTreeTrainerIds[gTasks[taskId2].data[1]];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_UP, trainerTourneyId);
+                    sInfoCard->pos = 0;
+                }
+            }
+            else // i == MATCHCARD_INPUT_UP
+            {
+                if (sInfoCard->pos == 0)
+                {
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    BufferDomeWinString(matchNo, sInfoCard->tournamentIds);
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT * 2;
+                    trainerTourneyId = sInfoCard->tournamentIds[0];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_UP, trainerTourneyId);
+                }
+                else if (sInfoCard->pos == 2)
+                {
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    BufferDomeWinString(matchNo, sInfoCard->tournamentIds);
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT * 2;
+                    trainerTourneyId = sInfoCard->tournamentIds[1];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_UP, trainerTourneyId);
+                }
+                else
+                {
+                    gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT;
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_UP, matchNo);
+                }
+            }
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollUp;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollUp;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollUp;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollUp;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_UP;
+            gTasks[taskId].data[5] = 0;
+            break;
+        case TRAINERCARD_INPUT_DOWN:
+        case MATCHCARD_INPUT_DOWN:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = -DISPLAY_HEIGHT;
+            }
+            else
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = -DISPLAY_HEIGHT;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (i == TRAINERCARD_INPUT_DOWN)
+            {
+                if (sInfoCard->pos == 0)
+                {
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT;
+                    trainerTourneyId = sTourneyTreeTrainerIds[gTasks[taskId2].data[1]];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_DOWN, trainerTourneyId);
+                }
+                else
+                {
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = 0;
+                    trainerTourneyId = sTourneyTreeTrainerIds[gTasks[taskId2].data[1]];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_DOWN, trainerTourneyId);
+                    sInfoCard->pos = 0;
+                }
+            }
+            else // i == MATCHCARD_INPUT_DOWN
+            {
+                if (sInfoCard->pos == 0)
+                {
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    BufferDomeWinString(matchNo, sInfoCard->tournamentIds);
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT;
+                    trainerTourneyId = sInfoCard->tournamentIds[0];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_DOWN, trainerTourneyId);
+                }
+                else if (sInfoCard->pos == 2)
+                {
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    BufferDomeWinString(matchNo, sInfoCard->tournamentIds);
+                    gBattle_BG2_X = 0;
+                    gBattle_BG2_Y = DISPLAY_HEIGHT;
+                    trainerTourneyId = sInfoCard->tournamentIds[1];
+                    DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_DOWN, trainerTourneyId);
+                }
+                else
+                {
+                    gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                    gBattle_BG2_Y = 0;
+                    matchNo = gTasks[taskId2].data[1] - 16;
+                    DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_DOWN, matchNo);
+                }
+            }
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollDown;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollDown;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollDown;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollDown;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_DOWN;
+            gTasks[taskId].data[5] = 0;
+            break;
+        case TRAINERCARD_INPUT_LEFT:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = DISPLAY_WIDTH + 16;
+                gBattle_BG1_Y = 0;
+            }
+            else
+            {
+                gBattle_BG0_X = DISPLAY_WIDTH + 16;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (sInfoCard->pos == 0)
+            {
+                gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+                trainerTourneyId = sTourneyTreeTrainerIds[gTasks[taskId2].data[1]];
+                DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_LEFT, trainerTourneyId);
+            }
+            else
+            {
+                gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                gBattle_BG2_Y = 0;
+                matchNo = sIdToMatchNumber[gTasks[taskId2].data[1]][sInfoCard->pos - 1];
+                DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_LEFT, matchNo);
+            }
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_LEFT;
+            gTasks[taskId].data[5] = 0;
+            break;
+        case MATCHCARD_INPUT_LEFT:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = DISPLAY_WIDTH + 16;
+                gBattle_BG1_Y = 0;
+            }
+            else
+            {
+                gBattle_BG0_X = DISPLAY_WIDTH + 16;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (sInfoCard->pos == 0)
+            {
+                gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+                trainerTourneyId = sInfoCard->tournamentIds[0];
+                DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_LEFT, trainerTourneyId);
+            }
+            else
+            {
+                gBattle_BG2_X = 0;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+                matchNo = gTasks[taskId2].data[1] - 16;
+                DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_LEFT, matchNo);
+            }
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollLeft;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_LEFT;
+            gTasks[taskId].data[5] = 0;
+            break;
+        case TRAINERCARD_INPUT_RIGHT:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = -(DISPLAY_WIDTH + 16);
+                gBattle_BG1_Y = 0;
+            }
+            else
+            {
+                gBattle_BG0_X = -(DISPLAY_WIDTH + 16);
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (sInfoCard->pos == 1)
+            {
+                gBattle_BG2_X = 0;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+            }
+            else
+            {
+                gBattle_BG2_X = 0;
+                gBattle_BG2_Y = 0;
+            }
+            matchNo = sIdToMatchNumber[gTasks[taskId2].data[1]][sInfoCard->pos - 1];
+            DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_RIGHT, matchNo);
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_RIGHT;
+            gTasks[taskId].data[5] = 0;
+            break;
+        case MATCHCARD_INPUT_RIGHT:
+            if (gTasks[taskId].tUsingAlternateSlot)
+            {
+                gBattle_BG0_X = 0;
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = -(DISPLAY_WIDTH + 16);
+                gBattle_BG1_Y = 0;
+            }
+            else
+            {
+                gBattle_BG0_X = -(DISPLAY_WIDTH + 16);
+                gBattle_BG0_Y = 0;
+                gBattle_BG1_X = 0;
+                gBattle_BG1_Y = 0;
+            }
+
+            if (sInfoCard->pos == 2)
+            {
+                gBattle_BG2_X = DISPLAY_WIDTH + 16;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+                trainerTourneyId = sInfoCard->tournamentIds[1];
+                DisplayTrainerInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_RIGHT, trainerTourneyId);
+            }
+            else
+            {
+                gBattle_BG2_X = 0;
+                gBattle_BG2_Y = DISPLAY_HEIGHT;
+                matchNo = gTasks[taskId2].data[1] - 16;
+                DisplayMatchInfoOnCard(gTasks[taskId].tUsingAlternateSlot | MOVE_CARD_RIGHT, matchNo);
+            }
+
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot ^ 1;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_TrainerIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                        gSprites[sInfoCard->spriteIds[i]].data[3] = sInfoCard->spriteIds[i];
+                    }
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                    {
+                        gSprites[sInfoCard->spriteIds[i]].callback = SpriteCB_MonIconCardScrollRight;
+                        gSprites[sInfoCard->spriteIds[i]].data[0] = gTasks[taskId].tUsingAlternateSlot;
+                        gSprites[sInfoCard->spriteIds[i]].data[1] = 0;
+                        gSprites[sInfoCard->spriteIds[i]].data[2] = i;
+                    }
+                }
+            }
+
+            gTasks[taskId].tState = STATE_MOVE_RIGHT;
+            gTasks[taskId].data[5] = 0;
+            break;
+        }
+        break;
+    case STATE_MOVE_UP:
+        if (++gTasks[taskId].data[5] != 41)
+        {
+            gBattle_BG0_Y -= 4;
+            gBattle_BG1_Y -= 4;
+            gBattle_BG2_Y -= 4;
+        }
+        else
+        {
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        }
+        break;
+    case STATE_MOVE_DOWN:
+        if (++gTasks[taskId].data[5] != 41)
+        {
+            gBattle_BG0_Y += 4;
+            gBattle_BG1_Y += 4;
+            gBattle_BG2_Y += 4;
+        }
+        else
+        {
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        }
+        break;
+    case STATE_MOVE_LEFT:
+        if (++gTasks[taskId].data[5] != 65)
+        {
+            gBattle_BG0_X -= 4;
+            gBattle_BG1_X -= 4;
+            gBattle_BG2_X -= 4;
+        }
+        else
+        {
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        }
+        break;
+    case STATE_MOVE_RIGHT:
+        if (++gTasks[taskId].data[5] != 65)
+        {
+            gBattle_BG0_X += 4;
+            gBattle_BG1_X += 4;
+            gBattle_BG2_X += 4;
+        }
+        else
+        {
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        }
+        break;
+    case STATE_CLOSE_CARD:
+        if (!gPaletteFade.active)
+        {
+            for (i = 0; i < NUM_INFOCARD_SPRITES / 2; i++)
+            {
+                if (i < 2)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                        FreeAndDestroyTrainerPicSprite(sInfoCard->spriteIds[i]);
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                        FreeAndDestroyMonIconSprite(&gSprites[sInfoCard->spriteIds[i]]);
+                }
+            }
+            for (i = NUM_INFOCARD_SPRITES / 2; i < NUM_INFOCARD_SPRITES; i++)
+            {
+                if (i < 10)
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                        FreeAndDestroyTrainerPicSprite(sInfoCard->spriteIds[i]);
+                }
+                else
+                {
+                    if (sInfoCard->spriteIds[i] != SPRITE_NONE)
+                        FreeAndDestroyMonIconSprite(&gSprites[sInfoCard->spriteIds[i]]);
+                }
+            }
+
+            FreeMonIconPalettes();
+            FREE_AND_SET_NULL(sInfoCard);
+            FreeAllWindowBuffers();
+
+            if (mode == INFOCARD_NEXT_OPPONENT)
+            {
+                SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
+            }
+            else
+            {
+                i = CreateTask(Task_ShowTourneyTree, 0);
+                gTasks[i].data[0] = 0;
+                gTasks[i].tNotInteractive = FALSE;
+                gTasks[i].data[2] = 3;
+                gTasks[i].data[3] = gTasks[taskId].data[4];
+                gTasks[i].tIsPrevTourneyTree = gTasks[taskId2].data[6];
+            }
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+// undefine task states for Task_HandleInfoCardInput
+#undef STATE_FADE_IN
+#undef STATE_WAIT_FADE
+#undef STATE_GET_INPUT
+#undef STATE_REACT_INPUT
+#undef STATE_MOVE_UP
+#undef STATE_MOVE_DOWN
+#undef STATE_MOVE_LEFT
+#undef STATE_MOVE_RIGHT
+#undef STATE_CLOSE_CARD
+
+static u8 Task_GetInfoCardInput(u8 taskId)
+{
+    u8 input = INFOCARD_INPUT_NONE;
+    int taskId2 = gTasks[taskId].data[4];
+    int position = gTasks[taskId2].data[1];
+    u8 tourneyId = sTourneyTreeTrainerIds[position];
+    u16 roundId = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+        input = INFOCARD_INPUT_AB;
+
+    // Next opponent card cant scroll
+    if (gTasks[taskId].data[3] == INFOCARD_NEXT_OPPONENT)
+        return input;
+
+    if (gTasks[taskId].data[3] == INFOCARD_TRAINER)
+    {
+        // For trainer info cards, pos is 0 when on a trainer info card (not viewing that trainer's match progression)
+        // Scrolling up/down from a trainer info card goes to other trainer info cards
+        if (JOY_NEW(DPAD_UP) && sInfoCard->pos == 0)
+        {
+            if (position == 0)
+                position = DOME_TOURNAMENT_TRAINERS_COUNT - 1;
+            else
+                position--;
+            input = TRAINERCARD_INPUT_UP;
+        }
+        else if (JOY_NEW(DPAD_DOWN) && sInfoCard->pos == 0)
+        {
+            if (position == DOME_TOURNAMENT_TRAINERS_COUNT - 1)
+                position = 0;
+            else
+                position++;
+            input = TRAINERCARD_INPUT_DOWN;
+        }
+        // Scrolling left can only be done after scrolling right
+        else if (JOY_NEW(DPAD_LEFT) && sInfoCard->pos != 0)
+        {
+            sInfoCard->pos--;
+            input = TRAINERCARD_INPUT_LEFT;
+        }
+        // Scrolling right from a trainer info card shows their match progression
+        else if (JOY_NEW(DPAD_RIGHT))
+        {
+            // Can only scroll right from a trainer card until the round they were eliminated
+            if (DOME_TRAINERS[tourneyId].isEliminated && sInfoCard->pos - 1 < DOME_TRAINERS[tourneyId].eliminatedAt)
+            {
+                sInfoCard->pos++;
+                input = TRAINERCARD_INPUT_RIGHT;
+            }
+            // otherwise can scroll as far right as the current round allows
+            if (!DOME_TRAINERS[tourneyId].isEliminated && sInfoCard->pos - 1 < roundId)
+            {
+                sInfoCard->pos++;
+                input = TRAINERCARD_INPUT_RIGHT;
+            }
+        }
+
+        if (input == INFOCARD_INPUT_AB)
+        {
+            if (sInfoCard->pos != 0)
+                gTasks[taskId2].data[1] = sTrainerAndRoundToLastMatchCardNum[position / 2][sInfoCard->pos - 1];
+            else
+                gTasks[taskId2].data[1] = position;
+        }
+    }
+    else // gTasks[taskId].data[3] == INFOCARD_MATCH
+    {
+        // For match info cards, pos is 1 when on the match card, 0 when on the left trainer, and 1 when on the right trainer
+        // Scrolling up/down from a match info card goes to the next/previous match
+        if (JOY_NEW(DPAD_UP) && sInfoCard->pos == 1)
+        {
+            if (position == DOME_TOURNAMENT_TRAINERS_COUNT)
+                position = sLastMatchCardNum[roundId];
+            else
+                position--;
+            input = MATCHCARD_INPUT_UP;
+        }
+        else if (JOY_NEW(DPAD_DOWN) && sInfoCard->pos == 1)
+        {
+            if (position == sLastMatchCardNum[roundId])
+                position = DOME_TOURNAMENT_TRAINERS_COUNT;
+            else
+                position++;
+            input = MATCHCARD_INPUT_DOWN;
+        }
+        // Scrolling left/right from a match info card shows the trainer info card of the competitors for that match
+        else if (JOY_NEW(DPAD_LEFT) && sInfoCard->pos != 0)
+        {
+            input = MATCHCARD_INPUT_LEFT;
+            sInfoCard->pos--;
+        }
+        else if (JOY_NEW(DPAD_RIGHT) && (sInfoCard->pos == 0 || sInfoCard->pos == 1))
+        {
+            input = MATCHCARD_INPUT_RIGHT;
+            sInfoCard->pos++;
+        }
+
+        if (input == INFOCARD_INPUT_AB)
+        {
+            if (sInfoCard->pos == 0) // On left trainer info card
+                gTasks[taskId2].data[1] = sTournamentIdToPairedTrainerIds[sInfoCard->tournamentIds[0]];
+            else if (sInfoCard->pos == 2) // On right trainer info card
+                gTasks[taskId2].data[1] = sTournamentIdToPairedTrainerIds[sInfoCard->tournamentIds[1]];
+            else // On match info card
+                gTasks[taskId2].data[1] = position;
+        }
+    }
+
+    if (input != INFOCARD_INPUT_NONE && input != INFOCARD_INPUT_AB)
+    {
+        PlaySE(SE_SELECT);
+        gTasks[taskId2].data[1] = position;
+        gTasks[taskId].tUsingAlternateSlot ^= 1;
+    }
+
+    return input;
+}
+
+#undef tUsingAlternateSlot
+
+// allocatedArray below needs to be large enough to hold stat totals for each mon, or totals of each type of move points
+#define ALLOC_ARRAY_SIZE max(NUM_STATS * FRONTIER_PARTY_SIZE, NUM_MOVE_POINT_TYPES)
+
+static void DisplayTrainerInfoOnCard(u8 flags, u8 trainerTourneyId)
+{
+    struct TextPrinterTemplate textPrinter;
+    int i, j, k;
+    int trainerId = 0;
+    u8 nature = 0;
+    int arrId = 0;
+    int windowId = WIN_TRAINER_NAME;
+    int x = 0, y = 0;
+    u8 palSlot = 0;
+    s16 *allocatedArray = AllocZeroed(sizeof(s16) * ALLOC_ARRAY_SIZE);
+    trainerId = DOME_TRAINERS[trainerTourneyId].trainerId;
+
+    if (flags & CARD_ALTERNATE_SLOT)
+        arrId = 2 * (FRONTIER_PARTY_SIZE + 1), windowId = WIN_TRAINER_NAME + NUM_INFO_CARD_WINDOWS, palSlot = 2;
+    if (flags & MOVE_CARD_RIGHT)
+        x = DISPLAY_WIDTH + 16;
+    if (flags & MOVE_CARD_DOWN)
+        y = DISPLAY_HEIGHT;
+    if (flags & MOVE_CARD_LEFT)
+        x = -(DISPLAY_WIDTH + 16);
+    if (flags & MOVE_CARD_UP)
+        y = -DISPLAY_HEIGHT;
+
+    // Create trainer pic sprite
+    if (trainerId == TRAINER_PLAYER)
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(PlayerGenderToFrontTrainerPicId(gSaveBlock2Ptr->playerGender), TRUE, x + 48, y + 64, palSlot + 12, TAG_NONE);
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(GetDomeBrainTrainerPicId(), TRUE, x + 48, y + 64, palSlot + 12, TAG_NONE);
+    else
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(GetFrontierTrainerFrontSpriteId(trainerId), TRUE, x + 48, y + 64, palSlot + 12, TAG_NONE);
+
+    if (flags & MOVE_CARD)
+        gSprites[sInfoCard->spriteIds[arrId]].invisible = TRUE;
+
+    // Create party mon icons
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (trainerId == TRAINER_PLAYER)
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(DOME_MONS[trainerTourneyId][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sInfoTrainerMonX[i],
+                                                                  y + sInfoTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+        else if (trainerId == TRAINER_FRONTIER_BRAIN)
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(DOME_MONS[trainerTourneyId][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sInfoTrainerMonX[i],
+                                                                  y + sInfoTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+        else
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].species,
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sInfoTrainerMonX[i],
+                                                                  y + sInfoTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+
+        if (flags & MOVE_CARD)
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].invisible = TRUE;
+    }
+
+    // Initialize the text printer
+    textPrinter.fontId = FONT_SHORT;
+    textPrinter.x = 0;
+    textPrinter.y = 0;
+    textPrinter.currentX = textPrinter.x;
+    textPrinter.currentY = textPrinter.y;
+    textPrinter.letterSpacing = 2;
+    textPrinter.lineSpacing = 0;
+    textPrinter.unk = 0;
+    textPrinter.fgColor = TEXT_DYNAMIC_COLOR_5;
+    textPrinter.bgColor = TEXT_COLOR_TRANSPARENT;
+    textPrinter.shadowColor = TEXT_DYNAMIC_COLOR_4;
+
+    // Get class and trainer name
+    i = 0;
+    if (trainerId == TRAINER_PLAYER)
+        j = gFacilityClassToTrainerClass[FACILITY_CLASS_BRENDAN];
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+        j = GetDomeBrainTrainerClass();
+    else
+        j = GetFrontierOpponentClass(trainerId);
+
+    for (;gTrainerClassNames[j][i] != EOS; i++)
+        gStringVar1[i] = gTrainerClassNames[j][i];
+    gStringVar1[i] = CHAR_SPACE;
+    gStringVar1[i + 1] = EOS;
+
+    if (trainerId == TRAINER_PLAYER)
+    {
+        StringAppend(gStringVar1, gSaveBlock2Ptr->playerName);
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        CopyDomeBrainTrainerName(gStringVar2);
+        StringAppend(gStringVar1, gStringVar2);
+    }
+    else
+    {
+        CopyDomeTrainerName(gStringVar2, trainerId);
+        StringAppend(gStringVar1, gStringVar2);
+    }
+
+    // Print class and trainer name
+    textPrinter.currentChar = gStringVar1;
+    textPrinter.windowId = windowId;
+    PutWindowTilemap(windowId);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
+    AddTextPrinter(&textPrinter, 0, NULL);
+    textPrinter.letterSpacing = 0;
+
+    // Print names of the party mons
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        textPrinter.currentY = sSpeciesNameTextYCoords[i];
+        if (trainerId == TRAINER_PLAYER)
+            textPrinter.currentChar = gSpeciesNames[DOME_MONS[trainerTourneyId][i]];
+        else if (trainerId == TRAINER_FRONTIER_BRAIN)
+            textPrinter.currentChar = gSpeciesNames[DOME_MONS[trainerTourneyId][i]];
+        else
+            textPrinter.currentChar = gSpeciesNames[gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].species];
+
+        textPrinter.windowId = WIN_TRAINER_MON1_NAME + i + windowId;
+
+        PutWindowTilemap(WIN_TRAINER_MON1_NAME + i + windowId);
+        CopyWindowToVram(WIN_TRAINER_MON1_NAME + i + windowId, COPYWIN_FULL);
+        AddTextPrinter(&textPrinter, 0, NULL);
+    }
+
+    PutWindowTilemap(windowId + WIN_TRAINER_FLAVOR_TEXT);
+    CopyWindowToVram(windowId + WIN_TRAINER_FLAVOR_TEXT, COPYWIN_FULL);
+
+    // Print text about trainers potential in the tourney
+    if (trainerId == TRAINER_FRONTIER_BRAIN)
+        textPrinter.currentChar = sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT];
+    else
+        textPrinter.currentChar = sBattleDomePotentialTexts[trainerTourneyId];
+
+    textPrinter.fontId = FONT_NORMAL;
+    textPrinter.windowId = windowId + WIN_TRAINER_FLAVOR_TEXT;
+    textPrinter.y = 5;
+    textPrinter.currentY = 5;
+    AddTextPrinter(&textPrinter, 0, NULL);
+
+    // Calculate move scores to determine the trainers battle style
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            for (k = 0; k < NUM_MOVE_POINT_TYPES; k++)
+            {
+                if (trainerId == TRAINER_FRONTIER_BRAIN)
+                    allocatedArray[k] += sBattleStyleMovePoints[GetFrontierBrainMonMove(i, j)][k];
+                else if (trainerId == TRAINER_PLAYER)
+                    allocatedArray[k] += sBattleStyleMovePoints[gSaveBlock2Ptr->frontier.domePlayerPartyData[i].moves[j]][k];
+                else
+                    allocatedArray[k] += sBattleStyleMovePoints[gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].moves[j]][k];
+            }
+        }
+    }
+
+    // Get the battle style the trainer uses
+    // Each element of sBattleStyleThresholds is an array of point thresholds for particular move qualities
+    // If all the point thresholds in the array are satisfied, the player is considered to be using that battle style
+    for (i = 0; i < ARRAY_COUNT(sBattleStyleThresholds); i++)
+    {
+        int thresholdStatCount = 0;
+
+        for (k = 0, j = 0; j < NUM_MOVE_POINT_TYPES; j++)
+        {
+            if (sBattleStyleThresholds[i][j] != 0)
+            {
+                thresholdStatCount++;
+                if (allocatedArray[j] != 0 && allocatedArray[j] >= sBattleStyleThresholds[i][j])
+                    k++; // number of point thresholds met/exceeded
+            }
+        }
+        if (thresholdStatCount == k)
+            break; // All thresholds for battle style met/exceeded, player uses this battle style
+    }
+
+    // Print the trainers battle style
+    textPrinter.currentChar = sBattleDomeOpponentStyleTexts[i];
+    textPrinter.y = 21;
+    textPrinter.currentY = 21;
+    AddTextPrinter(&textPrinter, 0, NULL);
+
+    for (i = 0; i < ALLOC_ARRAY_SIZE; i++)
+        allocatedArray[i] = 0;
+
+    // Calculate EV/nature points for the stat portion of battle style
+    if (trainerId == TRAINER_FRONTIER_BRAIN || trainerId == TRAINER_PLAYER)
+    {
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        {
+            // Add the EVs for this mon
+            for (j = 0; j < NUM_STATS; j++)
+            {
+                if (trainerId == TRAINER_FRONTIER_BRAIN)
+                    allocatedArray[j] = GetFrontierBrainMonEvs(i, j);
+                else
+                    allocatedArray[j] = gSaveBlock2Ptr->frontier.domePlayerPartyData[i].evs[j];
+            }
+
+            // HP doesnt have a nature modifier, so just add it here
+            allocatedArray[NUM_STATS] += allocatedArray[STAT_HP];
+
+            // Add the EVs with the nature modifier for this mon and and track number of negative natures
+            for (j = 0; j < NUM_NATURE_STATS; j++)
+            {
+                if (trainerId == TRAINER_FRONTIER_BRAIN)
+                    nature = GetFrontierBrainMonNature(i);
+                else
+                    nature = gSaveBlock2Ptr->frontier.domePlayerPartyData[i].nature;
+
+                if (gNatureStatTable[nature][j] > 0)
+                {
+                    allocatedArray[j + NUM_STATS + 1] += (allocatedArray[j + 1] * 110) / 100;
+                }
+                else if (gNatureStatTable[nature][j] < 0)
+                {
+                    allocatedArray[j + NUM_STATS + 1] += (allocatedArray[j + 1] * 90) / 100;
+                    allocatedArray[j + NUM_STATS + NUM_NATURE_STATS + 2]++;
+                }
+                else
+                {
+                    allocatedArray[j + NUM_STATS + 1] += allocatedArray[j + 1];
+                }
+            }
+        }
+        for (j = 0, i = 0; i < NUM_STATS; i++)
+            j += allocatedArray[NUM_STATS + i];
+        for (i = 0; i < NUM_STATS; i++)
+            allocatedArray[i] = (allocatedArray[NUM_STATS + i] * 100) / j;
+    }
+    // Same as above but for regular trainers instead of the frontier brain or player
+    else
+    {
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        {
+            int evBits = gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].evSpread;
+            for (k = 0, j = 0; j < NUM_STATS; j++)
+            {
+                allocatedArray[j] = 0;
+                if (evBits & 1)
+                    k++;
+                evBits >>= 1;
+            }
+            k = MAX_TOTAL_EVS / k;
+            evBits = gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].evSpread;
+            for (j = 0; j < NUM_STATS; j++)
+            {
+                if (evBits & 1)
+                    allocatedArray[j] = k;
+                evBits >>= 1;
+            }
+
+            allocatedArray[NUM_STATS] += allocatedArray[STAT_HP];
+            for (j = 0; j < NUM_NATURE_STATS; j++)
+            {
+                nature = gFacilityTrainerMons[DOME_MONS[trainerTourneyId][i]].nature;
+                if (gNatureStatTable[nature][j] > 0)
+                {
+                    allocatedArray[j + NUM_STATS + 1] += (allocatedArray[j + 1] * 110) / 100;
+                }
+                else if (gNatureStatTable[nature][j] < 0)
+                {
+                    allocatedArray[j + NUM_STATS + 1] += (allocatedArray[j + 1] * 90) / 100;
+                    allocatedArray[j + NUM_STATS + NUM_NATURE_STATS + 2]++;
+                }
+                else
+                {
+                    allocatedArray[j + NUM_STATS + 1] += allocatedArray[j + 1];
+                }
+            }
+        }
+        for (j = 0, i = 0; i < NUM_STATS; i++)
+            j += allocatedArray[i + NUM_STATS];
+        for (i = 0; i < NUM_STATS; i++)
+            allocatedArray[i] = (allocatedArray[NUM_STATS + i] * 100) / j;
+    }
+
+    // Count the number of good/bad stats for the party
+    // i is the number of good stats, j is the number of bad stats
+    for (i = 0, j = 0, k = 0; k < NUM_STATS; k++)
+    {
+        // Any stat above 29 EVs is considered good
+        if (allocatedArray[k] > 29)
+        {
+            // If 2 good stats have been found already, choose which to use
+            if (i == 2)
+            {
+
+                if (allocatedArray[6] < allocatedArray[k])
+                {
+                    if (allocatedArray[7] < allocatedArray[k])
+                    {
+                        if (allocatedArray[6] < allocatedArray[7])
+                        {
+                            allocatedArray[6] = allocatedArray[7];
+                            allocatedArray[7] = k;
+                        }
+                        else
+                        {
+                            allocatedArray[7] = k;
+                        }
+                    }
+                    else
+                    {
+                        allocatedArray[6] = allocatedArray[7];
+                        allocatedArray[7] = k;
+                    }
+                }
+                else
+                {
+                    if (allocatedArray[7] < allocatedArray[k])
+                        allocatedArray[7] = k;
+                }
+            }
+            else
+            {
+                allocatedArray[i + 6] = k;
+                i++;
+            }
+        }
+
+        // Any stat with 0 EVs is considered bad
+        if (allocatedArray[k] == 0)
+        {
+            // If 2 bad stats have been found already, choose which to use
+            if (j == 2)
+            {
+                if (allocatedArray[k + 12] >= 2
+                    || ((allocatedArray[k + 12] == 1 && allocatedArray[12 + allocatedArray[8]] == 0 && allocatedArray[12 + allocatedArray[9]] == 0)
+                       )
+                    )
+                {
+                    allocatedArray[8] = allocatedArray[9];
+                    allocatedArray[9] = k;
+                }
+                else if (allocatedArray[k + 12] == 1 && allocatedArray[12 + allocatedArray[8]] == 0)
+                {
+                    allocatedArray[8] = allocatedArray[9];
+                    allocatedArray[9] = k;
+                }
+                else if (allocatedArray[k + 12] == 1 && allocatedArray[12 + allocatedArray[9]] == 0)
+                {
+                    allocatedArray[9] = k;
+                }
+            }
+            else
+            {
+                allocatedArray[j + 8] = k;
+                j++;
+            }
+        }
+    }
+
+    // Get the string ID to display which stats are good/bad
+    if (i == 2)
+        i = sStatTextOffsets[allocatedArray[6]] + (allocatedArray[7] - (allocatedArray[6] + 1)) + DOME_TEXT_TWO_GOOD_STATS;
+    else if (i == 1)
+        i = allocatedArray[6] + DOME_TEXT_ONE_GOOD_STAT;
+    else if (j == 2)
+        i = sStatTextOffsets[allocatedArray[8]] + (allocatedArray[9] - (allocatedArray[8] + 1)) + DOME_TEXT_TWO_BAD_STATS;
+    else if (j == 1)
+        i = allocatedArray[8] + DOME_TEXT_ONE_BAD_STAT;
+    else
+        i = DOME_TEXT_WELL_BALANCED;
+
+    // Print the stat text
+    textPrinter.currentChar = sBattleDomeOpponentStatsTexts[i];
+    textPrinter.y = 37;
+    textPrinter.currentY = 37;
+    AddTextPrinter(&textPrinter, 0, NULL);
+    Free(allocatedArray);
+}
+
+static int BufferDomeWinString(u8 matchNum, u8 *tournamentIds)
+{
+    int i;
+    u8 tournamentId;
+    int winStringId = 0;
+    int count = 0;
+
+    // Get winners name
+    for (i = sCompetitorRangeByMatch[matchNum][0]; i < sCompetitorRangeByMatch[matchNum][0] + sCompetitorRangeByMatch[matchNum][1]; i++)
+    {
+        tournamentId = sTourneyTreeTrainerIds2[i];
+        if (!DOME_TRAINERS[tournamentId].isEliminated)
+        {
+            tournamentIds[count] = tournamentId;
+            if (DOME_TRAINERS[tournamentId].trainerId == TRAINER_PLAYER)
+                StringCopy(gStringVar1, gSaveBlock2Ptr->playerName);
+            else if (DOME_TRAINERS[tournamentId].trainerId == TRAINER_FRONTIER_BRAIN)
+                CopyDomeBrainTrainerName(gStringVar1);
+            else
+                CopyDomeTrainerName(gStringVar1, DOME_TRAINERS[tournamentId].trainerId);
+            count++;
+        }
+    }
+
+    // Neither trainer has been eliminated, battle hasn't occurred yet
+    if (count == 2)
+        return DOME_TEXT_NO_WINNER_YET;
+
+    for (i = sCompetitorRangeByMatch[matchNum][0]; i < sCompetitorRangeByMatch[matchNum][0] + sCompetitorRangeByMatch[matchNum][1]; i++)
+    {
+        tournamentId = sTourneyTreeTrainerIds2[i];
+
+        if (DOME_TRAINERS[tournamentId].isEliminated
+            && DOME_TRAINERS[tournamentId].eliminatedAt >= sCompetitorRangeByMatch[matchNum][2])
+        {
+            tournamentIds[count] = tournamentId;
+            count++;
+
+            if (DOME_TRAINERS[tournamentId].eliminatedAt == sCompetitorRangeByMatch[matchNum][2])
+            {
+                // Set initial winStringId offset
+                StringCopy(gStringVar2, gMoveNames[gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId]]);
+                winStringId = DOME_TRAINERS[tournamentId].forfeited * 2; // (DOME_TEXT_WON_USING_MOVE - 1) or (DOME_TEXT_WON_ON_FORFEIT - 1)
+
+                if (gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId] == MOVE_NONE && DOME_TRAINERS[tournamentId].forfeited == FALSE)
+                    winStringId = DOME_TEXT_WON_NO_MOVES - 1;
+            }
+            else
+            {
+                if (DOME_TRAINERS[tournamentId].trainerId == TRAINER_PLAYER)
+                    StringCopy(gStringVar1, gSaveBlock2Ptr->playerName);
+                else if (DOME_TRAINERS[tournamentId].trainerId == TRAINER_FRONTIER_BRAIN)
+                    CopyDomeBrainTrainerName(gStringVar1);
+                else
+                    CopyDomeTrainerName(gStringVar1, DOME_TRAINERS[tournamentId].trainerId);
+            }
+        }
+
+        if (count == 2)
+            break;
+    }
+
+    if (matchNum == DOME_TOURNAMENT_MATCHES_COUNT - 1)
+        return winStringId + 2; // use DOME_TEXT_CHAMP_*
+    else
+        return winStringId + 1; // use DOME_TEXT_WON_*
+}
+
+static void DisplayMatchInfoOnCard(u8 flags, u8 matchNo)
+{
+    struct TextPrinterTemplate textPrinter;
+    int tournamentIds[2];
+    int trainerIds[2];
+    bool32 lost[2];
+    int i;
+    int winStringId = 0;
+    int arrId = 0;
+    int windowId = 0;
+    int x = 0, y = 0;
+    u8 palSlot = 0;
+
+    if (flags & CARD_ALTERNATE_SLOT)
+        arrId = 2 * (FRONTIER_PARTY_SIZE + 1), windowId = NUM_INFO_CARD_WINDOWS, palSlot = 2;
+    if (flags & MOVE_CARD_RIGHT)
+        x = DISPLAY_WIDTH + 16;
+    if (flags & MOVE_CARD_DOWN)
+        y = DISPLAY_HEIGHT;
+    if (flags & MOVE_CARD_LEFT)
+        x = -(DISPLAY_WIDTH + 16);
+    if (flags & MOVE_CARD_UP)
+        y = -DISPLAY_HEIGHT;
+
+    // Copy trainers information to handy arrays.
+    winStringId = BufferDomeWinString(matchNo, sInfoCard->tournamentIds);
+    for (i = 0; i < NUM_INFOCARD_TRAINERS; i++)
+    {
+        tournamentIds[i] = sInfoCard->tournamentIds[i];
+        trainerIds[i] = DOME_TRAINERS[tournamentIds[i]].trainerId;
+        if (DOME_TRAINERS[tournamentIds[i]].eliminatedAt <= sCompetitorRangeByMatch[matchNo][2]
+            && DOME_TRAINERS[tournamentIds[i]].isEliminated)
+            lost[i] = TRUE;
+        else
+            lost[i] = FALSE;
+    }
+
+    // Draw left trainer sprite.
+    if (trainerIds[0] == TRAINER_PLAYER)
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(PlayerGenderToFrontTrainerPicId(gSaveBlock2Ptr->playerGender), TRUE, x + 48, y + 88, palSlot + 12, TAG_NONE);
+    else if (trainerIds[0] == TRAINER_FRONTIER_BRAIN)
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(GetDomeBrainTrainerPicId(), TRUE, x + 48, y + 88, palSlot + 12, TAG_NONE);
+    else
+        sInfoCard->spriteIds[arrId] = CreateTrainerPicSprite(GetFrontierTrainerFrontSpriteId(trainerIds[0]), TRUE, x + 48, y + 88, palSlot + 12, TAG_NONE);
+
+    if (flags & MOVE_CARD)
+        gSprites[sInfoCard->spriteIds[arrId]].invisible = TRUE;
+    if (lost[0])
+        gSprites[sInfoCard->spriteIds[arrId]].oam.paletteNum = 3;
+
+    // Draw right trainer sprite.
+    if (trainerIds[1] == TRAINER_PLAYER)
+        sInfoCard->spriteIds[1 + arrId] = CreateTrainerPicSprite(PlayerGenderToFrontTrainerPicId(gSaveBlock2Ptr->playerGender), TRUE, x + 192, y + 88, palSlot + 13, TAG_NONE);
+    else if (trainerIds[1] == TRAINER_FRONTIER_BRAIN)
+        sInfoCard->spriteIds[1 + arrId] = CreateTrainerPicSprite(GetDomeBrainTrainerPicId(), TRUE, x + 192, y + 88, palSlot + 13, TAG_NONE);
+    else
+        sInfoCard->spriteIds[1 + arrId] = CreateTrainerPicSprite(GetFrontierTrainerFrontSpriteId(trainerIds[1]), TRUE, x + 192, y + 88, palSlot + 13, TAG_NONE);
+
+    if (flags & MOVE_CARD)
+        gSprites[sInfoCard->spriteIds[1 + arrId]].invisible = TRUE;
+    if (lost[1])
+        gSprites[sInfoCard->spriteIds[1 + arrId]].oam.paletteNum = 3;
+
+    // Draw left trainer's Pokémon icons.
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (trainerIds[0] == TRAINER_PLAYER)
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(DOME_MONS[tournamentIds[0]][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sLeftTrainerMonX[i],
+                                                                  y + sLeftTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+        else if (trainerIds[0] == TRAINER_FRONTIER_BRAIN)
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(DOME_MONS[tournamentIds[0]][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sLeftTrainerMonX[i],
+                                                                  y + sLeftTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+        else
+        {
+            sInfoCard->spriteIds[2 + i + arrId] = CreateMonIcon(gFacilityTrainerMons[DOME_MONS[tournamentIds[0]][i]].species,
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sLeftTrainerMonX[i],
+                                                                  y + sLeftTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.priority = 0;
+        }
+
+        if (flags & MOVE_CARD)
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].invisible = TRUE;
+        if (lost[0])
+        {
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].oam.paletteNum = 3;
+            gSprites[sInfoCard->spriteIds[2 + i + arrId]].sMonIconStill = TRUE;
+        }
+    }
+
+    // Draw right trainer's Pokémon icons.
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (trainerIds[1] == TRAINER_PLAYER)
+        {
+            sInfoCard->spriteIds[5 + i + arrId] = CreateMonIcon(DOME_MONS[tournamentIds[1]][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sRightTrainerMonX[i],
+                                                                  y + sRightTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].oam.priority = 0;
+        }
+        else if (trainerIds[1] == TRAINER_FRONTIER_BRAIN)
+        {
+            sInfoCard->spriteIds[5 + i + arrId] = CreateMonIcon(DOME_MONS[tournamentIds[1]][i],
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sRightTrainerMonX[i],
+                                                                  y + sRightTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].oam.priority = 0;
+        }
+        else
+        {
+            sInfoCard->spriteIds[5 + i + arrId] = CreateMonIcon(gFacilityTrainerMons[DOME_MONS[tournamentIds[1]][i]].species,
+                                                                  SpriteCB_MonIconDomeInfo,
+                                                                  x | sRightTrainerMonX[i],
+                                                                  y + sRightTrainerMonY[i],
+                                                                  0, 0, TRUE);
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].oam.priority = 0;
+        }
+
+        if (flags & MOVE_CARD)
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].invisible = TRUE;
+        if (lost[1])
+        {
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].oam.paletteNum = 3;
+            gSprites[sInfoCard->spriteIds[5 + i + arrId]].sMonIconStill = TRUE;
+        }
+    }
+
+    // Print the win string (or 'Let the battle begin!').
+    textPrinter.x = 0;
+    textPrinter.y = 2;
+    textPrinter.currentX = textPrinter.x;
+    textPrinter.currentY = textPrinter.y;
+    textPrinter.letterSpacing = 0;
+    textPrinter.lineSpacing = 0;
+    textPrinter.unk = 0;
+    textPrinter.fgColor = TEXT_DYNAMIC_COLOR_5;
+    textPrinter.bgColor = TEXT_COLOR_TRANSPARENT;
+    textPrinter.shadowColor = TEXT_DYNAMIC_COLOR_4;
+    StringExpandPlaceholders(gStringVar4, sBattleDomeWinTexts[winStringId]);
+    textPrinter.currentChar = gStringVar4;
+    textPrinter.windowId = windowId + WIN_MATCH_WIN_TEXT;
+    textPrinter.fontId = FONT_NORMAL;
+    PutWindowTilemap(windowId + WIN_MATCH_WIN_TEXT);
+    CopyWindowToVram(windowId + WIN_MATCH_WIN_TEXT, COPYWIN_FULL);
+    AddTextPrinter(&textPrinter, 0, NULL);
+
+    // Print left trainer's name.
+    if (trainerIds[0] == TRAINER_PLAYER)
+        StringCopy(gStringVar1, gSaveBlock2Ptr->playerName);
+    else if (trainerIds[0] == TRAINER_FRONTIER_BRAIN)
+        CopyDomeBrainTrainerName(gStringVar1);
+    else
+        CopyDomeTrainerName(gStringVar1, trainerIds[0]);
+
+    textPrinter.fontId = FONT_SHORT;
+    textPrinter.letterSpacing = 2;
+    textPrinter.currentChar = gStringVar1;
+    textPrinter.windowId = windowId + WIN_MATCH_TRAINER_NAME_LEFT;
+    PutWindowTilemap(windowId + WIN_MATCH_TRAINER_NAME_LEFT);
+    CopyWindowToVram(windowId + WIN_MATCH_TRAINER_NAME_LEFT, COPYWIN_FULL);
+    AddTextPrinter(&textPrinter, 0, NULL);
+
+    // Print right trainer's name.
+    if (trainerIds[1] == TRAINER_PLAYER)
+        StringCopy(gStringVar1, gSaveBlock2Ptr->playerName);
+    else if (trainerIds[1] == TRAINER_FRONTIER_BRAIN)
+        CopyDomeBrainTrainerName(gStringVar1);
+    else
+        CopyDomeTrainerName(gStringVar1, trainerIds[1]);
+
+    textPrinter.currentChar = gStringVar1;
+    textPrinter.windowId = windowId + WIN_MATCH_TRAINER_NAME_RIGHT;
+    PutWindowTilemap(windowId + WIN_MATCH_TRAINER_NAME_RIGHT);
+    CopyWindowToVram(windowId + WIN_MATCH_TRAINER_NAME_RIGHT, COPYWIN_FULL);
+    AddTextPrinter(&textPrinter, 0, NULL);
+
+    // Print match number.
+    textPrinter.letterSpacing = 0;
+    textPrinter.currentChar = sBattleDomeMatchNumberTexts[matchNo];
+    textPrinter.windowId = windowId + WIN_MATCH_NUMBER;
+    PutWindowTilemap(windowId + WIN_MATCH_NUMBER);
+    CopyWindowToVram(windowId + WIN_MATCH_NUMBER, COPYWIN_FULL);
+    AddTextPrinter(&textPrinter, 0, NULL);
+}
+
+static void ShowDomeTourneyTree(void)
+{
+    u8 taskId = CreateTask(Task_ShowTourneyTree, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tNotInteractive = FALSE;
+    gTasks[taskId].data[2] = 2;
+    gTasks[taskId].tIsPrevTourneyTree = FALSE;
+    SetMainCallback2(CB2_TourneyTree);
+}
+
+// To show the results of the last tourney on the computer in the lobby
+static void ShowPreviousDomeTourneyTree(void)
+{
+    u8 taskId;
+
+    SetFacilityTrainerAndMonPtrs();
+    gSaveBlock2Ptr->frontier.lvlMode = gSaveBlock2Ptr->frontier.domeLvlMode - 1;
+    gSaveBlock2Ptr->frontier.curChallengeBattleNum = DOME_FINAL;
+    taskId = CreateTask(Task_ShowTourneyTree, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tNotInteractive = FALSE;
+    gTasks[taskId].data[2] = 2;
+    gTasks[taskId].tIsPrevTourneyTree = TRUE;
+    SetMainCallback2(CB2_TourneyTree);
+}
+
+// Task states for Task_HandleTourneyTreeInput
+#define STATE_FADE_IN               0
+#define STATE_WAIT_FADE             1
+#define STATE_GET_INPUT             2
+#define STATE_SHOW_INFOCARD_TRAINER 3
+#define STATE_SHOW_INFOCARD_MATCH   5
+#define STATE_CLOSE_TOURNEY_TREE    7
+
+static void Task_HandleTourneyTreeInput(u8 taskId)
+{
+    u8 newTaskId = 0;
+    int spriteId = gTasks[taskId].data[1];
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_FADE_IN:
+        if (!gPaletteFade.active)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK);
+            gTasks[taskId].tState = STATE_WAIT_FADE;
+            StartSpriteAnim(&gSprites[spriteId], 1);
+        }
+        break;
+    case STATE_WAIT_FADE:
+        if (!gPaletteFade.active)
+            gTasks[taskId].tState = STATE_GET_INPUT;
+        break;
+    case STATE_GET_INPUT:
+        switch (UpdateTourneyTreeCursor(taskId))
+        {
+        case TOURNEY_TREE_SELECTED_CLOSE:
+        default:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tState = STATE_CLOSE_TOURNEY_TREE;
+            break;
+        case TOURNEY_TREE_NO_SELECTION:
+            break;
+        case TOURNEY_TREE_SELECTED_TRAINER:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tState = STATE_SHOW_INFOCARD_TRAINER;
+            break;
+        case TOURNEY_TREE_SELECTED_MATCH:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tState = STATE_SHOW_INFOCARD_MATCH;
+            break;
+        }
+        break;
+    case STATE_SHOW_INFOCARD_TRAINER:
+        if (!gPaletteFade.active)
+        {
+            FreeAllWindowBuffers();
+            ScanlineEffect_Stop();
+            FREE_AND_SET_NULL(sTilemapBuffer);
+            newTaskId = CreateTask(Task_ShowTourneyInfoCard, 0);
+            gTasks[newTaskId].tState = 0;
+            gTasks[newTaskId].tTournamentId = sTourneyTreeTrainerIds[spriteId];
+            gTasks[newTaskId].tMode = INFOCARD_TRAINER;
+            gTasks[newTaskId].tPrevTaskId = taskId;
+
+            gTasks[taskId].tState = STATE_SHOW_INFOCARD_TRAINER + 1;
+            sInfoCard->pos = 0;
+        }
+        break;
+    case STATE_SHOW_INFOCARD_TRAINER + 1:
+        break;
+    case STATE_SHOW_INFOCARD_MATCH:
+        if (!gPaletteFade.active)
+        {
+            FreeAllWindowBuffers();
+            ScanlineEffect_Stop();
+            FREE_AND_SET_NULL(sTilemapBuffer);
+            newTaskId = CreateTask(Task_ShowTourneyInfoCard, 0);
+            gTasks[newTaskId].tState = 0;
+            gTasks[newTaskId].tTournamentId = spriteId - DOME_TOURNAMENT_TRAINERS_COUNT;
+            gTasks[newTaskId].tMode = INFOCARD_MATCH;
+            gTasks[newTaskId].tPrevTaskId = taskId;
+
+            gTasks[taskId].tState = STATE_SHOW_INFOCARD_MATCH + 1;
+        }
+        break;
+    case STATE_SHOW_INFOCARD_MATCH + 1:
+        break;
+    case STATE_CLOSE_TOURNEY_TREE:
+        if (!gPaletteFade.active)
+        {
+            FreeAllWindowBuffers();
+            ScanlineEffect_Stop();
+            FREE_AND_SET_NULL(sTilemapBuffer);
+            SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
+            DestroyTask(gTasks[taskId].data[7]);
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+// undefine task states for Task_HandleTourneyTreeInput
+#undef STATE_FADE_IN
+#undef STATE_WAIT_FADE
+#undef STATE_GET_INPUT
+#undef STATE_SHOW_INFOCARD_TRAINER
+#undef STATE_SHOW_INFOCARD_MATCH
+#undef STATE_CLOSE_TOURNEY_TREE
+
+
+#define MOVE_DIR_UP    0
+#define MOVE_DIR_DOWN  1
+#define MOVE_DIR_LEFT  2
+#define MOVE_DIR_RIGHT 3
+#define MOVE_DIR_NONE  4
+
+// Move the tourney tree cursor
+// The 'cursor' is actually just which button sprite is currently doing the 'selected' animation
+static u8 UpdateTourneyTreeCursor(u8 taskId)
+{
+    u8 selection = TOURNEY_TREE_NO_SELECTION;
+    int direction = MOVE_DIR_NONE;
+    int tourneyTreeCursorSpriteId = gTasks[taskId].data[1];
+    int roundId = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+
+    if (gMain.newKeys == B_BUTTON || (JOY_NEW(A_BUTTON) && tourneyTreeCursorSpriteId == TOURNEY_TREE_CLOSE_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        selection = TOURNEY_TREE_SELECTED_CLOSE;
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        if (tourneyTreeCursorSpriteId < DOME_TOURNAMENT_TRAINERS_COUNT)
+        {
+            PlaySE(SE_SELECT);
+            selection = TOURNEY_TREE_SELECTED_TRAINER;
+        }
+        else
+        {
+            PlaySE(SE_SELECT);
+            selection = TOURNEY_TREE_SELECTED_MATCH;
+        }
+    }
+    else
+    {
+        if (gMain.newKeys == DPAD_UP && sTourneyTreeCursorMovementMap[tourneyTreeCursorSpriteId][roundId][0] != 0xFF)
+            direction = MOVE_DIR_UP;
+        else if (gMain.newKeys == DPAD_DOWN && sTourneyTreeCursorMovementMap[tourneyTreeCursorSpriteId][roundId][1] != 0xFF)
+            direction = MOVE_DIR_DOWN;
+        else if (gMain.newKeys == DPAD_LEFT && sTourneyTreeCursorMovementMap[tourneyTreeCursorSpriteId][roundId][2] != 0xFF)
+            direction = MOVE_DIR_LEFT;
+        else if (gMain.newKeys == DPAD_RIGHT && sTourneyTreeCursorMovementMap[tourneyTreeCursorSpriteId][roundId][3] != 0xFF)
+            direction = MOVE_DIR_RIGHT;
+    }
+
+    if (direction != MOVE_DIR_NONE)
+    {
+        PlaySE(SE_SELECT);
+        StartSpriteAnim(&gSprites[tourneyTreeCursorSpriteId], 0); // Do unselected sprite anim
+        tourneyTreeCursorSpriteId = sTourneyTreeCursorMovementMap[tourneyTreeCursorSpriteId][roundId][direction];
+        StartSpriteAnim(&gSprites[tourneyTreeCursorSpriteId], 1); // Do selected sprite anim
+        gTasks[taskId].data[1] = tourneyTreeCursorSpriteId;
+    }
+
+    return selection;
+}
+
+#undef MOVE_DIR_UP
+#undef MOVE_DIR_DOWN
+#undef MOVE_DIR_LEFT
+#undef MOVE_DIR_RIGHT
+#undef MOVE_DIR_NONE
+
+// Shows the results of the just-completed round for the current tourney
+static void ShowNonInteractiveDomeTourneyTree(void)
+{
+    u8 taskId = CreateTask(Task_ShowTourneyTree, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tNotInteractive = TRUE;
+    gTasks[taskId].data[2] = 2;
+    gTasks[taskId].tIsPrevTourneyTree = FALSE;
+    SetMainCallback2(CB2_TourneyTree);
+}
+
+static void ResolveDomeRoundWinners(void)
+{
+    int i;
+
+    if (gSpecialVar_0x8005 == DOME_PLAYER_WON_MATCH)
+    {
+        DOME_TRAINERS[TrainerIdToTournamentId(gTrainerBattleOpponent_A)].isEliminated = TRUE;
+        DOME_TRAINERS[TrainerIdToTournamentId(gTrainerBattleOpponent_A)].eliminatedAt = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+        gSaveBlock2Ptr->frontier.domeWinningMoves[TrainerIdToTournamentId(gTrainerBattleOpponent_A)] = gBattleResults.lastUsedMovePlayer;
+
+        // If the player's match was the final one, no NPC vs NPC matches to decide
+        if (gSaveBlock2Ptr->frontier.curChallengeBattleNum < DOME_FINAL)
+            DecideRoundWinners(gSaveBlock2Ptr->frontier.curChallengeBattleNum);
+    }
+    else // DOME_PLAYER_LOST_MATCH or DOME_PLAYER_RETIRED
+    {
+        DOME_TRAINERS[TrainerIdToTournamentId(TRAINER_PLAYER)].isEliminated = TRUE;
+        DOME_TRAINERS[TrainerIdToTournamentId(TRAINER_PLAYER)].eliminatedAt = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+        gSaveBlock2Ptr->frontier.domeWinningMoves[TrainerIdToTournamentId(TRAINER_PLAYER)] = gBattleResults.lastUsedMoveOpponent;
+
+        if (gBattleOutcome == B_OUTCOME_FORFEITED || gSpecialVar_0x8005 == DOME_PLAYER_RETIRED)
+            DOME_TRAINERS[TrainerIdToTournamentId(TRAINER_PLAYER)].forfeited = TRUE;
+
+        // Player lost, decide remaining outcome of tournament
+        for (i = gSaveBlock2Ptr->frontier.curChallengeBattleNum; i < DOME_ROUNDS_COUNT; i++)
+            DecideRoundWinners(i);
+    }
+}
+
+// Decides the winning move of an NPC vs NPC match
+static u16 GetWinningMove(int winnerTournamentId, int loserTournamentId, u8 roundId)
+{
+    int i, j, k;
+    int moveScores[MAX_MON_MOVES * FRONTIER_PARTY_SIZE];
+    u16 moves[MAX_MON_MOVES * FRONTIER_PARTY_SIZE];
+    u16 bestScore = 0;
+    u16 bestId = 0;
+    int movePower = 0;
+    SetFacilityPtrsGetLevel();
+
+    // Calc move points of all 4 moves for all 3 Pokémon hitting all 3 target mons.
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            // TODO: Clean this up, looks like a different data structure (2D array)
+            moveScores[i * MAX_MON_MOVES + j] = 0;
+            if (DOME_TRAINERS[winnerTournamentId].trainerId == TRAINER_FRONTIER_BRAIN)
+                moves[i * MAX_MON_MOVES + j] = GetFrontierBrainMonMove(i, j);
+            else
+                moves[i * MAX_MON_MOVES + j] = gFacilityTrainerMons[DOME_MONS[winnerTournamentId][i]].moves[j];
+
+            movePower = gBattleMoves[moves[i * MAX_MON_MOVES + j]].power;
+            if (movePower == 0)
+                movePower = 40;
+            else if (movePower == 1)
+                movePower = 60;
+            else if (moves[i * MAX_MON_MOVES + j] == MOVE_SELF_DESTRUCT
+                  || moves[i * MAX_MON_MOVES + j] == MOVE_EXPLOSION)
+                movePower /= 2;
+
+            for (k = 0; k < FRONTIER_PARTY_SIZE; k++)
+            {
+                u32 var = 0;
+                u16 targetSpecies = SPECIES_NONE;
+                u16 targetAbility = ABILITY_NONE;
+                do
+                {
+                    var = Random32();
+                } while (gFacilityTrainerMons[DOME_MONS[loserTournamentId][k]].nature != GetNatureFromPersonality(var));
+
+                targetSpecies = gFacilityTrainerMons[DOME_MONS[loserTournamentId][k]].species;
+                if (var & 1)
+                    targetAbility = gSpeciesInfo[targetSpecies].abilities[1];
+                else
+                    targetAbility = gSpeciesInfo[targetSpecies].abilities[0];
+
+                var = AI_TypeCalc(moves[i * MAX_MON_MOVES + j], targetSpecies, targetAbility);
+                if (var & MOVE_RESULT_NOT_VERY_EFFECTIVE && var & MOVE_RESULT_SUPER_EFFECTIVE)
+                    moveScores[i * MAX_MON_MOVES + j] += movePower;
+                else if (var & MOVE_RESULT_NO_EFFECT)
+                    moveScores[i * MAX_MON_MOVES + j] += 0;
+                else if (var & MOVE_RESULT_SUPER_EFFECTIVE)
+                    moveScores[i * MAX_MON_MOVES + j] += movePower * 2;
+                else if (var & MOVE_RESULT_NOT_VERY_EFFECTIVE)
+                    moveScores[i * MAX_MON_MOVES + j] += movePower / 2;
+                else
+                    moveScores[i * MAX_MON_MOVES + j] += movePower;
+            }
+
+            if (bestScore < moveScores[i * MAX_MON_MOVES + j])
+            {
+                bestId = i * MAX_MON_MOVES + j;
+                bestScore = moveScores[i * MAX_MON_MOVES + j];
+            }
+            else if (bestScore == moveScores[i * MAX_MON_MOVES + j])
+            {
+                if (moves[bestId] < moves[i * MAX_MON_MOVES + j]) // Why not use (Random() & 1) instead of promoting moves with a higher id?
+                    bestId = i * MAX_MON_MOVES + j;
+            }
+        }
+    }
+
+    j = bestId;
+    do
+    {
+        for (i = 0; i < roundId - 1; i++)
+        {
+            if (gSaveBlock2Ptr->frontier.domeWinningMoves[GetOpposingNPCTournamentIdByRound(winnerTournamentId, i)] == moves[j])
+                break;
+        }
+        if (i != roundId - 1)
+        {
+            moveScores[j] = 0;
+            bestScore = 0;
+            j = 0;
+            for (k = 0; k < MAX_MON_MOVES * FRONTIER_PARTY_SIZE; k++)
+                j += moveScores[k];
+            if (j == 0)
+                break;
+            j = 0;
+            for (k = 0; k < MAX_MON_MOVES * FRONTIER_PARTY_SIZE; k++)
+            {
+                if (bestScore < moveScores[k])
+                {
+                    j = k;
+                    bestScore = moveScores[k];
+                }
+                else if (bestScore == moveScores[k] && moves[j] < moves[k]) // Yes, these conditions are redundant
+                {
+                    j = k;
+                    bestScore = moveScores[k];
+                }
+            }
+        }
+    } while (i != roundId - 1);
+
+    if (moveScores[j] == 0)
+        j = bestId;
+
+    return moves[j];
+}
+
+__attribute__((naked)) static void Task_ShowTourneyTree(u8 taskId)
+{
+    __asm__(".syntax unified\n\t"
+        ".code 16\n\t"
+        "	push {r4, r5, r6, r7, lr}\n\t"
+        "	mov r7, sl\n\t"
+        "	mov r6, sb\n\t"
+        "	mov r5, r8\n\t"
+        "	push {r5, r6, r7}\n\t"
+        "	sub sp, #0x28\n\t"
+        "	lsls r0, r0, #0x18\n\t"
+        "	lsrs r0, r0, #0x18\n\t"
+        "	mov r8, r0\n\t"
+        "	ldr r1, _08193E3C\n\t"
+        "	lsls r0, r0, #2\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	movs r2, #0xa\n\t"
+        "	ldrsh r1, [r0, r2]\n\t"
+        "	mov sl, r1\n\t"
+        "	movs r3, #0xc\n\t"
+        "	ldrsh r4, [r0, r3]\n\t"
+        "	movs r1, #8\n\t"
+        "	ldrsh r0, [r0, r1]\n\t"
+        "	cmp r0, #5\n\t"
+        "	bls _08193E30\n\t"
+        "	b _08194466\n\t"
+        "_08193E30:\n\t"
+        "	lsls r0, r0, #2\n\t"
+        "	ldr r1, _08193E40\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	ldr r0, [r0]\n\t"
+        "	mov pc, r0\n\t"
+        "	.align 2, 0\n\t"
+        "_08193E3C: .4byte gTasks\n\t"
+        "_08193E40: .4byte _08193E44\n\t"
+        "_08193E44:\n\t"
+        "	.4byte _08193E5C\n\t"
+        "	.4byte _08193EFC\n\t"
+        "	.4byte _08193F6C\n\t"
+        "	.4byte _0819405C\n\t"
+        "	.4byte _081940B0\n\t"
+        "	.4byte _0819436C\n\t"
+        "_08193E5C:\n\t"
+        "	movs r0, #0\n\t"
+        "	bl SetHBlankCallback\n\t"
+        "	movs r0, #0\n\t"
+        "	bl SetVBlankCallback\n\t"
+        "	movs r0, #3\n\t"
+        "	bl EnableInterrupts\n\t"
+        "	movs r4, #0\n\t"
+        "	str r4, [sp, #0x14]\n\t"
+        "	add r0, sp, #0x14\n\t"
+        "	movs r1, #0xc0\n\t"
+        "	lsls r1, r1, #0x13\n\t"
+        "	ldr r2, _08193EDC\n\t"
+        "	bl CpuSet\n\t"
+        "	movs r0, #0\n\t"
+        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
+        "	ldr r1, _08193EE0\n\t"
+        "	movs r0, #0\n\t"
+        "	movs r2, #4\n\t"
+        "	bl InitBgsFromTemplates\n\t"
+        "	ldr r0, _08193EE4\n\t"
+        "	bl InitWindows\n\t"
+        "	bl DeactivateAllTextPrinters\n\t"
+        "	ldr r0, _08193EE8\n\t"
+        "	strh r4, [r0]\n\t"
+        "	ldr r0, _08193EEC\n\t"
+        "	strh r4, [r0]\n\t"
+        "	ldr r0, _08193EF0\n\t"
+        "	strh r4, [r0]\n\t"
+        "	ldr r0, _08193EF4\n\t"
+        "	strh r4, [r0]\n\t"
+        "	movs r0, #2\n\t"
+        "	movs r1, #0\n\t"
+        "	movs r2, #0\n\t"
+        "	bl ChangeBgX\n\t"
+        "	movs r0, #2\n\t"
+        "	movs r1, #0\n\t"
+        "	movs r2, #0\n\t"
+        "	bl ChangeBgY\n\t"
+        "	movs r0, #3\n\t"
+        "	movs r1, #0\n\t"
+        "	movs r2, #0\n\t"
+        "	bl ChangeBgX\n\t"
+        "	movs r1, #0xb0\n\t"
+        "	lsls r1, r1, #4\n\t"
+        "	movs r0, #3\n\t"
+        "	movs r2, #0\n\t"
+        "	bl ChangeBgY\n\t"
+        "	ldr r1, _08193EF8\n\t"
+        "	mov r2, r8\n\t"
+        "	lsls r0, r2, #2\n\t"
+        "	b _0819401C\n\t"
+        "	.align 2, 0\n\t"
+        "_08193EDC: .4byte 0x05006000\n\t"
+        "_08193EE0: .4byte sTourneyTreeBgTemplates\n\t"
+        "_08193EE4: .4byte sTourneyTreeWindowTemplates\n\t"
+        "_08193EE8: .4byte gBattle_BG0_X\n\t"
+        "_08193EEC: .4byte gBattle_BG0_Y\n\t"
+        "_08193EF0: .4byte gBattle_BG1_X\n\t"
+        "_08193EF4: .4byte gBattle_BG1_Y\n\t"
+        "_08193EF8: .4byte gTasks\n\t"
+        "_08193EFC:\n\t"
+        "	movs r0, #0x50\n\t"
+        "	movs r1, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x52\n\t"
+        "	movs r1, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x54\n\t"
+        "	movs r1, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x4c\n\t"
+        "	movs r1, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	ldr r1, _08193F60\n\t"
+        "	movs r0, #0x40\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x44\n\t"
+        "	movs r1, #0x9f\n\t"
+        "	bl SetGpuReg\n\t"
+        "	ldr r1, _08193F64\n\t"
+        "	movs r0, #0x42\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x46\n\t"
+        "	movs r1, #0x9f\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x48\n\t"
+        "	movs r1, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	movs r0, #0x4a\n\t"
+        "	movs r1, #0x3f\n\t"
+        "	bl SetGpuReg\n\t"
+        "	bl ResetPaletteFade\n\t"
+        "	bl ResetSpriteData\n\t"
+        "	bl FreeAllSpritePalettes\n\t"
+        "	ldr r1, _08193F68\n\t"
+        "	mov r3, r8\n\t"
+        "	lsls r0, r3, #2\n\t"
+        "	b _0819401C\n\t"
+        "	.align 2, 0\n\t"
+        "_08193F60: .4byte 0x00005860\n\t"
+        "_08193F64: .4byte 0x00009098\n\t"
+        "_08193F68: .4byte gTasks\n\t"
+        "_08193F6C:\n\t"
+        "	ldr r4, _0819402C\n\t"
+        "	movs r0, #0x80\n\t"
+        "	lsls r0, r0, #4\n\t"
+        "	bl AllocZeroed\n\t"
+        "	adds r1, r0, #0\n\t"
+        "	str r1, [r4]\n\t"
+        "	ldr r0, _08194030\n\t"
+        "	bl LZDecompressWram\n\t"
+        "	ldr r1, [r4]\n\t"
+        "	movs r0, #1\n\t"
+        "	bl SetBgTilemapBuffer\n\t"
+        "	movs r0, #1\n\t"
+        "	bl CopyBgTilemapBufferToVram\n\t"
+        "	ldr r1, _08194034\n\t"
+        "	movs r5, #0x80\n\t"
+        "	lsls r5, r5, #6\n\t"
+        "	movs r6, #0\n\t"
+        "	str r6, [sp]\n\t"
+        "	movs r0, #1\n\t"
+        "	adds r2, r5, #0\n\t"
+        "	movs r3, #0\n\t"
+        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
+        "	ldr r1, _08194038\n\t"
+        "	str r6, [sp]\n\t"
+        "	movs r0, #2\n\t"
+        "	adds r2, r5, #0\n\t"
+        "	movs r3, #0\n\t"
+        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
+        "	ldr r1, _0819403C\n\t"
+        "	movs r4, #1\n\t"
+        "	str r4, [sp]\n\t"
+        "	movs r0, #2\n\t"
+        "	adds r2, r5, #0\n\t"
+        "	movs r3, #0\n\t"
+        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
+        "	ldr r1, _08194040\n\t"
+        "	str r4, [sp]\n\t"
+        "	movs r0, #3\n\t"
+        "	adds r2, r5, #0\n\t"
+        "	movs r3, #0\n\t"
+        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
+        "	ldr r0, _08194044\n\t"
+        "	movs r4, #0x80\n\t"
+        "	lsls r4, r4, #2\n\t"
+        "	movs r1, #0\n\t"
+        "	adds r2, r4, #0\n\t"
+        "	bl LoadCompressedPalette\n\t"
+        "	ldr r0, _08194048\n\t"
+        "	movs r1, #0x80\n\t"
+        "	lsls r1, r1, #1\n\t"
+        "	adds r2, r4, #0\n\t"
+        "	bl LoadCompressedPalette\n\t"
+        "	ldr r0, _0819404C\n\t"
+        "	movs r1, #0xf0\n\t"
+        "	movs r2, #0x20\n\t"
+        "	bl LoadCompressedPalette\n\t"
+        "	str r6, [sp, #0x18]\n\t"
+        "	add r0, sp, #0x18\n\t"
+        "	ldr r1, _08194050\n\t"
+        "	ldr r2, _08194054\n\t"
+        "	bl CpuSet\n\t"
+        "	movs r0, #0\n\t"
+        "	bl ShowBg\n\t"
+        "	movs r0, #1\n\t"
+        "	bl ShowBg\n\t"
+        "	movs r0, #2\n\t"
+        "	bl ShowBg\n\t"
+        "	movs r0, #3\n\t"
+        "	bl ShowBg\n\t"
+        "	ldr r1, _08194058\n\t"
+        "	mov r4, r8\n\t"
+        "	lsls r0, r4, #2\n\t"
+        "_0819401C:\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	ldrh r1, [r0, #8]\n\t"
+        "	adds r1, #1\n\t"
+        "	strh r1, [r0, #8]\n\t"
+        "	b _08194466\n\t"
+        "	.align 2, 0\n\t"
+        "_0819402C: .4byte sTilemapBuffer\n\t"
+        "_08194030: .4byte gDomeTourneyTree_Tilemap\n\t"
+        "_08194034: .4byte gDomeTourneyTree_Gfx\n\t"
+        "_08194038: .4byte gDomeTourneyLine_Gfx\n\t"
+        "_0819403C: .4byte gDomeTourneyLineDown_Tilemap\n\t"
+        "_08194040: .4byte gDomeTourneyLineUp_Tilemap\n\t"
+        "_08194044: .4byte gDomeTourneyTree_Pal\n\t"
+        "_08194048: .4byte gDomeTourneyTreeButtons_Pal\n\t"
+        "_0819404C: .4byte gBattleWindowTextPalette\n\t"
+        "_08194050: .4byte gPlttBufferFaded\n\t"
+        "_08194054: .4byte 0x05000100\n\t"
+        "_08194058: .4byte gTasks\n\t"
+        "_0819405C:\n\t"
+        "	ldr r0, _0819409C\n\t"
+        "	bl LoadCompressedSpriteSheet\n\t"
+        "	mov r0, r8\n\t"
+        "	lsls r0, r0, #2\n\t"
+        "	str r0, [sp, #0x1c]\n\t"
+        "	mov r1, sl\n\t"
+        "	cmp r1, #0\n\t"
+        "	bne _08194092\n\t"
+        "	movs r5, #0\n\t"
+        "	ldr r4, _081940A0\n\t"
+        "_08194072:\n\t"
+        "	ldrb r1, [r4]\n\t"
+        "	ldrb r2, [r4, #1]\n\t"
+        "	ldr r0, _081940A4\n\t"
+        "	movs r3, #0\n\t"
+        "	bl CreateSprite\n\t"
+        "	adds r4, #2\n\t"
+        "	adds r5, #1\n\t"
+        "	cmp r5, #0x1e\n\t"
+        "	bls _08194072\n\t"
+        "	ldr r0, _081940A8\n\t"
+        "	movs r1, #0xda\n\t"
+        "	movs r2, #0xc\n\t"
+        "	movs r3, #0\n\t"
+        "	bl CreateSprite\n\t"
+        "_08194092:\n\t"
+        "	ldr r1, _081940AC\n\t"
+        "	movs r0, #0\n\t"
+        "	bl SetGpuReg\n\t"
+        "	b _0819434A\n\t"
+        "	.align 2, 0\n\t"
+        "_0819409C: .4byte sTourneyTreeButtonsSpriteSheet\n\t"
+        "_081940A0: .4byte sTourneyTreePokeballCoords\n\t"
+        "_081940A4: .4byte sTourneyTreePokeballSpriteTemplate\n\t"
+        "_081940A8: .4byte sCancelButtonSpriteTemplate\n\t"
+        "_081940AC: .4byte 0x00007F40\n\t"
+        "_081940B0:\n\t"
+        "	add r0, sp, #4\n\t"
+        "	movs r2, #0\n\t"
+        "	movs r1, #2\n\t"
+        "	strb r1, [r0, #5]\n\t"
+        "	ldr r0, _0819414C\n\t"
+        "	str r0, [sp, #4]\n\t"
+        "	add r0, sp, #4\n\t"
+        "	strb r1, [r0, #4]\n\t"
+        "	strb r2, [r0, #6]\n\t"
+        "	strb r2, [r0, #7]\n\t"
+        "	strb r1, [r0, #0xa]\n\t"
+        "	strb r2, [r0, #0xb]\n\t"
+        "	strb r1, [r0, #8]\n\t"
+        "	strb r1, [r0, #9]\n\t"
+        "	adds r3, r0, #0\n\t"
+        "	ldrb r2, [r3, #0xc]\n\t"
+        "	subs r1, #0x12\n\t"
+        "	adds r0, r1, #0\n\t"
+        "	ands r0, r2\n\t"
+        "	strb r0, [r3, #0xc]\n\t"
+        "	adds r2, r3, #0\n\t"
+        "	movs r0, #0xe0\n\t"
+        "	strb r0, [r2, #0xc]\n\t"
+        "	ldrb r0, [r2, #0xd]\n\t"
+        "	ands r1, r0\n\t"
+        "	strb r1, [r2, #0xd]\n\t"
+        "	adds r1, r2, #0\n\t"
+        "	movs r0, #0xd0\n\t"
+        "	strb r0, [r1, #0xd]\n\t"
+        "	adds r0, r1, #0\n\t"
+        "	movs r1, #0\n\t"
+        "	movs r2, #0\n\t"
+        "	bl AddTextPrinter\n\t"
+        "	mov r2, r8\n\t"
+        "	lsls r2, r2, #2\n\t"
+        "	str r2, [sp, #0x1c]\n\t"
+        "	add r4, sp, #4\n\t"
+        "	movs r3, #0xf\n\t"
+        "	mov sb, r3\n\t"
+        "	movs r0, #0\n\t"
+        "	str r0, [sp, #0x20]\n\t"
+        "	movs r1, #0\n\t"
+        "	str r1, [sp, #0x24]\n\t"
+        "	movs r7, #0\n\t"
+        "	movs r5, #0xf\n\t"
+        "_0819410C:\n\t"
+        "	ldr r2, _08194150\n\t"
+        "	ldr r0, [r2]\n\t"
+        "	adds r0, r0, r7\n\t"
+        "	ldr r3, _08194154\n\t"
+        "	adds r0, r0, r3\n\t"
+        "	ldrh r1, [r0]\n\t"
+        "	lsls r1, r1, #0x16\n\t"
+        "	lsrs r1, r1, #0x16\n\t"
+        "	ldr r0, _08194158\n\t"
+        "	bl CopyDomeTrainerName\n\t"
+        "	mov r0, sl\n\t"
+        "	cmp r0, #1\n\t"
+        "	bne _08194164\n\t"
+        "	ldr r1, _08194150\n\t"
+        "	ldr r2, [r1]\n\t"
+        "	adds r0, r2, r7\n\t"
+        "	ldr r3, _0819415C\n\t"
+        "	adds r0, r0, r3\n\t"
+        "	ldrb r1, [r0]\n\t"
+        "	lsls r0, r1, #0x1d\n\t"
+        "	cmp r0, #0\n\t"
+        "	blt _0819417C\n\t"
+        "	ldr r3, _08194160\n\t"
+        "	adds r0, r2, r3\n\t"
+        "	ldrh r1, [r0]\n\t"
+        "	cmp r1, #1\n\t"
+        "	beq _081941D4\n\t"
+        "	ldr r2, [sp, #0x24]\n\t"
+        "	lsrs r0, r2, #0x18\n\t"
+        "	subs r1, #2\n\t"
+        "	b _0819418A\n\t"
+        "	.align 2, 0\n\t"
+        "_0819414C: .4byte gText_BattleTourney\n\t"
+        "_08194150: .4byte gSaveBlock2Ptr\n\t"
+        "_08194154: .4byte 0x00000D24\n\t"
+        "_08194158: .4byte gDisplayedStringBattle\n\t"
+        "_0819415C: .4byte 0x00000D25\n\t"
+        "_08194160: .4byte 0x00000CB2\n\t"
+        "_08194164:\n\t"
+        "	mov r3, sl\n\t"
+        "	cmp r3, #0\n\t"
+        "	bne _081941D4\n\t"
+        "	ldr r0, _08194194\n\t"
+        "	ldr r2, [r0]\n\t"
+        "	adds r0, r2, r7\n\t"
+        "	ldr r1, _08194198\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	ldrb r1, [r0]\n\t"
+        "	lsls r0, r1, #0x1d\n\t"
+        "	cmp r0, #0\n\t"
+        "	bge _0819419C\n\t"
+        "_0819417C:\n\t"
+        "	lsls r1, r1, #0x1b\n\t"
+        "	lsrs r0, r1, #0x1e\n\t"
+        "	cmp r0, #0\n\t"
+        "	beq _081941D4\n\t"
+        "	subs r1, r0, #1\n\t"
+        "	ldr r2, [sp, #0x24]\n\t"
+        "	lsrs r0, r2, #0x18\n\t"
+        "_0819418A:\n\t"
+        "	lsls r1, r1, #0x18\n\t"
+        "	lsrs r1, r1, #0x18\n\t"
+        "	bl DrawTourneyAdvancementLine\n\t"
+        "	b _081941D4\n\t"
+        "	.align 2, 0\n\t"
+        "_08194194: .4byte gSaveBlock2Ptr\n\t"
+        "_08194198: .4byte 0x00000D25\n\t"
+        "_0819419C:\n\t"
+        "	ldr r3, _081941BC\n\t"
+        "	adds r1, r2, r3\n\t"
+        "	ldrh r0, [r1]\n\t"
+        "	cmp r0, #0\n\t"
+        "	beq _081941D4\n\t"
+        "	ldr r0, [sp, #0x1c]\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	ldr r2, _081941C0\n\t"
+        "	adds r0, r0, r2\n\t"
+        "	movs r3, #0x10\n\t"
+        "	ldrsh r0, [r0, r3]\n\t"
+        "	cmp r0, #0\n\t"
+        "	beq _081941C4\n\t"
+        "	ldrh r1, [r1]\n\t"
+        "	b _081941C8\n\t"
+        "	.align 2, 0\n\t"
+        "_081941BC: .4byte 0x00000CB2\n\t"
+        "_081941C0: .4byte gTasks\n\t"
+        "_081941C4:\n\t"
+        "	ldrh r0, [r1]\n\t"
+        "	subs r1, r0, #1\n\t"
+        "_081941C8:\n\t"
+        "	ldr r2, [sp, #0x24]\n\t"
+        "	lsrs r0, r2, #0x18\n\t"
+        "	lsls r1, r1, #0x18\n\t"
+        "	lsrs r1, r1, #0x18\n\t"
+        "	bl DrawTourneyAdvancementLine\n\t"
+        "_081941D4:\n\t"
+        "	ldr r0, [sp, #0x1c]\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	ldr r3, _081941F4\n\t"
+        "	adds r0, r0, r3\n\t"
+        "	movs r1, #0x10\n\t"
+        "	ldrsh r0, [r0, r1]\n\t"
+        "	cmp r0, #0\n\t"
+        "	beq _08194200\n\t"
+        "	ldr r2, _081941F8\n\t"
+        "	ldr r0, [r2]\n\t"
+        "	ldr r3, _081941FC\n\t"
+        "	adds r0, r0, r3\n\t"
+        "	ldrh r3, [r0]\n\t"
+        "	adds r6, r2, #0\n\t"
+        "	b _0819420E\n\t"
+        "	.align 2, 0\n\t"
+        "_081941F4: .4byte gTasks\n\t"
+        "_081941F8: .4byte gSaveBlock2Ptr\n\t"
+        "_081941FC: .4byte 0x00000CB2\n\t"
+        "_08194200:\n\t"
+        "	ldr r1, _0819427C\n\t"
+        "	ldr r0, [r1]\n\t"
+        "	ldr r2, _08194280\n\t"
+        "	adds r0, r0, r2\n\t"
+        "	ldrh r0, [r0]\n\t"
+        "	subs r3, r0, #1\n\t"
+        "	adds r6, r1, #0\n\t"
+        "_0819420E:\n\t"
+        "	mov r0, sl\n\t"
+        "	cmp r0, #1\n\t"
+        "	bne _0819422E\n\t"
+        "	ldr r2, [r6]\n\t"
+        "	adds r0, r2, r7\n\t"
+        "	ldr r1, _08194284\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	ldrb r1, [r0]\n\t"
+        "	lsls r1, r1, #0x1b\n\t"
+        "	lsrs r1, r1, #0x1e\n\t"
+        "	ldr r0, _08194280\n\t"
+        "	adds r2, r2, r0\n\t"
+        "	ldrh r0, [r2]\n\t"
+        "	subs r0, #1\n\t"
+        "	cmp r1, r0\n\t"
+        "	blt _08194246\n\t"
+        "_0819422E:\n\t"
+        "	mov r1, sl\n\t"
+        "	cmp r1, #0\n\t"
+        "	bne _0819429A\n\t"
+        "	ldr r0, [r6]\n\t"
+        "	adds r0, r0, r7\n\t"
+        "	ldr r2, _08194284\n\t"
+        "	adds r0, r0, r2\n\t"
+        "	ldrb r0, [r0]\n\t"
+        "	lsls r0, r0, #0x1b\n\t"
+        "	lsrs r0, r0, #0x1e\n\t"
+        "	cmp r0, r3\n\t"
+        "	bgt _0819429A\n\t"
+        "_08194246:\n\t"
+        "	ldr r0, [r6]\n\t"
+        "	adds r1, r0, r7\n\t"
+        "	ldr r3, _08194284\n\t"
+        "	adds r0, r1, r3\n\t"
+        "	ldrb r0, [r0]\n\t"
+        "	lsls r0, r0, #0x1d\n\t"
+        "	cmp r0, #0\n\t"
+        "	bge _0819429A\n\t"
+        "	ldr r2, _08194288\n\t"
+        "	adds r0, r1, r2\n\t"
+        "	ldrh r0, [r0]\n\t"
+        "	lsls r0, r0, #0x16\n\t"
+        "	lsrs r0, r0, #0x16\n\t"
+        "	ldr r3, _0819428C\n\t"
+        "	cmp r0, r3\n\t"
+        "	bne _08194290\n\t"
+        "	ldrb r1, [r4, #0xc]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0x30\n\t"
+        "	orrs r0, r1\n\t"
+        "	strb r0, [r4, #0xc]\n\t"
+        "	ldrb r1, [r4, #0xd]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0x40\n\t"
+        "	b _081942E0\n\t"
+        "	.align 2, 0\n\t"
+        "_0819427C: .4byte gSaveBlock2Ptr\n\t"
+        "_08194280: .4byte 0x00000CB2\n\t"
+        "_08194284: .4byte 0x00000D25\n\t"
+        "_08194288: .4byte 0x00000D24\n\t"
+        "_0819428C: .4byte 0x000003FF\n\t"
+        "_08194290:\n\t"
+        "	ldrb r1, [r4, #0xc]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0xb0\n\t"
+        "	b _081942D4\n\t"
+        "_0819429A:\n\t"
+        "	ldr r0, [r6]\n\t"
+        "	adds r0, r0, r7\n\t"
+        "	ldr r1, _081942C4\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	ldrh r0, [r0]\n\t"
+        "	lsls r0, r0, #0x16\n\t"
+        "	lsrs r0, r0, #0x16\n\t"
+        "	ldr r2, _081942C8\n\t"
+        "	cmp r0, r2\n\t"
+        "	bne _081942CC\n\t"
+        "	ldrb r1, [r4, #0xc]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0x30\n\t"
+        "	orrs r0, r1\n\t"
+        "	strb r0, [r4, #0xc]\n\t"
+        "	ldrb r1, [r4, #0xd]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0x40\n\t"
+        "	b _081942E0\n\t"
+        "	.align 2, 0\n\t"
+        "_081942C4: .4byte 0x00000D24\n\t"
+        "_081942C8: .4byte 0x000003FF\n\t"
+        "_081942CC:\n\t"
+        "	ldrb r1, [r4, #0xc]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0xe0\n\t"
+        "_081942D4:\n\t"
+        "	orrs r0, r1\n\t"
+        "	strb r0, [r4, #0xc]\n\t"
+        "	ldrb r1, [r4, #0xd]\n\t"
+        "	mov r0, sb\n\t"
+        "	ands r0, r1\n\t"
+        "	movs r1, #0xd0\n\t"
+        "_081942E0:\n\t"
+        "	orrs r0, r1\n\t"
+        "	strb r0, [r4, #0xd]\n\t"
+        "	ldr r0, _08194304\n\t"
+        "	ldr r3, [sp, #0x20]\n\t"
+        "	adds r0, r3, r0\n\t"
+        "	ldrb r0, [r0]\n\t"
+        "	cmp r0, #0\n\t"
+        "	bne _0819430C\n\t"
+        "	ldrb r0, [r4, #5]\n\t"
+        "	ldrb r2, [r4, #0xa]\n\t"
+        "	ldr r1, _08194308\n\t"
+        "	bl GetStringWidth\n\t"
+        "	ldrb r1, [r4, #0xa]\n\t"
+        "	adds r1, r0, r1\n\t"
+        "	movs r0, #0x40\n\t"
+        "	subs r0, r0, r1\n\t"
+        "	b _0819430E\n\t"
+        "	.align 2, 0\n\t"
+        "_08194304: .4byte sTrainerNamePositions\n\t"
+        "_08194308: .4byte gDisplayedStringBattle\n\t"
+        "_0819430C:\n\t"
+        "	movs r0, #4\n\t"
+        "_0819430E:\n\t"
+        "	strb r0, [r4, #8]\n\t"
+        "	ldr r0, _0819435C\n\t"
+        "	str r0, [sp, #4]\n\t"
+        "	ldr r0, _08194360\n\t"
+        "	ldr r1, [sp, #0x20]\n\t"
+        "	adds r0, r1, r0\n\t"
+        "	ldrb r0, [r0]\n\t"
+        "	strb r0, [r4, #4]\n\t"
+        "	ldr r2, _08194364\n\t"
+        "	adds r0, r1, r2\n\t"
+        "	ldrb r0, [r0]\n\t"
+        "	strb r0, [r4, #9]\n\t"
+        "	add r0, sp, #4\n\t"
+        "	movs r1, #0\n\t"
+        "	movs r2, #0\n\t"
+        "	bl AddTextPrinter\n\t"
+        "	ldr r3, [sp, #0x20]\n\t"
+        "	adds r3, #2\n\t"
+        "	str r3, [sp, #0x20]\n\t"
+        "	ldr r0, [sp, #0x24]\n\t"
+        "	movs r1, #0x80\n\t"
+        "	lsls r1, r1, #0x11\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	str r0, [sp, #0x24]\n\t"
+        "	adds r7, #4\n\t"
+        "	subs r5, #1\n\t"
+        "	cmp r5, #0\n\t"
+        "	blt _0819434A\n\t"
+        "	b _0819410C\n\t"
+        "_0819434A:\n\t"
+        "	ldr r0, _08194368\n\t"
+        "	ldr r1, [sp, #0x1c]\n\t"
+        "	add r1, r8\n\t"
+        "	lsls r1, r1, #3\n\t"
+        "	adds r1, r1, r0\n\t"
+        "	ldrh r0, [r1, #8]\n\t"
+        "	adds r0, #1\n\t"
+        "	strh r0, [r1, #8]\n\t"
+        "	b _08194466\n\t"
+        "	.align 2, 0\n\t"
+        "_0819435C: .4byte gDisplayedStringBattle\n\t"
+        "_08194360: .4byte sTrainerNamePositions\n\t"
+        "_08194364: .4byte sTrainerNamePositions + 1\n\t"
+        "_08194368: .4byte gTasks\n\t"
+        "_0819436C:\n\t"
+        "	movs r0, #0\n\t"
+        "	bl PutWindowTilemap\n\t"
+        "	movs r0, #1\n\t"
+        "	bl PutWindowTilemap\n\t"
+        "	movs r0, #2\n\t"
+        "	bl PutWindowTilemap\n\t"
+        "	movs r0, #0\n\t"
+        "	movs r1, #3\n\t"
+        "	bl CopyWindowToVram\n\t"
+        "	movs r0, #1\n\t"
+        "	movs r1, #3\n\t"
+        "	bl CopyWindowToVram\n\t"
+        "	movs r0, #2\n\t"
+        "	movs r1, #3\n\t"
+        "	bl CopyWindowToVram\n\t"
+        "	ldr r0, _081943D8\n\t"
+        "	bl SetHBlankCallback\n\t"
+        "	ldr r0, _081943DC\n\t"
+        "	bl SetVBlankCallback\n\t"
+        "	cmp r4, #2\n\t"
+        "	bne _08194400\n\t"
+        "	mov r2, sl\n\t"
+        "	cmp r2, #0\n\t"
+        "	bne _081943E8\n\t"
+        "	ldr r0, _081943E0\n\t"
+        "	movs r1, #0\n\t"
+        "	bl CreateTask\n\t"
+        "	lsls r0, r0, #0x18\n\t"
+        "	lsrs r5, r0, #0x18\n\t"
+        "	ldr r2, _081943E4\n\t"
+        "	lsls r1, r5, #2\n\t"
+        "	adds r1, r1, r5\n\t"
+        "	lsls r1, r1, #3\n\t"
+        "	adds r1, r1, r2\n\t"
+        "	mov r3, sl\n\t"
+        "	strh r3, [r1, #8]\n\t"
+        "	strh r3, [r1, #0xa]\n\t"
+        "	mov r4, r8\n\t"
+        "	lsls r0, r4, #2\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	adds r0, r0, r2\n\t"
+        "	ldrh r0, [r0, #0x10]\n\t"
+        "	strh r0, [r1, #0x14]\n\t"
+        "	b _0819441C\n\t"
+        "	.align 2, 0\n\t"
+        "_081943D8: .4byte HblankCb_TourneyTree + 1\n\t"
+        "_081943DC: .4byte VblankCb_TourneyTree + 1\n\t"
+        "_081943E0: .4byte Task_HandleTourneyTreeInput + 1\n\t"
+        "_081943E4: .4byte gTasks\n\t"
+        "_081943E8:\n\t"
+        "	ldr r0, _081943F8\n\t"
+        "	movs r1, #0\n\t"
+        "	bl CreateTask\n\t"
+        "	lsls r0, r0, #0x18\n\t"
+        "	lsrs r5, r0, #0x18\n\t"
+        "	ldr r1, _081943FC\n\t"
+        "	b _08194410\n\t"
+        "	.align 2, 0\n\t"
+        "_081943F8: .4byte Task_HandleStaticTourneyTreeInput + 1\n\t"
+        "_081943FC: .4byte gTasks\n\t"
+        "_08194400:\n\t"
+        "	ldr r1, _08194478\n\t"
+        "	mov r2, r8\n\t"
+        "	lsls r0, r2, #2\n\t"
+        "	add r0, r8\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	movs r3, #0xe\n\t"
+        "	ldrsh r5, [r0, r3]\n\t"
+        "_08194410:\n\t"
+        "	lsls r0, r5, #2\n\t"
+        "	adds r0, r0, r5\n\t"
+        "	lsls r0, r0, #3\n\t"
+        "	adds r0, r0, r1\n\t"
+        "	movs r1, #0\n\t"
+        "	strh r1, [r0, #8]\n\t"
+        "_0819441C:\n\t"
+        "	bl ScanlineEffect_Clear\n\t"
+        "	ldr r0, _0819447C\n\t"
+        "	ldr r2, _08194480\n\t"
+        "	movs r4, #0xf0\n\t"
+        "	lsls r4, r4, #3\n\t"
+        "	adds r1, r0, r4\n\t"
+        "	movs r5, #0x5a\n\t"
+        "_0819442C:\n\t"
+        "	strh r2, [r0]\n\t"
+        "	strh r2, [r1]\n\t"
+        "	adds r1, #2\n\t"
+        "	adds r0, #2\n\t"
+        "	subs r5, #1\n\t"
+        "	cmp r5, #0\n\t"
+        "	bge _0819442C\n\t"
+        "	movs r5, #0x5b\n\t"
+        "	ldr r3, _08194484\n\t"
+        "	ldr r0, _0819447C\n\t"
+        "	ldr r2, _08194488\n\t"
+        "	ldr r4, _0819448C\n\t"
+        "	adds r1, r0, r4\n\t"
+        "	adds r0, #0xb6\n\t"
+        "_08194448:\n\t"
+        "	strh r2, [r0]\n\t"
+        "	strh r2, [r1]\n\t"
+        "	adds r1, #2\n\t"
+        "	adds r0, #2\n\t"
+        "	adds r5, #1\n\t"
+        "	cmp r5, #0x9f\n\t"
+        "	ble _08194448\n\t"
+        "	ldr r0, [r3]\n\t"
+        "	ldr r1, [r3, #4]\n\t"
+        "	ldr r2, [r3, #8]\n\t"
+        "	bl ScanlineEffect_SetParams\n\t"
+        "	mov r0, r8\n\t"
+        "	bl DestroyTask\n\t"
+        "_08194466:\n\t"
+        "	add sp, #0x28\n\t"
+        "	pop {r3, r4, r5}\n\t"
+        "	mov r8, r3\n\t"
+        "	mov sb, r4\n\t"
+        "	mov sl, r5\n\t"
+        "	pop {r4, r5, r6, r7}\n\t"
+        "	pop {r0}\n\t"
+        "	bx r0\n\t"
+        "	.align 2, 0\n\t"
+        "_08194478: .4byte gTasks\n\t"
+        "_0819447C: .4byte gScanlineEffectRegBuffers\n\t"
+        "_08194480: .4byte 0x00001F0A\n\t"
+        "_08194484: .4byte sTourneyTreeScanlineEffectParams\n\t"
+        "_08194488: .4byte 0x00001F09\n\t"
+        "_0819448C: .4byte 0x00000836\n\t"
+        ".syntax divided\n\t"
+    );
+}
+
+static void DrawTourneyAdvancementLine(u8 tournamentId, u8 roundId)
+{
+    int i;
+    const struct TourneyTreeLineSection *lineSection = sTourneyTreeLineSections[tournamentId][roundId];
+
+    for (i = 0; i < sTourneyTreeLineSectionArrayCounts[tournamentId][roundId]; i++)
+        CopyToBgTilemapBufferRect_ChangePalette(1, &lineSection[i].tile, lineSection[i].x, lineSection[i].y, 1, 1, 17);
+
+    CopyBgTilemapBufferToVram(1);
+}
+
+#define STATE_FADE_IN             0
+#define STATE_SHOW_RESULTS        1
+#define STATE_DELAY               2
+#define STATE_WAIT_FOR_INPUT      3
+#define STATE_CLOSE_TOURNEY_TREE  4
+
+// The non-interactive tourney tree that's shown when a round is completed
+static void Task_HandleStaticTourneyTreeInput(u8 taskId)
+{
+    int i, j;
+    struct TextPrinterTemplate textPrinter;
+
+    switch (gTasks[taskId].tState)
+    {
+    case STATE_FADE_IN:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK);
+        gTasks[taskId].tState = STATE_SHOW_RESULTS;
+        break;
+    case STATE_SHOW_RESULTS:
+        if (!gPaletteFade.active)
+        {
+            gTasks[taskId].tState = STATE_DELAY;
+            gTasks[taskId].data[3] = 64;
+            textPrinter.fontId = FONT_SHORT;
+            textPrinter.x = 0;
+            textPrinter.y = 0;
+            textPrinter.letterSpacing = 2;
+            textPrinter.lineSpacing = 0;
+            textPrinter.unk = 0;
+            textPrinter.fgColor = TEXT_DYNAMIC_COLOR_2;
+            textPrinter.bgColor = TEXT_COLOR_TRANSPARENT;
+            textPrinter.shadowColor = TEXT_DYNAMIC_COLOR_4;
+
+            // Update the advancement lines and gray out eliminated trainer names
+            for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+            {
+                CopyDomeTrainerName(gDisplayedStringBattle, DOME_TRAINERS[i].trainerId);
+                if (DOME_TRAINERS[i].eliminatedAt == gSaveBlock2Ptr->frontier.curChallengeBattleNum - 1
+                    && DOME_TRAINERS[i].isEliminated)
+                {
+                    if (sTrainerNamePositions[i][0] == TOURNEYWIN_NAMES_LEFT)
+                    {
+                        for (j = 0; j < 5 - StringLength(gDisplayedStringBattle); j++)
+                            gStringVar1[j] = CHAR_SPACE;
+                        gStringVar1[j] = EOS;
+                        StringAppend(gStringVar1, gDisplayedStringBattle);
+                        textPrinter.currentX = 2;
+                    }
+                    else
+                    {
+                        StringCopy(gStringVar1, gDisplayedStringBattle);
+                        textPrinter.currentX = 4;
+                    }
+
+                    textPrinter.currentChar = gStringVar1;
+                    textPrinter.windowId = sTrainerNamePositions[i][0];
+                    textPrinter.currentY = sTrainerNamePositions[i][1];
+                    AddTextPrinter(&textPrinter, 0, NULL);
+                }
+                if (!DOME_TRAINERS[i].isEliminated)
+                {
+                    j = gSaveBlock2Ptr->frontier.curChallengeBattleNum - 1;
+                    DrawTourneyAdvancementLine(i, j);
+                }
+            }
+        }
+        break;
+    case STATE_DELAY:
+        if (--gTasks[taskId].data[3] == 0)
+            gTasks[taskId].tState = STATE_WAIT_FOR_INPUT;
+        break;
+    case STATE_WAIT_FOR_INPUT:
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tState = STATE_CLOSE_TOURNEY_TREE;
+        }
+        break;
+    case STATE_CLOSE_TOURNEY_TREE:
+        if (!gPaletteFade.active)
+        {
+            SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+#undef STATE_FADE_IN
+#undef STATE_SHOW_RESULTS
+#undef STATE_DELAY
+#undef STATE_WAIT_FOR_INPUT
+#undef STATE_CLOSE_TOURNEY_TREE
+
+static void CB2_TourneyTree(void)
+{
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
+    RunTasks();
+}
+
+static void VblankCb_TourneyInfoCard(void)
+{
+    ChangeBgX(3, 0x80, BG_COORD_ADD);
+    ChangeBgY(3, 0x80, BG_COORD_SUB);
+    SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X);
+    SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y);
+    SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X);
+    SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y);
+    SetGpuReg(REG_OFFSET_BG2HOFS, gBattle_BG2_X);
+    SetGpuReg(REG_OFFSET_BG2VOFS, gBattle_BG2_Y);
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+#define SET_WIN0H_WIN1H(win0H, win1H)                       \
+{                                                           \
+    *(vu32*)(REG_ADDR_WIN0H) = ((win0H << 16) | (win1H));   \
+}
+
+static void HblankCb_TourneyTree(void)
+{
+    u16 vCount = REG_VCOUNT;
+
+    if (vCount < 42)
+    {
+        REG_WININ = WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ
+                | WININ_WIN1_BG_ALL | WININ_WIN1_CLR | WININ_WIN1_OBJ;
+        SET_WIN0H_WIN1H(0, 0);
+    }
+    else if (vCount < 50)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG3 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG3 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(152, 155), WIN_RANGE(85, 88));
+    }
+    else if (vCount < 58)
+    {
+        REG_WININ = WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ
+                | WININ_WIN1_BG_ALL | WININ_WIN1_CLR | WININ_WIN1_OBJ;
+        SET_WIN0H_WIN1H(0, 0);
+    }
+    else if (vCount < 75)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG3 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG3 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(144, 152), WIN_RANGE(88, 96));
+    }
+    else if (vCount < 82)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG3 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG3 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(152, 155), WIN_RANGE(85, 88));
+    }
+    else if (vCount < 95)
+    {
+        REG_WININ = WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ
+                | WININ_WIN1_BG_ALL | WININ_WIN1_CLR | WININ_WIN1_OBJ;
+        SET_WIN0H_WIN1H(0, 0);
+    }
+    else if (vCount < 103)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG2 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG2 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(152, 155), WIN_RANGE(85, 88));
+    }
+    else if (vCount < 119)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG2 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG2 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(144, 152), WIN_RANGE(88, 96));
+    }
+    else if (vCount < 127)
+    {
+        REG_WININ = WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ
+                | WININ_WIN1_BG_ALL | WININ_WIN1_CLR | WININ_WIN1_OBJ;
+        SET_WIN0H_WIN1H(0, 0);
+    }
+    else if (vCount < 135)
+    {
+        REG_WININ = WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG2 | WININ_WIN0_OBJ | WININ_WIN0_CLR
+                    | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG2 | WININ_WIN1_OBJ | WININ_WIN1_CLR;
+        SET_WIN0H_WIN1H(WIN_RANGE(152, 155), WIN_RANGE(85, 88));
+    }
+    else
+    {
+        REG_WININ = WININ_WIN0_BG_ALL | WININ_WIN0_CLR | WININ_WIN0_OBJ
+                | WININ_WIN1_BG_ALL | WININ_WIN1_CLR | WININ_WIN1_OBJ;
+        SET_WIN0H_WIN1H(0, 0);
+    }
+}
+
+static void VblankCb_TourneyTree(void)
+{
+    SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X);
+    SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y);
+    SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X);
+    SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y);
+    ChangeBgY(2, 0x80, BG_COORD_SUB);
+    ChangeBgY(3, 0x80, BG_COORD_ADD);
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    ScanlineEffect_InitHBlankDmaTransfer();
+}
+
+static void SetFacilityTrainerAndMonPtrs(void)
+{
+    gFacilityTrainerMons = gBattleFrontierMons;
+    gFacilityTrainers = gBattleFrontierTrainers;
+}
+
+static void ResetSketchedMoves(void)
+{
+    int i, moveSlot;
+
+    for (i = 0; i < DOME_BATTLE_PARTY_SIZE; i++)
+    {
+        int playerMonId = gSaveBlock2Ptr->frontier.selectedPartyMons[gSelectedOrderFromParty[i] - 1] - 1;
+        int count;
+
+        for (moveSlot = 0; moveSlot < MAX_MON_MOVES; moveSlot++)
+        {
+            count = 0;
+            while (count < MAX_MON_MOVES)
+            {
+                if (GetMonData(&gSaveBlock1Ptr->playerParty[playerMonId], MON_DATA_MOVE1 + count, NULL) == GetMonData(&gPlayerParty[i], MON_DATA_MOVE1 + moveSlot, NULL))
+                    break;
+                count++;
+            }
+            if (count == MAX_MON_MOVES)
+                SetMonMoveSlot(&gPlayerParty[i], MOVE_SKETCH, moveSlot);
+        }
+
+        gSaveBlock1Ptr->playerParty[playerMonId] = gPlayerParty[i];
+    }
+}
+
+static void RestoreDomePlayerPartyHeldItems(void)
+{
+    int i;
+
+    for (i = 0; i < DOME_BATTLE_PARTY_SIZE; i++)
+    {
+        int playerMonId = gSaveBlock2Ptr->frontier.selectedPartyMons[gSelectedOrderFromParty[i] - 1] - 1;
+        u16 item = GetMonData(&gSaveBlock1Ptr->playerParty[playerMonId], MON_DATA_HELD_ITEM, NULL);
+        SetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM, &item);
+    }
+}
+
+static void ReduceDomePlayerPartyToSelectedMons(void)
+{
+    ReducePlayerPartyToSelectedMons();
+}
+
+static void GetPlayerSeededBeforeOpponent(void)
+{
+    // A higher tournament ID is a worse seed
+    if (TrainerIdToTournamentId(gTrainerBattleOpponent_A) > TrainerIdToTournamentId(TRAINER_PLAYER))
+        gSpecialVar_Result = 1;
+    else
+        gSpecialVar_Result = 2;
+}
+
+static void BufferLastDomeWinnerName(void)
+{
+    int i;
+
+    SetFacilityTrainerAndMonPtrs();
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        if (!DOME_TRAINERS[i].isEliminated)
+            break;
+    }
+    CopyDomeTrainerName(gStringVar1, DOME_TRAINERS[i].trainerId);
+}
+
+// For showing the previous tourney results before the player has entered a challenge
+static void InitRandomTourneyTreeResults(void)
+{
+    int i, j, k;
+    int monLevel;
+    int species[FRONTIER_PARTY_SIZE];
+    int monTypesBits;
+    int trainerId;
+    int monId;
+    int zero1;
+    int zero2;
+    u8 lvlMode;
+    u16 *statSums;
+    int *statValues;
+    u8 ivs = 0;
+
+    species[0] = 0;
+    species[1] = 0;
+    species[2] = 0;
+    if ((gSaveBlock2Ptr->frontier.domeLvlMode != -gSaveBlock2Ptr->frontier.domeBattleMode) && gSaveBlock2Ptr->frontier.challengeStatus != CHALLENGE_STATUS_SAVING)
+        return;
+
+    statSums = AllocZeroed(sizeof(u16) * DOME_TOURNAMENT_TRAINERS_COUNT);
+    statValues = AllocZeroed(sizeof(int) * NUM_STATS);
+    lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    gSaveBlock2Ptr->frontier.lvlMode = FRONTIER_LVL_50;
+    zero1 = 0;
+    zero2 = 0;
+
+    gSaveBlock2Ptr->frontier.domeLvlMode = zero1 + 1;
+    gSaveBlock2Ptr->frontier.domeBattleMode = zero2 + 1;
+
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        do
+        {
+            if (i < 5)
+                trainerId = Random() % 10;
+            else if (i < 15)
+                trainerId = Random() % 20 + 10;
+            else
+                trainerId = Random() % 10 + 30;
+
+            for (j = 0; j < i; j++)
+            {
+                if (DOME_TRAINERS[j].trainerId == trainerId)
+                    break;
+            }
+        } while (j != i);
+
+        DOME_TRAINERS[i].trainerId = trainerId;
+        for (j = 0; j < FRONTIER_PARTY_SIZE; j++)
+        {
+            do
+            {
+                monId = GetRandomFrontierMonFromSet(trainerId);
+                for (k = 0; k < j; k++)
+                {
+                    // Make sure the mon is valid.
+                    int alreadySelectedMonId = DOME_MONS[i][k];
+                    if (alreadySelectedMonId == monId
+                        || species[0] == gFacilityTrainerMons[monId].species
+                        || species[1] == gFacilityTrainerMons[monId].species
+                        || gFacilityTrainerMons[alreadySelectedMonId].itemTableId == gFacilityTrainerMons[monId].itemTableId)
+                        break;
+                }
+            } while (k != j);
+
+            DOME_MONS[i][j] = monId;
+            species[j] = gFacilityTrainerMons[monId].species;
+        }
+        DOME_TRAINERS[i].isEliminated = FALSE;
+        DOME_TRAINERS[i].eliminatedAt = 0;
+        DOME_TRAINERS[i].forfeited = FALSE;
+    }
+
+    monLevel = FRONTIER_MAX_LEVEL_50;
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        monTypesBits = 0;
+        statSums[i] = 0;
+        ivs = GetDomeTrainerMonIvs(DOME_TRAINERS[i].trainerId);
+        for (j = 0; j < FRONTIER_PARTY_SIZE; j++)
+        {
+            CalcDomeMonStats(gFacilityTrainerMons[DOME_MONS[i][j]].species,
+                             monLevel, ivs,
+                             gFacilityTrainerMons[DOME_MONS[i][j]].evSpread,
+                             gFacilityTrainerMons[DOME_MONS[i][j]].nature,
+                             statValues);
+
+            statSums[i] += statValues[STAT_ATK];
+            statSums[i] += statValues[STAT_DEF];
+            statSums[i] += statValues[STAT_SPATK];
+            statSums[i] += statValues[STAT_SPDEF];
+            statSums[i] += statValues[STAT_SPEED];
+            statSums[i] += statValues[STAT_HP];
+            monTypesBits |= gBitTable[gSpeciesInfo[gFacilityTrainerMons[DOME_MONS[i][j]].species].types[0]];
+            monTypesBits |= gBitTable[gSpeciesInfo[gFacilityTrainerMons[DOME_MONS[i][j]].species].types[1]];
+        }
+
+        // Because GF hates temporary vars, trainerId acts like monTypesCount here.
+        for (trainerId = 0, j = 0; j < 32; j++)
+        {
+            if (monTypesBits & 1)
+                trainerId++;
+            monTypesBits >>= 1;
+        }
+        statSums[i] += (trainerId * monLevel) / 20;
+    }
+
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT - 1; i++)
+    {
+        for (j = i + 1; j < DOME_TOURNAMENT_TRAINERS_COUNT; j++)
+        {
+            if (statSums[i] < statSums[j])
+            {
+                SwapDomeTrainers(i, j, statSums);
+            }
+            else if (statSums[i] == statSums[j])
+            {
+                if (DOME_TRAINERS[i].trainerId > DOME_TRAINERS[j].trainerId)
+                    SwapDomeTrainers(i, j, statSums);
+            }
+        }
+    }
+
+    Free(statSums);
+    Free(statValues);
+
+    for (i = 0; i < DOME_ROUNDS_COUNT; i++)
+        DecideRoundWinners(i);
+
+    gSaveBlock2Ptr->frontier.lvlMode = lvlMode;
+}
+
+static int TrainerIdToTournamentId(u16 trainerId)
+{
+    int i;
+
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        if (DOME_TRAINERS[i].trainerId == trainerId)
+            break;
+    }
+
+    return i;
+}
+
+// The same as the above one, but has global scope.
+int TrainerIdToDomeTournamentId(u16 trainerId)
+{
+    int i;
+
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        if (DOME_TRAINERS[i].trainerId == trainerId)
+            break;
+    }
+
+    return i;
+}
+
+static u8 GetOpposingNPCTournamentIdByRound(u8 tournamentId, u8 round)
+{
+    u8 tournamentIds[2];
+    BufferDomeWinString(sTrainerAndRoundToLastMatchCardNum[sTournamentIdToPairedTrainerIds[tournamentId] / 2][round] - 16, tournamentIds);
+    if (tournamentId == tournamentIds[0])
+        return tournamentIds[1];
+    else
+        return tournamentIds[0];
+}
+
+// Determines which trainers won in the NPC vs NPC battles
+static void DecideRoundWinners(u8 roundId)
+{
+    int i;
+    int moveSlot, monId1, monId2;
+    int tournamentId1, tournamentId2;
+    int species;
+    int points1 = 0, points2 = 0;
+
+    for (i = 0; i < DOME_TOURNAMENT_TRAINERS_COUNT; i++)
+    {
+        if (DOME_TRAINERS[i].isEliminated || DOME_TRAINERS[i].trainerId == TRAINER_PLAYER)
+            continue;
+
+        tournamentId1 = i;
+        tournamentId2 = TournamentIdOfOpponent(roundId, DOME_TRAINERS[tournamentId1].trainerId);
+        // Frontier Brain always wins, check tournamentId1.
+        if (DOME_TRAINERS[tournamentId1].trainerId == TRAINER_FRONTIER_BRAIN && tournamentId2 != 0xFF)
+        {
+            DOME_TRAINERS[tournamentId2].isEliminated = TRUE;
+            DOME_TRAINERS[tournamentId2].eliminatedAt = roundId;
+            gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId2] = GetWinningMove(tournamentId1, tournamentId2, roundId);
+        }
+        // Frontier Brain always wins, check tournamentId2.
+        else if (DOME_TRAINERS[tournamentId2].trainerId == TRAINER_FRONTIER_BRAIN && tournamentId1 != 0xFF)
+        {
+            DOME_TRAINERS[tournamentId1].isEliminated = TRUE;
+            DOME_TRAINERS[tournamentId1].eliminatedAt = roundId;
+            gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId1] = GetWinningMove(tournamentId2, tournamentId1, roundId);
+        }
+        // Decide which one of two trainers wins!
+        else if (tournamentId2 != 0xFF)
+        {
+            // BUG: points1 and points2 are not cleared at the beginning of the loop resulting in not fair results.
+            #ifdef BUGFIX
+            points1 = 0;
+            points2 = 0;
+            #endif
+
+            // Calculate points for both trainers.
+            for (monId1 = 0; monId1 < FRONTIER_PARTY_SIZE; monId1++)
+            {
+                for (moveSlot = 0; moveSlot < MAX_MON_MOVES; moveSlot++)
+                {
+                    for (monId2 = 0; monId2 < FRONTIER_PARTY_SIZE; monId2++)
+                    {
+                        points1 += GetTypeEffectivenessPoints(gFacilityTrainerMons[DOME_MONS[tournamentId1][monId1]].moves[moveSlot],
+                                                gFacilityTrainerMons[DOME_MONS[tournamentId2][monId2]].species, EFFECTIVENESS_MODE_AI_VS_AI);
+                    }
+                }
+                species = gFacilityTrainerMons[DOME_MONS[tournamentId1][monId1]].species;
+                points1 += ( gSpeciesInfo[species].baseHP
+                           + gSpeciesInfo[species].baseAttack
+                           + gSpeciesInfo[species].baseDefense
+                           + gSpeciesInfo[species].baseSpeed
+                           + gSpeciesInfo[species].baseSpAttack
+                           + gSpeciesInfo[species].baseSpDefense) / 10;
+            }
+            // Random part of the formula.
+            points1 += (Random() & 0x1F);
+            // Favor trainers with higher id;
+            points1 += tournamentId1;
+
+            for (monId1 = 0; monId1 < FRONTIER_PARTY_SIZE; monId1++)
+            {
+                for (moveSlot = 0; moveSlot < MAX_MON_MOVES; moveSlot++)
+                {
+                    for (monId2 = 0; monId2 < FRONTIER_PARTY_SIZE; monId2++)
+                    {
+                        points2 += GetTypeEffectivenessPoints(gFacilityTrainerMons[DOME_MONS[tournamentId2][monId1]].moves[moveSlot],
+                                                gFacilityTrainerMons[DOME_MONS[tournamentId1][monId2]].species, EFFECTIVENESS_MODE_AI_VS_AI);
+                    }
+                }
+                species = gFacilityTrainerMons[DOME_MONS[tournamentId2][monId1]].species;
+                points2 += ( gSpeciesInfo[species].baseHP
+                           + gSpeciesInfo[species].baseAttack
+                           + gSpeciesInfo[species].baseDefense
+                           + gSpeciesInfo[species].baseSpeed
+                           + gSpeciesInfo[species].baseSpAttack
+                           + gSpeciesInfo[species].baseSpDefense) / 10;
+            }
+            // Random part of the formula.
+            points2 += (Random() & 0x1F);
+            // Favor trainers with higher id;
+            points2 += tournamentId2;
+
+            if (points1 > points2)
+            {
+                DOME_TRAINERS[tournamentId2].isEliminated = TRUE;
+                DOME_TRAINERS[tournamentId2].eliminatedAt = roundId;
+                gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId2] = GetWinningMove(tournamentId1, tournamentId2, roundId);
+            }
+            else if (points1 < points2)
+            {
+                DOME_TRAINERS[tournamentId1].isEliminated = TRUE;
+                DOME_TRAINERS[tournamentId1].eliminatedAt = roundId;
+                gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId1] = GetWinningMove(tournamentId2, tournamentId1, roundId);
+            }
+            // Points are the same, so we favor the one with the higher id.
+            else if (tournamentId1 > tournamentId2)
+            {
+                DOME_TRAINERS[tournamentId2].isEliminated = TRUE;
+                DOME_TRAINERS[tournamentId2].eliminatedAt = roundId;
+                gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId2] = GetWinningMove(tournamentId1, tournamentId2, roundId);
+            }
+            else
+            {
+                DOME_TRAINERS[tournamentId1].isEliminated = TRUE;
+                DOME_TRAINERS[tournamentId1].eliminatedAt = roundId;
+                gSaveBlock2Ptr->frontier.domeWinningMoves[tournamentId1] = GetWinningMove(tournamentId2, tournamentId1, roundId);
+            }
+        }
+    }
+}
+
+static void CopyDomeTrainerName(u8 *str, u16 trainerId)
+{
+    int i = 0;
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        CopyDomeBrainTrainerName(str);
+    }
+    else
+    {
+        if (trainerId == TRAINER_PLAYER)
+        {
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                str[i] = gSaveBlock2Ptr->playerName[i];
+        }
+        else if (trainerId < FRONTIER_TRAINERS_COUNT)
+        {
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                str[i] = gFacilityTrainers[trainerId].trainerName[i];
+        }
+        str[i] = EOS;
+    }
+}
+
+static u8 GetDomeBrainTrainerPicId(void)
+{
+    return gTrainers[TRAINER_TUCKER].trainerPic;
+}
+
+static u8 GetDomeBrainTrainerClass(void)
+{
+    return gTrainers[TRAINER_TUCKER].trainerClass;
+}
+
+static void CopyDomeBrainTrainerName(u8 *str)
+{
+    int i;
+
+    for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+        str[i] = gTrainers[TRAINER_TUCKER].trainerName[i];
+    str[i] = EOS;
+}

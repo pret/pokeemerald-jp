@@ -1,6 +1,8 @@
 #include "global.h"
 #include "strings.h"
 #include "frontier_util.h"
+#include "event_data.h"
+#include "battle_dome.h"
 #include "window.h"
 #include "constants/items.h"
 #include "constants/moves.h"
@@ -3783,130 +3785,51 @@ __attribute__((naked)) void sub_081A2F90(void)
     );
 }
 
-__attribute__((naked)) void sub_081A337C(void)
+static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4];
+
+static void Script_GetFrontierBrainStatus(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081A3398\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r4, _081A339C\n\t"
-        "	bl sub_081A33A0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081A3398: .4byte 0x000040CF\n\t"
-        "_081A339C: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    VarGet(VAR_FRONTIER_FACILITY); // Unused return value.
+    gSpecialVar_Result = GetFrontierBrainStatus();
 }
 
-__attribute__((naked)) void sub_081A33A0(void)
+u8 GetFrontierBrainStatus(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _081A33E0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _081A33E4\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl GetCurrentFacilityWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _081A33E8\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r7, r6, #2\n\t"
-        "	adds r1, #3\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081A33EC\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081A3452\n\t"
-        "	.align 2, 0\n\t"
-        "_081A33E0: .4byte 0x000040CF\n\t"
-        "_081A33E4: .4byte 0x000040CE\n\t"
-        "_081A33E8: .4byte sFrontierBrainStreakAppearances\n\t"
-        "_081A33EC:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetPlayerSymbolCountForFacility\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	blt _081A3410\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _081A3410\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081A344C\n\t"
-        "	adds r1, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	b _081A344C\n\t"
-        "_081A3410:\n\t"
-        "	ldr r1, _081A3420\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081A3424\n\t"
-        "	movs r0, #3\n\t"
-        "	b _081A344A\n\t"
-        "	.align 2, 0\n\t"
-        "_081A3420: .4byte sFrontierBrainStreakAppearances\n\t"
-        "_081A3424:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081A3434\n\t"
-        "	movs r1, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	b _081A344C\n\t"
-        "_081A3434:\n\t"
-        "	cmp r5, r0\n\t"
-        "	ble _081A344C\n\t"
-        "	subs r0, r5, r0\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl __modsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081A344C\n\t"
-        "	movs r0, #4\n\t"
-        "_081A344A:\n\t"
-        "	mov r8, r0\n\t"
-        "_081A344C:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_081A3452:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 status = FRONTIER_BRAIN_NOT_READY;
+    s32 facility = VarGet(VAR_FRONTIER_FACILITY);
+    s32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u16 winStreakNoModifier = GetCurrentFacilityWinStreak();
+    s32 winStreak = winStreakNoModifier + sFrontierBrainStreakAppearances[facility][3];
+    s32 symbolsCount;
+
+    if (battleMode != FRONTIER_MODE_SINGLES)
+        return FRONTIER_BRAIN_NOT_READY;
+
+    symbolsCount = GetPlayerSymbolCountForFacility(facility);
+    switch (symbolsCount)
+    {
+    // Missing a symbol
+    case 0:
+    case 1:
+        if (winStreak == sFrontierBrainStreakAppearances[facility][symbolsCount])
+            status = symbolsCount + 1; // FRONTIER_BRAIN_SILVER and FRONTIER_BRAIN_GOLD
+        break;
+    // Already received both symbols
+    case 2:
+    default:
+        // Silver streak is reached
+        if (winStreak == sFrontierBrainStreakAppearances[facility][0])
+            status = FRONTIER_BRAIN_STREAK;
+        // Gold streak is reached
+        else if (winStreak == sFrontierBrainStreakAppearances[facility][1])
+            status = FRONTIER_BRAIN_STREAK_LONG;
+        // Some increment of the gold streak is reached
+        else if (winStreak > sFrontierBrainStreakAppearances[facility][1] && (winStreak - sFrontierBrainStreakAppearances[facility][1]) % sFrontierBrainStreakAppearances[facility][2] == 0)
+            status = FRONTIER_BRAIN_STREAK_LONG;
+        break;
+    }
+
+    return status;
 }
 
 __attribute__((naked)) void CopyFrontierTrainerText(u8 whichText, u16 trainerId)
@@ -6792,10 +6715,10 @@ __attribute__((naked)) void CreateFrontierBrainPokemon()
         "	cmp r0, #1\n\t"
         "	bne _081A4A34\n\t"
         "	ldr r0, _081A4A30\n\t"
-        "	bl TrainerIdToTournamentId\n\t"
+        "	bl TrainerIdToDomeTournamentId\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetDomeTrainerMonCountInBits\n\t"
+        "	bl GetDomeTrainerSelectedMons\n\t"
         "	adds r4, r0, #0\n\t"
         "	b _081A4A36\n\t"
         "	.align 2, 0\n\t"
@@ -8046,7 +7969,7 @@ static void (*const sFrontierUtilFuncs[])(void) __attribute__((aligned(4), used)
     [FRONTIER_UTIL_FUNC_SAVE_PARTY] = sub_081A19E0,
     [FRONTIER_UTIL_FUNC_RESULTS_WINDOW] = ShowFacilityResultsWindow,
     [FRONTIER_UTIL_FUNC_CHECK_AIR_TV_SHOW] = sub_081A2F90,
-    [FRONTIER_UTIL_FUNC_GET_BRAIN_STATUS] = sub_081A337C,
+    [FRONTIER_UTIL_FUNC_GET_BRAIN_STATUS] = Script_GetFrontierBrainStatus,
     [FRONTIER_UTIL_FUNC_IS_BRAIN] = sub_081A3898,
     [FRONTIER_UTIL_FUNC_GIVE_BATTLE_POINTS] = sub_081A38FC,
     [FRONTIER_UTIL_FUNC_GET_FACILITY_SYMBOLS] = sub_081A3AC8,
