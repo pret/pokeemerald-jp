@@ -12464,7 +12464,7 @@ src/mystery_event_menu.c
 src/save_failed_screen.c
 08178dfc SaveFailedScreenTextPrint SaveFailedScreenTextPrint
 08178e48 DoSaveFailedScreen DoSaveFailedScreen
-08178e80 sub_08178E80 VBlankCB
+08178e80 VBlankCB VBlankCB
 08178e94 CB2_SaveFailedScreen CB2_SaveFailedScreen
 08179140 CB2_WipeSave CB2_WipeSave
 08179248 CB2_GameplayCannotBeContinued CB2_GameplayCannotBeContinued
