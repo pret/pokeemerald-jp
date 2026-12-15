@@ -1,119 +1,125 @@
 #include "global.h"
-#include "battle_gfx_sfx_util.h"
+#include "malloc.h"
+#include "battle.h"
 #include "battle_anim.h"
 #include "bg.h"
 #include "contest.h"
 #include "data.h"
+#include "decompress.h"
+#include "dma3.h"
+#include "gpu_regs.h"
 #include "graphics.h"
 #include "palette.h"
+#include "pokemon_icon.h"
 #include "random.h"
 #include "scanline_effect.h"
 #include "sound.h"
+#include "sprite.h"
 #include "task.h"
 #include "trig.h"
 #include "util.h"
 #include "constants/battle_anim.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
+#include "constants/weather.h"
 
-extern u8 gAnimVisualTaskCount;
 extern const struct SpriteTemplate gThoughtBubbleSpriteTemplate;
-extern const union AffineAnimCmd gSmellingSaltsSquishAffineAnimCmds[];
 
-static void FadeScreenToWhite_Step(u8 taskId);
-void AnimTask_SetPsychicBackground(u8 taskId);
-void AnimTask_FadeScreenToWhite(u8 taskId);
-static void SetPsychicBackground_Step(u8 taskId);
-static void TormentAttacker_Step(u8 taskId);
-static void TormentAttacker_Callback(struct Sprite *sprite);
-static void AnimTriAttackTriangle(struct Sprite *sprite);
-void AnimTask_DefenseCurlDeformMon(u8 taskId);
-static void AnimBatonPassPokeball(struct Sprite *sprite);
-static void AnimWishStar(struct Sprite *sprite);
-static void AnimWishStar_Step(struct Sprite *sprite);
-static void AnimMiniTwinklingStar(struct Sprite *sprite);
-static void AnimMiniTwinklingStar_Step(struct Sprite *sprite);
-static void AnimSwallowBlueOrb(struct Sprite *sprite);
-static void AnimGreenStar(struct Sprite *sprite);
-static void AnimWeakFrustrationAngerMark(struct Sprite *sprite);
-static void AnimTask_RockMonBackAndForth_Step(u8 taskId);
-static void AnimSweetScentPetal(struct Sprite *sprite);
-static void AnimSweetScentPetal_Step(struct Sprite *sprite);
-static void AnimTask_FlailMovement_Step(u8 taskId);
-static void AnimPainSplitProjectile(struct Sprite *sprite);
-static void AnimFlatterConfetti(struct Sprite *sprite);
-static void AnimFlatterConfetti_Step(struct Sprite *sprite);
-static void AnimFlatterSpotlight(struct Sprite *sprite);
-static void AnimFlatterSpotlight_Step(struct Sprite *sprite);
-static void AnimReversalOrb(struct Sprite *sprite);
-static void AnimReversalOrb_Step(struct Sprite *sprite);
-static void AnimTask_RolePlaySilhouette_Step1(u8 taskId);
-static void AnimTask_RolePlaySilhouette_Step2(u8 taskId);
-static void AnimTask_AcidArmor_Step(u8 taskId);
-static void AnimTask_DeepInhale_Step(u8 taskId);
-static void InitYawnCloudPosition(struct Sprite *sprite, s16 startX, s16 startY, s16 destX, s16 destY, u16 duration);
-static void UpdateYawnCloudPosition(struct Sprite *sprite);
-static void AnimYawnCloud(struct Sprite *sprite);
-static void AnimYawnCloud_Step(struct Sprite *sprite);
-static void AnimSmokeBallEscapeCloud(struct Sprite *sprite);
-static void AnimTask_SlideMonForFocusBand_Step1(u8 taskId);
-static void AnimTask_SlideMonForFocusBand_Step2(u8 taskId);
-static void AnimTask_SquishAndSweatDroplets_Step(u8 taskId);
-static void CreateSweatDroplets(u8 taskId, bool8 lowerDroplets);
-static void AnimFacadeSweatDrop(struct Sprite *sprite);
-static void AnimTask_FacadeColorBlend_Step(u8 taskId);
-static void AnimRoarNoiseLine(struct Sprite *sprite);
-static void AnimRoarNoiseLine_Step(struct Sprite *sprite);
-static void AnimTask_GlareEyeDots_Step(u8 taskId);
-static void GetGlareEyeDotCoords(s16 startX, s16 startY, s16 endX, s16 endY, u8 pairMax, u8 pairNum, s16 *x, s16 *y);
-static void AnimGlareEyeDot(struct Sprite *sprite);
-static void AnimAssistPawprint(struct Sprite *sprite);
-static void AnimTask_BarrageBall_Step(u8 taskId);
-static void AnimSmellingSaltsHand(struct Sprite *sprite);
-static void AnimSmellingSaltsHand_Step(struct Sprite *sprite);
-static void AnimTask_SmellingSaltsSquish_Step(u8 taskId);
-static void AnimSmellingSaltExclamation(struct Sprite *sprite);
-static void AnimSmellingSaltExclamation_Step(struct Sprite *sprite);
-static void AnimHelpingHandClap(struct Sprite *sprite);
-static void AnimHelpingHandClap_Step(struct Sprite *sprite);
-static void AnimTask_HelpingHandAttackerMovement_Step(u8 taskId);
-static void AnimForesightMagnifyingGlass(struct Sprite *sprite);
-static void AnimForesightMagnifyingGlass_Step(struct Sprite *sprite);
-static void AnimMeteorMashStar(struct Sprite *sprite);
+static void AnimBlackSmoke(struct Sprite *);
+static void AnimBlackSmoke_Step(struct Sprite *);
+static void AnimWhiteHalo(struct Sprite *);
+static void AnimWhiteHalo_Step1(struct Sprite *);
+static void AnimWhiteHalo_Step2(struct Sprite *);
+static void AnimTealAlert(struct Sprite *);
+static void AnimMeanLookEye(struct Sprite *);
+static void AnimMeanLookEye_Step1(struct Sprite *);
+static void AnimMeanLookEye_Step2(struct Sprite *);
+static void AnimMeanLookEye_Step3(struct Sprite *);
+static void AnimMeanLookEye_Step4(struct Sprite *);
+static void AnimSpikes(struct Sprite *);
+static void AnimSpikes_Step1(struct Sprite *);
+static void AnimSpikes_Step2(struct Sprite *);
+static void AnimLeer(struct Sprite *);
+static void AnimLetterZ(struct Sprite *);
+static void AnimFang(struct Sprite *);
+static void AnimSpotlight(struct Sprite *);
+static void AnimSpotlight_Step1(struct Sprite *);
+static void AnimSpotlight_Step2(struct Sprite *);
+static void AnimClappingHand(struct Sprite *);
+static void AnimClappingHand_Step(struct Sprite *);
+static void AnimClappingHand2(struct Sprite *);
+static void AnimRapidSpin(struct Sprite *);
+static void AnimRapidSpin_Step(struct Sprite *);
+static void AnimTriAttackTriangle(struct Sprite *);
+static void AnimBatonPassPokeball(struct Sprite *);
+static void AnimWishStar(struct Sprite *);
+static void AnimWishStar_Step(struct Sprite *);
+static void AnimMiniTwinklingStar(struct Sprite *);
+static void AnimMiniTwinklingStar_Step(struct Sprite *);
+static void AnimSwallowBlueOrb(struct Sprite *);
+static void AnimGreenStar(struct Sprite *);
+static void AnimGreenStar_Step1(struct Sprite *);
+static void AnimGreenStar_Step2(struct Sprite *);
+static void AnimGreenStar_Callback(struct Sprite *);
+static void AnimWeakFrustrationAngerMark(struct Sprite *);
+static void AnimSweetScentPetal(struct Sprite *);
+static void AnimSweetScentPetal_Step(struct Sprite *);
+static void AnimPainSplitProjectile(struct Sprite *);
+static void AnimFlatterConfetti(struct Sprite *);
+static void AnimFlatterConfetti_Step(struct Sprite *);
+static void AnimFlatterSpotlight(struct Sprite *);
+static void AnimFlatterSpotlight_Step(struct Sprite *);
+static void AnimReversalOrb(struct Sprite *);
+static void AnimReversalOrb_Step(struct Sprite *);
+static void AnimYawnCloud(struct Sprite *);
+static void AnimYawnCloud_Step(struct Sprite *);
+static void AnimSmokeBallEscapeCloud(struct Sprite *);
+static void AnimFacadeSweatDrop(struct Sprite *);
+static void AnimRoarNoiseLine(struct Sprite *);
+static void AnimRoarNoiseLine_Step(struct Sprite *);
+static void AnimGlareEyeDot(struct Sprite *);
+static void AnimAssistPawprint(struct Sprite *);
+static void AnimSmellingSaltsHand(struct Sprite *);
+static void AnimSmellingSaltsHand_Step(struct Sprite *);
+static void AnimSmellingSaltExclamation(struct Sprite *);
+static void AnimSmellingSaltExclamation_Step(struct Sprite *);
+static void AnimHelpingHandClap(struct Sprite *);
+static void AnimHelpingHandClap_Step(struct Sprite *);
+static void AnimForesightMagnifyingGlass(struct Sprite *);
+static void AnimForesightMagnifyingGlass_Step(struct Sprite *);
+static void AnimMeteorMashStar(struct Sprite *);
 static void AnimMeteorMashStar_Step(struct Sprite *sprite);
-static void AnimTask_MonToSubstituteDoll(u8 taskId);
-static void AnimBlockX(struct Sprite *sprite);
-static void AnimBlockX_Step(struct Sprite *sprite);
-static void AnimUnusedItemBagSteal(struct Sprite *sprite);
-static void AnimKnockOffStrike(struct Sprite *sprite);
-static void AnimRecycle(struct Sprite *sprite);
-static void AnimTask_OdorSleuthMovementWaitFinish(u8 taskId);
-static void MoveOdorSleuthClone(struct Sprite *sprite);
-void AnimTask_GetReturnPowerLevel(u8 taskId);
-void AnimTask_StockpileDeformMon(u8 taskId);
-void AnimTask_SpitUpDeformMon(u8 taskId);
-void AnimTask_SwallowDeformMon(u8 taskId);
-void AnimTask_StrongFrustrationGrowAndShrink(u8 taskId);
-
-static void AnimBlackSmoke_Step(struct Sprite *sprite);
-static void AnimWhiteHalo_Step1(struct Sprite *sprite);
-static void AnimWhiteHalo_Step2(struct Sprite *sprite);
-static void AnimMeanLookEye_Step1(struct Sprite *sprite);
-static void AnimMeanLookEye_Step2(struct Sprite *sprite);
-static void AnimMeanLookEye_Step3(struct Sprite *sprite);
-static void AnimMeanLookEye_Step4(struct Sprite *sprite);
-static void AnimBlackSmoke(struct Sprite *sprite);
-static void AnimWhiteHalo(struct Sprite *sprite);
-static void AnimTealAlert(struct Sprite *sprite);
-static void AnimMeanLookEye(struct Sprite *sprite);
-static void AnimSpikes(struct Sprite *sprite);
-static void AnimLeer(struct Sprite *sprite);
-static void AnimLetterZ(struct Sprite *sprite);
-static void AnimFang(struct Sprite *sprite);
-static void AnimSpotlight(struct Sprite *sprite);
-void AnimClappingHand(struct Sprite *sprite);
-void AnimClappingHand2(struct Sprite *sprite);
-static void AnimRapidSpin(struct Sprite *sprite);
+static void AnimBlockX(struct Sprite *);
+static void AnimBlockX_Step(struct Sprite *);
+static void AnimUnusedItemBagSteal(struct Sprite *);
+static void AnimKnockOffStrike(struct Sprite *);
+static void AnimKnockOffStrike_Step(struct Sprite *sprite);
+static void AnimRecycle(struct Sprite *);
+static void AnimRecycle_Step(struct Sprite *);
+static void SetPsychicBackground_Step(u8);
+static void FadeScreenToWhite_Step(u8);
+static void RapinSpinMonElevation_Step(u8);
+static void TormentAttacker_Step(u8);
+static void TormentAttacker_Callback(struct Sprite *);
+static void AnimTask_RockMonBackAndForth_Step(u8);
+static void AnimTask_FlailMovement_Step(u8);
+static void AnimTask_RolePlaySilhouette_Step1(u8);
+static void AnimTask_RolePlaySilhouette_Step2(u8);
+static void AnimTask_AcidArmor_Step(u8);
+static void AnimTask_DeepInhale_Step(u8);
+static void AnimTask_SquishAndSweatDroplets_Step(u8);
+static void CreateSweatDroplets(u8, bool8);
+static void AnimTask_FacadeColorBlend_Step(u8);
+static void AnimTask_GlareEyeDots_Step(u8);
+static void GetGlareEyeDotCoords(s16, s16, s16, s16, u8, u8, s16 *, s16 *);
+static void AnimTask_BarrageBall_Step(u8);
+static void AnimTask_SmellingSaltsSquish_Step(u8);
+static void AnimTask_HelpingHandAttackerMovement_Step(u8);
+static void AnimTask_MonToSubstituteDoll(u8);
+static void AnimTask_OdorSleuthMovementWaitFinish(u8);
+static void MoveOdorSleuthClone(struct Sprite *);
+static void AnimTask_TeeterDanceMovement_Step(u8);
+static void AnimTask_SlackOffSquish_Step(u8);
 
 const union AnimCmd gScratchAnimCmds[] =
 {
@@ -426,7 +432,7 @@ const struct SpriteTemplate gRapidSpinSpriteTemplate =
     .callback = AnimRapidSpin,
 };
 
-const union AffineAnimCmd sAffineAnims_Torment[] =
+static const union AffineAnimCmd sAffineAnims_Torment[] =
 {
     AFFINEANIMCMD_FRAME(-12, 8, 0, 4),
     AFFINEANIMCMD_FRAME(20, -20, 0, 4),
@@ -712,8 +718,7 @@ const struct SpriteTemplate gSweetScentPetalSpriteTemplate =
     .callback = AnimSweetScentPetal,
 };
 
-const u16 sUnusedPalette[] =
-INCGFX_U16("graphics/battle_anims/unused/unknown.pal", ".gbapal");
+static const u16 sUnusedPalette[] = INCGFX_U16("graphics/battle_anims/unused/unknown.pal", ".gbapal");
 
 const union AnimCmd gPainSplitAnimCmds[] =
 {
@@ -894,8 +899,7 @@ const struct SpriteTemplate gFacadeSweatDropSpriteTemplate =
     .callback = AnimFacadeSweatDrop,
 };
 
-const u16 gFacadeBlendColors[] =
-{
+const u16 gFacadeBlendColors[] = {
     RGB(28, 25,  1),
     RGB(28, 21,  5),
     RGB(27, 18,  8),
@@ -1067,7 +1071,7 @@ const struct SpriteTemplate gMeteorMashStarSpriteTemplate =
     .callback = AnimMeteorMashStar,
 };
 
-const struct SpriteTemplate sUnusedStarBurstSpriteTemplate =
+static const struct SpriteTemplate sUnusedStarBurstSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_STARS,
     .paletteTag = ANIM_TAG_GOLD_STARS,
@@ -1089,7 +1093,7 @@ const struct SpriteTemplate gBlockXSpriteTemplate =
     .callback = AnimBlockX,
 };
 
-const struct SpriteTemplate sUnusedItemBagStealSpriteTemplate =
+static const struct SpriteTemplate sUnusedItemBagStealSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ITEM_BAG,
     .paletteTag = ANIM_TAG_ITEM_BAG,
@@ -1220,12 +1224,12 @@ static void AnimWhiteHalo(struct Sprite *sprite)
     sprite->data[1] = 7;
     StoreSpriteCallbackInData6(sprite, AnimWhiteHalo_Step1);
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[1], 16 - sprite->data[1]));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[1], 16 - sprite->data[1]));
 }
 
 static void AnimWhiteHalo_Step1(struct Sprite *sprite)
 {
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[1], 16 - sprite->data[1]));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[1], 16 - sprite->data[1]));
     if (--sprite->data[1] < 0)
     {
         sprite->invisible = TRUE;
@@ -1265,14 +1269,14 @@ static void AnimTealAlert(struct Sprite *sprite)
 static void AnimMeanLookEye(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(0, 16));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 16));
     sprite->data[0] = 4;
     sprite->callback = AnimMeanLookEye_Step1;
 }
 
 static void AnimMeanLookEye_Step1(struct Sprite *sprite)
 {
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
 
     if (sprite->data[1])
         sprite->data[0]--;
@@ -1339,14 +1343,14 @@ static void AnimMeanLookEye_Step3(struct Sprite *sprite)
         sprite->data[0] = 16;
         sprite->data[1] = 0;
         SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[0], 0));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[0], 0));
         sprite->callback = AnimMeanLookEye_Step4;
     }
 }
 
 static void AnimMeanLookEye_Step4(struct Sprite *sprite)
 {
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
 
     if (sprite->data[1]++ > 1)
     {
@@ -1391,10 +1395,6 @@ static void SetPsychicBackground_Step(u8 taskId)
         DestroyTask(taskId);
 }
 
-static void AnimGreenStar_Step1(struct Sprite *sprite);
-static void AnimGreenStar_Step2(struct Sprite *sprite);
-static void AnimGreenStar_Callback(struct Sprite *sprite);
-
 void AnimTask_FadeScreenToWhite(u8 taskId)
 {
     gTasks[taskId].func = FadeScreenToWhite_Step;
@@ -1412,7 +1412,6 @@ static void FadeScreenToWhite_Step(u8 taskId)
         lastColor = gPlttBufferFaded[BG_PLTT_ID(paletteIndex) + 11];
         for (i = 10; i > 0; i--)
             gPlttBufferFaded[BG_PLTT_ID(paletteIndex) + i + 1] = gPlttBufferFaded[BG_PLTT_ID(paletteIndex) + i];
-
         gPlttBufferFaded[BG_PLTT_ID(paletteIndex) + 1] = lastColor;
 
         lastColor = gPlttBufferUnfaded[BG_PLTT_ID(paletteIndex) + 11];
@@ -1426,9 +1425,6 @@ static void FadeScreenToWhite_Step(u8 taskId)
     if ((u16)gBattleAnimArgs[7] == 0xFFFF)
         DestroyTask(taskId);
 }
-
-static void AnimSpikes_Step1(struct Sprite *sprite);
-static void AnimSpikes_Step2(struct Sprite *sprite);
 
 static void AnimSpikes(struct Sprite *sprite)
 {
@@ -1481,7 +1477,6 @@ static void AnimLeer(struct Sprite *sprite)
 static void AnimLetterZ(struct Sprite *sprite)
 {
     int var0;
-
     if (sprite->data[0] == 0)
     {
         SetSpriteCoordsToAnimAttackerCoords(sprite);
@@ -1522,9 +1517,6 @@ static void AnimFang(struct Sprite *sprite)
     if (sprite->animEnded)
         DestroyAnimSprite(sprite);
 }
-
-static void AnimSpotlight_Step1(struct Sprite *sprite);
-extern void AnimSpotlight_Step2(struct Sprite *sprite);
 
 void AnimTask_IsTargetPlayerSide(u8 taskId)
 {
@@ -1604,32 +1596,14 @@ static void AnimSpotlight_Step1(struct Sprite *sprite)
     }
 }
 
-void AnimClappingHand_Step(struct Sprite *sprite);
-
-void AnimSpotlight_Step2(struct Sprite *sprite)
+static void AnimSpotlight_Step2(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ | WINOUT_WINOBJ_CLR);
-#ifdef NON_MATCHING
     SetGpuReg(REG_OFFSET_DISPCNT, GetGpuReg(REG_OFFSET_DISPCNT) ^ DISPCNT_OBJWIN_ON);
-#else
-    __asm__ volatile(
-        "movs r0, #0\n\t"
-        "bl GetGpuReg\n\t"
-        ".byte 0x01, 0x1c\n\t"  /* adds r1, r0, #0 */
-        ".byte 0x80, 0x22\n\t"  /* movs r2, #0x80 */
-        ".byte 0x12, 0x02\n\t"  /* lsls r2, r2, #8 */
-        ".byte 0x10, 0x1c\n\t"  /* adds r0, r2, #0 */
-        ".byte 0x41, 0x40\n\t"  /* eors r1, r0 */
-        ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-        ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-        "movs r0, #0\n\t"
-        "bl SetGpuReg\n\t"
-        : : : "r0", "r1", "r2", "lr");
-#endif
     DestroyAnimSprite(sprite);
 }
 
-void AnimClappingHand(struct Sprite *sprite)
+static void AnimClappingHand(struct Sprite *sprite)
 {
     if (gBattleAnimArgs[3] == 0)
     {
@@ -1661,7 +1635,7 @@ void AnimClappingHand(struct Sprite *sprite)
     sprite->callback = AnimClappingHand_Step;
 }
 
-void AnimClappingHand_Step(struct Sprite *sprite)
+static void AnimClappingHand_Step(struct Sprite *sprite)
 {
     if (sprite->data[2] == 0)
     {
@@ -1683,13 +1657,14 @@ void AnimClappingHand_Step(struct Sprite *sprite)
             sprite->data[0]--;
             sprite->data[2]--;
         }
+
     }
 
     if (sprite->data[0] == 0)
         DestroyAnimSprite(sprite);
 }
 
-void AnimClappingHand2(struct Sprite *sprite)
+static void AnimClappingHand2(struct Sprite *sprite)
 {
     sprite->oam.objMode = ST_OAM_OBJ_WINDOW;
     sprite->data[3] = 255;
@@ -1729,8 +1704,6 @@ void AnimTask_RemoveSpotlight(u8 taskId)
 
     DestroyAnimVisualTask(taskId);
 }
-
-static void AnimRapidSpin_Step(struct Sprite *sprite);
 
 static void AnimRapidSpin(struct Sprite *sprite)
 {
@@ -1772,8 +1745,6 @@ static void AnimRapidSpin_Step(struct Sprite *sprite)
             DestroyAnimSprite(sprite);
     }
 }
-
-static void RapinSpinMonElevation_Step(u8 taskId);
 
 void AnimTask_RapinSpinMonElevation(u8 taskId)
 {
@@ -1917,8 +1888,6 @@ static void RapinSpinMonElevation_Step(u8 taskId)
         DestroyAnimVisualTask(taskId);
     }
 }
-
-static void TormentAttacker_Step(u8 taskId);
 
 void AnimTask_TormentAttacker(u8 taskId)
 {
@@ -2173,6 +2142,7 @@ static void AnimWishStar_Step(struct Sprite *sprite)
 static void AnimMiniTwinklingStar(struct Sprite *sprite)
 {
     u8 rand;
+    s8 y;
 
     rand = Random2() & 3;
     if (rand == 0)
@@ -2180,32 +2150,11 @@ static void AnimMiniTwinklingStar(struct Sprite *sprite)
     else
         sprite->oam.tileNum += 5;
 
-#ifdef NON_MATCHING
-    {
-        s8 y = Random2() & 7;
-        if (y > 3)
-            y = -y;
-        sprite->y2 = y;
-    }
-#else
-    /* Byte-exact asm for: y = Random2() & 7; if (y > 3) y = -y; sprite->y2 = y;
-       agbcc generates a different register sequence, so emit the exact ROM bytes. */
-    __asm__ volatile(
-        "bl Random2\n\t"
-        ".byte 0x07, 0x21\n\t"  /* movs r1, #7 */
-        ".byte 0x08, 0x40\n\t"  /* ands r0, r1 */
-        ".byte 0x01, 0x1c\n\t"  /* adds r1, r0, #0 */
-        ".byte 0x03, 0x29\n\t"  /* cmp r1, #3 */
-        ".byte 0x02, 0xdd\n\t"  /* ble +2 */
-        ".byte 0x48, 0x42\n\t"  /* rsbs r0, r1, #0 */
-        ".byte 0x00, 0x06\n\t"  /* lsls r0, r0, #0x18 */
-        ".byte 0x00, 0x0e\n\t"  /* lsrs r0, r0, #0x18 */
-        ".byte 0x00, 0x06\n\t"  /* lsls r0, r0, #0x18 */
-        ".byte 0x00, 0x16\n\t"  /* asrs r0, r0, #0x18 */
-        ".byte 0xe0, 0x84\n\t"  /* strh r0, [r4, #0x26] */
-        : : : "r0", "r1", "lr");
-#endif
+    y = Random2() & 7;
+    if (y > 3)
+        y = -y;
 
+    sprite->y2 = y;
     sprite->callback = AnimMiniTwinklingStar_Step;
 }
 
@@ -2326,7 +2275,7 @@ void AnimTask_TransformMon(u8 taskId)
             gTasks[taskId].data[2] = 0;
             gTasks[taskId].data[1]++;
             stretch = gTasks[taskId].data[1];
-            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
+            SetGpuReg(REG_OFFSET_MOSAIC, (stretch << 4) | stretch);
             if (stretch == 15)
                 gTasks[taskId].data[0]++;
         }
@@ -2384,7 +2333,7 @@ void AnimTask_TransformMon(u8 taskId)
             gTasks[taskId].data[2] = 0;
             gTasks[taskId].data[1]--;
             stretch = gTasks[taskId].data[1];
-            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
+            SetGpuReg(REG_OFFSET_MOSAIC, (stretch << 4) | stretch);
 
             if (stretch == 0)
                 gTasks[taskId].data[0]++;
@@ -2470,7 +2419,7 @@ void AnimTask_MorningSunLightBeam(u8 taskId)
             if (++gTasks[taskId].data[1] > 12)
                 gTasks[taskId].data[1] = 12;
 
-            SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
 
             if (gTasks[taskId].data[1] == 12)
                 gTasks[taskId].data[0]++;
@@ -2480,7 +2429,7 @@ void AnimTask_MorningSunLightBeam(u8 taskId)
         if (--gTasks[taskId].data[1] < 0)
             gTasks[taskId].data[1] = 0;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
 
         if (!gTasks[taskId].data[1])
         {
@@ -2607,13 +2556,12 @@ static void AnimGreenStar_Callback(struct Sprite *sprite)
 void AnimTask_DoomDesireLightBeam(u8 taskId)
 {
     struct BattleAnimBgData animBg;
-    u8 position;
 
     switch (gTasks[taskId].data[0])
     {
     case 0:
         SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND | BLDCNT_TGT1_BG1);
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, 13));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(3, 13));
         SetAnimBgAttribute(1, BG_ANIM_SCREEN_SIZE, 0);
         SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
         if (!IsContest())
@@ -2628,23 +2576,23 @@ void AnimTask_DoomDesireLightBeam(u8 taskId)
         }
         else
         {
-            position = GetBattlerPosition(gBattleAnimTarget);
+            u8 position = GetBattlerPosition(gBattleAnimTarget);
             if (IsDoubleBattle() == TRUE)
             {
-                if (position == 1)
+                if (position == B_POSITION_OPPONENT_LEFT)
                     gBattle_BG1_X = -155;
-                if (position == 3)
+                if (position == B_POSITION_OPPONENT_RIGHT)
                     gBattle_BG1_X = -115;
-                if (position == 0)
+                if (position == B_POSITION_PLAYER_LEFT)
                     gBattle_BG1_X = 14;
-                if (position == 2)
+                if (position == B_POSITION_PLAYER_RIGHT)
                     gBattle_BG1_X = -20;
             }
             else
             {
-                if (position == 1)
+                if (position == B_POSITION_OPPONENT_LEFT)
                     gBattle_BG1_X = -135;
-                if (position == 0)
+                if (position == B_POSITION_PLAYER_LEFT)
                     gBattle_BG1_X = -10;
             }
 
@@ -2673,7 +2621,7 @@ void AnimTask_DoomDesireLightBeam(u8 taskId)
         if (--gTasks[taskId].data[1] <= 4)
             gTasks[taskId].data[1] = 5;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
         if (gTasks[taskId].data[1] == 5)
             gTasks[taskId].data[0]++;
         break;
@@ -2685,7 +2633,7 @@ void AnimTask_DoomDesireLightBeam(u8 taskId)
         if (++gTasks[taskId].data[1] > 13)
             gTasks[taskId].data[1] = 13;
 
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
         if (gTasks[taskId].data[1] == 13)
             gTasks[taskId].data[0] = 1;
         break;
@@ -2705,9 +2653,11 @@ void AnimTask_DoomDesireLightBeam(u8 taskId)
     }
 }
 
+// Briefly vertically grows and shrinks the attacking mon's sprite.
+// No args.
 void AnimTask_StrongFrustrationGrowAndShrink(u8 taskId)
 {
-    if (!gTasks[taskId].data[0])
+    if (gTasks[taskId].data[0] == 0)
     {
         PrepareAffineAnimInTaskData(&gTasks[taskId], GetAnimBattlerSpriteId(ANIM_ATTACKER), gStrongFrustrationAffineAnimCmds);
         gTasks[taskId].data[0]++;
@@ -2719,6 +2669,9 @@ void AnimTask_StrongFrustrationGrowAndShrink(u8 taskId)
     }
 }
 
+// Animates an anger mark near the mon's head.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
 static void AnimWeakFrustrationAngerMark(struct Sprite *sprite)
 {
     if (sprite->data[0] == 0)
@@ -2742,6 +2695,10 @@ static void AnimWeakFrustrationAngerMark(struct Sprite *sprite)
     }
 }
 
+// Rocks the mon back and forth. This is done on a pivot so it is done via rotation.
+// arg 0: which battler
+// arg 1: number of rocks
+// arg 2: rotation speed increase
 void AnimTask_RockMonBackAndForth(u8 taskId)
 {
     u8 side;
@@ -2836,6 +2793,10 @@ static void AnimTask_RockMonBackAndForth_Step(u8 taskId)
     }
 }
 
+// Floats a petal across the screen towards the target mon's side.
+// arg 0: initial y pixel offset
+// arg 1: sprite anim num
+// arg 2: unused
 static void AnimSweetScentPetal(struct Sprite *sprite)
 {
     if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_PLAYER)
@@ -2879,6 +2840,8 @@ static void AnimSweetScentPetal_Step(struct Sprite *sprite)
     }
 }
 
+// Moves the mon sprite in a flailing back-and-forth motion.
+// arg 0: which battler
 void AnimTask_FlailMovement(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -2967,6 +2930,10 @@ static void AnimTask_FlailMovement_Step(u8 taskId)
     }
 }
 
+// Makes a spark-like projectile fall on top of the mon.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
+// arg 2: which battler
 static void AnimPainSplitProjectile(struct Sprite *sprite)
 {
     if (!sprite->data[0])
@@ -3001,6 +2968,9 @@ static void AnimPainSplitProjectile(struct Sprite *sprite)
     }
 }
 
+// Performs one of several affine transformations on the mon sprite.
+// arg 0: which battler
+// arg 1: which transformation
 void AnimTask_PainSplitMovement(u8 taskId)
 {
     u8 spriteId;
@@ -3058,6 +3028,8 @@ void AnimTask_PainSplitMovement(u8 taskId)
     }
 }
 
+// Move a piece of confetti in a slightly-random speed across the screen.
+// arg 0: which battler the confetti starts from
 static void AnimFlatterConfetti(struct Sprite *sprite)
 {
     u8 tileOffset;
@@ -3111,6 +3083,10 @@ static void AnimFlatterConfetti_Step(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
+// Uses a spotlight sprite as a light mask to illuminate the target mon. The spotlight grows and shrinks.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
+// arg 2: duration of fully-opened spotlight
 static void AnimFlatterSpotlight(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ);
@@ -3152,30 +3128,15 @@ static void AnimFlatterSpotlight_Step(struct Sprite *sprite)
         break;
     case 3:
         SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ | WINOUT_WINOBJ_CLR);
-#ifdef NON_MATCHING
         SetGpuReg(REG_OFFSET_DISPCNT, GetGpuReg(REG_OFFSET_DISPCNT) ^ DISPCNT_OBJWIN_ON);
-#else
-        /* agbcc materializes 0x8000 via a literal pool load here; the ROM
-           computes it with movs/lsls, so emit the exact bytes. */
-        __asm__ volatile(
-            "movs r0, #0\n\t"
-            "bl GetGpuReg\n\t"
-            ".byte 0x01, 0x1c\n\t"  /* adds r1, r0, #0 */
-            ".byte 0x80, 0x22\n\t"  /* movs r2, #0x80 */
-            ".byte 0x12, 0x02\n\t"  /* lsls r2, r2, #8 */
-            ".byte 0x10, 0x1c\n\t"  /* adds r0, r2, #0 */
-            ".byte 0x41, 0x40\n\t"  /* eors r1, r0 */
-            ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-            ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-            "movs r0, #0\n\t"
-            "bl SetGpuReg\n\t"
-            : : : "r0", "r1", "r2", "lr");
-#endif
         DestroyAnimSprite(sprite);
         break;
     }
 }
 
+// Spins an orb around the attacking mon, while its path radius grows and shrinks.
+// arg 0: duration
+// arg 1: initial wave offset
 static void AnimReversalOrb(struct Sprite *sprite)
 {
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
@@ -3218,6 +3179,7 @@ static void AnimReversalOrb_Step(struct Sprite *sprite)
     }
 }
 
+// Copies the target mon's sprite, and makes a white silhouette that shrinks away.
 void AnimTask_RolePlaySilhouette(u8 taskId)
 {
     bool8 isBackPic;
@@ -3228,7 +3190,6 @@ void AnimTask_RolePlaySilhouette(u8 taskId)
     u32 priority;
     u8 spriteId;
     s16 coord1, coord2;
-    u16 bldAlpha;
 
     GetAnimBattlerSpriteId(ANIM_ATTACKER);
     if (IsContest())
@@ -3293,8 +3254,7 @@ void AnimTask_RolePlaySilhouette(u8 taskId)
     FillPalette(RGB_WHITE, OBJ_PLTT_ID(gSprites[spriteId].oam.paletteNum), PLTT_SIZE_4BPP);
     gSprites[spriteId].oam.priority = priority;
     SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL);
-    bldAlpha = BLDALPHA_BLEND((u16)gTasks[taskId].data[1], 16 - (u16)gTasks[taskId].data[1]);
-    SetGpuReg(REG_OFFSET_BLDALPHA, bldAlpha);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
 
     gTasks[taskId].data[0] = spriteId;
     gTasks[taskId].func = AnimTask_RolePlaySilhouette_Step1;
@@ -3304,32 +3264,14 @@ static void AnimTask_RolePlaySilhouette_Step1(u8 taskId)
 {
     if (gTasks[taskId].data[10]++ > 1)
     {
-        register struct Task *task asm("r4");
-        task = &gTasks[taskId];
-        task->data[10] = 0;
-#ifdef NON_MATCHING
-        task->data[1]++;
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[1], 16 - task->data[1]));
-#else
-        __asm__ volatile(
-            ".byte 0x61, 0x89\n\t"  /* ldrh r1, [r4, #10] */
-            ".byte 0x01, 0x31\n\t"  /* adds r1, #1 */
-            ".byte 0x61, 0x81\n\t"  /* strh r1, [r4, #10] */
-            ".byte 0x10, 0x20\n\t"  /* movs r0, #16 */
-            ".byte 0x40, 0x1a\n\t"  /* subs r0, r0, r1 */
-            ".byte 0x00, 0x02\n\t"  /* lsls r0, r0, #8 */
-            ".byte 0x01, 0x43\n\t"  /* orrs r1, r0 */
-            ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-            ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-            "movs r0, #0x52\n\t"
-            "bl SetGpuReg\n\t"
-            : : : "r0", "r1", "lr");
-#endif
-        if (task->data[1] == 10)
+        gTasks[taskId].data[10] = 0;
+        gTasks[taskId].data[1]++;
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
+        if (gTasks[taskId].data[1] == 10)
         {
-            task->data[10] = 256;
-            task->data[11] = 256;
-            task->func = AnimTask_RolePlaySilhouette_Step2;
+            gTasks[taskId].data[10] = 256;
+            gTasks[taskId].data[11] = 256;
+            gTasks[taskId].func = AnimTask_RolePlaySilhouette_Step2;
         }
     }
 }
@@ -3349,6 +3291,8 @@ static void AnimTask_RolePlaySilhouette_Step2(u8 taskId)
     }
 }
 
+// Performs a wavy transformation on the mon's sprite, and fades out.
+// arg 0: which battler
 void AnimTask_AcidArmor(u8 taskId)
 {
     u8 battler;
@@ -3422,9 +3366,6 @@ static void AnimTask_AcidArmor_Step(u8 taskId)
     s16 i;
     s16 sineIndex;
     s16 var3;
-#ifdef NON_MATCHING
-    u16 bldAlpha;
-#endif
 
     task = &gTasks[taskId];
     if (GetBattlerSpriteBGPriorityRank(task->data[5]) == 1)
@@ -3486,22 +3427,7 @@ static void AnimTask_AcidArmor_Step(u8 taskId)
             else
                 task->data[4]++;
 
-#ifdef NON_MATCHING
-            bldAlpha = BLDALPHA_BLEND(task->data[3], task->data[4]);
-            SetGpuReg(REG_OFFSET_BLDALPHA, bldAlpha);
-#else
-            /* agbcc computes the blend in r0; the ROM builds it in r1. */
-            __asm__ volatile(
-                ".byte 0x31, 0x8a\n\t"  /* ldrh r1, [r6, #16] */
-                ".byte 0x09, 0x02\n\t"  /* lsls r1, r1, #8 */
-                ".byte 0xf0, 0x89\n\t"  /* ldrh r0, [r6, #14] */
-                ".byte 0x01, 0x43\n\t"  /* orrs r1, r0 */
-                ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-                ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-                "movs r0, #0x52\n\t"
-                "bl SetGpuReg\n\t"
-                : : : "r0", "r1", "lr");
-#endif
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[3], task->data[4]));
             if (task->data[3] == 0 && task->data[4] == 16)
             {
                 task->data[2] = 0;
@@ -3529,21 +3455,7 @@ static void AnimTask_AcidArmor_Step(u8 taskId)
         else
             task->data[4]--;
 
-#ifdef NON_MATCHING
-        bldAlpha = BLDALPHA_BLEND(task->data[3], task->data[4]);
-        SetGpuReg(REG_OFFSET_BLDALPHA, bldAlpha);
-#else
-        __asm__ volatile(
-            ".byte 0x31, 0x8a\n\t"  /* ldrh r1, [r6, #16] */
-            ".byte 0x09, 0x02\n\t"  /* lsls r1, r1, #8 */
-            ".byte 0xf0, 0x89\n\t"  /* ldrh r0, [r6, #14] */
-            ".byte 0x01, 0x43\n\t"  /* orrs r1, r0 */
-            ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-            ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-            "movs r0, #0x52\n\t"
-            "bl SetGpuReg\n\t"
-            : : : "r0", "r1", "lr");
-#endif
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[3], task->data[4]));
         if (task->data[3] == 16 && task->data[4] == 0)
         {
             task->data[2] = 0;
@@ -3557,6 +3469,8 @@ static void AnimTask_AcidArmor_Step(u8 taskId)
     }
 }
 
+// Runs an affine animation that makes it look like the mon is inhaling deeply.
+// arg 0: which battler
 void AnimTask_DeepInhale(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -3613,6 +3527,8 @@ static void UpdateYawnCloudPosition(struct Sprite *sprite)
     sprite->y = sprite->data[5] >> 4;
 }
 
+// Drifts a cloud in a wavy path towards the target mon.
+// arg 0: which affine anim
 static void AnimYawnCloud(struct Sprite *sprite)
 {
     s16 destX = sprite->x;
@@ -3646,6 +3562,11 @@ static void AnimYawnCloud_Step(struct Sprite *sprite)
     }
 }
 
+// Animates a cloud coming from the smoke ball.
+// arg 0: ?
+// arg 1: initial x pixel offset
+// arg 2: initial y pixel offset
+// arg 3: time until destroyed
 static void AnimSmokeBallEscapeCloud(struct Sprite *sprite)
 {
     sprite->data[0] = gBattleAnimArgs[3];
@@ -3815,6 +3736,9 @@ void AnimTask_SlideMonForFocusBand(u8 taskId)
 #define sTaskId           data[3]
 #define sActiveSpritesIdx data[4]
 
+// Squishes the mon vertically and emits sweat droplets a few times.
+// arg 0: battler
+// arg 1: num squishes
 void AnimTask_SquishAndSweatDroplets(u8 taskId)
 {
     u8 battler;
@@ -3945,6 +3869,9 @@ static void AnimFacadeSweatDrop(struct Sprite *sprite)
 #undef sTaskId
 #undef sActiveSpritesIdx
 
+// Blends the mon sprite's color with a rotating set of colors.
+// arg 0: battler
+// arg 1: duration
 void AnimTask_FacadeColorBlend(u8 taskId)
 {
     u8 spriteId;
@@ -3973,6 +3900,7 @@ static void AnimTask_FacadeColorBlend_Step(u8 taskId)
     }
 }
 
+// The sliding circle effect used by Refresh and Aromatherapy
 void AnimTask_StatusClearedEffect(u8 taskId)
 {
     StartMonScrollingBgMask(
@@ -3986,9 +3914,14 @@ void AnimTask_StatusClearedEffect(u8 taskId)
         30,
         gCureBubblesGfx,
         gCureBubblesTilemap,
-        (const u32 *)((const u8 *)gCureBubblesTilemap - 0x20));  // == gCureBubblesPal in the JP layout
+        // JP derives the palette address from the adjacent tilemap.
+        (const u32 *)((const u8 *)gCureBubblesTilemap - PLTT_SIZE_4BPP));
 }
 
+// Moves a noise line from the mon.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
+// arg 2: which direction (0 = upward, 1 = downward, 2 = horizontal)
 static void AnimRoarNoiseLine(struct Sprite *sprite)
 {
     if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
@@ -4052,6 +3985,8 @@ static void AnimRoarNoiseLine_Step(struct Sprite *sprite)
 #define sTaskId           data[1]
 #define sActiveSpritesIdx data[2]
 
+// Makes a series of dots in a trail from the attacker to the target.
+// arg 0: unused
 void AnimTask_GlareEyeDots(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -4186,6 +4121,28 @@ static void AnimGlareEyeDot(struct Sprite *sprite)
     }
 }
 
+#undef IDX_ACTIVE_SPRITES
+#undef tState
+#undef tTimer
+#undef tPairNum
+#undef tPairMax
+#undef tDotOffset
+#undef tIsContest
+#undef tActiveSprites
+#undef tStartX
+#undef tStartY
+#undef tEndX
+#undef tEndY
+#undef sTimer
+#undef sTaskId
+#undef sActiveSpritesIdx
+
+// Moves a pawprint in a straight line.
+// arg 0: initial x position
+// arg 1: initial y position
+// arg 2: destination x position
+// arg 3: destination y position
+// arg 4: duration
 static void AnimAssistPawprint(struct Sprite *sprite)
 {
     sprite->x = gBattleAnimArgs[0];
@@ -4194,9 +4151,11 @@ static void AnimAssistPawprint(struct Sprite *sprite)
     sprite->data[4] = gBattleAnimArgs[3];
     sprite->data[0] = gBattleAnimArgs[4];
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->callback = InitAndRunAnimFastLinearTranslation;  // JP uses InitAndRunAnimFastLinearTranslation (0x080A6988), not StartAnimLinearTranslation
+    sprite->callback = InitAndRunAnimFastLinearTranslation;
 }
 
+// Moves a ball in an arc twoards the target, and rotates the ball while arcing.
+// No args.
 void AnimTask_BarrageBall(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -4267,6 +4226,10 @@ static void AnimTask_BarrageBall_Step(u8 taskId)
     }
 }
 
+// Moves a hand back and forth in a squishing motion.
+// arg 0: which battler
+// arg 1: horizontal flip
+// arg 2: num squishes
 static void AnimSmellingSaltsHand(struct Sprite *sprite)
 {
     u8 battler;
@@ -4339,6 +4302,9 @@ static void AnimSmellingSaltsHand_Step(struct Sprite *sprite)
     }
 }
 
+// Squishes the mon horizontally a few times.
+// arg 0: which mon
+// arg 1: number of squishes
 void AnimTask_SmellingSaltsSquish(u8 taskId)
 {
     if (gBattleAnimArgs[0] == ANIM_ATTACKER)
@@ -4383,6 +4349,10 @@ static void AnimTask_SmellingSaltsSquish_Step(u8 taskId)
     }
 }
 
+// Blinks an exclamation image over the mon a few times.
+// arg 0: which mon
+// arg 1: blink delay
+// arg 2: number of blinks
 static void AnimSmellingSaltExclamation(struct Sprite *sprite)
 {
     if (gBattleAnimArgs[0] == ANIM_ATTACKER)
@@ -4418,6 +4388,9 @@ static void AnimSmellingSaltExclamation_Step(struct Sprite *sprite)
     }
 }
 
+// Claps a hand several times.
+// arg 0: which hand
+// arg 1:
 static void AnimHelpingHandClap(struct Sprite *sprite)
 {
     if (gBattleAnimArgs[0] == 0)
@@ -4519,6 +4492,8 @@ static void AnimHelpingHandClap_Step(struct Sprite *sprite)
     }
 }
 
+// Repeatedly moves the attacking mon in a horizontal lunging motion.
+// No args.
 void AnimTask_HelpingHandAttackerMovement(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -4633,6 +4608,8 @@ static void AnimTask_HelpingHandAttackerMovement_Step(u8 taskId)
     }
 }
 
+// Moves a magnifying glass around in straight lines.
+// arg 0: magnifying glass target mon
 static void AnimForesightMagnifyingGlass(struct Sprite *sprite)
 {
     if (gBattleAnimArgs[0] == ANIM_ATTACKER)
@@ -4656,7 +4633,6 @@ static void AnimForesightMagnifyingGlass(struct Sprite *sprite)
 static void AnimForesightMagnifyingGlass_Step(struct Sprite *sprite)
 {
     u16 x, y;
-    u16 bldAlpha;
 
     switch (sprite->data[5])
     {
@@ -4687,7 +4663,8 @@ static void AnimForesightMagnifyingGlass_Step(struct Sprite *sprite)
             y = GetBattlerSpriteCoord(sprite->data[7], BATTLER_COORD_Y_PIC_OFFSET);
             break;
         }
-        if (sprite->data[6] == 4)  // JP checks == 4 (case 4), US source says == 0
+
+        if (sprite->data[6] == 4)
             sprite->data[0] = 24;
         else if (sprite->data[6] == 5)
             sprite->data[0] = 6;
@@ -4742,8 +4719,7 @@ static void AnimForesightMagnifyingGlass_Step(struct Sprite *sprite)
         else
             sprite->data[2]++;
 
-        bldAlpha = BLDALPHA_BLEND(sprite->data[1], sprite->data[2]);
-        SetGpuReg(REG_OFFSET_BLDALPHA, bldAlpha);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[1], sprite->data[2]));
         if (++sprite->data[0] == 32)
         {
             sprite->invisible = TRUE;
@@ -4774,6 +4750,12 @@ static void AnimMeteorMashStar_Step(struct Sprite *sprite)
     sprite->data[5]++;
 }
 
+// Moves a shooting star across the screen that leaves little twinkling stars behind its path.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
+// arg 2: destination x pixel offset
+// arg 3: destination y pixel offset
+// arg 4: duration
 static void AnimMeteorMashStar(struct Sprite *sprite)
 {
     s16 UNUSED y = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
@@ -4892,6 +4874,8 @@ static void AnimTask_MonToSubstituteDoll(u8 taskId)
     }
 }
 
+// Moves down an X that flickers and disappears.
+// No args.
 static void AnimBlockX(struct Sprite *sprite)
 {
     s16 y;
@@ -4960,13 +4944,15 @@ static void AnimBlockX_Step(struct Sprite *sprite)
             sprite->data[1] = 0;
             sprite->data[2]++;
             sprite->invisible = sprite->data[2] & 1;
-            if (sprite->data[2] == 7)  // JP checks == 7 (US source says > 7)
+            if (sprite->data[2] == 7)
                 DestroyAnimSprite(sprite);
         }
         break;
     }
 }
 
+// Quickly moves two clones of the target mon back and forth.
+// No args.
 void AnimTask_OdorSleuthMovement(u8 taskId)
 {
     s16 spriteId1, spriteId2;
@@ -5087,6 +5073,7 @@ void AnimTask_GetReturnPowerLevel(u8 taskId)
     DestroyAnimVisualTask(taskId);
 }
 
+// Makes the mon run out of screen, run past the opposing mon, and return to its original position.
 // No args.
 void AnimTask_SnatchOpposingMonMove(u8 taskId)
 {
@@ -5276,6 +5263,8 @@ static void AnimUnusedItemBagSteal(struct Sprite *sprite)
     }
 }
 
+// Quickly moves the mon towards its partner and back.
+// No args.
 void AnimTask_SnatchPartnerMove(u8 taskId)
 {
     s16 attackerX, targetX;
@@ -5334,8 +5323,6 @@ void AnimTask_SnatchPartnerMove(u8 taskId)
         break;
     }
 }
-
-static void AnimTask_TeeterDanceMovement_Step(u8 taskId);
 
 // Moves the mon's sprite back and forth in an unpredictable swaying motion.
 // No args.
@@ -5433,13 +5420,10 @@ static void AnimKnockOffStrike(struct Sprite *sprite)
     sprite->callback = AnimKnockOffStrike_Step;
 }
 
-static void AnimRecycle_Step(struct Sprite *sprite);
-
 // Gradually fades a rotating recyle arrow sprite in and back out.
 // No args.
 static void AnimRecycle(struct Sprite *sprite)
 {
-    u16 blend;
     sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->y = GetBattlerSpriteCoordAttr(gBattleAnimAttacker, BATTLER_COORD_ATTR_TOP);
     if (sprite->y < 16)
@@ -5448,13 +5432,11 @@ static void AnimRecycle(struct Sprite *sprite)
     sprite->data[6] = 0;
     sprite->data[7] = 16;
     sprite->callback = AnimRecycle_Step;
-    blend = BLDALPHA_BLEND(sprite->data[6], sprite->data[7]);
-    SetGpuReg(REG_OFFSET_BLDALPHA, blend);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
 }
 
 static void AnimRecycle_Step(struct Sprite *sprite)
 {
-    u16 blend;
     switch (sprite->data[2])
     {
     case 0:
@@ -5473,7 +5455,7 @@ static void AnimRecycle_Step(struct Sprite *sprite)
             }
 
             sprite->data[1]++;
-            SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
             if (sprite->data[7] == 0)
                 sprite->data[2]++;
         }
@@ -5502,7 +5484,7 @@ static void AnimRecycle_Step(struct Sprite *sprite)
             }
 
             sprite->data[1]++;
-            SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
+            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[6], sprite->data[7]));
             if (sprite->data[7] == 16)
                 sprite->data[2]++;
         }
@@ -5527,8 +5509,6 @@ void AnimTask_GetWeather(u8 taskId)
 
     DestroyAnimVisualTask(taskId);
 }
-
-static void AnimTask_SlackOffSquish_Step(u8 taskId);
 
 // Squishes the mon sprite vertically, and shakes it back and forth.
 // arg 0: which battler
@@ -5566,19 +5546,3 @@ static void AnimTask_SlackOffSquish_Step(u8 taskId)
     if (!RunAffineAnimFromTaskData(&gTasks[taskId]))
         DestroyAnimVisualTask(taskId);
 }
-
-#undef IDX_ACTIVE_SPRITES
-#undef tState
-#undef tTimer
-#undef tPairNum
-#undef tPairMax
-#undef tDotOffset
-#undef tIsContest
-#undef tActiveSprites
-#undef tStartX
-#undef tStartY
-#undef tEndX
-#undef tEndY
-#undef sTimer
-#undef sTaskId
-#undef sActiveSpritesIdx
