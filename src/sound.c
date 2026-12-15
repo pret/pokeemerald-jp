@@ -23,9 +23,17 @@ static u8 sMapMusicState;
 static u8 sMapMusicFadeInSpeed;
 static u16 sFanfareCounter;
 
-COMMON_DATA bool8 gDisableMusic = FALSE;
+COMMON_DATA bool8 gDisableMusic = 0;
 
-// Fanfare duration is measured in frames.
+extern struct ToneData gCryTable[];
+extern struct ToneData gCryTable_Reverse[];
+
+static void Task_Fanfare(u8 taskId);
+static void CreateFanfareTask(void);
+static void Task_DuckBGMForPokemonCry(u8 taskId);
+static void RestoreBGMVolumeAfterPokemonCry(void);
+
+// The 1st argument in the table is the length of the fanfare, measured in frames. This is calculated by taking the duration of the midi file, multiplying by 59.72750056960583, and rounding up to the next nearest integer.
 static const struct Fanfare sFanfares[] = {
     [FANFARE_LEVEL_UP]            = { MUS_LEVEL_UP,             80 },
     [FANFARE_OBTAIN_ITEM]         = { MUS_OBTAIN_ITEM,         160 },
@@ -46,15 +54,6 @@ static const struct Fanfare sFanfares[] = {
     [FANFARE_OBTAIN_SYMBOL]       = { MUS_OBTAIN_SYMBOL,       318 },
     [FANFARE_REGISTER_MATCH_CALL] = { MUS_REGISTER_MATCH_CALL, 135 },
 };
-
-// JP selects 128-entry banks within each contiguous 388-entry cry table.
-extern struct ToneData gCryTable[];
-extern struct ToneData gCryTable_Reverse[];
-
-static void Task_Fanfare(u8 taskId);
-static void CreateFanfareTask(void);
-static void Task_DuckBGMForPokemonCry(u8 taskId);
-static void RestoreBGMVolumeAfterPokemonCry(void);
 
 void InitMapMusic(void)
 {
@@ -158,7 +157,7 @@ void FadeOutAndFadeInNewMapMusic(u16 songNum, u8 fadeOutSpeed, u8 fadeInSpeed)
     sMapMusicFadeInSpeed = fadeInSpeed;
 }
 
-void FadeInNewMapMusic(u16 songNum, u8 speed)
+static void UNUSED FadeInNewMapMusic(u16 songNum, u8 speed)
 {
     FadeInNewBGM(songNum, speed);
     sCurrentMapMusic = songNum;
@@ -214,7 +213,7 @@ void StopFanfareByFanfareNum(u8 fanfareNum)
 void PlayFanfare(u16 songNum)
 {
     s32 i;
-    for (i = 0; (u32)i < 18; i++)
+    for (i = 0; (u32)i < ARRAY_COUNT(sFanfares); i++)
     {
         if (sFanfares[i].songNum == songNum)
         {
@@ -329,7 +328,7 @@ void PlayCry_ByMode(u16 species, s8 pan, u8 mode)
     }
 }
 
-// Used when releasing multiple Pokemon at once in battle.
+// Used when releasing multiple Pokémon at once in battle.
 void PlayCry_ReleaseDouble(u16 species, s8 pan, u8 mode)
 {
     if (mode == CRY_MODE_DOUBLES)
@@ -369,13 +368,13 @@ void PlayCry_Script(u16 species, u8 mode)
 
 void PlayCryInternal(u16 species, s8 pan, s8 volume, u8 priority, u8 mode)
 {
+    bool32 reverse;
     u32 release;
     u32 length;
     u32 pitch;
     u32 chorus;
     u32 index;
     u8 table;
-    bool32 reverse;
 
     species--;
 
@@ -465,38 +464,34 @@ void PlayCryInternal(u16 species, s8 pan, s8 volume, u8 priority, u8 mode)
     SetPokemonCryChorus(chorus);
     SetPokemonCryPriority(priority);
 
-    // Keep the JP bank-selection control flow while using the real table bases.
+    // This is a fancy way to get a cry of a Pokémon.
+    // It creates 4 sets of 128 mini cry tables.
+    // If you wish to expand Pokémon, you need to
+    // append new cases to the switch.
     species = SpeciesToCryId(species);
-    index = species & 0x7f;
-    table = species >> 7;
+    index = species % 128;
+    table = species / 128;
+
+    #define GET_CRY(speciesIndex, tableId, reversed) \
+        ((reversed) ? &gCryTable_Reverse[(128 * (tableId)) + (speciesIndex)] : &gCryTable[(128 * (tableId)) + (speciesIndex)])
 
     switch (table)
     {
     case 0:
-        if (reverse)
-            gMPlay_PokemonCry = SetPokemonCryTone(&gCryTable_Reverse[index]);
-        else
-            gMPlay_PokemonCry = SetPokemonCryTone(&gCryTable[index]);
+        gMPlay_PokemonCry = SetPokemonCryTone(GET_CRY(index, 0, reverse));
         break;
     case 1:
-        if (reverse)
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable_Reverse + 128 * sizeof(struct ToneData)))[index]);
-        else
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable + 128 * sizeof(struct ToneData)))[index]);
+        gMPlay_PokemonCry = SetPokemonCryTone(GET_CRY(index, 1, reverse));
         break;
     case 2:
-        if (reverse)
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable_Reverse + 256 * sizeof(struct ToneData)))[index]);
-        else
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable + 256 * sizeof(struct ToneData)))[index]);
+        gMPlay_PokemonCry = SetPokemonCryTone(GET_CRY(index, 2, reverse));
         break;
     case 3:
-        if (reverse)
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable_Reverse + 384 * sizeof(struct ToneData)))[index]);
-        else
-            gMPlay_PokemonCry = SetPokemonCryTone(&((struct ToneData *)((u8 *)gCryTable + 384 * sizeof(struct ToneData)))[index]);
+        gMPlay_PokemonCry = SetPokemonCryTone(GET_CRY(index, 3, reverse));
         break;
     }
+
+    #undef GET_CRY
 }
 
 bool8 IsCryFinished(void)
