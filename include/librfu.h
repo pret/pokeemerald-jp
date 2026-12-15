@@ -6,12 +6,6 @@
 
 #define LIBRFU_VERSION 1026
 
-/* TODOs:
- * - documentation
- * - check if any field needs to be volatile
- * - check if field names make sense
- */
-
 // --------------------------------------------------------------------------
 //
 // Restrictions When Using RFU
@@ -79,6 +73,7 @@
 #define ID_DISCONNECTED_AND_CHANGE_REQ              0x0029
 #define ID_DATA_READY_AND_CHANGE_REQ                0x0028
 #define ID_DRAC_REQ_WITH_ACK_FLAG                   0x0128
+#define ID_UNK36_REQ_WITH_ACK_FLAG                  0x0136    // not defined in SDK header
 
 // --------------------------------------------------------------------------
 //
@@ -137,20 +132,18 @@
 // Definition Data Returned by Return Values for Library Functions
 // *******************************************************
 
-// The function doesn't have return value.
-// Value of u8 *status for rfu_REQ_pollConnectParent (Connection Trial Status)
-// #define CP_STATUS_DONE                  0x00               // Connection successful
-// #define CP_STATUS_IN_PROCESS            0x01               // Connecting
-// #define CP_STATUS_SLOT_CLOSED           0x02               // Parent device is not in connection mode with child device
-// #define CP_STATUS_DISCONNECTED          0x03               // Disconnected by parent device while connecting
-// #define CP_STATUS_UNKNOWN               0xff               // Cannot read status due to REQ-API execution error
+// Values written to *status by rfu_getConnectParentStatus.
+#define CP_STATUS_DONE                  0x00               // Connection successful
+#define CP_STATUS_IN_PROCESS            0x01               // Connecting
+#define CP_STATUS_SLOT_CLOSED           0x02               // Parent device is not in connection mode with child device
+#define CP_STATUS_DISCONNECTED          0x03               // Disconnected by parent device while connecting
+#define CP_STATUS_UNKNOWN               0xff               // Cannot read status due to REQ-API execution error
 
-// The function doesn't exist.
-// Value of u8 *status argument for rfu_REQ_pollRecoveryConnect (Link Restore Status)
-// #define RC_STATUS_DONE                  0x00               // Connection restore successful
-// #define RC_STATUS_FAILED                0x01               // Connection restore failure (meaningless to try anymore)
-// #define RC_STATUS_SEARCHING_PARENT      0x02               // Searching for parent device
-// #define RC_STATUS_UNKNOWN               0xff               // Cannot read status due to REQ-API execution error
+// Values written to *status by rfu_CHILD_getConnectRecoveryStatus.
+#define RC_STATUS_DONE                  0x00               // Connection restore successful
+#define RC_STATUS_FAILED                0x01               // Connection restore failure (meaningless to try anymore)
+#define RC_STATUS_SEARCHING_PARENT      0x02               // Searching for parent device
+#define RC_STATUS_UNKNOWN               0xff               // Cannot read status due to REQ-API execution error
 
 // Value of u8 *linkLossReason argument for rfu_REQBN_watchLink (Reason for Link Loss)
 #define REASON_DISCONNECTED             0x00               // State of complete disconnection with rfuLL_disconnect and no possibility of restoring the link (can detect only child device)
@@ -283,7 +276,7 @@ struct UNISend
                        //   Set with rfu_UNI_re_setSendData or rfu_UNI_readySendData, cleared when data is sent with rfu_REQ_sendData.
     u8 bmSlot;         // Expresses transmission destination slot as bits
     u16 payloadSize;   // Payload size of 1 transmission. "size" specified by rfu_UNI_setSendData or rfu_UNI_re_setSendData is used.
-    const void *src;   // Beginning address of transmission data
+    const u8 *src;     // Beginning address of transmission data
 };
 
 // Data Structure for Receiving UNI Data
@@ -302,7 +295,7 @@ struct RfuSlotStatusUNI
 {
     struct UNISend send;    // Transmission Status
     struct UNIRecv recv;    // Reception Status
-    void *recvBuffer;       // Reception Buffer Address
+    u8 *recvBuffer;         // Reception Buffer Address
     u32 recvBufferSize;     // Reception Buffer Size
 };
 
@@ -312,7 +305,7 @@ struct NIComm
 {
     u16 state;                     // Communication state of slot
     u16 failCounter;               // Count of failed transmissions/receptions (Count is increased when transmission/reception of data does not succeed within 1PF=16.7 ms)
-    const u8 *now_p[WINDOW_COUNT]; // Address of current send/receive (The data is divided into WINDOW_COUNT blocks and sent in payloadSize units.)
+    u8 *now_p[WINDOW_COUNT];       // Address of current send/receive (The data is divided into WINDOW_COUNT blocks and sent in payloadSize units.)
     u32 remainSize;                // Size of remaining communication data
     u16 errorCode;                 // Error code
     u8 bmSlot;                     // Expresses the current communication slot in bits
@@ -323,19 +316,18 @@ struct NIComm
     u8 phase;
     u8 n[WINDOW_COUNT];
     // Parameters indicating the current communication content
-    const void *src;               // Start address transmission data (valid only for transmitting device)
+    const u8 *src;                 // Start address transmission data (valid only for transmitting device)
     u8 bmSlotOrg;                  // Expresses the communication source slot at the beginning of the transmission in bits (valid only for transmitting device)
     u8 dataType;                   // Transmission/reception data type (0: User data; 1: Game identification information)
-    u16 payloadSize;               // Payload size for one transmission
+    u16 payloadSize;               // Subframe size minus the link-layer header size
     u32 dataSize;                  // Size of transmission/reception data
-                                   //   Calculated by subtracting link layer header size from subFrameSize specified by the rfu_NI_setSendData function
 };
 
 struct RfuSlotStatusNI
 {
     struct NIComm send;              // Transmission Status
     struct NIComm recv;              // Reception Status
-    void *recvBuffer;                // Reception Buffer Address
+    u8 *recvBuffer;                  // Reception Buffer Address
     u32 recvBufferSize;              // Reception Buffer Size
 };
 
@@ -349,6 +341,7 @@ struct RfuTgtData
     u16 serialNo;                              // Game serial number of parent candidate                 Game serial number of connection partner
     u8  gname[RFU_GAME_NAME_LENGTH + 2];       // Game name of parent candidate                          Game name of connection partner
     u8  uname[RFU_USER_NAME_LENGTH + 1];       // User name for parent candidate                         User name for connection partner
+    u8 padding[2];
 };
 
 struct RfuLinkStatus
@@ -377,9 +370,6 @@ struct RfuLinkStatus
 extern struct RfuLinkStatus *gRfuLinkStatus;
 extern struct RfuSlotStatusNI *gRfuSlotStatusNI[RFU_CHILD_MAX];
 extern struct RfuSlotStatusUNI *gRfuSlotStatusUNI[RFU_CHILD_MAX];
-
-// librfu_sio32id
-s32 AgbRFU_checkID(u8 maxTries);
 
 // Arguments with "bm..." specify slots of the form (0x01 << slot number) that are the object of a function operation.
 

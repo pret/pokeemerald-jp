@@ -1,4 +1,11 @@
 #include "librfu_stwi_private.h"
+void STWI_intr_timer(void);
+u16 STWI_init(u8 request);
+s32 STWI_start_Command(void);
+void STWI_set_timer(u8 timerCount);
+void STWI_stop_timer(void);
+s32 STWI_restart_Command(void);
+s32 STWI_reset_ClockCounter(void);
 
 COMMON_DATA struct STWIStatus *gSTWIStatus = NULL;
 
@@ -108,7 +115,7 @@ __attribute__((naked)) void STWI_init_all(struct RfuIntrStruct *interruptStruct,
     );
 }
 
-__attribute__((naked)) void STWI_init_timer(IntrFunc *interrupt, s32 timerSelect)
+__attribute__((naked)) void STWI_init_timer(IntrFunc *interrupt, u8 timerSelect)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -143,7 +150,7 @@ __attribute__((naked)) void STWI_init_timer(IntrFunc *interrupt, s32 timerSelect
     );
 }
 
-__attribute__((naked)) void AgbRFU_SoftReset()
+__attribute__((naked)) void AgbRFU_SoftReset(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -316,7 +323,7 @@ __attribute__((naked)) u16 STWI_read_status(u8 index)
     );
 }
 
-__attribute__((naked)) void STWI_init_Callback_M()
+__attribute__((naked)) void STWI_init_Callback_M(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -329,7 +336,7 @@ __attribute__((naked)) void STWI_init_Callback_M()
     );
 }
 
-__attribute__((naked)) void STWI_init_Callback_S()
+__attribute__((naked)) void STWI_init_Callback_S(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -342,7 +349,7 @@ __attribute__((naked)) void STWI_init_Callback_S()
     );
 }
 
-__attribute__((naked)) void STWI_set_Callback_M(void *callbackM)
+__attribute__((naked)) void STWI_set_Callback_M(void (*callbackM)(u8, u16))
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -384,7 +391,7 @@ __attribute__((naked)) void STWI_set_Callback_ID(void (*func)(void))
     );
 }
 
-__attribute__((naked)) u16 STWI_poll_CommandEnd()
+__attribute__((naked)) u16 STWI_poll_CommandEnd(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -413,7 +420,7 @@ __attribute__((naked)) u16 STWI_poll_CommandEnd()
     );
 }
 
-__attribute__((naked)) void STWI_send_ResetREQ()
+__attribute__((naked)) void STWI_send_ResetREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -437,7 +444,7 @@ __attribute__((naked)) void STWI_send_ResetREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_LinkStatusREQ()
+__attribute__((naked)) void STWI_send_LinkStatusREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -461,7 +468,7 @@ __attribute__((naked)) void STWI_send_LinkStatusREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_VersionStatusREQ()
+__attribute__((naked)) void STWI_send_VersionStatusREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -485,7 +492,7 @@ __attribute__((naked)) void STWI_send_VersionStatusREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SystemStatusREQ()
+__attribute__((naked)) void STWI_send_SystemStatusREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -509,7 +516,7 @@ __attribute__((naked)) void STWI_send_SystemStatusREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SlotStatusREQ()
+__attribute__((naked)) void STWI_send_SlotStatusREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -533,7 +540,7 @@ __attribute__((naked)) void STWI_send_SlotStatusREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_ConfigStatusREQ()
+__attribute__((naked)) void STWI_send_ConfigStatusREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -648,7 +655,7 @@ __attribute__((naked)) void STWI_send_SystemConfigREQ(u16 availSlotFlag, u8 maxM
     );
 }
 
-__attribute__((naked)) void STWI_send_SC_StartREQ()
+__attribute__((naked)) void STWI_send_SC_StartREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -672,7 +679,7 @@ __attribute__((naked)) void STWI_send_SC_StartREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SC_PollingREQ()
+__attribute__((naked)) void STWI_send_SC_PollingREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -696,7 +703,7 @@ __attribute__((naked)) void STWI_send_SC_PollingREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SC_EndREQ()
+__attribute__((naked)) void STWI_send_SC_EndREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -720,7 +727,7 @@ __attribute__((naked)) void STWI_send_SC_EndREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SP_StartREQ()
+__attribute__((naked)) void STWI_send_SP_StartREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -744,7 +751,7 @@ __attribute__((naked)) void STWI_send_SP_StartREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SP_PollingREQ()
+__attribute__((naked)) void STWI_send_SP_PollingREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -768,7 +775,7 @@ __attribute__((naked)) void STWI_send_SP_PollingREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_SP_EndREQ()
+__attribute__((naked)) void STWI_send_SP_EndREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -792,7 +799,7 @@ __attribute__((naked)) void STWI_send_SP_EndREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_CP_StartREQ(u16 unk1)
+__attribute__((naked)) void STWI_send_CP_StartREQ(u16 pid)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -822,7 +829,7 @@ __attribute__((naked)) void STWI_send_CP_StartREQ(u16 unk1)
     );
 }
 
-__attribute__((naked)) void STWI_send_CP_PollingREQ()
+__attribute__((naked)) void STWI_send_CP_PollingREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -846,7 +853,7 @@ __attribute__((naked)) void STWI_send_CP_PollingREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_CP_EndREQ()
+__attribute__((naked)) void STWI_send_CP_EndREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -956,7 +963,7 @@ __attribute__((naked)) void STWI_send_DataTxAndChangeREQ(const void *in, u8 size
     );
 }
 
-__attribute__((naked)) void STWI_send_DataRxREQ()
+__attribute__((naked)) void STWI_send_DataRxREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -980,7 +987,7 @@ __attribute__((naked)) void STWI_send_DataRxREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_MS_ChangeREQ()
+__attribute__((naked)) void STWI_send_MS_ChangeREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1004,7 +1011,7 @@ __attribute__((naked)) void STWI_send_MS_ChangeREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_DataReadyAndChangeREQ(u8 unk)
+__attribute__((naked)) void STWI_send_DataReadyAndChangeREQ(u8 bmSlot)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1052,7 +1059,7 @@ __attribute__((naked)) void STWI_send_DataReadyAndChangeREQ(u8 unk)
     );
 }
 
-__attribute__((naked)) void STWI_send_DisconnectedAndChangeREQ(u8 unk0, u8 unk1)
+__attribute__((naked)) void STWI_send_DisconnectedAndChangeREQ(u8 slotStatus, u8 changeFlags)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1091,7 +1098,7 @@ __attribute__((naked)) void STWI_send_DisconnectedAndChangeREQ(u8 unk0, u8 unk1)
     );
 }
 
-__attribute__((naked)) void STWI_send_ResumeRetransmitAndChangeREQ()
+__attribute__((naked)) void STWI_send_ResumeRetransmitAndChangeREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1115,7 +1122,7 @@ __attribute__((naked)) void STWI_send_ResumeRetransmitAndChangeREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_DisconnectREQ(u8 unk)
+__attribute__((naked)) void STWI_send_DisconnectREQ(u8 bmDisconnectSlot)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1145,7 +1152,7 @@ __attribute__((naked)) void STWI_send_DisconnectREQ(u8 unk)
     );
 }
 
-__attribute__((naked)) void STWI_send_TestModeREQ(u8 unk0, u8 unk1)
+__attribute__((naked)) void STWI_send_TestModeREQ(u8 mode, u8 submode)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1179,7 +1186,7 @@ __attribute__((naked)) void STWI_send_TestModeREQ(u8 unk0, u8 unk1)
     );
 }
 
-__attribute__((naked)) void STWI_send_CPR_StartREQ(u16 unk0, u16 unk1, u8 unk2)
+__attribute__((naked)) void STWI_send_CPR_StartREQ(u16 partnerId, u16 myId, u8 bmRecoverySlot)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1216,7 +1223,7 @@ __attribute__((naked)) void STWI_send_CPR_StartREQ(u16 unk0, u16 unk1, u8 unk2)
     );
 }
 
-__attribute__((naked)) void STWI_send_CPR_PollingREQ()
+__attribute__((naked)) void STWI_send_CPR_PollingREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1240,7 +1247,7 @@ __attribute__((naked)) void STWI_send_CPR_PollingREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_CPR_EndREQ()
+__attribute__((naked)) void STWI_send_CPR_EndREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1264,7 +1271,7 @@ __attribute__((naked)) void STWI_send_CPR_EndREQ()
     );
 }
 
-__attribute__((naked)) void STWI_send_StopModeREQ()
+__attribute__((naked)) void STWI_send_StopModeREQ(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1344,7 +1351,7 @@ __attribute__((naked)) void STWI_intr_timer(void)
     );
 }
 
-__attribute__((naked)) void STWI_set_timer(void)
+__attribute__((naked)) void STWI_set_timer(u8 count)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1467,7 +1474,7 @@ __attribute__((naked)) void STWI_stop_timer(void)
     );
 }
 
-__attribute__((naked)) void STWI_init(void)
+__attribute__((naked)) u16 STWI_init(u8 request)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1582,7 +1589,7 @@ __attribute__((naked)) void STWI_init(void)
     );
 }
 
-__attribute__((naked)) void STWI_start_Command(void)
+__attribute__((naked)) s32 STWI_start_Command(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1642,7 +1649,7 @@ __attribute__((naked)) void STWI_start_Command(void)
     );
 }
 
-__attribute__((naked)) void STWI_restart_Command(void)
+__attribute__((naked)) s32 STWI_restart_Command(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1716,7 +1723,7 @@ __attribute__((naked)) void STWI_restart_Command(void)
     );
 }
 
-__attribute__((naked)) void STWI_reset_ClockCounter(void)
+__attribute__((naked)) s32 STWI_reset_ClockCounter(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

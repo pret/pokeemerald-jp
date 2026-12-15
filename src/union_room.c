@@ -312,7 +312,7 @@ static void PrintPlayerNameAndIdOnWindow(u8 windowId)
     u8 numBuf[12];
     u8 text2[12];
 
-    StringCopyN_Multibyte(text, gSaveBlock2Ptr->playerName, 5);
+    StringCopyN_Multibyte(text, gSaveBlock2Ptr->playerName, PLAYER_NAME_INPUT_LENGTH);
     PrintUnionRoomText(windowId, FONT_NORMAL, text, 2, 3, UR_COLOR_DEFAULT);
     StringCopy(text2, sText_ID);
     ConvertIntToDecimalStringN(numBuf, ReadAsU16(gSaveBlock2Ptr->playerTrainerId), STR_CONV_MODE_LEADING_ZEROS, 5);
@@ -3956,8 +3956,8 @@ static void PrintGroupMemberOnWindow(u8 windowId, u8 x, u8 y, struct RfuPlayer *
     activity = player->rfu.data.activity;
     if (player->groupScheduledAnim == UNION_ROOM_SPAWN_IN && !(activity & IN_UNION_ROOM))
     {
-        StringCopyN_Multibyte(gStringVar4, player->rfu.name, 5);
-        PrintUnionRoomText(windowId, FONT_NORMAL + 1, gStringVar4, x, y, colorIdx);
+        StringCopyN_Multibyte(gStringVar4, player->rfu.name, PLAYER_NAME_INPUT_LENGTH);
+        PrintUnionRoomText(windowId, FONT_SHORT, gStringVar4, x, y, colorIdx);
         ConvertIntToDecimalStringN(trainerId, player->rfu.data.compatibility.playerTrainerId[0] | (player->rfu.data.compatibility.playerTrainerId[1] << 8), STR_CONV_MODE_LEADING_ZEROS, 5);
         StringCopy(gStringVar4, sText_ID);
         StringAppend(gStringVar4, trainerId);
@@ -3971,8 +3971,8 @@ static void PrintGroupCandidateOnWindow(u8 windowId, u8 x, u8 y, struct RfuPlaye
 
     if (player->groupScheduledAnim == UNION_ROOM_SPAWN_IN)
     {
-        StringCopyN_Multibyte(gStringVar4, player->rfu.name, 5);
-        PrintUnionRoomText(windowId, FONT_NORMAL + 1, gStringVar4, x, y, colorIdx);
+        StringCopyN_Multibyte(gStringVar4, player->rfu.name, PLAYER_NAME_INPUT_LENGTH);
+        PrintUnionRoomText(windowId, FONT_SHORT, gStringVar4, x, y, colorIdx);
         ConvertIntToDecimalStringN(trainerId, player->rfu.data.compatibility.playerTrainerId[0] | (player->rfu.data.compatibility.playerTrainerId[1] << 8), STR_CONV_MODE_LEADING_ZEROS, 5);
         StringCopy(gStringVar4, sText_ID);
         StringAppend(gStringVar4, trainerId);
@@ -4089,7 +4089,7 @@ static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *gameD
         BlitMenuInfoIcon(windowId, type + 1, 70, y);
         PrintUnionRoomText(windowId, FONT_NORMAL, gSpeciesNames[species], 120, y, colorIdx);
         ConvertIntToDecimalStringN(levelStr, level, STR_CONV_MODE_LEFT_ALIGN, 3);
-        width = GetStringWidth(1, levelStr, 0);
+        width = GetStringWidth(FONT_NORMAL, levelStr, 0);
         PrintUnionRoomText(windowId, FONT_NORMAL, levelStr, 220 - width, y, colorIdx);
     }
 }

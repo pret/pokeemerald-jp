@@ -2430,6 +2430,7 @@ static void LinkManagerCB_UnionRoom(u8 msg, u8 paramCount)
         if (gRfu.state == RFUSTATE_UR_STOP_MANAGER_END)
             gRfu.state = RFUSTATE_UR_FINALIZE;
         break;
+        break;
     case LMAN_MSG_PARENT_FOUND:
         gRfu.parentId = lman.param[0];
         break;

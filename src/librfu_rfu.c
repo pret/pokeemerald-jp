@@ -1,5 +1,87 @@
 #include "librfu_ll_private.h"
 #include "librfu_stwi_private.h"
+// If expanding the length of the player name and wireless link functionality is
+// desired, ensure that the name string is limited in size when it's copied from the
+// saveblock to any Rfu-related fields (e.g. in SetHostRfuUsername).
+// If wireless link functionality is not desired ignore or delete this warning.
+#if RFU_USER_NAME_LENGTH < (PLAYER_NAME_LENGTH + 1)
+#warning "The Wireless Adapter hardware expects a username of no more than 8 bytes."
+#endif
+
+#define TYPE_NI_GAME_ID 0x40
+
+#define NI_DATA_USER    0
+#define NI_DATA_GAME_ID 1
+
+#define NI_CONTROL_SIZE 7   // dataType, payloadSize, dataSize
+#define RFU_GAME_ID_SIZE 26 // serialNo, gname, uname
+
+struct RfuSubframeFormat
+{
+    u8 headerSize;
+    u8 lverShift;
+    u8 connSlotFlagShift;
+    u8 commandShift;
+    u8 ackShift;
+    u8 phaseShift;
+    u8 nShift;
+    u8 lverMask;
+    u8 connSlotFlagMask;
+    u8 commandMask;
+    u8 ackMask;
+    u8 phaseMask;
+    u8 nMask;
+    u16 lengthMask;
+};
+
+struct RfuSubframeHeader
+{
+    u8 lver;
+    u8 connSlotFlag;
+    u8 command;
+    u8 ack;
+    u8 phase;
+    u8 n;
+    u16 length;
+};
+
+void rfu_enableREQCallback(bool8 enable);
+void rfu_STC_REQ_callback(u8 reqCommand, u16 reqResult);
+void rfu_constructSendLLFrame(void);
+void rfu_NI_checkCommFailCounter(void);
+
+static void rfu_CB_defaultCallback(u8 reqCommand, u16 reqResult);
+static void rfu_CB_reset(u8 reqCommand, u16 reqResult);
+static void rfu_CB_configGameData(u8 reqCommand, u16 reqResult);
+static void rfu_CB_stopMode(u8 reqCommand, u16 reqResult);
+static void rfu_CB_startSearchChild(u8 reqCommand, u16 reqResult);
+static void rfu_CB_pollAndEndSearchChild(u8 reqCommand, u16 reqResult);
+static void rfu_CB_startSearchParent(u8 reqCommand, u16 reqResult);
+static void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult);
+static void rfu_CB_pollConnectParent(u8 reqCommand, u16 reqResult);
+static void rfu_CB_disconnect(u8 reqCommand, u16 reqResult);
+static void rfu_CB_CHILD_pollConnectRecovery(u8 reqCommand, u16 reqResult);
+static void rfu_CB_sendData(UNUSED u8 reqCommand, u16 reqResult);
+static void rfu_CB_sendData2(UNUSED u8 reqCommand, u16 reqResult);
+static void rfu_CB_sendData3(u8 reqCommand, u16 reqResult);
+static void rfu_CB_recvData(u8 reqCommand, u16 reqResult);
+static void rfu_STC_clearAPIVariables(void);
+static void rfu_STC_readChildList(void);
+static void rfu_STC_readParentCandidateList(void);
+static void rfu_STC_removeLinkData(u8, u8);
+static void rfu_STC_fastCopy(const u8 **, u8 **, u32);
+static void rfu_STC_clearLinkStatus(u8);
+static u16 rfu_STC_setSendData_org(u8, u8, u8, const u8 *, u32);
+static u16 rfu_STC_NI_constructLLSF(u8, u8 **, struct NIComm *);
+static u16 rfu_STC_UNI_constructLLSF(u8, u8 **);
+static void rfu_STC_PARENT_analyzeRecvPacket(void);
+static void rfu_STC_CHILD_analyzeRecvPacket(void);
+static u16 rfu_STC_analyzeLLSF(u8, u8 *, u16);
+static void rfu_STC_UNI_receive(u8, const struct RfuSubframeHeader *, const u8 *);
+static void rfu_STC_NI_receive_Receiver(u8, const struct RfuSubframeHeader *, const u8 *);
+static void rfu_STC_NI_receive_Sender(u8, u8, const struct RfuSubframeHeader *, UNUSED const u8 *);
+static void rfu_STC_NI_initSlot_asRecvDataEntity(u8, struct NIComm *);
+static void rfu_STC_NI_initSlot_asRecvControllData(u8, struct NIComm *);
 
 COMMON_DATA struct RfuSlotStatusUNI *gRfuSlotStatusUNI[RFU_CHILD_MAX] = {0};
 COMMON_DATA struct RfuSlotStatusNI *gRfuSlotStatusNI[RFU_CHILD_MAX] = {0};
@@ -7,66 +89,46 @@ COMMON_DATA struct RfuLinkStatus *gRfuLinkStatus = NULL;
 COMMON_DATA struct RfuStatic *gRfuStatic = NULL;
 COMMON_DATA struct RfuFixed *gRfuFixed = NULL;
 
-struct LLSFStruct
-{
-    u8 frameSize;
-    u8 recvFirstShift;
-    u8 connSlotFlagShift;
-    u8 slotStateShift;
-    u8 ackShift;
-    u8 phaseShift;
-    u8 nShift;
-    u8 recvFirstMask;
-    u8 connSlotFlagMask;
-    u8 slotStateMask;
-    u8 ackMask;
-    u8 phaseMask;
-    u8 nMask;
-    u16 framesMask;
-};
-
-static const struct LLSFStruct llsf_struct[2] = {
+static const struct RfuSubframeFormat llsf_struct[2] = {
     [MODE_CHILD] = {
-        .frameSize = 2,
-        .recvFirstShift = 14,
+        .headerSize = LLSF_C_HEADER_SIZE,
+        .lverShift = 14,
         .connSlotFlagShift = 0,
-        .slotStateShift = 10,
+        .commandShift = 10,
         .ackShift = 9,
         .phaseShift = 5,
         .nShift = 7,
-        .recvFirstMask = 2,
+        .lverMask = 2,
         .connSlotFlagMask = 0,
-        .slotStateMask = 15,
+        .commandMask = 15,
         .ackMask = 1,
         .phaseMask = 3,
         .nMask = 3,
-        .framesMask = 0x1f
+        .lengthMask = 0x1f
     },
     [MODE_PARENT] = {
-        .frameSize = 3,
-        .recvFirstShift = 22,
+        .headerSize = LLSF_P_HEADER_SIZE,
+        .lverShift = 22,
         .connSlotFlagShift = 18,
-        .slotStateShift = 14,
+        .commandShift = 14,
         .ackShift = 13,
         .phaseShift = 9,
         .nShift = 11,
-        .recvFirstMask = 3,
+        .lverMask = 3,
         .connSlotFlagMask = 15,
-        .slotStateMask = 15,
+        .commandMask = 15,
         .ackMask = 1,
         .phaseMask = 3,
         .nMask = 3,
-        .framesMask = 0x7f
+        .lengthMask = 0x7f
     }
 };
 
-// JP stores the two SDK signatures in twelve-byte ROM slots.
 #define xstr(s) str(s)
 #define str(s) #s
-static const char version_string[12] = "RFU_V" xstr(LIBRFU_VERSION);
-static const char str_checkMbootLL[12] = "RFU-MBOOT";
-#undef xstr
-#undef str
+static const char version_string[] = "RFU_V" xstr(LIBRFU_VERSION);
+
+static const char str_checkMbootLL[] = "RFU-MBOOT";
 
 __attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p, bool8 copyInterruptToRam)
 {
@@ -224,7 +286,7 @@ __attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, I
     );
 }
 
-__attribute__((naked)) void rfu_STC_clearAPIVariables(void)
+static __attribute__((naked)) void rfu_STC_clearAPIVariables(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -294,7 +356,7 @@ __attribute__((naked)) void rfu_STC_clearAPIVariables(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_PARENT_resumeRetransmitAndChange()
+__attribute__((naked)) void rfu_REQ_PARENT_resumeRetransmitAndChange(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -391,7 +453,7 @@ __attribute__((naked)) u8 *rfu_getSTWIRecvBuffer(void)
     );
 }
 
-__attribute__((naked)) void rfu_setMSCCallback(void (*callback)(u16 reqCommandId))
+__attribute__((naked)) void rfu_setMSCCallback(void (*callback)(u16 REQ_commandID))
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -404,7 +466,7 @@ __attribute__((naked)) void rfu_setMSCCallback(void (*callback)(u16 reqCommandId
     );
 }
 
-__attribute__((naked)) void rfu_setREQCallback(void (*callback)(u16 reqCommandId, u16 reqResult))
+__attribute__((naked)) void rfu_setREQCallback(void (*callback)(u16 REQ_commandID, u16 REQ_result))
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -425,7 +487,7 @@ __attribute__((naked)) void rfu_setREQCallback(void (*callback)(u16 reqCommandId
     );
 }
 
-__attribute__((naked)) void rfu_enableREQCallback(void)
+__attribute__((naked)) void rfu_enableREQCallback(bool8 enable)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -457,7 +519,7 @@ __attribute__((naked)) void rfu_enableREQCallback(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_REQ_callback(void)
+__attribute__((naked)) void rfu_STC_REQ_callback(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -494,7 +556,7 @@ __attribute__((naked)) void rfu_STC_REQ_callback(void)
     );
 }
 
-__attribute__((naked)) void rfu_CB_defaultCallback(void)
+static __attribute__((naked)) void rfu_CB_defaultCallback(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -557,7 +619,7 @@ __attribute__((naked)) void rfu_CB_defaultCallback(void)
     );
 }
 
-__attribute__((naked)) u16 rfu_waitREQComplete()
+__attribute__((naked)) u16 rfu_waitREQComplete(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -574,7 +636,7 @@ __attribute__((naked)) u16 rfu_waitREQComplete()
     );
 }
 
-__attribute__((naked)) void rfu_REQ_RFUStatus()
+__attribute__((naked)) void rfu_REQ_RFUStatus(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -699,7 +761,7 @@ __attribute__((naked)) u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_stopMode()
+__attribute__((naked)) void rfu_REQ_stopMode(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -781,7 +843,7 @@ __attribute__((naked)) void rfu_REQ_stopMode()
     );
 }
 
-__attribute__((naked)) void rfu_CB_stopMode(void)
+static __attribute__((naked)) void rfu_CB_stopMode(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -811,7 +873,7 @@ __attribute__((naked)) void rfu_CB_stopMode(void)
     );
 }
 
-__attribute__((naked)) u32 rfu_REQBN_softReset_and_checkID()
+__attribute__((naked)) u32 rfu_REQBN_softReset_and_checkID(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -849,7 +911,7 @@ __attribute__((naked)) u32 rfu_REQBN_softReset_and_checkID()
     );
 }
 
-__attribute__((naked)) void rfu_REQ_reset()
+__attribute__((naked)) void rfu_REQ_reset(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -865,7 +927,7 @@ __attribute__((naked)) void rfu_REQ_reset()
     );
 }
 
-__attribute__((naked)) void rfu_CB_reset(void)
+static __attribute__((naked)) void rfu_CB_reset(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1027,7 +1089,7 @@ __attribute__((naked)) void rfu_REQ_configGameData(u8 mbootFlag, u16 serialNo, c
     );
 }
 
-__attribute__((naked)) void rfu_CB_configGameData(void)
+static __attribute__((naked)) void rfu_CB_configGameData(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1116,7 +1178,7 @@ __attribute__((naked)) void rfu_CB_configGameData(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_startSearchChild()
+__attribute__((naked)) void rfu_REQ_startSearchChild(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1173,7 +1235,7 @@ __attribute__((naked)) void rfu_REQ_startSearchChild()
     );
 }
 
-__attribute__((naked)) void rfu_CB_startSearchChild(void)
+static __attribute__((naked)) void rfu_CB_startSearchChild(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1201,7 +1263,7 @@ __attribute__((naked)) void rfu_CB_startSearchChild(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_clearLinkStatus(void)
+static __attribute__((naked)) void rfu_STC_clearLinkStatus(u8 parentChild)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1258,7 +1320,7 @@ __attribute__((naked)) void rfu_STC_clearLinkStatus(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_pollSearchChild()
+__attribute__((naked)) void rfu_REQ_pollSearchChild(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1274,7 +1336,7 @@ __attribute__((naked)) void rfu_REQ_pollSearchChild()
     );
 }
 
-__attribute__((naked)) void rfu_REQ_endSearchChild()
+__attribute__((naked)) void rfu_REQ_endSearchChild(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1290,7 +1352,7 @@ __attribute__((naked)) void rfu_REQ_endSearchChild()
     );
 }
 
-__attribute__((naked)) void rfu_CB_pollAndEndSearchChild(void)
+static __attribute__((naked)) void rfu_CB_pollAndEndSearchChild(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1361,7 +1423,7 @@ __attribute__((naked)) void rfu_CB_pollAndEndSearchChild(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_readChildList(void)
+static __attribute__((naked)) void rfu_STC_readChildList(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1464,7 +1526,7 @@ __attribute__((naked)) void rfu_STC_readChildList(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_startSearchParent()
+__attribute__((naked)) void rfu_REQ_startSearchParent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1480,7 +1542,7 @@ __attribute__((naked)) void rfu_REQ_startSearchParent()
     );
 }
 
-__attribute__((naked)) void rfu_CB_startSearchParent(void)
+static __attribute__((naked)) void rfu_CB_startSearchParent(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1505,7 +1567,7 @@ __attribute__((naked)) void rfu_CB_startSearchParent(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_pollSearchParent()
+__attribute__((naked)) void rfu_REQ_pollSearchParent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1521,7 +1583,7 @@ __attribute__((naked)) void rfu_REQ_pollSearchParent()
     );
 }
 
-__attribute__((naked)) void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult)
+static __attribute__((naked)) void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1546,7 +1608,7 @@ __attribute__((naked)) void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult
     );
 }
 
-__attribute__((naked)) void rfu_REQ_endSearchParent()
+__attribute__((naked)) void rfu_REQ_endSearchParent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1562,7 +1624,7 @@ __attribute__((naked)) void rfu_REQ_endSearchParent()
     );
 }
 
-__attribute__((naked)) void rfu_STC_readParentCandidateList(void)
+static __attribute__((naked)) void rfu_STC_readParentCandidateList(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1770,7 +1832,7 @@ __attribute__((naked)) void rfu_REQ_startConnectParent(u16 pid)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_pollConnectParent()
+__attribute__((naked)) void rfu_REQ_pollConnectParent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1786,7 +1848,7 @@ __attribute__((naked)) void rfu_REQ_pollConnectParent()
     );
 }
 
-__attribute__((naked)) void rfu_CB_pollConnectParent(void)
+static __attribute__((naked)) void rfu_CB_pollConnectParent(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1971,7 +2033,7 @@ __attribute__((naked)) u16 rfu_getConnectParentStatus(u8 *status, u8 *connectSlo
     );
 }
 
-__attribute__((naked)) void rfu_REQ_endConnectParent()
+__attribute__((naked)) void rfu_REQ_endConnectParent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2004,7 +2066,7 @@ __attribute__((naked)) void rfu_REQ_endConnectParent()
     );
 }
 
-__attribute__((naked)) u16 rfu_syncVBlank()
+__attribute__((naked)) u16 rfu_syncVBlank(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2640,7 +2702,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
     );
 }
 
-__attribute__((naked)) void rfu_STC_removeLinkData(void)
+static __attribute__((naked)) void rfu_STC_removeLinkData(u8 bmConnectedPartnerId, u8 bmDisconnect)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2816,7 +2878,7 @@ __attribute__((naked)) void rfu_REQ_disconnect(u8 bmDisconnectSlot)
     );
 }
 
-__attribute__((naked)) void rfu_CB_disconnect(void)
+static __attribute__((naked)) void rfu_CB_disconnect(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2981,7 +3043,7 @@ __attribute__((naked)) void rfu_REQ_CHILD_startConnectRecovery(u8 bmRecoverySlot
     );
 }
 
-__attribute__((naked)) void rfu_REQ_CHILD_pollConnectRecovery()
+__attribute__((naked)) void rfu_REQ_CHILD_pollConnectRecovery(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2997,7 +3059,7 @@ __attribute__((naked)) void rfu_REQ_CHILD_pollConnectRecovery()
     );
 }
 
-__attribute__((naked)) void rfu_CB_CHILD_pollConnectRecovery(void)
+static __attribute__((naked)) void rfu_CB_CHILD_pollConnectRecovery(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3120,7 +3182,7 @@ __attribute__((naked)) u16 rfu_CHILD_getConnectRecoveryStatus(u8 *status)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_CHILD_endConnectRecovery()
+__attribute__((naked)) void rfu_REQ_CHILD_endConnectRecovery(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3136,7 +3198,7 @@ __attribute__((naked)) void rfu_REQ_CHILD_endConnectRecovery()
     );
 }
 
-__attribute__((naked)) void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 size)
+static __attribute__((naked)) void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 size)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3170,7 +3232,7 @@ __attribute__((naked)) void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 s
     );
 }
 
-__attribute__((naked)) void rfu_REQ_changeMasterSlave()
+__attribute__((naked)) void rfu_REQ_changeMasterSlave(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3198,7 +3260,7 @@ __attribute__((naked)) void rfu_REQ_changeMasterSlave()
     );
 }
 
-__attribute__((naked)) bool8 rfu_getMasterSlave()
+__attribute__((naked)) bool8 rfu_getMasterSlave(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3235,7 +3297,7 @@ __attribute__((naked)) bool8 rfu_getMasterSlave()
     );
 }
 
-__attribute__((naked)) void rfu_clearAllSlot()
+__attribute__((naked)) void rfu_clearAllSlot(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3315,7 +3377,7 @@ __attribute__((naked)) void rfu_clearAllSlot()
     );
 }
 
-__attribute__((naked)) void rfu_STC_releaseFrame(void)
+static __attribute__((naked)) void rfu_STC_releaseFrame(u8 bm_slot_id, u8 send_recv, struct NIComm *NI_comm)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3771,7 +3833,7 @@ __attribute__((naked)) u16 rfu_NI_CHILD_setSendGameName(u8 slotNo, u8 subFrameSi
     );
 }
 
-__attribute__((naked)) void rfu_STC_setSendData_org(void)
+static __attribute__((naked)) u16 rfu_STC_setSendData_org(u8 ni_or_uni, u8 bmSendSlot, u8 subFrameSize, const u8 *src, u32 dataSize)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4614,7 +4676,7 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
     );
 }
 
-__attribute__((naked)) void rfu_CB_sendData(void)
+static __attribute__((naked)) void rfu_CB_sendData(UNUSED u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4697,7 +4759,7 @@ __attribute__((naked)) void rfu_CB_sendData(void)
     );
 }
 
-__attribute__((naked)) void rfu_CB_sendData2(void)
+static __attribute__((naked)) void rfu_CB_sendData2(UNUSED u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4712,7 +4774,7 @@ __attribute__((naked)) void rfu_CB_sendData2(void)
     );
 }
 
-__attribute__((naked)) void rfu_CB_sendData3(u8 reqCommand, u16 reqResult)
+static __attribute__((naked)) void rfu_CB_sendData3(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4905,7 +4967,7 @@ __attribute__((naked)) void rfu_constructSendLLFrame(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_NI_constructLLSF(void)
+static __attribute__((naked)) u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *NI_comm)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5147,7 +5209,7 @@ __attribute__((naked)) void rfu_STC_NI_constructLLSF(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_UNI_constructLLSF(void)
+static __attribute__((naked)) u16 rfu_STC_UNI_constructLLSF(u8 bm_slot_id, u8 **dest_p)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5265,7 +5327,7 @@ __attribute__((naked)) void rfu_STC_UNI_constructLLSF(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_recvData()
+__attribute__((naked)) void rfu_REQ_recvData(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5301,7 +5363,7 @@ __attribute__((naked)) void rfu_REQ_recvData()
     );
 }
 
-__attribute__((naked)) void rfu_CB_recvData(void)
+static __attribute__((naked)) void rfu_CB_recvData(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5423,7 +5485,7 @@ __attribute__((naked)) void rfu_CB_recvData(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_PARENT_analyzeRecvPacket(void)
+static __attribute__((naked)) void rfu_STC_PARENT_analyzeRecvPacket(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5510,7 +5572,7 @@ __attribute__((naked)) void rfu_STC_PARENT_analyzeRecvPacket(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_CHILD_analyzeRecvPacket(void)
+static __attribute__((naked)) void rfu_STC_CHILD_analyzeRecvPacket(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5562,7 +5624,7 @@ __attribute__((naked)) void rfu_STC_CHILD_analyzeRecvPacket(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_analyzeLLSF(void)
+static __attribute__((naked)) u16 rfu_STC_analyzeLLSF(u8 slot_id, u8 *src, u16 last_frame)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5861,7 +5923,7 @@ __attribute__((naked)) void rfu_STC_analyzeLLSF(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_UNI_receive(void)
+static __attribute__((naked)) void rfu_STC_UNI_receive(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *src)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5958,7 +6020,7 @@ __attribute__((naked)) void rfu_STC_UNI_receive(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_NI_receive_Sender(void)
+static __attribute__((naked)) void rfu_STC_NI_receive_Sender(u8 NI_slot, u8 bm_flag, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6214,7 +6276,7 @@ __attribute__((naked)) void rfu_STC_NI_receive_Sender(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_NI_receive_Receiver(void)
+static __attribute__((naked)) void rfu_STC_NI_receive_Receiver(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6408,7 +6470,7 @@ __attribute__((naked)) void rfu_STC_NI_receive_Receiver(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_NI_initSlot_asRecvControllData(void)
+static __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvControllData(u8 bm_slot_id, struct NIComm *NI_comm)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6490,7 +6552,7 @@ __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvControllData(void)
     );
 }
 
-__attribute__((naked)) void rfu_STC_NI_initSlot_asRecvDataEntity(void)
+static __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvDataEntity(u8 bm_slot_id, struct NIComm *NI_comm)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6676,7 +6738,7 @@ __attribute__((naked)) void rfu_NI_checkCommFailCounter(void)
     );
 }
 
-__attribute__((naked)) void rfu_REQ_noise()
+__attribute__((naked)) void rfu_REQ_noise(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

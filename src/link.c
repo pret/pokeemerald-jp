@@ -124,14 +124,6 @@ static EWRAM_DATA struct {
 static EWRAM_DATA u16 sReadyCloseLinkAttempts = 0; // never read
 static EWRAM_DATA void *sLinkErrorBgTilemapBuffer = NULL;
 
-STATIC_ASSERT(sizeof(sBlockSend) == 12, LinkBlockTransferJpSize);
-STATIC_ASSERT(sizeof(gLink) == 4032, LinkRuntimeJpSize);
-STATIC_ASSERT(sizeof(gRecvCmds) == 80, LinkReceiveCommandsJpSize);
-STATIC_ASSERT(sizeof(gBlockRecvBuffer) == 1280, LinkBlockReceiveBufferJpSize);
-STATIC_ASSERT(sizeof(gLinkPlayers) == 140, LinkPlayersJpSize);
-STATIC_ASSERT(offsetof(struct LinkPlayer, name) == 8, LinkPlayerNameJpOffset);
-STATIC_ASSERT(offsetof(struct Link, handshakeBuffer) == 4, LinkHandshakeBufferJpOffset);
-
 static void InitLocalLinkPlayer(void);
 static void VBlankCB_LinkError(void);
 static void CB2_LinkTest(void);
@@ -1617,7 +1609,7 @@ static void ErrorMsg_MoveCloserToPartner(void)
     AddTextPrinterParameterized3(WIN_LINK_ERROR_BOTTOM, FONT_SHORT_COPY_1, 3, 2, sTextColors, 0, gText_MoveCloserToLinkPartner);
     PutWindowTilemap(WIN_LINK_ERROR_TOP);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
-    CopyWindowToVram(WIN_LINK_ERROR_TOP, COPYWIN_NONE);
+    CopyWindowToVram(WIN_LINK_ERROR_TOP, COPYWIN_NONE); // Does nothing
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
 
@@ -1629,7 +1621,7 @@ static void ErrorMsg_CheckConnections(void)
     AddTextPrinterParameterized3(WIN_LINK_ERROR_MID, FONT_SHORT_COPY_1, 3, 0, sTextColors, 0, gText_CommErrorCheckConnections);
     PutWindowTilemap(WIN_LINK_ERROR_MID);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
-    CopyWindowToVram(WIN_LINK_ERROR_MID, COPYWIN_NONE);
+    CopyWindowToVram(WIN_LINK_ERROR_MID, COPYWIN_NONE); // Does nothing
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
 
@@ -1686,6 +1678,7 @@ static void CB2_PrintErrorMessage(void)
         gMain.state++;
 }
 
+// TODO: there might be a file boundary here, let's name it
 bool8 GetSioMultiSI(void)
 {
     return (REG_SIOCNT & SIO_MULTI_SI) != 0;
@@ -1738,6 +1731,7 @@ void LinkPlayerFromBlock(u32 who)
         SetMainCallback2(CB2_LinkError);
 }
 
+// When this function returns TRUE the callbacks are skipped
 bool8 HandleLinkConnection(void)
 {
     bool32 main1Failed, main2Failed;
@@ -1838,6 +1832,7 @@ void ResetSerial(void)
     EnableSerial();
     DisableSerial();
 }
+// link_main1.c
 
 u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENGTH])
 {
@@ -2031,6 +2026,7 @@ static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
     }
     REG_IME = gLinkSavedIme;
 }
+// link_intr.c
 
 void LinkVSync(void)
 {

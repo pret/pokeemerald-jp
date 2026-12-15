@@ -51,10 +51,7 @@ static const struct WindowTemplate sWindowTemplates[] = {
 
 static const u8 sTextColors[] = { TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY };
 
-const u8 gText_CommStandbyAwaitingOtherPlayer[] = _(
-    "つうしんたいきちゅう\n"
-    "あいての　せんたくを　まっています…");
-
+const u8 gText_CommStandbyAwaitingOtherPlayer[] = _("つうしんたいきちゅう\nあいての　せんたくを　まっています…");
 const u8 gText_BattleWasRefused[] = _("たいせんを　ことわられました{PAUSE 60}");
 
 const u8 gText_RefusedBattle[] = _("たいせんを　ことわりました{PAUSE 60}");

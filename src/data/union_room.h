@@ -1,26 +1,11 @@
 ALIGNED(4) static const u8 sText_EmptyString[] = _("");
 ALIGNED(4) static const u8 sText_Colon[] = _(":");
 ALIGNED(4) static const u8 sText_ID[] = _("{ID}");
-ALIGNED(4) static const u8 sText_PleaseStartOver[] = _(
-    "もういちど　さいしょから\n"
-    "てつづきを　やりなおして　ください");
-
-ALIGNED(4) static const u8 sText_WirelessSearchCanceled[] = _(
-    "ジョイスポットの　けんさくを\n"
-    "ちゅうししました");
-
-ALIGNED(4) static const u8 sText_AwaitingCommunucation2[] = _(
-    "ともだちからの　れんらくを\n"
-    "まっています");
-
-ALIGNED(4) static const u8 sText_AwaitingCommunication[] = _(
-    "{STR_VAR_1}！\n"
-    "ともだちからの　れんらくを　まっています");
-
-ALIGNED(4) static const u8 sText_AwaitingLinkPressStart[] = _(
-    "{STR_VAR_1}！　れんらくまち！\n"
-    "にんずうが　そろったら　STARTボタン");
-
+ALIGNED(4) static const u8 sText_PleaseStartOver[] = _("もういちど　さいしょから\nてつづきを　やりなおして　ください");
+ALIGNED(4) static const u8 sText_WirelessSearchCanceled[] = _("ジョイスポットの　けんさくを\nちゅうししました");
+ALIGNED(4) static const u8 sText_AwaitingCommunucation2[] = _("ともだちからの　れんらくを\nまっています"); // Unused
+ALIGNED(4) static const u8 sText_AwaitingCommunication[] = _("{STR_VAR_1}！\nともだちからの　れんらくを　まっています");
+ALIGNED(4) static const u8 sText_AwaitingLinkPressStart[] = _("{STR_VAR_1}！　れんらくまち！\nにんずうが　そろったら　STARTボタン");
 ALIGNED(4) static const u8 sJPText_SingleBattle[] = _("シングルバトルを　かいさいする");
 ALIGNED(4) static const u8 sJPText_DoubleBattle[] = _("ダブルバトルを　かいさいする");
 ALIGNED(4) static const u8 sJPText_MultiBattle[] = _("マルチバトルを　かいさいする");
@@ -28,13 +13,14 @@ ALIGNED(4) static const u8 sJPText_TradePokemon[] = _("ポケモンこうかん�
 ALIGNED(4) static const u8 sJPText_Chat[] = _("チャットを　かいさいする");
 ALIGNED(4) static const u8 sJPText_DistWonderCard[] = _("ふしぎなカードをくばる");
 ALIGNED(4) static const u8 sJPText_DistWonderNews[] = _("ふしぎなニュースをくばる");
-ALIGNED(4) static const u8 sJPText_DistMysteryEvent[] = _("ふしぎなできごとを　かいさいする");
+ALIGNED(4) static const u8 sJPText_DistMysteryEvent[] = _("ふしぎなできごとを　かいさいする"); // Unused
 ALIGNED(4) static const u8 sJPText_HoldPokemonJump[] = _("なわとびを　かいさいする");
 ALIGNED(4) static const u8 sJPText_HoldBerryCrush[] = _("きのみマッシャーを　かいさいする");
 ALIGNED(4) static const u8 sJPText_HoldBerryPicking[] = _("きのみどりを　かいさいする");
 ALIGNED(4) static const u8 sJPText_HoldSpinTrade[] = _("ぐるぐるこうかんを　かいさいする");
 ALIGNED(4) static const u8 sJPText_HoldSpinShop[] = _("ぐるぐるショップを　かいさいする");
-ALIGNED(4) static const u8 *const sJPLinkGroupActionTexts[] = {
+// Unused
+static const u8 *const sJPLinkGroupActionTexts[] = {
     sJPText_SingleBattle,
     sJPText_DoubleBattle,
     sJPText_MultiBattle,
@@ -48,46 +34,30 @@ ALIGNED(4) static const u8 *const sJPLinkGroupActionTexts[] = {
     sJPText_HoldBerryPicking,
     sJPText_HoldBerryPicking,
     sJPText_HoldSpinTrade,
-    sJPText_HoldSpinShop,
+    sJPText_HoldSpinShop
 };
 
-static const u8 sText_1PlayerNeeded[] = _("あと1にん\n"
-    "ひつよう");
+static const u8 sText_1PlayerNeeded[] = _("あと1にん\nひつよう");
+static const u8 sText_2PlayersNeeded[] = _("あと2にん\nひつよう");
+static const u8 sText_3PlayersNeeded[] = _("あと3にん\nひつよう");
+static const u8 sText_4PlayersNeeded[] = _("あと4にん\nひつよう");
+static const u8 sText_2PlayerMode[] = _("2にん\nプレイ");
+static const u8 sText_3PlayerMode[] = _("3にん\nプレイ");
+static const u8 sText_4PlayerMode[] = _("4にん\nプレイ");
+static const u8 sText_5PlayerMode[] = _("5にん\nプレイ");
 
-static const u8 sText_2PlayersNeeded[] = _("あと2にん\n"
-    "ひつよう");
-
-static const u8 sText_3PlayersNeeded[] = _("あと3にん\n"
-    "ひつよう");
-
-static const u8 sText_4PlayersNeeded[] = _("あと4にん\n"
-    "ひつよう");
-
-static const u8 sText_2PlayerMode[] = _("2にん\n"
-    "プレイ");
-
-static const u8 sText_3PlayerMode[] = _("3にん\n"
-    "プレイ");
-
-static const u8 sText_4PlayerMode[] = _("4にん\n"
-    "プレイ");
-
-static const u8 sText_5PlayerMode[] = _("5にん\n"
-    "プレイ");
-
-static const u8 *const sPlayersNeededOrModeTexts[][5] =
-{
+static const u8 *const sPlayersNeededOrModeTexts[][5] = {
     // 2 players required
     {
         sText_1PlayerNeeded,
-        sText_2PlayerMode,
+        sText_2PlayerMode
     },
     // 4 players required
     {
         sText_3PlayersNeeded,
         sText_2PlayersNeeded,
         sText_1PlayerNeeded,
-        sText_4PlayerMode,
+        sText_4PlayerMode
     },
     // 2-5 players required
     {
@@ -95,7 +65,7 @@ static const u8 *const sPlayersNeededOrModeTexts[][5] =
         sText_2PlayerMode,
         sText_3PlayerMode,
         sText_4PlayerMode,
-        sText_5PlayerMode,
+        sText_5PlayerMode
     },
     // 3-5 players required
     {
@@ -103,95 +73,48 @@ static const u8 *const sPlayersNeededOrModeTexts[][5] =
         sText_1PlayerNeeded,
         sText_3PlayerMode,
         sText_4PlayerMode,
-        sText_5PlayerMode,
+        sText_5PlayerMode
     },
     // 2-4 players required
     {
         sText_1PlayerNeeded,
         sText_2PlayerMode,
         sText_3PlayerMode,
-        sText_4PlayerMode,
-    },
+        sText_4PlayerMode
+    }
 };
 
-ALIGNED(4) static const u8 sText_BButtonCancel[] = _(
-    "{B_BUTTON}やめる");
+ALIGNED(4) static const u8 sText_BButtonCancel[] = _("{B_BUTTON}やめる");
+ALIGNED(4) static const u8 sJPText_SearchingForParticipants[] = _("ため\nさんかしゃ　ぼしゅうちゅう　です！"); // Unused, may have been cut off
 
-ALIGNED(4) static const u8 sJPText_SearchingForParticipants[] = _(
-    "ため\n"
-    "さんかしゃ　ぼしゅうちゅう　です！");
-
-ALIGNED(4) static const u8 sText_PlayerContactedYouForXAccept[] = _(
-    "{STR_VAR_2}から　れんらくあり！\n"
-    "{STR_VAR_1}を　しますか？");
-
-ALIGNED(4) static const u8 sText_PlayerContactedYouShareX[] = _(
-    "{STR_VAR_2}から　れんらくあり！\n"
-    "{STR_VAR_1}を　くばりますか？");
-
-ALIGNED(4) static const u8 sText_PlayerContactedYouAddToMembers[] = _(
-    "{STR_VAR_2}から　れんらくあり！\n"
-    "メンバーに　しますか？");
-
-ALIGNED(4) static const u8 sText_AreTheseMembersOK[] = _(
-    "{STR_VAR_1}！\n"
-    "この　メンバーで　よろしいですか？");
-
-ALIGNED(4) static const u8 sText_CancelModeWithTheseMembers[] = _(
-    "この　メンバーで　{STR_VAR_1}を\n"
-    "するのは　やめますか？");
-
-ALIGNED(4) static const u8 sText_AnOKWasSentToPlayer[] = _(
-    "{STR_VAR_1}に　OKの\n"
-    "へんじを　だしました");
-
-ALIGNED(4) static const u8 sText_OtherTrainerUnavailableNow[] = _(
-    "あいての\n"
-    "つごうが　わるいみたい⋯\p");
-
-ALIGNED(4) static const u8 sText_CantTransmitTrainerTooFar[] = _(
-    "まだ　とおくの　かたとは\n"
-    "つうしんは　できません\p");
-
-ALIGNED(4) static const u8 sText_TrainersNotReadyYet[] = _(
-    "あいての　じゅんびが\n"
-    "できていません\p");
+ALIGNED(4) static const u8 sText_PlayerContactedYouForXAccept[] = _("{STR_VAR_2}から　れんらくあり！\n{STR_VAR_1}を　しますか？");
+ALIGNED(4) static const u8 sText_PlayerContactedYouShareX[] = _("{STR_VAR_2}から　れんらくあり！\n{STR_VAR_1}を　くばりますか？");
+ALIGNED(4) static const u8 sText_PlayerContactedYouAddToMembers[] = _("{STR_VAR_2}から　れんらくあり！\nメンバーに　しますか？");
+ALIGNED(4) static const u8 sText_AreTheseMembersOK[] = _("{STR_VAR_1}！\nこの　メンバーで　よろしいですか？");
+ALIGNED(4) static const u8 sText_CancelModeWithTheseMembers[] = _("この　メンバーで　{STR_VAR_1}を\nするのは　やめますか？");
+ALIGNED(4) static const u8 sText_AnOKWasSentToPlayer[] = _("{STR_VAR_1}に　OKの\nへんじを　だしました");
+ALIGNED(4) static const u8 sText_OtherTrainerUnavailableNow[] = _("あいての\nつごうが　わるいみたい⋯\p");
+ALIGNED(4) static const u8 sText_CantTransmitTrainerTooFar[] = _("まだ　とおくの　かたとは\nつうしんは　できません\p");
+ALIGNED(4) static const u8 sText_TrainersNotReadyYet[] = _("あいての　じゅんびが\nできていません\p");
 
 static const u8 *const sCantTransmitToTrainerTexts[] = {
-    sText_CantTransmitTrainerTooFar,
-    sText_TrainersNotReadyYet,
+    [UR_TRADE_PLAYER_NOT_READY - 1]  = sText_CantTransmitTrainerTooFar,
+    [UR_TRADE_PARTNER_NOT_READY - 1] = sText_TrainersNotReadyYet
 };
 
-ALIGNED(4) static const u8 sText_ModeWithTheseMembersWillBeCanceled[] = _(
-    "この　メンバーで　{STR_VAR_1}を\n"
-    "するのは　やめます{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_MemberNoLongerAvailable[] = _(
-    "つごうが　わるくなってしまった\n"
-    "メンバーが　います\p");
+ALIGNED(4) static const u8 sText_ModeWithTheseMembersWillBeCanceled[] = _("この　メンバーで　{STR_VAR_1}を\nするのは　やめます{PAUSE 60}");
+ALIGNED(4) static const u8 sText_MemberNoLongerAvailable[] = _("つごうが　わるくなってしまった\nメンバーが　います\p");
 
 static const u8 *const sPlayerUnavailableTexts[] = {
     sText_OtherTrainerUnavailableNow,
-    sText_MemberNoLongerAvailable,
+    sText_MemberNoLongerAvailable
 };
 
 ALIGNED(4) static const u8 sText_TrainerAppearsUnavailable[] = _("つごうが　わるいみたい⋯\p");
-ALIGNED(4) static const u8 sText_PlayerSentBackOK[] = _(
-    "{STR_VAR_1}から　OKとの\n"
-    "へんじが　ありました！");
-
-ALIGNED(4) static const u8 sText_PlayerOKdRegistration[] = _(
-    "{STR_VAR_1}から　メンバー　とうろく\n"
-    "OKとの　れんらくが　きました！");
-
-ALIGNED(4) static const u8 sText_PlayerRepliedNo[] = _(
-    "{STR_VAR_1}から　NGとの\n"
-    "へんじが　きてしまいました⋯\p");
-
-ALIGNED(4) static const u8 sText_AwaitingOtherMembers[] = _(
-    "{STR_VAR_1}！\n"
-    "ほかの　メンバーを　まっています！");
-
+ALIGNED(4) static const u8 sText_PlayerSentBackOK[] = _("{STR_VAR_1}から　OKとの\nへんじが　ありました！");
+ALIGNED(4) static const u8 sText_PlayerOKdRegistration[] = _("{STR_VAR_1}から　メンバー　とうろく\nOKとの　れんらくが　きました！");
+ALIGNED(4) static const u8 sText_PlayerRepliedNo[] = _("{STR_VAR_1}から　NGとの\nへんじが　きてしまいました⋯\p");
+ALIGNED(4) static const u8 sText_AwaitingOtherMembers[] = _("{STR_VAR_1}！\nほかの　メンバーを　まっています！");
 ALIGNED(4) static const u8 sText_QuitBeingMember[] = _("メンバーから　ぬけますか？");
 ALIGNED(4) static const u8 sText_StoppedBeingMember[] = _("メンバーから　ぬけました\p");
 
@@ -205,24 +128,13 @@ static const u8 *const sPlayerDisconnectedTexts[] = {
     [RFU_STATUS_JOIN_GROUP_NO] = sText_PlayerRepliedNo,
     [RFU_STATUS_WAIT_ACK_JOIN_GROUP] = NULL,
     [RFU_STATUS_LEAVE_GROUP_NOTICE] = NULL,
-    [RFU_STATUS_LEAVE_GROUP] = sText_StoppedBeingMember,
+    [RFU_STATUS_LEAVE_GROUP]         = sText_StoppedBeingMember
 };
 
-ALIGNED(4) static const u8 sText_WirelessLinkEstablished[] = _(
-    "ジョイスポットとの　せつぞくに\n"
-    "せいこう　しました！");
-
-ALIGNED(4) static const u8 sText_WirelessLinkDropped[] = _(
-    "ジョイスポットから　せつぞくを\n"
-    "せつだん　されました⋯");
-
-ALIGNED(4) static const u8 sText_LinkWithFriendDropped[] = _(
-    "おともだちとの　つうしんが\n"
-    "せつだん　されました⋯");
-
-ALIGNED(4) static const u8 sText_PlayerRepliedNo2[] = _(
-    "{STR_VAR_1}から　NGとの\n"
-    "へんじが　きてしまいました⋯");
+ALIGNED(4) static const u8 sText_WirelessLinkEstablished[] = _("ジョイスポットとの　せつぞくに\nせいこう　しました！");
+ALIGNED(4) static const u8 sText_WirelessLinkDropped[] = _("ジョイスポットから　せつぞくを\nせつだん　されました⋯");
+ALIGNED(4) static const u8 sText_LinkWithFriendDropped[] = _("おともだちとの　つうしんが\nせつだん　されました⋯");
+ALIGNED(4) static const u8 sText_PlayerRepliedNo2[] = _("{STR_VAR_1}から　NGとの\nへんじが　きてしまいました⋯");
 
 static const u8 *const sLinkDroppedTexts[] = {
     [RFU_STATUS_OK] = NULL,
@@ -234,27 +146,22 @@ static const u8 *const sLinkDroppedTexts[] = {
     [RFU_STATUS_JOIN_GROUP_NO] = sText_PlayerRepliedNo2,
     [RFU_STATUS_WAIT_ACK_JOIN_GROUP] = NULL,
     [RFU_STATUS_LEAVE_GROUP_NOTICE] = NULL,
-    [RFU_STATUS_LEAVE_GROUP] = NULL,
+    [RFU_STATUS_LEAVE_GROUP]         = NULL
 };
 
 ALIGNED(4) static const u8 sText_DoYouWantXMode[] = _("{STR_VAR_2}を　したいのかい？");
 ALIGNED(4) static const u8 sText_DoYouWantXMode2[] = _("{STR_VAR_2}で　いいかしら？");
 
+// Unused
 static const u8 *const sDoYouWantModeTexts[] = {
     sText_DoYouWantXMode,
-    sText_DoYouWantXMode2,
+    sText_DoYouWantXMode2
 };
 
-ALIGNED(4) static const u8 sText_CommunicatingPleaseWait[] = _(
-    "はなしかけています⋯\n"
-    "しょうしょう　おまちください");
+ALIGNED(4) static const u8 sText_CommunicatingPleaseWait[] = _("はなしかけています⋯\nしょうしょう　おまちください"); // Unused
 
-ALIGNED(4) static const u8 sText_AwaitingPlayersResponseAboutTrade[] = _(
-    "{STR_VAR_1}からの　こうかんの\n"
-    "へんじを　まっています⋯");
-
-ALIGNED(4) static const u8 sText_Communicating[] = _(
-    "はなしかけています{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
+ALIGNED(4) static const u8 sText_AwaitingPlayersResponseAboutTrade[] = _("{STR_VAR_1}からの　こうかんの\nへんじを　まっています⋯");
+ALIGNED(4) static const u8 sText_Communicating[] = _("はなしかけています{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
     "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
 
 ALIGNED(4) static const u8 sText_CommunicatingWithPlayer[] = _(
@@ -268,434 +175,274 @@ ALIGNED(4) static const u8 sText_PleaseWaitAWhile[] = _(
 static const u8 *const sCommunicatingWaitTexts[] = {
     sText_Communicating,
     sText_CommunicatingWithPlayer,
-    sText_PleaseWaitAWhile,
+    sText_PleaseWaitAWhile
 };
 
-ALIGNED(4) static const u8 sText_HiDoSomethingMale[] = _(
-    "やあ！\n"
-    "なにか　するかい？");
-
-ALIGNED(4) static const u8 sText_HiDoSomethingFemale[] = _(
-    "こんにちは！\n"
-    "なにか　する？");
-
-ALIGNED(4) static const u8 sText_HiDoSomethingAgainMale[] = _(
-    "{STR_VAR_1}‘やあ　また　あったね！\n"
-    "こんどは　なにをする？");
-
-ALIGNED(4) static const u8 sText_HiDoSomethingAgainFemale[] = _(
-    "{STR_VAR_1}‘あ！　{PLAYER}\n"
-    "こんにちは！　また　なにかする？");
+ALIGNED(4) static const u8 sText_HiDoSomethingMale[] = _("やあ！\nなにか　するかい？");
+ALIGNED(4) static const u8 sText_HiDoSomethingFemale[] = _("こんにちは！\nなにか　する？");
+ALIGNED(4) static const u8 sText_HiDoSomethingAgainMale[] = _("{STR_VAR_1}‘やあ　また　あったね！\nこんどは　なにをする？");
+ALIGNED(4) static const u8 sText_HiDoSomethingAgainFemale[] = _("{STR_VAR_1}‘あ！　{PLAYER}\nこんにちは！　また　なにかする？");
 
 static const u8 *const sHiDoSomethingTexts[][GENDER_COUNT] = {
-    { sText_HiDoSomethingMale, sText_HiDoSomethingFemale },
-    { sText_HiDoSomethingAgainMale, sText_HiDoSomethingAgainFemale },
+    {
+        sText_HiDoSomethingMale,
+        sText_HiDoSomethingFemale
+    }, {
+        sText_HiDoSomethingAgainMale,
+        sText_HiDoSomethingAgainFemale
+    }
 };
 
 ALIGNED(4) static const u8 sText_DoSomethingMale[] = _("なにか　するかい？");
 ALIGNED(4) static const u8 sText_DoSomethingFemale[] = _("なにか　する？");
 ALIGNED(4) static const u8 sText_DoSomethingAgainMale[] = _("{STR_VAR_1}‘こんどは　なにをする？");
-ALIGNED(4) static const u8 sText_DoSomethingAgainFemale[] = _("{STR_VAR_1}‘また　なにかする？");
+ALIGNED(4) static const u8 sText_DoSomethingAgainFemale[] = _("{STR_VAR_1}‘また　なにかする？"); // Unused
 
-static const u8 *const sDoSomethingTexts[] = {
+// Unused
+static const u8 *const sDoSomethingTexts[][GENDER_COUNT] = {
+    {
     sText_DoSomethingMale,
-    sText_DoSomethingFemale,
+        sText_DoSomethingFemale
+    }, {
     sText_DoSomethingAgainMale,
-    sText_DoSomethingAgainMale,
+        sText_DoSomethingAgainMale // was probably supposed to be sText_DoSomethingAgainFemale
+    }
 };
 
-ALIGNED(4) static const u8 sText_SomebodyHasContactedYou[] = _(
-    "だれかが\n"
-    "はなしかけて　きました{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_PlayerHasContactedYou[] = _(
-    "{STR_VAR_1}が\n"
-    "はなしかけて　きました{PAUSE 60}");
+ALIGNED(4) static const u8 sText_SomebodyHasContactedYou[] = _("だれかが\nはなしかけて　きました{PAUSE 60}");
+ALIGNED(4) static const u8 sText_PlayerHasContactedYou[] = _("{STR_VAR_1}が\nはなしかけて　きました{PAUSE 60}");
 
 static const u8 *const sPlayerContactedYouTexts[] = {
     sText_SomebodyHasContactedYou,
-    sText_PlayerHasContactedYou,
+    sText_PlayerHasContactedYou
 };
 
-ALIGNED(4) static const u8 sText_AwaitingResponseFromTrainer[] = _(
-    "あいての　へんじを\n"
-    "まっています");
-
-ALIGNED(4) static const u8 sText_AwaitingResponseFromPlayer[] = _(
-    "{STR_VAR_1}の　へんじを\n"
-    "まっています");
+ALIGNED(4) static const u8 sText_AwaitingResponseFromTrainer[] = _("あいての　へんじを\nまっています");
+ALIGNED(4) static const u8 sText_AwaitingResponseFromPlayer[] = _("{STR_VAR_1}の　へんじを\nまっています");
 
 static const u8 *const sAwaitingResponseTexts[] = {
     sText_AwaitingResponseFromTrainer,
-    sText_AwaitingResponseFromPlayer,
+    sText_AwaitingResponseFromPlayer
 };
 
-ALIGNED(4) static const u8 sText_ShowTrainerCard[] = _(
-    "あいてが　トレーナーカードを\n"
-    "みせて　きました\p"
-    "こちらも　トレーナーカードを\n"
-    "みせますか？");
-
-ALIGNED(4) static const u8 sText_BattleChallenge[] = _(
-    "あいてが　たいせんを\n"
-    "もうしこんで　きました\p"
-    "たいせん　しますか？");
-
-ALIGNED(4) static const u8 sText_ChatInvitation[] = _(
-    "あいてが　チャット　に\n"
-    "さそって　きました\p"
-    "いっしょに　チャット\n"
-    "しますか？");
-
-ALIGNED(4) static const u8 sText_OfferToTradeMon[] = _(
-    "とうろく　していた\n"
-    "LV{DYNAMIC 0}の　{DYNAMIC 1}　と\p"
-    "LV{DYNAMIC 2}の　{DYNAMIC 3}　の\n"
-    "こうかん　もうしこみが　きています\p"
-    "こうかん　しますか？");
-
-ALIGNED(4) static const u8 sText_OfferToTradeEgg[] = _(
-    "とうろく　していた　タマゴの\n"
-    "こうかん　もうしこみが　きています\l"
-    "こうかん　しますか？");
-
+ALIGNED(4) static const u8 sText_ShowTrainerCard[] = _("あいてが　トレーナーカードを\nみせて　きました\pこちらも　トレーナーカードを\nみせますか？");
+ALIGNED(4) static const u8 sText_BattleChallenge[] = _("あいてが　たいせんを\nもうしこんで　きました\pたいせん　しますか？");
+ALIGNED(4) static const u8 sText_ChatInvitation[] = _("あいてが　チャット　に\nさそって　きました\pいっしょに　チャット\nしますか？");
+ALIGNED(4) static const u8 sText_OfferToTradeMon[] = _("とうろく　していた\nLV{DYNAMIC 0}の　{DYNAMIC 1}　と\pLV{DYNAMIC 2}の　{DYNAMIC 3}　の\nこうかん　もうしこみが　きています\pこうかん　しますか？");
+ALIGNED(4) static const u8 sText_OfferToTradeEgg[] = _("とうろく　していた　タマゴの\nこうかん　もうしこみが　きています\lこうかん　しますか？");
 ALIGNED(4) static const u8 sText_ChatDropped[] = _("かいわが　きれました\p");
-ALIGNED(4) static const u8 sText_OfferDeclined1[] = _(
-    "もうしこみを\n"
-    "ことわり　ました\p");
-
-ALIGNED(4) static const u8 sText_OfferDeclined2[] = _(
-    "おさそいを\n"
-    "ことわり　ました\p");
-
+ALIGNED(4) static const u8 sText_OfferDeclined1[] = _("もうしこみを\nことわり　ました\p");
+ALIGNED(4) static const u8 sText_OfferDeclined2[] = _("おさそいを\nことわり　ました\p");
 ALIGNED(4) static const u8 sText_ChatEnded[] = _("かいわを　きりました\p");
 
+// Unused
 static const u8 *const sInvitationTexts[] = {
     sText_ShowTrainerCard,
     sText_BattleChallenge,
     sText_ChatInvitation,
-    sText_OfferToTradeMon,
+    sText_OfferToTradeMon
 };
 
-ALIGNED(4) static const u8 sText_JoinChatMale[] = _(
-    "お！　いま　おれたち\n"
-    "チャットちゅう　なんだ！\l"
-    "よかったら　いっしょに　はいるかい？");
-
-ALIGNED(4) static const u8 sText_PlayerJoinChatMale[] = _(
-    "{STR_VAR_1}‘お！　{PLAYER}\n"
-    "いま　チャットちゅう　なんだ！\l"
-    "よかったら　いっしょに　はいるかい？");
-
-ALIGNED(4) static const u8 sText_JoinChatFemale[] = _(
-    "あ！　いまね　わたしたち\n"
-    "チャット　してるんだ\l"
-    "よかったら　いっしょに　しない？");
-
-ALIGNED(4) static const u8 sText_PlayerJoinChatFemale[] = _(
-    "{STR_VAR_1}‘あ！　{PLAYER}\n"
-    "いまね　チャット　してるんだ\l"
-    "よかったら　いっしょに　しない？");
+ALIGNED(4) static const u8 sText_JoinChatMale[] = _("お！　いま　おれたち\nチャットちゅう　なんだ！\lよかったら　いっしょに　はいるかい？");
+ALIGNED(4) static const u8 sText_PlayerJoinChatMale[] = _("{STR_VAR_1}‘お！　{PLAYER}\nいま　チャットちゅう　なんだ！\lよかったら　いっしょに　はいるかい？");
+ALIGNED(4) static const u8 sText_JoinChatFemale[] = _("あ！　いまね　わたしたち\nチャット　してるんだ\lよかったら　いっしょに　しない？");
+ALIGNED(4) static const u8 sText_PlayerJoinChatFemale[] = _("{STR_VAR_1}‘あ！　{PLAYER}\nいまね　チャット　してるんだ\lよかったら　いっしょに　しない？");
 
 static const u8 *const sJoinChatTexts[][GENDER_COUNT] = {
-    { sText_JoinChatMale, sText_JoinChatFemale },
-    { sText_PlayerJoinChatMale, sText_PlayerJoinChatFemale },
-};
-
-ALIGNED(4) static const u8 sText_TrainerAppearsBusy[] = _(
-    "⋯⋯\n"
-    "いまは　とりこみちゅうの　ようだ\p");
-
-ALIGNED(4) static const u8 sText_WaitForBattleMale[] = _(
-    "たいせんだね！\n"
-    "よーし　ちょっと　まってて！");
-
-ALIGNED(4) static const u8 sText_WaitForChatMale[] = _(
-    "チャットだね！\n"
-    "わかった　ちょっと　まってて！");
-
-ALIGNED(4) static const u8 sText_ShowTrainerCardMale[] = _(
-    "わかった！　じゃあ　あいさつがわりに\n"
-    "トレーナーカードを　みせてあげるよ");
-
-ALIGNED(4) static const u8 sText_WaitForBattleFemale[] = _(
-    "たいせんね！\n"
-    "よーし　ちょっと　まってて！");
-
-ALIGNED(4) static const u8 sText_WaitForChatFemale[] = _(
-    "チャットね！\n"
-    "わかったわ　ちょっと　まってて！");
-
-ALIGNED(4) static const u8 sText_ShowTrainerCardFemale[] = _(
-    "じゃあ　あいさつの　かわりに\n"
-    "トレーナーカードを　みせてあげるね");
-
-static const u8 *const sText_WaitOrShowCardTexts[][4] = {
-    { sText_WaitForBattleMale, sText_WaitForChatMale, NULL, sText_ShowTrainerCardMale },
-    { sText_WaitForBattleFemale, sText_WaitForChatFemale, NULL, sText_ShowTrainerCardFemale },
-};
-
-ALIGNED(4) static const u8 sText_WaitForChatMale2[] = _(
-    "チャットだね！\n"
-    "わかった　ちょっと　まってて！");
-
-ALIGNED(4) static const u8 sText_DoneWaitingBattleMale[] = _(
-    "またせたね！\n"
-    "それじゃあ　たいせん　しようか！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_DoneWaitingChatMale[] = _(
-    "よし！　じゃあ　いっしょに\n"
-    "チャット　しようぜ！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_DoneWaitingBattleFemale[] = _(
-    "おまたせ！\n"
-    "それじゃあ　はじめましょう！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_DoneWaitingChatFemale[] = _(
-    "おまたせ！　じゃあ　いっしょに\n"
-    "チャット　しましょう！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_TradeWillBeStarted[] = _(
-    "こうかんを\n"
-    "かいし　します{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_BattleWillBeStarted[] = _(
-    "たいせんを\n"
-    "かいし　します！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_EnteringChat[] = _(
-    "チャットを\n"
-    "かいし　します！{PAUSE 60}");
-
-static const u8 *const sStartActivityTexts[][2][3] = {
     {
-        { sText_BattleWillBeStarted, sText_EnteringChat, sText_TradeWillBeStarted },
-        { sText_BattleWillBeStarted, sText_EnteringChat, sText_TradeWillBeStarted },
+        sText_JoinChatMale,
+        sText_JoinChatFemale
     }, {
-        { sText_DoneWaitingBattleMale, sText_DoneWaitingChatMale, sText_TradeWillBeStarted },
-        { sText_DoneWaitingBattleFemale, sText_DoneWaitingChatFemale, sText_TradeWillBeStarted },
+        sText_PlayerJoinChatMale,
+        sText_PlayerJoinChatFemale
     }
 };
 
-ALIGNED(4) static const u8 sText_BattleDeclinedMale[] = _(
-    "ごめん！　ちょっと　ポケモンの\n"
-    "ちょうしが　わるい　みたいなんだ\l"
-    "また　こんど　たいせん　しよう\p");
+ALIGNED(4) static const u8 sText_TrainerAppearsBusy[] = _("⋯⋯\nいまは　とりこみちゅうの　ようだ\p");
+ALIGNED(4) static const u8 sText_WaitForBattleMale[] = _("たいせんだね！\nよーし　ちょっと　まってて！");
+ALIGNED(4) static const u8 sText_WaitForChatMale[] = _("チャットだね！\nわかった　ちょっと　まってて！");
+ALIGNED(4) static const u8 sText_ShowTrainerCardMale[] = _("わかった！　じゃあ　あいさつがわりに\nトレーナーカードを　みせてあげるよ");
+ALIGNED(4) static const u8 sText_WaitForBattleFemale[] = _("たいせんね！\nよーし　ちょっと　まってて！");
+ALIGNED(4) static const u8 sText_WaitForChatFemale[] = _("チャットね！\nわかったわ　ちょっと　まってて！");
+ALIGNED(4) static const u8 sText_ShowTrainerCardFemale[] = _("じゃあ　あいさつの　かわりに\nトレーナーカードを　みせてあげるね");
 
-ALIGNED(4) static const u8 sText_BattleDeclinedFemale[] = _(
-    "ごめんなさい！\n"
-    "ちょっと　ポケモンの　ちょうしが\l"
-    "わるい　みたいなの⋯⋯\p"
-    "また　こんど\n"
-    "たいせん　しようね！\p");
+static const u8 *const sText_WaitOrShowCardTexts[GENDER_COUNT][4] = {
+    {
+        sText_WaitForBattleMale,
+        sText_WaitForChatMale,
+        NULL,
+        sText_ShowTrainerCardMale
+    }, {
+        sText_WaitForBattleFemale,
+        sText_WaitForChatFemale,
+        NULL,
+        sText_ShowTrainerCardFemale
+    }
+};
 
-static const u8 *const sBattleDeclinedTexts[] = {
+ALIGNED(4) static const u8 sText_WaitForChatMale2[] = _("チャットだね！\nわかった　ちょっと　まってて！"); // Unused
+
+ALIGNED(4) static const u8 sText_DoneWaitingBattleMale[] = _("またせたね！\nそれじゃあ　たいせん　しようか！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_DoneWaitingChatMale[] = _("よし！　じゃあ　いっしょに\nチャット　しようぜ！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_DoneWaitingBattleFemale[] = _("おまたせ！\nそれじゃあ　はじめましょう！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_DoneWaitingChatFemale[] = _("おまたせ！　じゃあ　いっしょに\nチャット　しましょう！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_TradeWillBeStarted[] = _("こうかんを\nかいし　します{PAUSE 60}");
+ALIGNED(4) static const u8 sText_BattleWillBeStarted[] = _("たいせんを\nかいし　します！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_EnteringChat[] = _("チャットを\nかいし　します！{PAUSE 60}");
+
+static const u8 *const sStartActivityTexts[][GENDER_COUNT][3] = {
+    {
+        {
+            sText_BattleWillBeStarted,
+            sText_EnteringChat,
+            sText_TradeWillBeStarted
+        }, {
+            sText_BattleWillBeStarted,
+            sText_EnteringChat,
+            sText_TradeWillBeStarted
+        }
+    }, {
+        {
+            sText_DoneWaitingBattleMale,
+            sText_DoneWaitingChatMale,
+            sText_TradeWillBeStarted
+        }, {
+            sText_DoneWaitingBattleFemale,
+            sText_DoneWaitingChatFemale,
+            sText_TradeWillBeStarted
+        }
+    }
+};
+
+ALIGNED(4) static const u8 sText_BattleDeclinedMale[] = _("ごめん！　ちょっと　ポケモンの\nちょうしが　わるい　みたいなんだ\lまた　こんど　たいせん　しよう\p");
+ALIGNED(4) static const u8 sText_BattleDeclinedFemale[] = _("ごめんなさい！\nちょっと　ポケモンの　ちょうしが\lわるい　みたいなの⋯⋯\pまた　こんど\nたいせん　しようね！\p");
+
+static const u8 *const sBattleDeclinedTexts[GENDER_COUNT] = {
     sText_BattleDeclinedMale,
-    sText_BattleDeclinedFemale,
+    sText_BattleDeclinedFemale
 };
 
-ALIGNED(4) static const u8 sText_ShowTrainerCardDeclinedMale[] = _(
-    "あれ！？　トレーナーカードが\n"
-    "みあたらない　なあ\l"
-    "ごめん！　またこんどね\p");
+ALIGNED(4) static const u8 sText_ShowTrainerCardDeclinedMale[] = _("あれ！？　トレーナーカードが\nみあたらない　なあ\lごめん！　またこんどね\p");
+ALIGNED(4) static const u8 sText_ShowTrainerCardDeclinedFemale[] = _("あれ！？　トレーナーカード\nどこ　いったかな？⋯⋯\lごめん！　またこんどね\p");
 
-ALIGNED(4) static const u8 sText_ShowTrainerCardDeclinedFemale[] = _(
-    "あれ！？　トレーナーカード\n"
-    "どこ　いったかな？⋯⋯\l"
-    "ごめん！　またこんどね\p");
-
-static const u8 *const sShowTrainerCardDeclinedTexts[] = {
+static const u8 *const sShowTrainerCardDeclinedTexts[GENDER_COUNT] = {
     sText_ShowTrainerCardDeclinedMale,
-    sText_ShowTrainerCardDeclinedFemale,
+    sText_ShowTrainerCardDeclinedFemale
 };
 
-ALIGNED(4) static const u8 sText_IfYouWantToDoSomethingMale[] = _(
-    "なにか　したくなったら\n"
-    "また　こえを　かけてくれよ\p");
+ALIGNED(4) static const u8 sText_IfYouWantToDoSomethingMale[] = _("なにか　したくなったら\nまた　こえを　かけてくれよ\p");
+ALIGNED(4) static const u8 sText_IfYouWantToDoSomethingFemale[] = _("なにか　したくなったら\nまた　こえを　かけてね！\p");
 
-ALIGNED(4) static const u8 sText_IfYouWantToDoSomethingFemale[] = _(
-    "なにか　したくなったら\n"
-    "また　こえを　かけてね！\p");
-
-static const u8 *const sIfYouWantToDoSomethingTexts[] = {
+static const u8 *const sIfYouWantToDoSomethingTexts[GENDER_COUNT] = {
     sText_IfYouWantToDoSomethingMale,
-    sText_IfYouWantToDoSomethingFemale,
+    sText_IfYouWantToDoSomethingFemale
 };
 
-ALIGNED(4) static const u8 sText_TrainerBattleBusy[] = _(
-    "あ！　ごめん\n"
-    "ほかに　ようじが　あるから\l"
-    "またこんどね\p");
+ALIGNED(4) static const u8 sText_TrainerBattleBusy[] = _("あ！　ごめん\nほかに　ようじが　あるから\lまたこんどね\p");
+ALIGNED(4) static const u8 sText_NeedTwoMonsOfLevel30OrLower1[] = _("たいせんを　するためには\nレベル30より　ひくい　ポケモンが\l2ひき　ひつよう　だよ\p");
+ALIGNED(4) static const u8 sText_NeedTwoMonsOfLevel30OrLower2[] = _("たいせんを　するためには\nレベル30　よりひくい　ポケモンが\l2ひき　ひつようです\p");
 
-ALIGNED(4) static const u8 sText_NeedTwoMonsOfLevel30OrLower1[] = _(
-    "たいせんを　するためには\n"
-    "レベル30より　ひくい　ポケモンが\l"
-    "2ひき　ひつよう　だよ\p");
+ALIGNED(4) static const u8 sText_DeclineChatMale[] = _("そうか\nまた　いつでも　おいでよ！\p");
+ALIGNED(4) static const u8 stext_DeclineChatFemale[] = _("そう⋯⋯\nまた　いつでも　きてね！\p");
 
-ALIGNED(4) static const u8 sText_NeedTwoMonsOfLevel30OrLower2[] = _(
-    "たいせんを　するためには\n"
-    "レベル30　よりひくい　ポケモンが\l"
-    "2ひき　ひつようです\p");
-
-ALIGNED(4) static const u8 sText_DeclineChatMale[] = _(
-    "そうか\n"
-    "また　いつでも　おいでよ！\p");
-
-ALIGNED(4) static const u8 stext_DeclineChatFemale[] = _(
-    "そう⋯⋯\n"
-    "また　いつでも　きてね！\p");
-
-static const u8 *const sDeclineChatTexts[] = {
+// Response from partner when player declines chat
+static const u8 *const sDeclineChatTexts[GENDER_COUNT] = {
     sText_DeclineChatMale,
-    stext_DeclineChatFemale,
+    stext_DeclineChatFemale
 };
 
-ALIGNED(4) static const u8 sText_ChatDeclinedMale[] = _(
-    "あっ　ごめん！\n"
-    "やっぱり　いま　つごうがわるいんだ\l"
-    "また　こんど　チャット　しような\p");
+ALIGNED(4) static const u8 sText_ChatDeclinedMale[] = _("あっ　ごめん！\nやっぱり　いま　つごうがわるいんだ\lまた　こんど　チャット　しような\p");
+ALIGNED(4) static const u8 sText_ChatDeclinedFemale[] = _("ごめん！\nやっぱり　いま　つごうが　わるいの\lまた　こんど　チャット　しようね\p");
 
-ALIGNED(4) static const u8 sText_ChatDeclinedFemale[] = _(
-    "ごめん！\n"
-    "やっぱり　いま　つごうが　わるいの\l"
-    "また　こんど　チャット　しようね\p");
-
-static const u8 *const sChatDeclinedTexts[] = {
+// Response from partner when they decline chat
+static const u8 *const sChatDeclinedTexts[GENDER_COUNT] = {
     sText_ChatDeclinedMale,
-    sText_ChatDeclinedFemale,
+    sText_ChatDeclinedFemale
 };
 
-ALIGNED(4) static const u8 sText_YoureToughMale[] = _(
-    "おー！\n"
-    "なかなか　てごわいな！\p");
+ALIGNED(4) static const u8 sText_YoureToughMale[] = _("おー！\nなかなか　てごわいな！\p");
+ALIGNED(4) static const u8 sText_UsedGoodMoveMale[] = _("ここで　そんな　わざを\nだして　くるなんて　やるな！\p");
+ALIGNED(4) static const u8 sText_BattleSurpriseMale[] = _("さすがだ！\nそんな　たたかいかたも　あるのか！\p");
+ALIGNED(4) static const u8 sText_SwitchedMonsMale[] = _("この　ポケモンを\nこんな　ばめんで　だしてくるとは！\p");
+ALIGNED(4) static const u8 sText_YoureToughFemale[] = _("その　ポケモン\nすごくよく　そだてられてるね！\p");
+ALIGNED(4) static const u8 sText_UsedGoodMoveFemale[] = _("そうよ！\nそこで　このわざよ！！\p");
+ALIGNED(4) static const u8 sText_BattleSurpriseFemale[] = _("すごい！\nそんな　たたかいかたも　あるのね！\p");
+ALIGNED(4) static const u8 sText_SwitchedMonsFemale[] = _("ポケモン　いれかえの　タイミングが\nぜつみょうね！\p");
 
-ALIGNED(4) static const u8 sText_UsedGoodMoveMale[] = _(
-    "ここで　そんな　わざを\n"
-    "だして　くるなんて　やるな！\p");
-
-ALIGNED(4) static const u8 sText_BattleSurpriseMale[] = _(
-    "さすがだ！\n"
-    "そんな　たたかいかたも　あるのか！\p");
-
-ALIGNED(4) static const u8 sText_SwitchedMonsMale[] = _(
-    "この　ポケモンを\n"
-    "こんな　ばめんで　だしてくるとは！\p");
-
-ALIGNED(4) static const u8 sText_YoureToughFemale[] = _(
-    "その　ポケモン\n"
-    "すごくよく　そだてられてるね！\p");
-
-ALIGNED(4) static const u8 sText_UsedGoodMoveFemale[] = _(
-    "そうよ！\n"
-    "そこで　このわざよ！！\p");
-
-ALIGNED(4) static const u8 sText_BattleSurpriseFemale[] = _(
-    "すごい！\n"
-    "そんな　たたかいかたも　あるのね！\p");
-
-ALIGNED(4) static const u8 sText_SwitchedMonsFemale[] = _(
-    "ポケモン　いれかえの　タイミングが\n"
-    "ぜつみょうね！\p");
-
-static const u8 *const sBattleReactionTexts[][4] = {
-    { sText_YoureToughMale, sText_UsedGoodMoveMale, sText_BattleSurpriseMale, sText_SwitchedMonsMale },
-    { sText_YoureToughFemale, sText_UsedGoodMoveFemale, sText_BattleSurpriseFemale, sText_SwitchedMonsFemale },
+static const u8 *const sBattleReactionTexts[GENDER_COUNT][4] = {
+    {
+        sText_YoureToughMale,
+        sText_UsedGoodMoveMale,
+        sText_BattleSurpriseMale,
+        sText_SwitchedMonsMale
+    },
+    {
+        sText_YoureToughFemale,
+        sText_UsedGoodMoveFemale,
+        sText_BattleSurpriseFemale,
+        sText_SwitchedMonsFemale
+    }
 };
 
-ALIGNED(4) static const u8 sText_LearnedSomethingMale[] = _(
-    "なるほど！\n"
-    "へー　ふむふむ\p");
+ALIGNED(4) static const u8 sText_LearnedSomethingMale[] = _("なるほど！\nへー　ふむふむ\p");
+ALIGNED(4) static const u8 sText_ThatsFunnyMale[] = _("また　へんなこと　いって\nあんまり　わらわせるなよ！\p");
+ALIGNED(4) static const u8 sText_RandomChatMale1[] = _("へー\nそんなことが　あったんだ\p");
+ALIGNED(4) static const u8 sText_RandomChatMale2[] = _("⋯⋯ふんふん　なに？\nと　いうことは　こういうことか？\p");
+ALIGNED(4) static const u8 sText_LearnedSomethingFemale[] = _("⋯⋯え？\nそんなこと　しらなかったわ！\p");
+ALIGNED(4) static const u8 sText_ThatsFunnyFemale[] = _("あはは！\nなにそれ！\p");
+ALIGNED(4) static const u8 sText_RandomChatFemale1[] = _("あっ　そうそう！\nそのことよ！\p");
+ALIGNED(4) static const u8 sText_RandomChatFemale2[] = _("つまりね⋯⋯\nうん！　それそれ！\p");
 
-ALIGNED(4) static const u8 sText_ThatsFunnyMale[] = _(
-    "また　へんなこと　いって\n"
-    "あんまり　わらわせるなよ！\p");
-
-ALIGNED(4) static const u8 sText_RandomChatMale1[] = _(
-    "へー\n"
-    "そんなことが　あったんだ\p");
-
-ALIGNED(4) static const u8 sText_RandomChatMale2[] = _(
-    "⋯⋯ふんふん　なに？\n"
-    "と　いうことは　こういうことか？\p");
-
-ALIGNED(4) static const u8 sText_LearnedSomethingFemale[] = _(
-    "⋯⋯え？\n"
-    "そんなこと　しらなかったわ！\p");
-
-ALIGNED(4) static const u8 sText_ThatsFunnyFemale[] = _(
-    "あはは！\n"
-    "なにそれ！\p");
-
-ALIGNED(4) static const u8 sText_RandomChatFemale1[] = _(
-    "あっ　そうそう！\n"
-    "そのことよ！\p");
-
-ALIGNED(4) static const u8 sText_RandomChatFemale2[] = _(
-    "つまりね⋯⋯\n"
-    "うん！　それそれ！\p");
-
-static const u8 *const sChatReactionTexts[][4] = {
-    { sText_LearnedSomethingMale, sText_ThatsFunnyMale, sText_RandomChatMale1, sText_RandomChatMale2 },
-    { sText_LearnedSomethingFemale, sText_ThatsFunnyFemale, sText_RandomChatFemale1, sText_RandomChatFemale2 },
+static const u8 *const sChatReactionTexts[GENDER_COUNT][4] = {
+    {
+        sText_LearnedSomethingMale,
+        sText_ThatsFunnyMale,
+        sText_RandomChatMale1,
+        sText_RandomChatMale2
+    },
+    {
+        sText_LearnedSomethingFemale,
+        sText_ThatsFunnyFemale,
+        sText_RandomChatFemale1,
+        sText_RandomChatFemale2
+    }
 };
 
-ALIGNED(4) static const u8 sText_ShowedTrainerCardMale1[] = _(
-    "いま　あいさつがわりに\n"
-    "トレーナーカードを　みせてるんだ\p");
+ALIGNED(4) static const u8 sText_ShowedTrainerCardMale1[] = _("いま　あいさつがわりに\nトレーナーカードを　みせてるんだ\p");
+ALIGNED(4) static const u8 sText_ShowedTrainerCardMale2[] = _("これからも\nよろしく！\p");
+ALIGNED(4) static const u8 sText_ShowedTrainerCardFemale1[] = _("いま　あいさつの　かわりに\nトレーナーカードを　みせあってるの\p");
+ALIGNED(4) static const u8 sText_ShowedTrainerCardFemale2[] = _("これからも\nよろしくね！\p");
 
-ALIGNED(4) static const u8 sText_ShowedTrainerCardMale2[] = _(
-    "これからも\n"
-    "よろしく！\p");
-
-ALIGNED(4) static const u8 sText_ShowedTrainerCardFemale1[] = _(
-    "いま　あいさつの　かわりに\n"
-    "トレーナーカードを　みせあってるの\p");
-
-ALIGNED(4) static const u8 sText_ShowedTrainerCardFemale2[] = _(
-    "これからも\n"
-    "よろしくね！\p");
-
-static const u8 *const sTrainerCardReactionTexts[][2] = {
-    { sText_ShowedTrainerCardMale1, sText_ShowedTrainerCardMale2 },
-    { sText_ShowedTrainerCardFemale1, sText_ShowedTrainerCardFemale2 },
+static const u8 *const sTrainerCardReactionTexts[GENDER_COUNT][2] = {
+    {
+        sText_ShowedTrainerCardMale1,
+        sText_ShowedTrainerCardMale2
+    },
+    {
+        sText_ShowedTrainerCardFemale1,
+        sText_ShowedTrainerCardFemale2
+    }
 };
 
-ALIGNED(4) static const u8 sText_MaleTraded1[] = _(
-    "やった！\n"
-    "このポケモン　ほしかったんだ！\p");
+ALIGNED(4) static const u8 sText_MaleTraded1[] = _("やった！\nこのポケモン　ほしかったんだ！\p");
+ALIGNED(4) static const u8 sText_MaleTraded2[] = _("さがしてた　ポケモンを\nやっと　こうかんして　もらったよ\p\n");
+ALIGNED(4) static const u8 sText_FemaleTraded1[] = _("いまね　ポケモンの\nこうかんを　してるの！\p");
+ALIGNED(4) static const u8 sText_FemaleTraded2[] = _("ほしい　ポケモンが\nやっと　こうかんして　もらえたわ！\p");
 
-ALIGNED(4) static const u8 sText_MaleTraded2[] = _(
-    "さがしてた　ポケモンを\n"
-    "やっと　こうかんして　もらったよ\p"
-    "\n"
-    "");
-
-ALIGNED(4) static const u8 sText_FemaleTraded1[] = _(
-    "いまね　ポケモンの\n"
-    "こうかんを　してるの！\p");
-
-ALIGNED(4) static const u8 sText_FemaleTraded2[] = _(
-    "ほしい　ポケモンが\n"
-    "やっと　こうかんして　もらえたわ！\p");
-
-static const u8 *const sTradeReactionTexts[][4] = {
-    { sText_MaleTraded1, sText_MaleTraded2, NULL, NULL },
-    { sText_FemaleTraded1, sText_FemaleTraded2, NULL, NULL },
+static const u8 *const sTradeReactionTexts[GENDER_COUNT][4] = {
+    {
+        sText_MaleTraded1,
+        sText_MaleTraded2
+    },
+    {
+        sText_FemaleTraded1,
+        sText_FemaleTraded2
+    }
 };
 
-ALIGNED(4) static const u8 sText_XCheckedTradingBoard[] = _(
-    "{STR_VAR_1}は\n"
-    "こうかんけいじばんを　みた！\p");
-
-ALIGNED(4) static const u8 sText_RegisterMonAtTradingBoard[] = _(
-    "いらっしゃいませ\n"
-    "ここでは　こうかんけいじばん　に\p"
-    "ごじぶんの　ポケモンを　とうろく\n"
-    "することが　できます\p"
-    "とうろく　しますか？");
-
-ALIGNED(4) static const u8 sText_TradingBoardInfo[] = _(
-    "この　こうかんけいじばん　に\n"
+ALIGNED(4) static const u8 sText_XCheckedTradingBoard[] = _("{STR_VAR_1}は\nこうかんけいじばんを　みた！\p");
+ALIGNED(4) static const u8 sText_RegisterMonAtTradingBoard[] = _("いらっしゃいませ\nここでは　こうかんけいじばん　に\pごじぶんの　ポケモンを　とうろく\nすることが　できます\pとうろく　しますか？");
+ALIGNED(4) static const u8 sText_TradingBoardInfo[] = _("この　こうかんけいじばん　に\n"
     "ポケモンを　とうろく　しておくと\p"
     "けいじばんを　みた　トレーナーが\n"
     "その　とうろくされた　ポケモンと\p"
@@ -705,163 +452,63 @@ ALIGNED(4) static const u8 sText_TradingBoardInfo[] = _(
     "いろいろな　トレーナー　との\l"
     "こうかんを　たのしんで　ください\p"
     "とうろく　しますか？");
+ALIGNED(4) static const u8 sText_ThankYouForRegistering[] = _("こうかんけいじばん　の　とうろくが\nかんりょう　しました\pごりよう　ありがとう\nございました！\p"); // unused
 
-ALIGNED(4) static const u8 sText_ThankYouForRegistering[] = _(
-    "こうかんけいじばん　の　とうろくが\n"
-    "かんりょう　しました\p"
-    "ごりよう　ありがとう\n"
-    "ございました！\p");
+ALIGNED(4) static const u8 sText_NobodyHasRegistered[] = _("けいじばんに　だれも　ポケモンを\nとうろく　していません\p\n"); // unused
 
-ALIGNED(4) static const u8 sText_NobodyHasRegistered[] = _(
-    "けいじばんに　だれも　ポケモンを\n"
-    "とうろく　していません\p"
-    "\n");
-
-ALIGNED(4) static const u8 sText_ChooseRequestedMonType[] = _(
-    "ほしい　ポケモンの　タイプを\n"
-    "えらんで　ください\n"
-    "");
-
-ALIGNED(4) static const u8 sText_WhichMonWillYouOffer[] = _(
-    "こうかんに　だす　ポケモンを\n"
-    "てもちから　えらんで　ください\p");
-
+ALIGNED(4) static const u8 sText_ChooseRequestedMonType[] = _("ほしい　ポケモンの　タイプを\nえらんで　ください\n");
+ALIGNED(4) static const u8 sText_WhichMonWillYouOffer[] = _("こうかんに　だす　ポケモンを\nてもちから　えらんで　ください\p");
 ALIGNED(4) static const u8 sText_RegistrationCanceled[] = _("とうろくを　ちゅうし　しました\p");
 ALIGNED(4) static const u8 sText_RegistrationCompleted[] = _("とうろくが　かんりょう　しました！\p");
 ALIGNED(4) static const u8 sText_TradeCanceled[] = _("こうかんを　キャンセルしました\p");
-ALIGNED(4) static const u8 sText_CancelRegistrationOfMon[] = _(
-    "とうろく　されている　{STR_VAR_1}\n"
-    "レベル{STR_VAR_2}を　かいじょ　しますか？");
+ALIGNED(4) static const u8 sText_CancelRegistrationOfMon[] = _("とうろく　されている　{STR_VAR_1}\nレベル{STR_VAR_2}を　かいじょ　しますか？");
+ALIGNED(4) static const u8 sText_CancelRegistrationOfEgg[] = _("とうろく　されている　タマゴを\nかいじょ　しますか？");
+ALIGNED(4) static const u8 sText_RegistrationCanceled2[] = _("とうろくを　かいじょ　しました\p");
+ALIGNED(4) static const u8 sText_TradeTrainersWillBeListed[] = _("こうかんを　きぼうしているひとを\nひょうじします"); // unused
 
-ALIGNED(4) static const u8 sText_CancelRegistrationOfEgg[] = _(
-    "とうろく　されている　タマゴを\n"
-    "かいじょ　しますか？");
+ALIGNED(4) static const u8 sText_ChooseTrainerToTradeWith2[] = _("こうかん　したい　トレーナーを\nえらんで　ください"); // unused
 
-ALIGNED(4) static const u8 sText_RegistrationCanceled2[] = _(
-    "とうろくを　かいじょ　しました\p");
+ALIGNED(4) static const u8 sText_AskTrainerToMakeTrade[] = _("{STR_VAR_1}に　こうかんを\nもうしこみ　ますか？");
+ALIGNED(4) static const u8 sText_AwaitingResponseFromTrainer2[] = _("⋯⋯\nあいての　へんじを　まっています"); // unused
 
-ALIGNED(4) static const u8 sText_TradeTrainersWillBeListed[] = _(
-    "こうかんを　きぼうしているひとを\n"
-    "ひょうじします");
+ALIGNED(4) static const u8 sText_NotRegisteredAMonForTrade[] = _("あなたが　こうかんにだす\nポケモンが　とうろくされていません\p"); // unused
 
-ALIGNED(4) static const u8 sText_ChooseTrainerToTradeWith2[] = _(
-    "こうかん　したい　トレーナーを\n"
-    "えらんで　ください");
+ALIGNED(4) static const u8 sText_DontHaveTypeTrainerWants[] = _("てもちに\n{STR_VAR_1}の　ほしがっている\l{STR_VAR_2}ポケモンが　ありません\p");
+ALIGNED(4) static const u8 sText_DontHaveEggTrainerWants[] = _("{STR_VAR_1}の　ほしがっている\nタマゴを　もっていません\p");
+ALIGNED(4) static const u8 sText_PlayerCantTradeForYourMon[] = _("いまは　{STR_VAR_1}は　あなたの\nポケモンと　こうかんできません\p");
+ALIGNED(4) static const u8 sText_CantTradeForPartnersMon[] = _("{STR_VAR_1}の　ポケモンとは\nいまは　こうかんできません\p");
 
-ALIGNED(4) static const u8 sText_AskTrainerToMakeTrade[] = _(
-    "{STR_VAR_1}に　こうかんを\n"
-    "もうしこみ　ますか？");
-
-ALIGNED(4) static const u8 sText_AwaitingResponseFromTrainer2[] = _(
-    "⋯⋯\n"
-    "あいての　へんじを　まっています");
-
-ALIGNED(4) static const u8 sText_NotRegisteredAMonForTrade[] = _(
-    "あなたが　こうかんにだす\n"
-    "ポケモンが　とうろくされていません\p");
-
-ALIGNED(4) static const u8 sText_DontHaveTypeTrainerWants[] = _(
-    "てもちに\n"
-    "{STR_VAR_1}の　ほしがっている\l"
-    "{STR_VAR_2}ポケモンが　ありません\p");
-
-ALIGNED(4) static const u8 sText_DontHaveEggTrainerWants[] = _(
-    "{STR_VAR_1}の　ほしがっている\n"
-    "タマゴを　もっていません\p");
-
-ALIGNED(4) static const u8 sText_PlayerCantTradeForYourMon[] = _(
-    "いまは　{STR_VAR_1}は　あなたの\n"
-    "ポケモンと　こうかんできません\p");
-
-ALIGNED(4) static const u8 sText_CantTradeForPartnersMon[] = _(
-    "{STR_VAR_1}の　ポケモンとは\n"
-    "いまは　こうかんできません\p");
-
+// Unused
 static const u8 *const sCantTradeMonTexts[] = {
     sText_PlayerCantTradeForYourMon,
-    sText_CantTradeForPartnersMon,
+    sText_CantTradeForPartnersMon
 };
 
-ALIGNED(4) static const u8 sText_TradeOfferRejected[] = _(
-    "こうかんを\n"
-    "ことわられ　ました\p");
-
+ALIGNED(4) static const u8 sText_TradeOfferRejected[] = _("こうかんを\nことわられ　ました\p");
 ALIGNED(4) static const u8 sText_EggTrade[] = _("タマゴのこうかん");
 ALIGNED(4) static const u8 sText_ChooseJoinCancel[] = _("{DPAD_UPDOWN}えらぶ:{A_BUTTON}さんかする:{B_BUTTON}やめる");
 ALIGNED(4) static const u8 sText_ChooseTrainer[] = _("ともだちを　えらんでください");
-ALIGNED(4) static const u8 sText_ChooseTrainerSingleBattle[] = _(
-    "シングルバトルをする　ともだちを\n"
-    "えらんでください");
+ALIGNED(4) static const u8 sText_ChooseTrainerSingleBattle[] = _("シングルバトルをする　ともだちを\nえらんでください");
+ALIGNED(4) static const u8 sText_ChooseTrainerDoubleBattle[] = _("ダブルバトルをする　ともだちを\nえらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderMultiBattle[] = _("マルチバトル！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseTrainerToTradeWith[] = _("ポケモンの　こうかんをする\nともだちを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseTrainerToShareWonderCards[] = _("ふしぎなカードを　くばっている\nともだちを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseTrainerToShareWonderNews[] = _("ふしぎなニュースを　くばっている\nともだちを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderPokemonJump[] = _("ミニポケモンでジャンプ！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBerryCrush[] = _("きのみクラッシュ！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBerryPicking[] = _("ドードリオのきのみどり！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBerryBlender[] = _("きのみブレンダー！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderRecordCorner[] = _("レコードコーナー！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderCoolContest[] = _("かっこよさコンテスト！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBeautyContest[] = _("うつくしさコンテスト！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderCuteContest[] = _("かわいさコンテスト！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderSmartContest[] = _("かしこさコンテスト！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderToughContest[] = _("たくましさコンテスト！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBattleTowerLv50[] = _("バトルタワー　レベル50！\nリーダーを　えらんでください");
+ALIGNED(4) static const u8 sText_ChooseLeaderBattleTowerOpenLv[] = _("バトルタワー　オープンレベル！\nリーダーを　えらんでください");
 
-ALIGNED(4) static const u8 sText_ChooseTrainerDoubleBattle[] = _(
-    "ダブルバトルをする　ともだちを\n"
-    "えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderMultiBattle[] = _(
-    "マルチバトル！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseTrainerToTradeWith[] = _(
-    "ポケモンの　こうかんをする\n"
-    "ともだちを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseTrainerToShareWonderCards[] = _(
-    "ふしぎなカードを　くばっている\n"
-    "ともだちを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseTrainerToShareWonderNews[] = _(
-    "ふしぎなニュースを　くばっている\n"
-    "ともだちを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderPokemonJump[] = _(
-    "ミニポケモンでジャンプ！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBerryCrush[] = _(
-    "きのみクラッシュ！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBerryPicking[] = _(
-    "ドードリオのきのみどり！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBerryBlender[] = _(
-    "きのみブレンダー！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderRecordCorner[] = _(
-    "レコードコーナー！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderCoolContest[] = _(
-    "かっこよさコンテスト！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBeautyContest[] = _(
-    "うつくしさコンテスト！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderCuteContest[] = _(
-    "かわいさコンテスト！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderSmartContest[] = _(
-    "かしこさコンテスト！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderToughContest[] = _(
-    "たくましさコンテスト！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBattleTowerLv50[] = _(
-    "バトルタワー　レベル50！\n"
-    "リーダーを　えらんでください");
-
-ALIGNED(4) static const u8 sText_ChooseLeaderBattleTowerOpenLv[] = _(
-    "バトルタワー　オープンレベル！\n"
-    "リーダーを　えらんでください");
-
-static const u8 *const sChooseTrainerTexts[NUM_LINK_GROUP_TYPES] = {
+static const u8 *const sChooseTrainerTexts[NUM_LINK_GROUP_TYPES] =
+{
     [LINK_GROUP_SINGLE_BATTLE] = sText_ChooseTrainerSingleBattle,
     [LINK_GROUP_DOUBLE_BATTLE] = sText_ChooseTrainerDoubleBattle,
     [LINK_GROUP_MULTI_BATTLE] = sText_ChooseLeaderMultiBattle,
@@ -883,44 +530,23 @@ static const u8 *const sChooseTrainerTexts[NUM_LINK_GROUP_TYPES] = {
     [LINK_GROUP_SMART_CONTEST] = sText_ChooseLeaderSmartContest,
     [LINK_GROUP_TOUGH_CONTEST] = sText_ChooseLeaderToughContest,
     [LINK_GROUP_BATTLE_TOWER] = sText_ChooseLeaderBattleTowerLv50,
-    [LINK_GROUP_BATTLE_TOWER_OPEN] = sText_ChooseLeaderBattleTowerOpenLv,
+    [LINK_GROUP_BATTLE_TOWER_OPEN] = sText_ChooseLeaderBattleTowerOpenLv
 };
 
-ALIGNED(4) static const u8 sText_SearchingForWirelessSystemWait[] = _(
-    "ジョイスポットを　さがしています\n"
-    "しばらく　おまちください");
+ALIGNED(4) static const u8 sText_SearchingForWirelessSystemWait[] = _("ジョイスポットを　さがしています\nしばらく　おまちください");
+ALIGNED(4) static const u8 sText_MustHaveTwoMonsForDoubleBattle[] = _("ダブルバトルでは　2ひき　いじょうの\nポケモンが　ひつようです\p"); // Unused
 
-ALIGNED(4) static const u8 sText_MustHaveTwoMonsForDoubleBattle[] = _(
-    "ダブルバトルでは　2ひき　いじょうの\n"
-    "ポケモンが　ひつようです\p");
+ALIGNED(4) static const u8 sText_AwaitingPlayersResponse[] = _("{STR_VAR_1}からの\nへんじを　まっています");
+ALIGNED(4) static const u8 sText_PlayerHasBeenAskedToRegisterYouPleaseWait[] = _("{STR_VAR_1}に　メンバー　とうろくを\nおねがいしています！　おまちください");
+ALIGNED(4) static const u8 sText_AwaitingResponseFromWirelessSystem[] = _("ジョイスポットからの\nへんじを　まっています");
+ALIGNED(4) static const u8 sText_PleaseWaitForOtherTrainersToGather[] = _("ほかの　さんかしゃが　そろうまで\nしょうしょう　おまちください"); // Unused
 
-ALIGNED(4) static const u8 sText_AwaitingPlayersResponse[] = _(
-    "{STR_VAR_1}からの\n"
-    "へんじを　まっています");
-
-ALIGNED(4) static const u8 sText_PlayerHasBeenAskedToRegisterYouPleaseWait[] = _(
-    "{STR_VAR_1}に　メンバー　とうろくを\n"
-    "おねがいしています！　おまちください");
-
-ALIGNED(4) static const u8 sText_AwaitingResponseFromWirelessSystem[] = _(
-    "ジョイスポットからの\n"
-    "へんじを　まっています");
-
-ALIGNED(4) static const u8 sText_PleaseWaitForOtherTrainersToGather[] = _(
-    "ほかの　さんかしゃが　そろうまで\n"
-    "しょうしょう　おまちください");
-
-ALIGNED(4) static const u8 sText_NoCardsSharedRightNow[] = _(
-    "ただいま　カードの　はいふは\n"
-    "おこなわれて　いないようです⋯");
-
-ALIGNED(4) static const u8 sText_NoNewsSharedRightNow[] = _(
-    "ただいま　ニュースの　はいふは\n"
-    "おこなわれて　いないようです⋯");
+ALIGNED(4) static const u8 sText_NoCardsSharedRightNow[] = _("ただいま　カードの　はいふは\nおこなわれて　いないようです⋯");
+ALIGNED(4) static const u8 sText_NoNewsSharedRightNow[] = _("ただいま　ニュースの　はいふは\nおこなわれて　いないようです⋯");
 
 static const u8 *const sNoWonderSharedTexts[] = {
     sText_NoCardsSharedRightNow,
-    sText_NoNewsSharedRightNow,
+    sText_NoNewsSharedRightNow
 };
 
 ALIGNED(4) static const u8 sText_Battle[] = _("たいせん");
@@ -949,10 +575,8 @@ ALIGNED(4) static const u8 sText_BeautyContest[] = _("うつくしさコンテ�
 ALIGNED(4) static const u8 sText_CuteContest[] = _("かわいさコンテスト");
 ALIGNED(4) static const u8 sText_SmartContest[] = _("かしこさコンテスト");
 ALIGNED(4) static const u8 sText_ToughContest[] = _("たくましさコンテスト");
-
-static const u8 sText_BattleTowerLv50[] = _("　バトルタワー　レベル50");
-
-static const u8 sText_BattleTowerOpenLv[] = _("　　　バトルタワー　オープンレベル");
+ALIGNED(4) static const u8 sText_BattleTowerLv50[] = _("バトルタワー　レベル50");
+ALIGNED(4) static const u8 sText_BattleTowerOpenLv[] = _("バトルタワー　オープンレベル");
 
 static const u8 *const sLinkGroupActivityNameTexts[] = {
     [ACTIVITY_NONE] = sText_EmptyString,
@@ -969,7 +593,7 @@ static const u8 *const sLinkGroupActivityNameTexts[] = {
     [ACTIVITY_BERRY_PICK] = sText_BerryPicking,
     [ACTIVITY_SEARCH] = sText_Search,
     [ACTIVITY_SPIN_TRADE] = sText_EmptyString,
-    [ACTIVITY_BATTLE_TOWER_OPEN] = sText_BattleTowerOpenLv + 3,
+    [ACTIVITY_BATTLE_TOWER_OPEN] = sText_BattleTowerOpenLv,
     [ACTIVITY_RECORD_CORNER] = sText_RecordCorner,
     [ACTIVITY_BERRY_BLENDER] = sText_BerryBlender,
     [ACTIVITY_ACCEPT] = sText_EmptyString,
@@ -983,7 +607,7 @@ static const u8 *const sLinkGroupActivityNameTexts[] = {
     [ACTIVITY_CONTEST_CUTE] = sText_CuteContest,
     [ACTIVITY_CONTEST_SMART] = sText_SmartContest,
     [ACTIVITY_CONTEST_TOUGH] = sText_ToughContest,
-    [ACTIVITY_BATTLE_TOWER] = sText_BattleTowerLv50 + 1,
+    [ACTIVITY_BATTLE_TOWER]      = sText_BattleTowerLv50
 };
 
 ALIGNED(4) static const u8 sText_ItsNormalCard[] = _("ノーマルカードだ！");
@@ -997,36 +621,20 @@ static const u8 *const sCardColorTexts[] = {
     sText_ItsBronzeCard,
     sText_ItsCopperCard,
     sText_ItsSilverCard,
-    sText_ItsGoldCard,
+    sText_ItsGoldCard
 };
 
-ALIGNED(4) static const u8 sText_TrainerCardInfoPage1[] = _(
-    "{DYNAMIC 0}の　{DYNAMIC 1}の\n"
-    "トレーナーカードを　みせてもらった\l"
-    "{DYNAMIC 2}\p"
-    "ポケモンずかん　{DYNAMIC 3}\n"
-    "プレイ　じかん　{DYNAMIC 4}:{DYNAMIC 5}\p");
+ALIGNED(4) static const u8 sText_TrainerCardInfoPage1[] = _("{DYNAMIC 0}の　{DYNAMIC 1}の\nトレーナーカードを　みせてもらった\l{DYNAMIC 2}\pポケモンずかん　{DYNAMIC 3}\nプレイ　じかん　{DYNAMIC 4}:{DYNAMIC 5}\p");
+ALIGNED(4) static const u8 sText_TrainerCardInfoPage2[] = _("たいせん　かち{DYNAMIC 0}　まけ{DYNAMIC 2}\nこうかん　{DYNAMIC 3}かい\p‘{DYNAMIC 4}　{DYNAMIC 5}\n　{DYNAMIC 6}　{DYNAMIC 7}\p");
+ALIGNED(4) static const u8 sText_GladToMeetYouMale[] = _("{DYNAMIC 1}‘これからも　よろしく！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_GladToMeetYouFemale[] = _("{DYNAMIC 1}‘これからも　よろしくね！{PAUSE 60}");
 
-ALIGNED(4) static const u8 sText_TrainerCardInfoPage2[] = _(
-    "たいせん　かち{DYNAMIC 0}　まけ{DYNAMIC 2}\n"
-    "こうかん　{DYNAMIC 3}かい\p"
-    "‘{DYNAMIC 4}　{DYNAMIC 5}\n"
-    "　{DYNAMIC 6}　{DYNAMIC 7}\p");
-
-ALIGNED(4) static const u8 sText_GladToMeetYouMale[] = _(
-    "{DYNAMIC 1}‘これからも　よろしく！{PAUSE 60}");
-
-ALIGNED(4) static const u8 sText_GladToMeetYouFemale[] = _(
-    "{DYNAMIC 1}‘これからも　よろしくね！{PAUSE 60}");
-
-static const u8 *const sGladToMeetYouTexts[2] = {
+static const u8 *const sGladToMeetYouTexts[GENDER_COUNT] = {
     sText_GladToMeetYouMale,
-    sText_GladToMeetYouFemale,
+    sText_GladToMeetYouFemale
 };
 
-ALIGNED(4) static const u8 sText_FinishedCheckingPlayersTrainerCard[] = _(
-    "{DYNAMIC 1}の　トレーナーカードを\n"
-    "みおわった！{PAUSE 60}");
+ALIGNED(4) static const u8 sText_FinishedCheckingPlayersTrainerCard[] = _("{DYNAMIC 1}の　トレーナーカードを\nみおわった！{PAUSE 60}");
 
 static const struct WindowTemplate sWindowTemplate_BButtonCancel = {
     .bg = 0,
@@ -1035,7 +643,7 @@ static const struct WindowTemplate sWindowTemplate_BButtonCancel = {
     .width = 30,
     .height = 2,
     .paletteNum = 15,
-    .baseBlock = 0x0008,
+    .baseBlock = 0x0008
 };
 
 // Minimum and maximum number of players for a link group
@@ -1067,7 +675,7 @@ static const u32 sLinkGroupToActivityAndCapacity[NUM_LINK_GROUP_TYPES] = {
     [LINK_GROUP_SMART_CONTEST]     = ACTIVITY_CONTEST_SMART     | LINK_GROUP_CAPACITY(2, 4),
     [LINK_GROUP_TOUGH_CONTEST]     = ACTIVITY_CONTEST_TOUGH     | LINK_GROUP_CAPACITY(2, 4),
     [LINK_GROUP_BATTLE_TOWER]      = ACTIVITY_BATTLE_TOWER      | LINK_GROUP_CAPACITY(0, 2),
-    [LINK_GROUP_BATTLE_TOWER_OPEN] = ACTIVITY_BATTLE_TOWER_OPEN | LINK_GROUP_CAPACITY(0, 2),
+    [LINK_GROUP_BATTLE_TOWER_OPEN] = ACTIVITY_BATTLE_TOWER_OPEN | LINK_GROUP_CAPACITY(0, 2)
 };
 
 static const struct WindowTemplate sWindowTemplate_PlayerList = {
@@ -1077,7 +685,7 @@ static const struct WindowTemplate sWindowTemplate_PlayerList = {
     .width = 13,
     .height = 8,
     .paletteNum = 15,
-    .baseBlock = 0x0044,
+    .baseBlock = 0x0044
 };
 
 static const struct WindowTemplate sWindowTemplate_5PlayerList = {
@@ -1087,7 +695,7 @@ static const struct WindowTemplate sWindowTemplate_5PlayerList = {
     .width = 13,
     .height = 10,
     .paletteNum = 15,
-    .baseBlock = 0x0044,
+    .baseBlock = 0x0044
 };
 
 static const struct WindowTemplate sWindowTemplate_NumPlayerMode = {
@@ -1097,7 +705,7 @@ static const struct WindowTemplate sWindowTemplate_NumPlayerMode = {
     .width = 7,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x00C6,
+    .baseBlock = 0x00c6
 };
 
 static const struct ListMenuItem sPossibleGroupMembersListMenuItems[] = {
@@ -1105,14 +713,14 @@ static const struct ListMenuItem sPossibleGroupMembersListMenuItems[] = {
     { sText_EmptyString, 1 },
     { sText_EmptyString, 2 },
     { sText_EmptyString, 3 },
-    { sText_EmptyString, 4 },
+    { sText_EmptyString, 4 }
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_PossibleGroupMembers = {
     .items = sPossibleGroupMembersListMenuItems,
     .moveCursorFunc = NULL,
     .itemPrintFunc = ItemPrintFunc_PossibleGroupMembers,
-    .totalItems = 5,
+    .totalItems = ARRAY_COUNT(sPossibleGroupMembersListMenuItems),
     .maxShowed = 5,
     .windowId = 0,
     .header_X = 0,
@@ -1126,7 +734,7 @@ static const struct ListMenuTemplate sListMenuTemplate_PossibleGroupMembers = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_INVISIBLE,
+    .cursorKind = CURSOR_INVISIBLE
 };
 
 static const struct WindowTemplate sWindowTemplate_GroupList = {
@@ -1136,7 +744,7 @@ static const struct WindowTemplate sWindowTemplate_GroupList = {
     .width = 17,
     .height = 10,
     .paletteNum = 15,
-    .baseBlock = 0x0044,
+    .baseBlock = 0x0044
 };
 
 static const struct WindowTemplate sWindowTemplate_PlayerNameAndId = {
@@ -1146,7 +754,7 @@ static const struct WindowTemplate sWindowTemplate_PlayerNameAndId = {
     .width = 7,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x00EE,
+    .baseBlock = 0x00ee
 };
 
 static const struct ListMenuItem sUnionRoomGroupsMenuItems[] = {
@@ -1165,14 +773,14 @@ static const struct ListMenuItem sUnionRoomGroupsMenuItems[] = {
     { sText_EmptyString, 12 },
     { sText_EmptyString, 13 },
     { sText_EmptyString, 14 },
-    { sText_EmptyString, 15 },
+    { sText_EmptyString, 15 }
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_UnionRoomGroups = {
     .items = sUnionRoomGroupsMenuItems,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = ListMenuItemPrintFunc_UnionRoomGroups,
-    .totalItems = 16,
+    .totalItems = ARRAY_COUNT(sUnionRoomGroupsMenuItems),
     .maxShowed = 5,
     .windowId = 0,
     .header_X = 0,
@@ -1186,7 +794,7 @@ static const struct ListMenuTemplate sListMenuTemplate_UnionRoomGroups = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_MULTIPLE_SCROLL_DPAD,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct WindowTemplate sWindowTemplate_InviteToActivity = {
@@ -1196,21 +804,21 @@ static const struct WindowTemplate sWindowTemplate_InviteToActivity = {
     .width = 8,
     .height = 8,
     .paletteNum = 15,
-    .baseBlock = 0x0001,
+    .baseBlock = 0x0001
 };
 
 static const struct ListMenuItem sInviteToActivityMenuItems[] = {
     { sText_Greetings, ACTIVITY_CARD | LINK_GROUP_CAPACITY(0, 2) },
     { sText_Battle,    ACTIVITY_BATTLE_SINGLE | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2) },
     { sText_Chat2,     ACTIVITY_CHAT | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2) },
-    { sText_Exit,      ACTIVITY_NONE | IN_UNION_ROOM },
+    { sText_Exit,      ACTIVITY_NONE | IN_UNION_ROOM }
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_InviteToActivity = {
     .items = sInviteToActivityMenuItems,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = NULL,
-    .totalItems = 4,
+    .totalItems = ARRAY_COUNT(sInviteToActivityMenuItems),
     .maxShowed = 4,
     .windowId = 0,
     .header_X = 0,
@@ -1224,7 +832,7 @@ static const struct ListMenuTemplate sListMenuTemplate_InviteToActivity = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct WindowTemplate sWindowTemplate_RegisterForTrade = {
@@ -1234,20 +842,20 @@ static const struct WindowTemplate sWindowTemplate_RegisterForTrade = {
     .width = 11,
     .height = 6,
     .paletteNum = 15,
-    .baseBlock = 0x0001,
+    .baseBlock = 0x0001
 };
 
 static const struct ListMenuItem sRegisterForTradeListMenuItems[] = {
     { gText_Register, 1 },
     { sText_Info,     2 },
-    { sText_Exit,     3 },
+    { sText_Exit, 3 }
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_RegisterForTrade = {
     .items = sRegisterForTradeListMenuItems,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = NULL,
-    .totalItems = 3,
+    .totalItems = ARRAY_COUNT(sRegisterForTradeListMenuItems),
     .maxShowed = 3,
     .windowId = 0,
     .header_X = 0,
@@ -1261,7 +869,7 @@ static const struct ListMenuTemplate sListMenuTemplate_RegisterForTrade = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct WindowTemplate sWindowTemplate_TradingBoardRequestType = {
@@ -1271,7 +879,7 @@ static const struct WindowTemplate sWindowTemplate_TradingBoardRequestType = {
     .width = 9,
     .height = 12,
     .paletteNum = 15,
-    .baseBlock = 0x0001,
+    .baseBlock = 0x0001
 };
 
 static const struct ListMenuItem sTradingBoardTypes[NUMBER_OF_MON_TYPES] = {
@@ -1292,14 +900,14 @@ static const struct ListMenuItem sTradingBoardTypes[NUMBER_OF_MON_TYPES] = {
     { gTypeNames[TYPE_DRAGON],   TYPE_DRAGON   },
     { gTypeNames[TYPE_STEEL],    TYPE_STEEL    },
     { gTypeNames[TYPE_DARK],     TYPE_DARK     },
-    { sText_Exit,                NUMBER_OF_MON_TYPES },
+    { sText_Exit,                NUMBER_OF_MON_TYPES }
 };
 
 static const struct ListMenuTemplate sMenuTemplate_TradingBoardRequestType = {
     .items = sTradingBoardTypes,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = NULL,
-    .totalItems = NUMBER_OF_MON_TYPES,
+    .totalItems = ARRAY_COUNT(sTradingBoardTypes),
     .maxShowed = 6,
     .windowId = 0,
     .header_X = 0,
@@ -1313,7 +921,7 @@ static const struct ListMenuTemplate sMenuTemplate_TradingBoardRequestType = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct WindowTemplate sWindowTemplate_TradingBoardHeader = {
@@ -1323,7 +931,7 @@ static const struct WindowTemplate sWindowTemplate_TradingBoardHeader = {
     .width = 28,
     .height = 2,
     .paletteNum = 13,
-    .baseBlock = 0x0001,
+    .baseBlock = 0x0001
 };
 
 static const struct WindowTemplate sWindowTemplate_TradingBoardMain = {
@@ -1333,7 +941,7 @@ static const struct WindowTemplate sWindowTemplate_TradingBoardMain = {
     .width = 28,
     .height = 12,
     .paletteNum = 13,
-    .baseBlock = 0x0039,
+    .baseBlock = 0x0039
 };
 
 static const struct ListMenuItem sTradeBoardListMenuItems[] = {
@@ -1346,14 +954,14 @@ static const struct ListMenuItem sTradeBoardListMenuItems[] = {
     { sText_EmptyString, 5 },
     { sText_EmptyString, 6 },
     { sText_EmptyString, 7 },
-    { sText_Exit2,       8 },
+    { sText_Exit2,  8 }
 };
 
 static const struct ListMenuTemplate sTradeBoardListMenuTemplate = {
     .items = sTradeBoardListMenuItems,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = TradeBoardListMenuItemPrintFunc,
-    .totalItems = 10,
+    .totalItems = ARRAY_COUNT(sTradeBoardListMenuItems),
     .maxShowed = 6,
     .windowId = 0,
     .header_X = 0,
@@ -1367,9 +975,10 @@ static const struct ListMenuTemplate sTradeBoardListMenuTemplate = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
+// Unused
 static const struct WindowTemplate sWindowTemplate_Unused = {
     .bg = 0,
     .tilemapLeft = 1,
@@ -1377,7 +986,7 @@ static const struct WindowTemplate sWindowTemplate_Unused = {
     .width = 28,
     .height = 12,
     .paletteNum = 13,
-    .baseBlock = 0x0039,
+    .baseBlock = 0x0039
 };
 
 static const struct ListMenuItem sEmptyListMenuItems[] = {
@@ -1396,14 +1005,15 @@ static const struct ListMenuItem sEmptyListMenuItems[] = {
     { sText_EmptyString, 12 },
     { sText_EmptyString, 13 },
     { sText_EmptyString, 14 },
-    { sText_EmptyString, 15 },
+    { sText_EmptyString, 15 }
 };
 
+// Unused
 static const struct ListMenuTemplate sEmptyListMenuTemplate = {
     .items = sEmptyListMenuItems,
     .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
     .itemPrintFunc = ItemPrintFunc_EmptyList,
-    .totalItems = 16,
+    .totalItems = ARRAY_COUNT(sEmptyListMenuItems),
     .maxShowed = 4,
     .windowId = 0,
     .header_X = 0,
@@ -1417,7 +1027,7 @@ static const struct ListMenuTemplate sEmptyListMenuTemplate = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_MULTIPLE_SCROLL_DPAD,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct RfuPlayerData sUnionRoomPlayer_DummyRfu = {0};
@@ -1509,7 +1119,7 @@ static const u8 *const sAcceptedActivityIds[NUM_LINK_GROUP_TYPES] = {
     [LINK_GROUP_SMART_CONTEST]     = sAcceptedActivityIds_SmartContest,
     [LINK_GROUP_TOUGH_CONTEST]     = sAcceptedActivityIds_ToughContest,
     [LINK_GROUP_BATTLE_TOWER]      = sAcceptedActivityIds_BattleTower,
-    [LINK_GROUP_BATTLE_TOWER_OPEN] = sAcceptedActivityIds_BattleTowerOpen,
+    [LINK_GROUP_BATTLE_TOWER_OPEN] = sAcceptedActivityIds_BattleTowerOpen
 };
 
 static const u8 sLinkGroupToURoomActivity[NUM_LINK_GROUP_TYPES] = {
@@ -1534,7 +1144,7 @@ static const u8 sLinkGroupToURoomActivity[NUM_LINK_GROUP_TYPES] = {
     [LINK_GROUP_SMART_CONTEST]     = ACTIVITY_CONTEST_SMART,
     [LINK_GROUP_TOUGH_CONTEST]     = ACTIVITY_CONTEST_TOUGH,
     [LINK_GROUP_BATTLE_TOWER]      = ACTIVITY_BATTLE_TOWER,
-    [LINK_GROUP_BATTLE_TOWER_OPEN] = ACTIVITY_BATTLE_TOWER_OPEN,
+    [LINK_GROUP_BATTLE_TOWER_OPEN] = ACTIVITY_BATTLE_TOWER_OPEN
 };
 
 static const u8 sText_Unused[] = _("{DYNAMIC 0}·{DYNAMIC 1}");

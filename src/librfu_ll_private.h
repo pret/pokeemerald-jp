@@ -3,16 +3,20 @@
 
 #include "librfu.h"
 
-// the following structs are not documented in SDK
 struct RfuFixed
 {
     void (*reqCallback)(u16, u16);
-    void (*fastCopyPtr)(const u8 **, u8 **, s32);
-    u16 fastCopyBuffer[24];
-    u32 fastCopyBuffer2[12];
+    void (*fastCopyPtr)(const u8 **, u8 **, u32);
+    u16 fastCopyBuffer[48];
     u32 LLFBuffer[29];
-    struct RfuIntrStruct *STWIBuffer;
+    u32 *STWIBuffer;
 };
+#define RFU_FLAG_CLOCK_SLAVE  0x02 // The AGB was the clock slave at the last rfu_syncVBlank
+#define RFU_FLAG_WATCHDOG     0x04 // The clock slave watchdog timer is running
+#define RFU_FLAG_REQ_CALLBACK 0x08 // Set by rfu_enableREQCallback
+#define RFU_FLAG_CHILD        0x80 // Linked as a child, so the child frame sizes apply
+
+#define RFU_WATCHDOG_FRAMES 360 // 6 seconds as the clock slave before a watchdog timer error
 
 struct RfuStatic
 {
@@ -35,8 +39,5 @@ struct RfuStatic
     u16 watchdogTimer;
     u32 totalPacketSize;
 };
-
-extern struct RfuStatic *gRfuStatic;
-extern struct RfuFixed *gRfuFixed;
 
 #endif // GUARD_LIBRFU_LL_PRIVATE_H

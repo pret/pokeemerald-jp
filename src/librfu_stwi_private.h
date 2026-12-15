@@ -3,22 +3,30 @@
 
 #include "librfu.h"
 
-// the following structs are not documented in SDK
-struct RfuPacket8
+#define STWI_ACK_FLAG 0x80
+
+enum timer_state
 {
-    u8 data[0x74];
+    NOT_USED = 0,
+    WAIT50MS = 1,
+    WAIT80MS = 2,
+    WAIT100MS = 3,
+    WAIT130MS = 4,
 };
 
-struct RfuPacket32
+enum comm_state
 {
-    u32 command;
-    u32 data[0x1C];
-};
-
-union RfuPacket
-{
-    struct RfuPacket32 rfuPacket32;
-    struct RfuPacket8 rfuPacket8;
+    M_TxREQ = 0,
+    M_RxACK_HEADER = 1,
+    M_RxACK_CONTENTS = 2,
+    M_RxACK_END = 3,
+    M_COMPLETE = 4,
+    S_RxREQ_HEADER = 5,
+    S_RxREQ_CONTENTS = 6,
+    S_TxACK = 7,
+    S_TxACK_END = 8,
+    S_COMPLETE = 9,
+    ID_CHECK = 10,
 };
 
 struct STWIStatus
@@ -31,41 +39,39 @@ struct STWIStatus
     u8 ackNext;
     u8 ackActiveCommand;
     u8 timerSelect;
-    u8 unk_b;
 #if LIBRFU_VERSION >= 1026
     s32 timerState;
 #else
     u32 timerState;
 #endif
     vu8 timerActive;
-    u8 unk_11;
     vu16 error;
     vu8 msMode;
     u8 recoveryCount;
-    u8 unk_16;
-    u8 unk_17;
-#if __STDC_VERSION__ < 202311L
-    void (*callbackM)();
-#else
-    void (*callbackM)(...);
-#endif
+    void (*callbackM)(u8, u16);
     void (*callbackS)(u16);
     void (*callbackID)(void);
-    union RfuPacket *txPacket;
-    union RfuPacket *rxPacket;
+    u32 *txPacket;
+    u32 *rxPacket;
     vu8 sending;
 };
 
-// This struct is used as u8 array in SDK.
+#define STWI_INTR_CODE_SIZE 0x960 // Size of the SIO interrupt code copied to RAM
+#define STWI_PACKET_WORDS 29 // 1 command word + 28 parameter words
+
+// Layout of the STWI region at the end of the API buffer. In the SDK this is
+// a plain u32 array (RFU_FIXED.STWI_buf is a u32 *).
 struct RfuIntrStruct
 {
-    union RfuPacket rxPacketAlloc;
-    union RfuPacket txPacketAlloc;
-    u8 ALIGNED(2) block1[0x960]; // size of librfu_intr.s binary
+    u32 rxPacketAlloc[STWI_PACKET_WORDS];
+    u32 txPacketAlloc[STWI_PACKET_WORDS];
+    u8 ALIGNED(2) block1[STWI_INTR_CODE_SIZE];
     struct STWIStatus block2;
 };
 
 extern struct STWIStatus *gSTWIStatus;
+// librfu_sio32id
+u32 AgbRFU_checkID(u8 maxTries);
 
 // librfu_intr
 void IntrSIO32(void);
@@ -75,9 +81,9 @@ void STWI_init_all(struct RfuIntrStruct *interruptStruct, IntrFunc *interrupt, b
 void STWI_set_MS_mode(u8 mode);
 void STWI_init_Callback_M(void);
 void STWI_init_Callback_S(void);
-void STWI_set_Callback_M(void *callbackM);
+void STWI_set_Callback_M(void (*callbackM)(u8, u16));
 void STWI_set_Callback_S(void (*callbackS)(u16));
-void STWI_init_timer(IntrFunc *interrupt, s32 timerSelect);
+void STWI_init_timer(IntrFunc *interrupt, u8 timerSelect);
 void AgbRFU_SoftReset(void);
 void STWI_set_Callback_ID(void (*func)(void));
 u16 STWI_read_status(u8 index);
@@ -100,16 +106,16 @@ void STWI_send_SC_EndREQ(void);
 void STWI_send_SP_StartREQ(void);
 void STWI_send_SP_PollingREQ(void);
 void STWI_send_SP_EndREQ(void);
-void STWI_send_CP_StartREQ(u16 unk1);
+void STWI_send_CP_StartREQ(u16 pid);
 void STWI_send_CP_PollingREQ(void);
 void STWI_send_CP_EndREQ(void);
 void STWI_send_DataTxREQ(const void *in, u8 size);
 void STWI_send_DataTxAndChangeREQ(const void *in, u8 size);
-void STWI_send_DataReadyAndChangeREQ(u8 unk);
-void STWI_send_DisconnectedAndChangeREQ(u8 unk0, u8 unk1);
-void STWI_send_DisconnectREQ(u8 unk);
-void STWI_send_TestModeREQ(u8 unk0, u8 unk1);
-void STWI_send_CPR_StartREQ(u16 unk0, u16 unk1, u8 unk2);
+void STWI_send_DataReadyAndChangeREQ(u8 bmSlot);
+void STWI_send_DisconnectedAndChangeREQ(u8 slotStatus, u8 changeFlags);
+void STWI_send_DisconnectREQ(u8 bmDisconnectSlot);
+void STWI_send_TestModeREQ(u8 mode, u8 submode);
+void STWI_send_CPR_StartREQ(u16 partnerId, u16 myId, u8 bmRecoverySlot);
 void STWI_send_CPR_PollingREQ(void);
 void STWI_send_CPR_EndREQ(void);
 

@@ -620,10 +620,8 @@ const u16 gUnionRoomChat_Background_Pal[] = INCGFX_U16("graphics/union_room_chat
 const u32 gUnionRoomChat_Background_Gfx[] = INCGFX_U32("graphics/union_room_chat/background.png", ".4bpp.lz", "-num_tiles 38");
 
 const u32 gUnionRoomChat_Background_Tilemap[] = INCGFX_U32("graphics/union_room_chat/background.bin", ".lz");
-
+static const u16 sUnusedPalette[] = INCGFX_U16("graphics/union_room_chat/unused.pal", ".gbapal"); // Loaded but never apparently used
 static const u16 sChatMessagesWindow_Pal[] = INCGFX_U16("graphics/union_room_chat/chat_messages_window.pal", ".gbapal");
-
-static const u16 sUnusedPalette[] = INCGFX_U16("graphics/union_room_chat/unused.pal", ".gbapal");
 
 static const struct BgTemplate sBgTemplates[] = {
     {
@@ -697,8 +695,7 @@ static const struct WindowTemplate sWinTemplates[] = {
         .height = 10,
         .paletteNum = 14,
         .baseBlock = 0x0013
-    },
-    DUMMY_WIN_TEMPLATE,
+    }, DUMMY_WIN_TEMPLATE
 };
 
 static const struct SubtaskInfo sDisplaySubtasks[] = {
@@ -3171,13 +3168,13 @@ static void LoadChatWindowGfx(void)
 
 static void LoadChatUnkPalette(void)
 {
-    LoadPalette(sChatMessagesWindow_Pal, BG_PLTT_ID(8), 0x20);
+    LoadPalette(sUnusedPalette, BG_PLTT_ID(8), sizeof(sUnusedPalette));
     RequestDma3Fill(0, (void *)BG_CHAR_ADDR(1) + TILE_SIZE_4BPP, TILE_SIZE_4BPP, 1);
 }
 
 static void LoadChatMessagesWindow(void)
 {
-    LoadPalette(sUnusedPalette, BG_PLTT_ID(15), 0x20);
+    LoadPalette(sChatMessagesWindow_Pal, BG_PLTT_ID(15), sizeof(sChatMessagesWindow_Pal));
     PutWindowTilemap(WIN_CHAT_HISTORY);
     FillWindowPixelBuffer(WIN_CHAT_HISTORY, PIXEL_FILL(1));
     CopyWindowToVram(WIN_CHAT_HISTORY, COPYWIN_FULL);

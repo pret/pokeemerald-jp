@@ -84,15 +84,47 @@ static const u32 sBgTiles_Gfx[] = INCGFX_U32("graphics/wireless_status_screen/bg
 static const u32 sBgTiles_Tilemap[] = INCGFX_U32("graphics/wireless_status_screen/bg.bin", ".lz");
 
 static const struct BgTemplate sBgTemplates[] = {
-    { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0x000 },
-    { .bg = 1, .charBaseIndex = 0, .mapBaseIndex = 8, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0x000 },
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 31,
+        .priority = 0
+    }, {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 8,
+        .priority = 1
+    }
 };
 
 static const struct WindowTemplate sWindowTemplates[] = {
-    { .bg = 0, .tilemapLeft = 6, .tilemapTop = 0, .width = 24, .height = 3, .paletteNum = 15, .baseBlock = 0x0001 },
-    { .bg = 0, .tilemapLeft = 5, .tilemapTop = 4, .width = 18, .height = 15, .paletteNum = 15, .baseBlock = 0x0049 },
-    { .bg = 0, .tilemapLeft = 21, .tilemapTop = 4, .width = 6, .height = 15, .paletteNum = 15, .baseBlock = 0x0157 },
-    DUMMY_WIN_TEMPLATE,
+    [WIN_TITLE] = {
+        .bg = 0,
+        .tilemapLeft = 6,
+        .tilemapTop = 0,
+        .width = 24,
+        .height = 3,
+        .paletteNum = 15,
+        .baseBlock = 0x0001
+    },
+    [WIN_GROUP_NAMES] = {
+        .bg = 0,
+        .tilemapLeft = 5,
+        .tilemapTop = 4,
+        .width = 18,
+        .height = 15,
+        .paletteNum = 15,
+        .baseBlock = 0x0049
+    },
+    [WIN_GROUP_COUNTS] = {
+        .bg = 0,
+        .tilemapLeft = 21,
+        .tilemapTop = 4,
+        .width = 6,
+        .height = 15,
+        .paletteNum = 15,
+        .baseBlock = 0x0157
+    }, DUMMY_WIN_TEMPLATE
 };
 
 const u8 gText_WirelessCommStatus[] = _("ワイヤレス　つうしん　じょうきょう");

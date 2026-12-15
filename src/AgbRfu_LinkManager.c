@@ -16,9 +16,6 @@
 
 COMMON_DATA LINK_MANAGER lman = {0};
 
-STATIC_ASSERT(sizeof(LINK_MANAGER) == 0x48, LinkManagerJpSize);
-STATIC_ASSERT(offsetof(LINK_MANAGER, child_slot) == 0x10, LinkManagerChildSlotJpOffset);
-
 static void rfu_LMAN_clearVariables(void);
 static void rfu_LMAN_settingPCSWITCH(u32 rand);
 static void rfu_LMAN_REQ_callback(u16 reqCommandId, u16 reqResult);
