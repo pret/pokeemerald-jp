@@ -914,46 +914,46 @@ RustboroCity_EventScript_Boy1::
 	msgbox RustboroCity_Text_YouCanHave2On2Battle, MSGBOX_NPC
 	end
 
-RustboroCity_Text_WeShortenItToDevon: @ 0x081DF278
+RustboroCity_Text_WeShortenItToDevon:
 	.string "デボン　コーポレーション⋯⋯\n"
 	.string "ながいから　みんな　デボンって　よぶけど\p"
 	.string "あの　かいしゃ　では　いろいろと\n"
 	.string "べんりな　ものを　つくってるんだ！$"
 
-RustboroCity_Text_SneakyLookingManWentAroundCorner: @ 0x081DF2BF
+RustboroCity_Text_SneakyLookingManWentAroundCorner:
 	.string "ん？　あやしい　おとこ？\p"
 	.string "そういえば　にんそうの　わるい　おとこが\n"
 	.string "そこの　かどを　まがっていったよ$"
 
-RustboroCity_Text_HaveYouChallengedGym: @ 0x081DF2F2
+RustboroCity_Text_HaveYouChallengedGym:
 	.string "ポケモンジムに　ちょうせん　したかい？\p"
 	.string "あの　キラリと　かがやく\n"
 	.string "ジムバッジを　もつと　トレーナーとしての\l"
 	.string "じかくが　めばえて　くるんだな！$"
 
-RustboroCity_Text_HeyThatsRustborosGymBadge: @ 0x081DF339
+RustboroCity_Text_HeyThatsRustborosGymBadge:
 	.string "おっ！　カナズミの　ジムバッジ！\p"
 	.string "いくつか　ある　バッジの　なかで\n"
 	.string "カナズミの　やつが　いちばん　かっこいいな！$"
 
-RustboroCity_Text_YoureNewAroundHere: @ 0x081DF372
+RustboroCity_Text_YoureNewAroundHere:
 	.string "おや？　きみは　だれだい？\n"
 	.string "この　あたりでは　みかけない　かお　だね\p"
 	.string "トレーナーズ　スクールの　てんこうせい？$"
 
-RustboroCity_Text_GymLeaderIsntEasyWithFire: @ 0x081DF3AA
+RustboroCity_Text_GymLeaderIsntEasyWithFire:
 	.string "ジムリーダーに　ちょうせん　したけど⋯⋯\p"
 	.string "あたしの　ほのおタイプの　ポケモンじゃ\n"
 	.string "ちょっと　かつのは　たいへんそう⋯⋯\p"
 	.string "だって　ほのおタイプ　って\n"
 	.string "いわタイプに　あいしょうが　わるいもの⋯⋯$"
 
-RustboroCity_Text_MrBrineyWalksInTheTunnel: @ 0x081DF40A
+RustboroCity_Text_MrBrineyWalksInTheTunnel:
 	.string "はまべの　こやに　すんでいる\n"
 	.string "ふなのりの　ハギろうじん\l"
 	.string "ときどき　トンネルに　さんぽに　いくんだよ$"
 
-RustboroCity_Text_MrBrineyLovesPeeko: @ 0x081DF43C
+RustboroCity_Text_MrBrineyLovesPeeko:
 	.string "はまべの　こやに　すんでいる\n"
 	.string "ふなのりの　ハギろうじん\l"
 	.string "ピーコちゃんの　ために　カイナに　いって\l"
@@ -961,40 +961,40 @@ RustboroCity_Text_MrBrineyLovesPeeko: @ 0x081DF43C
 	.string "ほんとうに　ピーコちゃんが　すきなんだな！\n"
 	.string "あの　じいさん$"
 
-RustboroCity_Text_WowYouHavePokemon: @ 0x081DF498
+RustboroCity_Text_WowYouHavePokemon:
 	.string "あなたも　ポケモンを　つれてるのね\p"
 	.string "あたしも　おおきくなったら\n"
 	.string "ポケモンと　どこかに　いくんだ！$"
 
-RustboroCity_Text_CatchRarePokemonIfIGoToSchool: @ 0x081DF4C9
+RustboroCity_Text_CatchRarePokemonIfIGoToSchool:
 	.string "ぽけもん　とれーなーず　すくーる　かぁ！\p"
 	.string "ここに　にゅうがく　すれば\n"
 	.string "めずらしい　ポケモンでも　かんたんに\l"
 	.string "つかまえられるように　なるのかな？$"
 
-RustboroCity_Text_PokemonCanChangeLookFromExp: @ 0x081DF511
+RustboroCity_Text_PokemonCanChangeLookFromExp:
 	.string "ポケモンって　たたかいの　けいけんを\n"
 	.string "つんでいくと　すがたかたち　が\l"
 	.string "かわっちゃうことが　あるんだよ！$"
 
-RustboroCity_Text_PokemonChangeShape: @ 0x081DF545
+RustboroCity_Text_PokemonChangeShape:
 	.string "ポケモンの　すがたが　かわっちゃうの？\n"
 	.string "いきなり　かわると　ビックリしちゃう！$"
 
-RustboroCity_Text_TradePokemonGrowFast: @ 0x081DF56D
+RustboroCity_Text_TradePokemonGrowFast:
 	.string "ひとと　こうかんした　ポケモンは\n"
 	.string "そだつのが　はやい！\p"
 	.string "⋯⋯でも　ジムバッジを　もっていないと\n"
 	.string "いうことを　きいて　くれないんだ$"
 
-RustboroCity_Text_OutOfTheWay: @ 0x081DF5AE
+RustboroCity_Text_OutOfTheWay:
 	.string "どけー！　どけどけー！！$"
 
-RustboroCity_Text_WaitDontTakeMyGoods: @ 0x081DF5BB
+RustboroCity_Text_WaitDontTakeMyGoods:
 	.string "まってぇー！\p"
 	.string "その　にもつを　かえしてぇぇぇー！！$"
 
-RustboroCity_Text_HelpMeIWasRobbed: @ 0x081DF5D5
+RustboroCity_Text_HelpMeIWasRobbed:
 	.string "ああ　きみは！\p"
 	.string "トウカのもりで　たすけてくれた\n"
 	.string "すてきな　トレーナーじゃ　ないですか！\p"
@@ -1004,12 +1004,12 @@ RustboroCity_Text_HelpMeIWasRobbed: @ 0x081DF5D5
 	.string "あれが　ないと⋯⋯\n"
 	.string "わたし　とても　こまるんです$"
 
-RustboroCity_Text_ShadyCharacterTookOffTowardsTunnel: @ 0x081DF644
+RustboroCity_Text_ShadyCharacterTookOffTowardsTunnel:
 	.string "さっきの　あやしい　やつは\n"
 	.string "むこうの　トンネルの　ほうに\l"
 	.string "にげていったと　おもうのですよ$"
 
-RustboroCity_Text_YouGotItThankYou: @ 0x081DF671
+RustboroCity_Text_YouGotItThankYou:
 	.string "ああ！　どうでした\n"
 	.string "デボンのにもつ　は⋯⋯？\p"
 	.string "そうですか！\n"
@@ -1019,15 +1019,15 @@ RustboroCity_Text_YouGotItThankYou: @ 0x081DF671
 	.string "⋯⋯そうだ！　おれいに　また\n"
 	.string "スーパーボールを　あげちゃおう！$"
 
-RustboroCity_Text_YoureLoadedWithItems: @ 0x081DF6D8
+RustboroCity_Text_YoureLoadedWithItems:
 	.string "どうぐ　いっぱいで\n"
 	.string "スーパーボール　あげられないね$"
 
-RustboroCity_Text_PleaseComeWithMe: @ 0x081DF6F2
+RustboroCity_Text_PleaseComeWithMe:
 	.string "きみ！　きみ！\n"
 	.string "わたしに　ついてきて　ください！$"
 
-RustboroCity_Text_MayHiLetsRegister: @ 0x081DF70B
+RustboroCity_Text_MayHiLetsRegister:
 	.string "ハルカ“あっ　{PLAYER}{KUN}！\p"
 	.string "ポケナビに　エントリーコールを\n"
 	.string "つけて　もらったのね！\p"
@@ -1036,11 +1036,11 @@ RustboroCity_Text_MayHiLetsRegister: @ 0x081DF70B
 	.string "なまえを　とうろく　しておこうよ！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-RustboroCity_Text_RegisteredMay: @ 0x081DF769
+RustboroCity_Text_RegisteredMay:
 	.string "ハルカを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-RustboroCity_Text_MayPassedBrineyWantToBattle: @ 0x081DF77D
+RustboroCity_Text_MayPassedBrineyWantToBattle:
 	.string "ハルカ“そういえば　トウカのもりで\n"
 	.string "ハギろうじんと　すれちがったわ\p"
 	.string "たぶん⋯⋯　はまべの　こやに\n"
@@ -1050,33 +1050,33 @@ RustboroCity_Text_MayPassedBrineyWantToBattle: @ 0x081DF77D
 	.string "あたしは　かなり　いい　かんじ！\n"
 	.string "どう？　ちょっと　しょうぶ　してみる？$"
 
-RustboroCity_Text_MayOhHaventRaisedPokemonEnough: @ 0x081DF80B
+RustboroCity_Text_MayOhHaventRaisedPokemonEnough:
 	.string "ハルカ“えー　なんでよー\n"
 	.string "あんまり　ポケモン　つかまえたり\l"
 	.string "そだてたり　してないのかな？\p"
 	.string "それじゃあ　トレーナーとして\n"
 	.string "まだまだ　ね！$"
 
-RustboroCity_Text_MayWantToBattle: @ 0x081DF84F
+RustboroCity_Text_MayWantToBattle:
 	.string "ハルカ“どう？　あたしと　ここで\n"
 	.string "ちょっと　しょうぶ　してみる？$"
 
-RustboroCity_Text_MayImNotGoingToLose: @ 0x081DF870
+RustboroCity_Text_MayImNotGoingToLose:
 	.string "ハルカ“トレーナーに　なった　ばかりの\n"
 	.string "{PLAYER}{KUN}には　まけないよ！$"
 
-RustboroCity_Text_MayDefeat: @ 0x081DF892
+RustboroCity_Text_MayDefeat:
 	.string "うわあ⋯⋯\n"
 	.string "もう　こんなに　つよいなんて⋯⋯$"
 
-RustboroCity_Text_MayMrBrineyHint: @ 0x081DF8A9
+RustboroCity_Text_MayMrBrineyHint:
 	.string "ハルカ“そういえば　さっき　すれちがった\n"
 	.string "ハギろうじん　なんだけどね\p"
 	.string "{PLAYER}{KUN}は　ひっこして　きたばかりで\n"
 	.string "しらないかも　しれないけど\l"
 	.string "むかしは　すっごい　ふなのり　だったのよ！$"
 
-RustboroCity_Text_BrendanHiLetsRegister: @ 0x081DF903
+RustboroCity_Text_BrendanHiLetsRegister:
 	.string "ユウキ“おっ　{PLAYER}！\p"
 	.string "ポケナビに　エントリーコールを\n"
 	.string "つけて　もらったんだな！\p"
@@ -1085,11 +1085,11 @@ RustboroCity_Text_BrendanHiLetsRegister: @ 0x081DF903
 	.string "なまえを　とうろく　しておこうよ！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-RustboroCity_Text_RegisteredBrendan: @ 0x081DF95F
+RustboroCity_Text_RegisteredBrendan:
 	.string "ユウキを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-RustboroCity_Text_BrendanPassedBrineyWantToBattle: @ 0x081DF973
+RustboroCity_Text_BrendanPassedBrineyWantToBattle:
 	.string "ユウキ“そういえば　{PLAYER}\p"
 	.string "さっき　トウカのもりで\n"
 	.string "ハギろうじんと　すれちがったよ\p"
@@ -1102,63 +1102,63 @@ RustboroCity_Text_BrendanPassedBrineyWantToBattle: @ 0x081DF973
 	.string "どうだ　ポケモン　しょうぶで\l"
 	.string "そのせいかを　ためして　やろうか？$"
 
-RustboroCity_Text_BrendanNoConfidenceInPokemon: @ 0x081DFA17
+RustboroCity_Text_BrendanNoConfidenceInPokemon:
 	.string "ユウキ“なんだよ\n"
 	.string "もってる　ポケモンに　じしんが　ないのか？$"
 
-RustboroCity_Text_BrendanWantToBattle: @ 0x081DFA36
+RustboroCity_Text_BrendanWantToBattle:
 	.string "ユウキ“どうだい　オレと　ここで\n"
 	.string "しょうぶ　してみるか？$"
 
-RustboroCity_Text_BrendanIWontGoEasy: @ 0x081DFA53
+RustboroCity_Text_BrendanIWontGoEasy:
 	.string "ユウキ“トレーナーに　なりたて　だって\n"
 	.string "てかげんは　しないからな！$"
 
-RustboroCity_Text_BrendanDefeat: @ 0x081DFA75
+RustboroCity_Text_BrendanDefeat:
 	.string "へえ⋯⋯\n"
 	.string "なかなか　やるじゃないか$"
 
-RustboroCity_Text_BrendanMrBrineyHint: @ 0x081DFA87
+RustboroCity_Text_BrendanMrBrineyHint:
 	.string "ユウキ“そういえば　さっき　すれちがった\n"
 	.string "ハギろうじん　だけどな\p"
 	.string "{PLAYER}は　ひっこして　きたばかりで\n"
 	.string "しらないかも　しれないけど\l"
 	.string "むかしは　すごい　ふなのり　だったんだ！$"
 
-RustboroCity_Text_TunnelNearingCompletion: @ 0x081DFADC
+RustboroCity_Text_TunnelNearingCompletion:
 	.string "‘べんりな　トンネル　かんせい　まぢか！’\p"
 	.string "⋯⋯と　かんばんに　かかれているが\n"
 	.string "その　うえに　あかい　ペンキで\l"
 	.string "おおきな　バッテンが　つけられている$"
 
-RustboroCity_Text_DevonCorpSign: @ 0x081DFB27
+RustboroCity_Text_DevonCorpSign:
 	.string "‘デボン　コーポレーション’\p"
 	.string "みなさんの　せいかつの　ために\n"
 	.string "なんでも　つくっています！$"
 
-RustboroCity_Text_GymSign: @ 0x081DFB54
+RustboroCity_Text_GymSign:
 	.string "カナズミ　シティ　ポケモンジム\n"
 	.string "リーダー　ツツジ\l"
 	.string "いわに　ときめく　ゆうとうせい！$"
 
-RustboroCity_Text_DevonCorpBranchOfficeSign: @ 0x081DFB7E
+RustboroCity_Text_DevonCorpBranchOfficeSign:
 	.string "‘デボン　コーポレーション　ぶんしつ’\p"
 	.string "かんけいしゃ　いがいの　たちいりは\n"
 	.string "どうぞ　ごえんりょ　ください！$"
 
-RustboroCity_Text_CitySign: @ 0x081DFBB4
+RustboroCity_Text_CitySign:
 	.string "ここは　カナズミ　シティ\p"
 	.string "しぜんと　かがくの　ゆうごうを\n"
 	.string "ついきゅうする　まち$"
 
-RustboroCity_Text_TrainersSchoolSign: @ 0x081DFBDC
+RustboroCity_Text_TrainersSchoolSign:
 	.string "‘ポケモン　トレーナーズ　スクール’\n"
 	.string "ポケモンのことなら　なんでも　おしえます！$"
 
-RustboroCity_Text_CuttersHouse: @ 0x081DFC05
+RustboroCity_Text_CuttersHouse:
 	.string "‘いあいぎりオヤジの　いえ’$"
 
-RustboroCity_Text_DevelopedNewPokenavFeature: @ 0x081DFC14
+RustboroCity_Text_DevelopedNewPokenavFeature:
 	.string "いま　ポケナビの　ついかきのうを\n"
 	.string "かいはつ　していたのですが⋯⋯\p"
 	.string "うまく　いきましたよ！\p"
@@ -1166,7 +1166,7 @@ RustboroCity_Text_DevelopedNewPokenavFeature: @ 0x081DFC14
 	.string "しゃちょうに　いただいた　そのポケナビ\n"
 	.string "ちょっと　かしてくださいね！$"
 
-RustboroCity_Text_AddedMatchCallPleaseCallMrStone: @ 0x081DFC6A
+RustboroCity_Text_AddedMatchCallPleaseCallMrStone:
 	.string "はい！　{PLAYER}さんの　ポケナビに\n"
 	.string "エントリーコール　という　きのうを\l"
 	.string "ついか　しました！\p"
@@ -1180,14 +1180,14 @@ RustboroCity_Text_AddedMatchCallPleaseCallMrStone: @ 0x081DFC6A
 	.string "ためしに　ちょっと　しゃちょうを\n"
 	.string "よびだして　みてください！$"
 
-RustboroCity_Text_PleaseSelectPokenav: @ 0x081DFD2A
+RustboroCity_Text_PleaseSelectPokenav:
 	.string "ポケナビを　えらんで　ください！$"
 
-RustboroCity_Text_IdBetterGetBackToWork: @ 0x081DFD3B
+RustboroCity_Text_IdBetterGetBackToWork:
 	.string "⋯⋯では　わたしは　しごとに　もどります\p"
 	.string "{PLAYER}さん　おきをつけて！$"
 
-RustboroCity_Text_YouCanHave2On2Battle: @ 0x081DFD5D
+RustboroCity_Text_YouCanHave2On2Battle:
 	.string "きみ　しってる？\n"
 	.string "ふたりづれの　トレーナーとじゃ　なくても\l"
 	.string "2たい2の　しょうぶが　できるんだ！\p"

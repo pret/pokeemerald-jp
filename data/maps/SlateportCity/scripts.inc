@@ -1,11 +1,9 @@
-@ SlateportCity scripts (JP map g0 m1 @ 0x081DBFD3)
-
 SlateportCity_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, SlateportCity_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SlateportCity_OnFrame
 	.byte 0
 
-SlateportCity_OnTransition::
+SlateportCity_OnTransition:
 	setvar VAR_SLATEPORT_MUSEUM_1F_STATE, 0
 	call SlateportCity_EventScript_EnterSlateport
 	call_if_eq VAR_SLATEPORT_CITY_STATE, 1, SlateportCity_EventScript_MovePeopleForSternInterview
@@ -48,7 +46,7 @@ SlateportCity_EventScript_MoveScottLeft::
 	setobjectmovementtype LOCALID_SLATEPORT_SCOTT, MOVEMENT_TYPE_FACE_RIGHT
 	return
 
-SlateportCity_OnFrame::
+SlateportCity_OnFrame:
 	map_script_2 VAR_SLATEPORT_OUTSIDE_MUSEUM_STATE, 1, SlateportCity_EventScript_ScottScene
 	.2byte 0
 
@@ -877,73 +875,73 @@ SlateportCity_EventScript_BerryCrushRankingsSign::
 	special ShowBerryCrushRankings
 	releaseall
 	end
-SlateportCity_Text_EnergyGuruSellWhatYouNeed: @ 0x081DC9BE
+SlateportCity_Text_EnergyGuruSellWhatYouNeed:
 	.string "わし　がんばりや！\n"
 	.string "がんばって　いろいろ　うりますよ！$"
 
-SlateportCity_Text_OhYourPokemon: @ 0x081DC9DA
+SlateportCity_Text_OhYourPokemon:
 	.string "あら？\n"
 	.string "きみの　{STR_VAR_1}⋯⋯$"
 
-SlateportCity_Text_PleaseGiveItThisEffortRibbon: @ 0x081DC9E7
+SlateportCity_Text_PleaseGiveItThisEffortRibbon:
 	.string "ものすごく　がんばったのね！\p"
 	.string "ごほうびと　して\n"
 	.string "この　がんばリボンを　つけてあげて！$"
 
-SlateportCity_Text_ReceivedEffortRibbon: @ 0x081DCA12
+SlateportCity_Text_ReceivedEffortRibbon:
 	.string "{PLAYER}は　がんばリボンを　もらった！$"
 
-SlateportCity_Text_PutEffortRibbonOnMon: @ 0x081DCA24
+SlateportCity_Text_PutEffortRibbonOnMon:
 	.string "{PLAYER}は　がんばリボンを\n"
 	.string "{STR_VAR_1}に　つけて　あげた！$"
 
-SlateportCity_Text_GoForItLittleHarder: @ 0x081DCA3D
+SlateportCity_Text_GoForItLittleHarder:
 	.string "もっと　がんばってみて！\p"
 	.string "がんばれば　わたしが　ポケモンに\n"
 	.string "いいもの　あげるから！$"
 
-SlateportCity_Text_EffortRibbonLooksGoodOnIt: @ 0x081DCA67
+SlateportCity_Text_EffortRibbonLooksGoodOnIt:
 	.string "あっ！　きみの　{STR_VAR_1}\n"
 	.string "がんばリボン　にあってるよ！$"
 
-SlateportCity_Text_WonderIfLighthouseStartlesPokemon: @ 0x081DCA81
+SlateportCity_Text_WonderIfLighthouseStartlesPokemon:
 	.string "とうだいの　あかりは\n"
 	.string "すう10キロさき　にも　とどくんだ\p"
 	.string "うみの　なかの　ポケモン\n"
 	.string "まぶしくて　おどろいて　いないかな？$"
 
-SlateportCity_Text_SeaweedFullOfLife: @ 0x081DCABE
+SlateportCity_Text_SeaweedFullOfLife:
 	.string "ほれ　みてみろ！\p"
 	.string "このあたりで　とれる　かいそうは\n"
 	.string "しんせん　ピチピチ！\p"
 	.string "いまにも　おそい　かかって　きそうだ！$"
 
-SlateportCity_Text_HowTownIsBornAndGrows: @ 0x081DCAF7
+SlateportCity_Text_HowTownIsBornAndGrows:
 	.string "みずの　きれいな　ところに\n"
 	.string "たくさんの　みのりが　あつまり\p"
 	.string "ひとびとが　やってくる　ところに\n"
 	.string "いちばが　できる⋯⋯\p"
 	.string "こうして　まちは　おおきくなるのさ$"
 
-SlateportCity_Text_SlateportWonderfulPlace: @ 0x081DCB43
+SlateportCity_Text_SlateportWonderfulPlace:
 	.string "うみの　かおりが　する　ばしょで\n"
 	.string "かいものが　できるなんて⋯⋯\p"
 	.string "カイナって　すてきな　ところ！$"
 
-SlateportCity_Text_BuyBricksSoDecorWontGetDirty: @ 0x081DCB73
+SlateportCity_Text_BuyBricksSoDecorWontGetDirty:
 	.string "ぬいぐるみや　クッションって\n"
 	.string "ゆかに　おくと　よごれちゃうでしょ？\p"
 	.string "だから　きれいなまま　かざれるように\n"
 	.string "ぬいぐるみや　クッションを　おくための\l"
 	.string "レンガを　かいに　きたの！$"
 
-SlateportCity_Text_GoingToCompeteInBattleTent: @ 0x081DCBCA
+SlateportCity_Text_GoingToCompeteInBattleTent:
 	.string "うぉー！　バトルテントに\n"
 	.string "ぼくも　しゅつじょう　するぞおー！\p"
 	.string "と　そのまえに！\n"
 	.string "ポケモン　つかまえて　こなくちゃ！$"
 
-SlateportCity_Text_BushedHikingFromMauville: @ 0x081DCC04
+SlateportCity_Text_BushedHikingFromMauville:
 	.string "ふぅ　ふぅ⋯⋯\p"
 	.string "おれは　キンセツシティ　から\n"
 	.string "あるいて　ここまで　きたんだけど\l"
@@ -951,7 +949,7 @@ SlateportCity_Text_BushedHikingFromMauville: @ 0x081DCC04
 	.string "こんな　ことなら　じてんしゃに\n"
 	.string "のって　くれば　よかったよ！$"
 
-SlateportCity_Text_EveryoneCallsHimCaptStern: @ 0x081DCC5B
+SlateportCity_Text_EveryoneCallsHimCaptStern:
 	.string "この　はくぶつかんを　つくったのは\n"
 	.string "クスノキさん　といって\p"
 	.string "かいていを　たんさくする　せんすいていの\n"
@@ -962,164 +960,164 @@ SlateportCity_Text_EveryoneCallsHimCaptStern: @ 0x081DCC5B
 	.string "クスノキかんちょう　と　よんでおけば\l"
 	.string "まちがい　ないよな！$"
 
-SlateportCity_Text_WhatsLongLineOverThere: @ 0x081DCCE4
+SlateportCity_Text_WhatsLongLineOverThere:
 	.string "なんなのかしら\n"
 	.string "あの　ぎょうれつ？$"
 
-SlateportCity_Text_VisitedMuseumOften: @ 0x081DCCF6
+SlateportCity_Text_VisitedMuseumOften:
 	.string "この　はくぶつかん　には\n"
 	.string "こどもの　ころ　わたしも　よく　きました\p"
 	.string "かんないの　てんじひんを　みて\n"
 	.string "うみの　しんぴに　あこがれた　ものです$"
 
-SlateportCity_Text_QuitPushing: @ 0x081DCD3C
+SlateportCity_Text_QuitPushing:
 	.string "ちょっと　あんた！　おさないでよ！\n"
 	.string "じゅんばん　なんだから！$"
 
-SlateportCity_Text_AquaHasPolicy: @ 0x081DCD5B
+SlateportCity_Text_AquaHasPolicy:
 	.string "おれたち　アクアだんの　ポリシーは\n"
 	.string "‘げんち　しゅうごう’　そして\l"
 	.string "‘げんち　かいさん’　なんだぜ！$"
 
-SlateportCity_Text_BossIsBrilliant: @ 0x081DCD8E
+SlateportCity_Text_BossIsBrilliant:
 	.string "リーダーほど　あたまの　いい　ひとが\n"
 	.string "いまさら　はくぶつかんに\l"
 	.string "なんの　ようじが　あるんだ⋯⋯？$"
 
-SlateportCity_Text_WhatsNewSchemeIWonder: @ 0x081DCDBF
+SlateportCity_Text_WhatsNewSchemeIWonder:
 	.string "こんどの　さくせんは　なんだろう？\p"
 	.string "リーダーを　おこらせると　こわいから\n"
 	.string "しっぱい　したくないぜ⋯⋯$"
 
-SlateportCity_Text_ShouldTakeItAll: @ 0x081DCDF2
+SlateportCity_Text_ShouldTakeItAll:
 	.string "はくぶつかんに　ほしいもの　あるなら\n"
 	.string "まるごと　うばっちゃえば　いいのに⋯⋯$"
 
-SlateportCity_Text_DontButtIn: @ 0x081DCE19
+SlateportCity_Text_DontButtIn:
 	.string "おい　こら！\n"
 	.string "じゅんばん　ぬかすなよ！$"
 
-SlateportCity_Text_RemindsMeOfLongLineForGames: @ 0x081DCE2D
+SlateportCity_Text_RemindsMeOfLongLineForGames:
 	.string "ぎょうれつ　というと\n"
 	.string "だいにんきの　ゲームを　かったときを\l"
 	.string "おもいだすなあ⋯⋯$"
 
-SlateportCity_Text_WhyAreWeLiningUp: @ 0x081DCE55
+SlateportCity_Text_WhyAreWeLiningUp:
 	.string "まじめに　おかね　はらわずに\n"
 	.string "むりやり　はいれば　いいのによ！$"
 
-SlateportCity_Text_WhatDoYouWant: @ 0x081DCE75
+SlateportCity_Text_WhatDoYouWant:
 	.string "なんだ　なんだ！？$"
 
-SlateportCity_Text_IllReadSignForYou: @ 0x081DCE7F
+SlateportCity_Text_IllReadSignForYou:
 	.string "おまえ　このカンバンが　よみたいのか？\n"
 	.string "なら　オレが　かわりに　よんでやらぁ！$"
 
-SlateportCity_Text_SaysSomethingLikeSeaIsEndless: @ 0x081DCEA7
+SlateportCity_Text_SaysSomethingLikeSeaIsEndless:
 	.string "えーと⋯⋯\p"
 	.string "“てしない　それは　の　の”\p"
 	.string "⋯⋯って　かいて　あるぜ！$"
 
-SlateportCity_Text_ShouldveBroughtMyGameBoy: @ 0x081DCECA
+SlateportCity_Text_ShouldveBroughtMyGameBoy:
 	.string "ぶつぶつぶつ⋯⋯\p"
 	.string "ゲームボーイが　あれば\n"
 	.string "ぎょうれつも　たいくつ　しないぜ\p"
 	.string "ぶつぶつぶつ⋯⋯$"
 
-SlateportCity_Text_HotSpringsAfterOperation: @ 0x081DCEF9
+SlateportCity_Text_HotSpringsAfterOperation:
 	.string "このさくせんが　おわったら\n"
 	.string "おんせんに　つれていって　やる！\p"
 	.string "って　リーダーが　いってたんだ\n"
 	.string "たのしみ　だなぁ⋯⋯$"
 
-SlateportCity_Text_SeaIsSoWet: @ 0x081DCF33
+SlateportCity_Text_SeaIsSoWet:
 	.string "うみって　おおきいなあ⋯⋯\p"
 	.string "ひょっとして　うみって\n"
 	.string "ポケモンが　ながした　なみだで\l"
 	.string "できてるのかなあ⋯⋯$"
 
-SlateportCity_Text_SinkOldBoats: @ 0x081DCF68
+SlateportCity_Text_SinkOldBoats:
 	.string "ふるく　なって　のれない　ふねは\n"
 	.string "どうするか　しって　いるかね？\p"
 	.string "うみの　そこに　しずめて\n"
 	.string "ポケモンの　すみかに　してやるのだよ！$"
 
-SlateportCity_Text_BuyTooMuch: @ 0x081DCFAA
+SlateportCity_Text_BuyTooMuch:
 	.string "ここに　くると　うれしくて\n"
 	.string "つい　たくさん　かいもの　しちゃう！$"
 
-SlateportCity_Text_GetNameRaterToHelpYou: @ 0x081DCFCB
+SlateportCity_Text_GetNameRaterToHelpYou:
 	.string "ポケモンの　ニックネームを　かえたいなら\n"
 	.string "せいめい　はんだんしに　たのむんだね！$"
 
-SlateportCity_Text_CantChangeTradeMonName: @ 0x081DCFF4
+SlateportCity_Text_CantChangeTradeMonName:
 	.string "ひとと　こうかんした　ポケモンは\n"
 	.string "ニックネームを　かえられないわよ！\p"
 	.string "だって　つけた　ひとの　きもちが\n"
 	.string "こめられて　いるんですもの！$"
 
-SlateportCity_Text_BattleTentBuiltRecently: @ 0x081DD037
+SlateportCity_Text_BattleTentBuiltRecently:
 	.string "さいきん　カイナには\n"
 	.string "バトルテントが　できたんだ\l"
 	.string "ジムも　いいけど　バトルテントも　いいぜ！\p"
 	.string "おまえも　つよい　ポケモン　さがしに\n"
 	.string "いって　みなよ！$"
 
-SlateportCity_Text_CaptSternBeingInterviewed: @ 0x081DD082
+SlateportCity_Text_CaptSternBeingInterviewed:
 	.string "ゆうめいな　スターが　きていたら\n"
 	.string "サインを　もらうつもり　だったのに\p"
 	.string "インタビュー　されてるのは\n"
 	.string "あれ⋯⋯　クスノキさん　でないかい？$"
 
-SlateportCity_Text_InterviewerSoCool: @ 0x081DD0C6
+SlateportCity_Text_InterviewerSoCool:
 	.string "あの　インタビュアーの　おねえさん\n"
 	.string "かっこよくて　びじん！\p"
 	.string "あたしも　おおきく　なったら\n"
 	.string "こくさい　ジャーナリストに　なるわ！$"
 
-SlateportCity_Text_SternSaysDiscoveredSomething: @ 0x081DD106
+SlateportCity_Text_SternSaysDiscoveredSomething:
 	.string "クスノキかんちょうは　うみの　そこで\n"
 	.string "なにかを　はっけん　したんだって！\p"
 	.string "なんだろなー？　なんだろなー？$"
 
-SlateportCity_Text_CaptainComeBackWithBigFish: @ 0x081DD13B
+SlateportCity_Text_CaptainComeBackWithBigFish:
 	.string "なんだ　なんだ！？\p"
 	.string "かんちょうは　うみの　そこから\n"
 	.string "おおもの　でも　つりあげたのか？$"
 
-SlateportCity_Text_AmIOnTV: @ 0x081DD166
+SlateportCity_Text_AmIOnTV:
 	.string "みんなー！　みてるかー！\n"
 	.string "おれも　テレビに　うつってるかー？$"
 
-SlateportCity_Text_CaptainsACelebrity: @ 0x081DD185
+SlateportCity_Text_CaptainsACelebrity:
 	.string "テレビが　しゅざいに　くる　なんて\n"
 	.string "かんちょうも　ゆうめいじん　ですなあ！$"
 
-SlateportCity_Text_BigSmileForCamera: @ 0x081DD1AB
+SlateportCity_Text_BigSmileForCamera:
 	.string "ダイ“はい　クスノキさん\n"
 	.string "そこで　えがお！$"
 
-SlateportCity_Text_MostInvaluableExperience: @ 0x081DD1C1
+SlateportCity_Text_MostInvaluableExperience:
 	.string "マリ“なるほど　なるほど　それは\n"
 	.string "きちょうな　たいけんを　なさいましたね⋯⋯$"
 
-SlateportCity_Text_SternMoveAheadWithExploration: @ 0x081DD1E8
+SlateportCity_Text_SternMoveAheadWithExploration:
 	.string "クスノキ“⋯⋯というわけで　こんごも\n"
 	.string "ちょうさは　つづけて　いきますよ！$"
 
-SlateportCity_Text_GabbyWonderfulThanksForInterview: @ 0x081DD20D
+SlateportCity_Text_GabbyWonderfulThanksForInterview:
 	.string "マリ“そうですか　いやあ　クスノキさん！\n"
 	.string "きょうは　おいそがしい　ところ\l"
 	.string "どうも　ありがとう　ございました！\p"
 	.string "また　なにか　はっけんが　ありましたら\n"
 	.string "ぜひ　しゅざい　させて　くださいね！$"
 
-SlateportCity_Text_SternWhewFirstInterview: @ 0x081DD26B
+SlateportCity_Text_SternWhewFirstInterview:
 	.string "クスノキ“ふう⋯⋯\p"
 	.string "テレビカメラに　うつされる　なんて\n"
 	.string "はじめて　だったから　きんちょう　したよ！$"
 
-SlateportCity_Text_OhPlayerWeMadeDiscovery: @ 0x081DD29D
+SlateportCity_Text_OhPlayerWeMadeDiscovery:
 	.string "おっ！　{PLAYER}{KUN}\n"
 	.string "げんきそう　だね！\p"
 	.string "こんかいの　かいてい　ちょうさで\n"
@@ -1129,7 +1127,7 @@ SlateportCity_Text_OhPlayerWeMadeDiscovery: @ 0x081DD29D
 	.string "ポケモンの　すみかと　おもわれる\l"
 	.string "かいてい　どうくつを　みつけた⋯⋯$"
 
-SlateportCity_Text_AquaWillAssumeControlOfSubmarine: @ 0x081DD316
+SlateportCity_Text_AquaWillAssumeControlOfSubmarine:
 	.string "“フフフ⋯⋯\n"
 	.string "クスノキかんちょう　とやら\p"
 	.string "きみの　せんすいていは\n"
@@ -1140,73 +1138,73 @@ SlateportCity_Text_AquaWillAssumeControlOfSubmarine: @ 0x081DD316
 	.string "これから　アクアだんが　なにを　するか\l"
 	.string "たのしみに　していたまえ！”$"
 
-SlateportCity_Text_SternWhatWasAllThat: @ 0x081DD395
+SlateportCity_Text_SternWhatWasAllThat:
 	.string "クスノキ“いまの　こえは⋯⋯？\p"
 	.string "だれかが　かくせいきを　つかって⋯⋯\p"
 	.string "どこから　はなしてるんだ⋯⋯？$"
 
-SlateportCity_Text_FromHarborTryingToTakeSub: @ 0x081DD3C8
+SlateportCity_Text_FromHarborTryingToTakeSub:
 	.string "ふねのりばの　なか！\p"
 	.string "せんすいていが⋯⋯　うばわれる⋯⋯？$"
 
-SlateportCity_Text_PleaseComeWithMe: @ 0x081DD3E6
+SlateportCity_Text_PleaseComeWithMe:
 	.string "{PLAYER}{KUN}！\n"
 	.string "いっしょに　きてくれ！$"
 
-SlateportCity_Text_BattleTentSign: @ 0x081DD3F8
+SlateportCity_Text_BattleTentSign:
 	.string "バトルテント　カイナシティ　かいじょう\n"
 	.string "さがせ！　さいきょう　ポケモン$"
 
-SlateportCity_Text_SternsShipyardWantedSign: @ 0x081DD41C
+SlateportCity_Text_SternsShipyardWantedSign:
 	.string "‘クスノキ　ぞうせんじょ’\p"
 	.string "なみを　じざいに　あやつる　ふなのり\n"
 	.string "だいぼしゅう　してます！$"
 
-SlateportCity_Text_SternsShipyardNearsCompletion: @ 0x081DD44A
+SlateportCity_Text_SternsShipyardNearsCompletion:
 	.string "‘クスノキ　ぞうせんじょ’\p"
 	.string "カイナと　ミナモを　むすぶ\n"
 	.string "れんらくせん　タイドリップごうは\l"
 	.string "かんせい　まで　あと　わずか！$"
 
-SlateportCity_Text_SternsShipyardFerryComplete: @ 0x081DD487
+SlateportCity_Text_SternsShipyardFerryComplete:
 	.string "‘クスノキ　ぞうせんじょ’\p"
 	.string "れんらくせん　タイドリップごうに\n"
 	.string "じょうせんを　きぼう　される　かたは\l"
 	.string "ふねのりば　うけつけ　まで　どうぞ！$"
 
-SlateportCity_Text_PokemonFanClubSign: @ 0x081DD4CC
+SlateportCity_Text_PokemonFanClubSign:
 	.string "‘ポケモン　だいすきクラブ’\n"
 	.string "ポケモンが　すきなひと　みんな　あつまれ！$"
 
-SlateportCity_Text_OceanicMuseumSign: @ 0x081DD4F1
+SlateportCity_Text_OceanicMuseumSign:
 	.string "はてしない　うみ⋯⋯\n"
 	.string "それは　いのちの　みなもと⋯⋯\p"
 	.string "‘うみの　かがく　はくぶつかん’$"
 
-SlateportCity_Text_CitySign: @ 0x081DD51D
+SlateportCity_Text_CitySign:
 	.string "ここは　カイナ　シティ\n"
 	.string "ヒトと　ポケモンが　いきかう　みなと$"
 
-SlateportCity_Text_MarketSign: @ 0x081DD53C
+SlateportCity_Text_MarketSign:
 	.string "‘カイナ　いちば’\n"
 	.string "ここでしか　かえない　もの　たくさん！$"
 
-SlateportCity_Text_HarborFerryUnderConstruction: @ 0x081DD55A
+SlateportCity_Text_HarborFerryUnderConstruction:
 	.string "‘カイナ　シティ　ふねのりば’\p"
 	.string "れんらくせん　タイドリップごう　は\n"
 	.string "ぞうせんじょ　にて　けんぞう　ちゅう！\p"
 	.string "もう　しばらく　おまちください！$"
 
-SlateportCity_Text_HarborSign: @ 0x081DD5A1
+SlateportCity_Text_HarborSign:
 	.string "‘カイナ　シティ　ふねのりば’\p"
 	.string "れんらくせん　タイドリップごうで\n"
 	.string "ふねの　たびを　おたのしみ　ください！$"
 
-SlateportCity_Text_NameRatersHouseSign: @ 0x081DD5D6
+SlateportCity_Text_NameRatersHouseSign:
 	.string "‘せいめい　はんだんし　の　いえ’\n"
 	.string "ポケモンの　なまえ　うらないます$"
 
-SlateportCity_Text_ExplainBerries: @ 0x081DD5F9
+SlateportCity_Text_ExplainBerries:
 	.string "きずついた　やせいの　ポケモンは\n"
 	.string "きのみを　かじって　けがを　なおすの\p"
 	.string "しってた？\p"
@@ -1221,7 +1219,7 @@ SlateportCity_Text_ExplainBerries: @ 0x081DD5F9
 	.string "きのみに　きょうみが　ありそうね！\p"
 	.string "いいものを　あげるわ$"
 
-SlateportCity_Text_ExplainBerryPowder: @ 0x081DD69F
+SlateportCity_Text_ExplainBerryPowder:
 	.string "さいきん　ポケモンセンターの　2かいの\n"
 	.string "ダイレクト　コーナー　というところに\l"
 	.string "きのみを　つぶす　きかいを\l"
@@ -1232,38 +1230,38 @@ SlateportCity_Text_ExplainBerryPowder: @ 0x081DD69F
 	.string "たくさん　つくって　きてくれたら\l"
 	.string "いろいろな　くすりを　あげるわ$"
 
-SlateportCity_Text_BroughtMeSomeBerryPowder: @ 0x081DD723
+SlateportCity_Text_BroughtMeSomeBerryPowder:
 	.string "きのみの　こなを　もってきたの？$"
 
-SlateportCity_Text_ExchangeWhatWithIt: @ 0x081DD734
+SlateportCity_Text_ExchangeWhatWithIt:
 	.string "なにと　こうかん　しましょ？$"
 
-SlateportCity_Text_ExchangeBerryPowderForItem: @ 0x081DD743
+SlateportCity_Text_ExchangeBerryPowderForItem:
 	.string "{STR_VAR_1}　と\n"
 	.string "こうかん　するのね？$"
 
-SlateportCity_Text_DontHaveEnoughBerryPowder: @ 0x081DD753
+SlateportCity_Text_DontHaveEnoughBerryPowder:
 	.string "あれま！？\n"
 	.string "こなが　たりない　じゃないの！$"
 
-SlateportCity_Text_FineBerryPowderTradeSomethingElse: @ 0x081DD769
+SlateportCity_Text_FineBerryPowderTradeSomethingElse:
 	.string "まあ　いいこな　だこと！\p"
 	.string "あなたが　くれた　こなで\n"
 	.string "また　いいくすりを　つくれるわ！\p"
 	.string "ほかにも　なにか　こうかんする？$"
 
-SlateportCity_Text_WhenYouGetMoreBringItToMe: @ 0x081DD7A5
+SlateportCity_Text_WhenYouGetMoreBringItToMe:
 	.string "そう\n"
 	.string "こなが　できたら　また　よろしくね！$"
 
-SlateportCity_Text_ComeBackToTradeBerryPowder: @ 0x081DD7BB
+SlateportCity_Text_ComeBackToTradeBerryPowder:
 	.string "くすりと　こうかん　したくなったら\n"
 	.string "また　ここに　くるのよ\p"
 	.string "わたしが　いつも\n"
 	.string "おみせ　だしてるから　ね\p"
 	.string "しってた？$"
 
-SlateportCity_Text_YouDroveTeamAquaAway: @ 0x081DD7F5
+SlateportCity_Text_YouDroveTeamAquaAway:
 	.string "エニシダ“⋯⋯あれ？\n"
 	.string "きみとは　まえに　どこかで　あったよね\p"
 	.string "じこしょうかい　したっけ？\n"
@@ -1272,22 +1270,22 @@ SlateportCity_Text_YouDroveTeamAquaAway: @ 0x081DD7F5
 	.string "にげだして　いったけど\l"
 	.string "もしかして　きみが　やっつけたの　かい？$"
 
-SlateportCity_Text_MaybeThisTrainer: @ 0x081DD864
+SlateportCity_Text_MaybeThisTrainer:
 	.string "エニシダ“うーむ　これは\n"
 	.string "ひょっとして　ひょっとすると⋯⋯$"
 
-SlateportCity_Text_LetsRegisterEachOther: @ 0x081DD882
+SlateportCity_Text_LetsRegisterEachOther:
 	.string "エニシダ“⋯⋯よっし！\n"
 	.string "きみとは　なかよく　なれそう　だから\l"
 	.string "おたがい　ポケナビに\l"
 	.string "なまえを　とうろく　しておこう！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-SlateportCity_Text_RegisteredScott: @ 0x081DD8C6
+SlateportCity_Text_RegisteredScott:
 	.string "エニシダ　という　ひとを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-SlateportCity_Text_KeepEyeOnTrainersBeSeeingYou: @ 0x081DD8E2
+SlateportCity_Text_KeepEyeOnTrainersBeSeeingYou:
 	.string "エニシダ“ホントは　きみに\n"
 	.string "くっついて　いきたい　ところ　だけど\l"
 	.string "ほかのひとの　さいのうも　きになるし\p"
@@ -1295,7 +1293,7 @@ SlateportCity_Text_KeepEyeOnTrainersBeSeeingYou: @ 0x081DD8E2
 	.string "たずね　あるいて　みるよ！\p"
 	.string "じゃあね　{PLAYER}{KUN}！$"
 
-SlateportCity_Text_TakingBattleTentChallenge: @ 0x081DD93E
+SlateportCity_Text_TakingBattleTentChallenge:
 	.string "エニシダ“お　おおっと\n"
 	.string "{PLAYER}{KUN}か！\p"
 	.string "⋯⋯もしかして　{PLAYER}{KUN}\n"

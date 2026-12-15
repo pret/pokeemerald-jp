@@ -1,5 +1,3 @@
-@ SootopolisCity scripts (JP map g0 m7 @ 0x081E1CF6)
-
 SootopolisCity_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, SootopolisCity_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, SootopolisCity_OnTransition
@@ -8,7 +6,7 @@ SootopolisCity_MapScripts::
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SootopolisCity_OnWarp
 	.byte 0
 
-SootopolisCity_OnLoad::
+SootopolisCity_OnLoad:
 	call_if_unset FLAG_SOOTOPOLIS_ARCHIE_MAXIE_LEAVE, SootopolisCity_EventScript_LockGymDoor
 	goto_if_unset FLAG_KYOGRE_ESCAPED_SEAFLOOR_CAVERN, SootopolisCity_EventScript_LegendariesNotArrived
 	call_if_unset FLAG_SOOTOPOLIS_ARCHIE_MAXIE_LEAVE, SootopolisCity_EventScript_LockHouseDoors
@@ -33,7 +31,7 @@ SootopolisCity_EventScript_LockGymDoor::
 	setmetatile 31, 32, METATILE_Sootopolis_GymDoor_Closed, TRUE
 	return
 
-SootopolisCity_OnTransition::
+SootopolisCity_OnTransition:
 	setflag FLAG_VISITED_SOOTOPOLIS_CITY
 	call_if_eq VAR_SOOTOPOLIS_CITY_STATE, 1, SootopolisCity_EventScript_HideMapNamePopup
 	call_if_eq VAR_SKY_PILLAR_STATE, 1, SootopolisCity_EventScript_HideMapNamePopup
@@ -142,7 +140,7 @@ SootopolisCity_EventScript_SetExpertBlockCaveEntrance::
 	setobjectxyperm LOCALID_SOOTOPOLIS_EXPERT, 31, 18
 	return
 
-SootopolisCity_OnWarp::
+SootopolisCity_OnWarp:
 	map_script_2 VAR_SOOTOPOLIS_CITY_STATE, 5, SootopolisCity_EventScript_PlayerFaceLegendaries
 	.2byte 0
 
@@ -160,11 +158,11 @@ SootopolisCity_EventScript_PlayerFaceLegendaries2::
 	setvar VAR_SKY_PILLAR_STATE, 3
 	return
 
-SootopolisCity_OnResume::
+SootopolisCity_OnResume:
 	setdivewarp MAP_UNDERWATER_SOOTOPOLIS_CITY, 9, 6
 	end
 
-SootopolisCity_OnFrame::
+SootopolisCity_OnFrame:
 	map_script_2 VAR_SOOTOPOLIS_CITY_STATE, 1, SootopolisCity_EventScript_StartLegendariesScene
 	map_script_2 VAR_SKY_PILLAR_STATE, 1, SootopolisCity_EventScript_StartRayquazaScene
 	.2byte 0
@@ -587,7 +585,7 @@ SootopolisCity_EventScript_SetRoughWater::
 	setmetatile 35, 45, METATILE_Sootopolis_RoughWater, FALSE
 	return
 
-SootopolisCity_Movement_RayquazaFlyOff: @ 0x081E24F5
+SootopolisCity_Movement_RayquazaFlyOff:
 	walk_fast_up
 	walk_faster_up
 	walk_faster_up
@@ -597,30 +595,30 @@ SootopolisCity_Movement_RayquazaFlyOff: @ 0x081E24F5
 	walk_faster_up
 	step_end
 
-SootopolisCity_Movement_PanUp: @ 0x081E24FD
+SootopolisCity_Movement_PanUp:
 	walk_up
 	walk_up
 	walk_up
 	walk_up
 	step_end
 
-SootopolisCity_Movement_PlayerApproachLegendaries: @ 0x081E2502
+SootopolisCity_Movement_PlayerApproachLegendaries:
 	walk_up
 	walk_up
 	walk_up
 	walk_up
-	step_end
-
-@ Unused
-SootopolisCity_Movement_PlayerApproachLegendariesDown: @ 0x081E2507
-	walk_down
-	walk_down
-	walk_down
-	walk_down
 	step_end
 
 @ Unused
-SootopolisCity_Movement_UnusedPanUp: @ 0x081E250C
+SootopolisCity_Movement_PlayerApproachLegendariesDown:
+	walk_down
+	walk_down
+	walk_down
+	walk_down
+	step_end
+
+@ Unused
+SootopolisCity_Movement_UnusedPanUp:
 	walk_slow_diag_northeast
 	walk_slow_diag_northeast
 	walk_slow_diag_northeast
@@ -636,7 +634,7 @@ SootopolisCity_Movement_UnusedPanUp: @ 0x081E250C
 	step_end
 
 @ Unused
-SootopolisCity_Movement_UnusedPanBack: @ 0x081E2519
+SootopolisCity_Movement_UnusedPanBack:
 	walk_down
 	walk_down
 	walk_down
@@ -850,7 +848,7 @@ SootopolisCity_EventScript_CitySign::
 	msgbox SootopolisCity_Text_CitySign, MSGBOX_SIGN
 	end
 
-EventScript_ClosedSootopolisDoor:: @ 0x081E27F7
+EventScript_ClosedSootopolisDoor::
 	msgbox SootopolisCity_Text_DoorIsClosed, MSGBOX_SIGN
 	end
 SootopolisCity_EventScript_Steven::
@@ -1341,33 +1339,33 @@ SootopolisCity_EventScript_MaxieArchieLeave::
 	end
 
 @ Unused
-SootopolisCity_Movement_Levitate: @ 0x081E2C05
+SootopolisCity_Movement_Levitate::
 	levitate
 	step_end
 
 @ Unused
-SootopolisCity_Movement_DestroyTask: @ 0x081E2C07
+SootopolisCity_Movement_DestroyTask::
 	destroy_extra_task
 	step_end
 
-SootopolisCity_Text_GymSign: @ 0x081E2C09
+SootopolisCity_Text_GymSign:
 	.string "ルネ　シティ　ポケモンジム\n"
 	.string "リーダー　アダン\l"
 	.string "みずも　したたる　ジムリーダー！$"
 
-SootopolisCity_Text_CitySign: @ 0x081E2C31
+SootopolisCity_Text_CitySign:
 	.string "ここは　ルネ　シティ\n"
 	.string "れきしが　ねむる　しんぴの　まち$"
 
-SootopolisCity_Text_DoorIsClosed: @ 0x081E2C4D
+SootopolisCity_Text_DoorIsClosed:
 	.string "とびらは　とざされて　いる！$"
-SootopolisCity_Text_PhysicallyFitLivingHere: @ 0x081E2C5C
+SootopolisCity_Text_PhysicallyFitLivingHere:
 	.string "うみに　もぐったり\n"
 	.string "かいだんを　のぼったり　おりたり⋯⋯\p"
 	.string "このまちで　くらして　いると\n"
 	.string "けっこう　たくましく　なるんだよね$"
 
-SootopolisCity_Text_GiantPokemonSuddenlyAppeared: @ 0x081E2C9A
+SootopolisCity_Text_GiantPokemonSuddenlyAppeared:
 	.string "おっきな　ポケモンが　とつぜん\n"
 	.string "まちの　まんなかに　あらわれたんだ！\l"
 	.string "しかも　みたことない　やつが　2ひきも！\p"
@@ -1375,55 +1373,55 @@ SootopolisCity_Text_GiantPokemonSuddenlyAppeared: @ 0x081E2C9A
 	.string "どうして　ぶつかり　あってるの？\l"
 	.string "ポケモンどうし　なかよく　できないの？$"
 
-SootopolisCity_Text_WhatIsThatGreenPokemon: @ 0x081E2D00
+SootopolisCity_Text_WhatIsThatGreenPokemon:
 	.string "なに？　なに？　なに？\n"
 	.string "あの　みどりの　ポケモン　なにー！？$"
 
-SootopolisCity_Text_WhereDidLegendariesGo: @ 0x081E2D1F
+SootopolisCity_Text_WhereDidLegendariesGo:
 	.string "グラードンと　カイオーガ\n"
 	.string "どこ　いっちゃったんだろう⋯⋯\p"
 	.string "また　どこかで　ひでりに　したり\n"
 	.string "おおあめ　ふらせたり　してるのかな？$"
 
-SootopolisCity_Text_TwoPokemonArentAngry: @ 0x081E2D60
+SootopolisCity_Text_TwoPokemonArentAngry:
 	.string "なんとなく　かんじるよ⋯⋯　あの2ひき\n"
 	.string "おこってる　わけじゃ　ないみたい\p"
 	.string "たぶん⋯⋯　じぶんの　ちからを\n"
 	.string "コントロール　できなく　なってるんだ⋯⋯$"
 
-SootopolisCity_Text_FlyingMonStoppedRampage: @ 0x081E2DAA
+SootopolisCity_Text_FlyingMonStoppedRampage:
 	.string "そらから　きた　ポケモンが\n"
 	.string "あばれていた　2ひきを\l"
 	.string "おとなしく　させちゃった⋯⋯$"
 
-SootopolisCity_Text_WonderWhatWorldIsLike: @ 0x081E2DD3
+SootopolisCity_Text_WonderWhatWorldIsLike:
 	.string "ぼく⋯⋯　まだ　いちども　このまちから\n"
 	.string "そとに　でたこと　ないんだ\p"
 	.string "あの　まあるい　そらの　むこうには\n"
 	.string "どんな　せかいが　あるのかな？$"
 
-SootopolisCity_Text_ThisIsWicked: @ 0x081E2E17
+SootopolisCity_Text_ThisIsWicked:
 	.string "すげー　だいはくりょく！$"
 
-SootopolisCity_Text_ThatWasWicked: @ 0x081E2E24
+SootopolisCity_Text_ThatWasWicked:
 	.string "すげー　だいはくりょく　だった！$"
 
-SootopolisCity_Text_GoRedAndBlueMon: @ 0x081E2E35
+SootopolisCity_Text_GoRedAndBlueMon:
 	.string "それいけ！　あかい　ポケモン！\n"
 	.string "まけるな！　あおい　ポケモン！$"
 
-SootopolisCity_Text_DoYouKnowMonNames: @ 0x081E2E55
+SootopolisCity_Text_DoYouKnowMonNames:
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
 	.string "きみ　あそこで　たたかってる\n"
 	.string "ポケモンたちの　なまえ　しってる？$"
 
-SootopolisCity_Text_GreenOneSettlesThings: @ 0x081E2E7F
+SootopolisCity_Text_GreenOneSettlesThings:
 	.string "あかい　ポケモンと　あおい　ポケモン\n"
 	.string "どっちが　かつのかと　おもったら\l"
 	.string "みどりの　ポケモンかよ！\p"
 	.string "こりゃ　だいドンデンがえしだ！$"
 
-SootopolisCity_Text_SeeingLegendWithOwnEyes: @ 0x081E2EC0
+SootopolisCity_Text_SeeingLegendWithOwnEyes:
 	.string "ポケモンの　たたかいに　よって\n"
 	.string "りくちと　うみが　つくられた　という\l"
 	.string "おおむかし　からの　いいつたえが\p"
@@ -1431,7 +1429,7 @@ SootopolisCity_Text_SeeingLegendWithOwnEyes: @ 0x081E2EC0
 	.string "うぉぉー！　こんな　すごいものを\n"
 	.string "この　めで　みられる　なんてー！！$"
 
-SootopolisCity_Text_SawLegendWithOwnEyes: @ 0x081E2F2C
+SootopolisCity_Text_SawLegendWithOwnEyes:
 	.string "ポケモンの　たたかいに　よって\n"
 	.string "りくちと　うみが　つくられた　という\l"
 	.string "おおむかし　からの　いいつたえが\p"
@@ -1439,32 +1437,32 @@ SootopolisCity_Text_SawLegendWithOwnEyes: @ 0x081E2F2C
 	.string "うぉぉー！　こんな　すごいものを\n"
 	.string "この　めで　みられた　なんてー！！$"
 
-SootopolisCity_Text_BigPokemonFighting: @ 0x081E2F96
+SootopolisCity_Text_BigPokemonFighting:
 	.string "おっきな　ポケモンと　ポケモンが\n"
 	.string "けんか　してるよ！\p"
 	.string "だれか　とめて　あげて！$"
 
-SootopolisCity_Text_PrettyMonCameFromSky: @ 0x081E2FBE
+SootopolisCity_Text_PrettyMonCameFromSky:
 	.string "きれいな　ポケモン\n"
 	.string "おそらから　おりて　きた⋯⋯$"
 
-SootopolisCity_Text_SootopolisWillBeWrecked: @ 0x081E2FD7
+SootopolisCity_Text_SootopolisWillBeWrecked:
 	.string "ひー　ルネシティが　こわれちゃうよー！$"
 
-SootopolisCity_Text_SootopolisDidntGetWrecked: @ 0x081E2FEB
+SootopolisCity_Text_SootopolisDidntGetWrecked:
 	.string "ルネシティ　こわれないで　すんだよー！$"
 
-SootopolisCity_Text_NoOrdinaryTourist: @ 0x081E2FFF
+SootopolisCity_Text_NoOrdinaryTourist:
 	.string "ほう！\n"
 	.string "わざわざ　ルネに　やってくるとは\l"
 	.string "ただの　かんこうきゃく　じゃ　ないな！\p"
 	.string "だからといって　おかねを　はらった\n"
 	.string "かんこうきゃく　でも　ないな⋯⋯$"
 
-SootopolisCity_Text_CityRegainedCalm: @ 0x081E304B
+SootopolisCity_Text_CityRegainedCalm:
 	.string "まちが　また　しずかに　なった⋯⋯$"
 
-SootopolisCity_Text_CaveOfOriginPleaseLeave: @ 0x081E305D
+SootopolisCity_Text_CaveOfOriginPleaseLeave:
 	.string "あなたは　なんですかな？\p"
 	.string "ここは　めざめのほこら⋯⋯\p"
 	.string "おくりびやまで　しずめられた\n"
@@ -1472,7 +1470,7 @@ SootopolisCity_Text_CaveOfOriginPleaseLeave: @ 0x081E305D
 	.string "よみがえると　いわれる　ばしょ⋯⋯\p"
 	.string "どうか　おひきとり　ください$"
 
-SootopolisCity_Text_LeadSuperiorTrainerToCave: @ 0x081E30B4
+SootopolisCity_Text_LeadSuperiorTrainerToCave:
 	.string "つよい　いしと　すぐれた　さいのう\p"
 	.string "そして　たくさんの　ポケモンを　みてきた\n"
 	.string "ちしきと　けいけん⋯⋯\p"
@@ -1480,17 +1478,17 @@ SootopolisCity_Text_LeadSuperiorTrainerToCave: @ 0x081E30B4
 	.string "この　ほこらへ　あんない　するよう\l"
 	.string "ミクリから　もうしつけられて　いたのです$"
 
-SootopolisCity_Text_AwakenedPokemonClash: @ 0x081E311F
+SootopolisCity_Text_AwakenedPokemonClash:
 	.string "おお⋯⋯\p"
 	.string "めざめた　2ひきの　あらそいを\n"
 	.string "もう　1ひきの　めざめが　しずめた⋯⋯$"
 
-SootopolisCity_Text_CaveOfOriginSleepsToo: @ 0x081E3148
+SootopolisCity_Text_CaveOfOriginSleepsToo:
 	.string "ここは　めざめのほこら⋯⋯\p"
 	.string "けれど　わざわいが　きえさった　いま\n"
 	.string "ほこらも　しずかに　ねむるのです⋯⋯$"
 
-SootopolisCity_Text_SootopolisSkyBeautiful: @ 0x081E317C
+SootopolisCity_Text_SootopolisSkyBeautiful:
 	.string "ルネは　かざんの\n"
 	.string "かこうの　なかに　できた　まち\p"
 	.string "うえを　みあげると\n"
@@ -1500,24 +1498,24 @@ SootopolisCity_Text_SootopolisSkyBeautiful: @ 0x081E317C
 	.string "ルネから　みえる　そらが\l"
 	.string "いちばん　うつくしいの$"
 
-SootopolisCity_Text_GiganticPokemonFight: @ 0x081E31E2
+SootopolisCity_Text_GiganticPokemonFight:
 	.string "あんなに　おおきな　ポケモンが\n"
 	.string "2ひきも　あばれている　なんて\l"
 	.string "とても　わたしたちの　てに　おえないわ！$"
 
-SootopolisCity_Text_FearedWorstWhenPokemonFlewDown: @ 0x081E3217
+SootopolisCity_Text_FearedWorstWhenPokemonFlewDown:
 	.string "3ひきめの　おおきな　ポケモンが\n"
 	.string "そらから　おりてきた　ときには\l"
 	.string "もう　どうなることかと　おもったわ⋯⋯$"
 
-SootopolisCity_Text_NightSkyFavoriteScenery: @ 0x081E324C
+SootopolisCity_Text_NightSkyFavoriteScenery:
 	.string "かざんの　かこう　という\n"
 	.string "わっかに　かこまれた　まるい　よぞら\p"
 	.string "その　なかでは　たくさんの　ほしが\n"
 	.string "いきている　みたいに　またたくの⋯⋯\l"
 	.string "わたしが　いちばん　すきな　けしき$"
 
-SootopolisCity_Text_WeatherWentWild: @ 0x081E32A3
+SootopolisCity_Text_WeatherWentWild:
 	.string "きょうの　あさは　いいてんき　だったのよ\n"
 	.string "それが⋯⋯\p"
 	.string "とつぜん　くもり　はじめたと　おもったら\n"
@@ -1527,13 +1525,13 @@ SootopolisCity_Text_WeatherWentWild: @ 0x081E32A3
 	.string "それも　これも　ぜんぶ\n"
 	.string "あの　ポケモンの　せい　かしら⋯⋯？$"
 
-SootopolisCity_Text_YouBroughtFlyingMon: @ 0x081E3326
+SootopolisCity_Text_YouBroughtFlyingMon:
 	.string "えっ！\p"
 	.string "あの　そらから　おりてきた　ポケモンを\n"
 	.string "つれてきたの　って　あなたなの！？\p"
 	.string "⋯⋯へえ　やるじゃない！$"
 
-SootopolisCity_Text_GroudonPleaseStop: @ 0x081E335D
+SootopolisCity_Text_GroudonPleaseStop:
 	.string "マツブサ“グ⋯　グラードン⋯⋯\n"
 	.string "たのむから　もう　やめてくれ！\p"
 	.string "おまえの　ちからは　もう　わかった！\p"
@@ -1541,7 +1539,7 @@ SootopolisCity_Text_GroudonPleaseStop: @ 0x081E335D
 	.string "ホウエンじゅうが\l"
 	.string "めちゃめちゃに　なってしまう！$"
 
-SootopolisCity_Text_AfterAllOurScheming: @ 0x081E33BA
+SootopolisCity_Text_AfterAllOurScheming:
 	.string "マツブサ“ちょうこだい　ポケモンは\n"
 	.string "グラードンと　カイオーガ　だけじゃ\l"
 	.string "なかったと　いうのか⋯⋯\p"
@@ -1551,7 +1549,7 @@ SootopolisCity_Text_AfterAllOurScheming: @ 0x081E33BA
 	.string "ぜんぶ　もとどおり　というわけか⋯⋯\p"
 	.string "ふ⋯⋯　ふははは⋯⋯$"
 
-SootopolisCity_Text_KyogreCalmDown: @ 0x081E343A
+SootopolisCity_Text_KyogreCalmDown:
 	.string "アオギリ“カイオーガ！　どうした！？\n"
 	.string "これを　みろ！　べにいろのたま　だぞ！\l"
 	.string "おとなしくなるんだ！　カイオーガ！\p"
@@ -1559,7 +1557,7 @@ SootopolisCity_Text_KyogreCalmDown: @ 0x081E343A
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
 	.string "だめだ！　ぜんぜん　きかない！$"
 
-SootopolisCity_Text_TryingMeaninglessToPokemon: @ 0x081E3495
+SootopolisCity_Text_TryingMeaninglessToPokemon:
 	.string "アオギリ“カイオーガと　グラードンは\n"
 	.string "どこかへ　とびさって　しまった\p"
 	.string "そして　ホウエンの　てんきも\n"
@@ -1569,7 +1567,7 @@ SootopolisCity_Text_TryingMeaninglessToPokemon: @ 0x081E3495
 	.string "ポケモンから　みれば\l"
 	.string "ちっぽけなこと　だったの　かもな⋯⋯$"
 
-SootopolisCity_Text_InvolvedWithCrisisComeWithMe: @ 0x081E350F
+SootopolisCity_Text_InvolvedWithCrisisComeWithMe:
 	.string "ダイゴ“あそこで　たたかって　いるのは\n"
 	.string "グラードン⋯⋯\l"
 	.string "そして　カイオーガ⋯⋯\p"
@@ -1585,7 +1583,7 @@ SootopolisCity_Text_InvolvedWithCrisisComeWithMe: @ 0x081E350F
 	.string "きみに　あわせたい　ひとが　いるんだ\p"
 	.string "ちょっと　ボクに　ついておいで$"
 
-SootopolisCity_Text_DoesThisMakeYourFearPokemon: @ 0x081E35DC
+SootopolisCity_Text_DoesThisMakeYourFearPokemon:
 	.string "ダイゴ“ねえ　{PLAYER}{KUN}\n"
 	.string "グラードンと　カイオーガを　みて\l"
 	.string "ポケモンは　こわいものだと　おもったかい？\p"
@@ -1594,48 +1592,48 @@ SootopolisCity_Text_DoesThisMakeYourFearPokemon: @ 0x081E35DC
 	.string "⋯⋯いや　きみなら　そんなことは\n"
 	.string "もう　とっくに　きがついて　いるよね$"
 
-SootopolisCity_Text_HereWereAreHelpWallace: @ 0x081E3656
+SootopolisCity_Text_HereWereAreHelpWallace:
 	.string "ダイゴ“さあ　ついた！\p"
 	.string "このおくに　ミクリさん　という\n"
 	.string "ひとが　いるんだ\p"
 	.string "きみなら　かれの　ちからに\n"
 	.string "なって　あげられると　おもうよ⋯⋯$"
 
-SootopolisCity_Text_KnowWhatsNeededToHelpHim: @ 0x081E369B
+SootopolisCity_Text_KnowWhatsNeededToHelpHim:
 	.string "ダイゴ“きみなら　かれの　ちからに\n"
 	.string "なって　あげられると　おもうよ⋯⋯$"
 
-SootopolisCity_Text_NeverBeenToSkyPillar: @ 0x081E36BF
+SootopolisCity_Text_NeverBeenToSkyPillar:
 	.string "ダイゴ“そらのはしら⋯⋯\n"
 	.string "ボクも　まだ　いったことが　ないけど\l"
 	.string "いったい　どこに　あるんだろうね$"
 
-SootopolisCity_Text_SoThatsRayquaza: @ 0x081E36F0
+SootopolisCity_Text_SoThatsRayquaza:
 	.string "ダイゴ“あれが　レックウザか⋯⋯\p"
 	.string "あばれていた　2ひきが　おそれをなして\n"
 	.string "さっていく　なんて　すごいや⋯⋯$"
 
-SootopolisCity_Text_MaxieArchieLeft: @ 0x081E3726
+SootopolisCity_Text_MaxieArchieLeft:
 	.string "ダイゴ“マツブサと　アオギリの　ふたりは\n"
 	.string "どこかへ　いって　しまった　ようだね\p"
 	.string "もしかすると　おくりびやまに\n"
 	.string "たまを　かえしに　いったのかも⋯⋯$"
 
-SootopolisCity_Text_HaventYouScaledSkyPillar: @ 0x081E376F
+SootopolisCity_Text_HaventYouScaledSkyPillar:
 	.string "ミクリ“おや？　{PLAYER}{KUN}\p"
 	.string "あれから　そらのはしらを　のぼって\n"
 	.string "いかなかったのかい？\p"
 	.string "きみなら　きっと　いけるさ\n"
 	.string "そらのはしらの　おくじょうへ⋯⋯$"
 
-SootopolisCity_Text_AquaMagmaDidntMeanHarm: @ 0x081E37B8
+SootopolisCity_Text_AquaMagmaDidntMeanHarm:
 	.string "ミクリ“{PLAYER}{KUN}⋯⋯\p"
 	.string "マグマだんと　アクアだんの　ふたりも\n"
 	.string "きっと　わるぎは　なかったの　だろうね\p"
 	.string "ちょっと　かれらの　はなしを\n"
 	.string "きいてやって　みては　どうかな⋯⋯$"
 
-SootopolisCity_Text_ThankYouForHelpAcceptThis: @ 0x081E380B
+SootopolisCity_Text_ThankYouForHelpAcceptThis:
 	.string "ミクリ“{PLAYER}{KUN}⋯⋯\n"
 	.string "やはり　わたしの　めは　ただしかった\p"
 	.string "きみが　ちからを　かしてくれた　おかげで\n"
@@ -1647,7 +1645,7 @@ SootopolisCity_Text_ThankYouForHelpAcceptThis: @ 0x081E380B
 	.string "これは　わたしからの　プレゼントだ\n"
 	.string "うけとって　くれたまえ！$"
 
-SootopolisCity_Text_ExplainWaterfallGoToGym: @ 0x081E38A0
+SootopolisCity_Text_ExplainWaterfallGoToGym:
 	.string "その　ひでんマシンは　たきのぼり！\p"
 	.string "レインバッジを　もっていれば\n"
 	.string "そのわざを　おぼえさせた　ポケモンが\l"
@@ -1659,7 +1657,7 @@ SootopolisCity_Text_ExplainWaterfallGoToGym: @ 0x081E38A0
 	.string "さあ　じゅんびが　できたら\n"
 	.string "なかに　はいって　くれたまえ！$"
 
-SootopolisCity_Text_DazzledByMentor: @ 0x081E3943
+SootopolisCity_Text_DazzledByMentor:
 	.string "ミクリ“わたしの　ししょうの\n"
 	.string "かれい　かつ　ゆうがな　たたかいぶりに\l"
 	.string "きっと　きみは　おどろく　だろうよ！$"

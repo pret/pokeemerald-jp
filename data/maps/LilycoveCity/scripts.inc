@@ -1,11 +1,9 @@
-@ LilycoveCity scripts (JP map g0 m5 @ 0x081E0171)
-
 LilycoveCity_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LilycoveCity_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, LilycoveCity_OnLoad
 	.byte 0
 
-LilycoveCity_OnTransition::
+LilycoveCity_OnTransition:
 	setflag FLAG_VISITED_LILYCOVE_CITY
 	setvar VAR_CONTEST_HALL_STATE, 0
 	setflag FLAG_HIDE_LILYCOVE_CONTEST_HALL_REPORTER
@@ -13,7 +11,7 @@ LilycoveCity_OnTransition::
 	call Common_EventScript_SetupRivalGfxId
 	end
 
-LilycoveCity_OnLoad::
+LilycoveCity_OnLoad:
 	call_if_unset FLAG_TEAM_AQUA_ESCAPED_IN_SUBMARINE, LilycoveCity_EventScript_SetWailmerMetatiles
 	end
 
@@ -408,7 +406,7 @@ LilycoveCity_EventScript_DontKnowAboutBerryBlender::
 	msgbox LilycoveCity_Text_ExplainBerryBlender, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_Text_MayShoppingLetsBattle: @ 0x081E0696
+LilycoveCity_Text_MayShoppingLetsBattle:
 	.string "ハルカ“あら！？\n"
 	.string "{PLAYER}{KUN}も　おかいもの？\p"
 	.string "あたし　ぬいぐるみとか　ポスター\n"
@@ -420,22 +418,22 @@ LilycoveCity_Text_MayShoppingLetsBattle: @ 0x081E0696
 	.string "しょうぶ　してあげるから\n"
 	.string "{PLAYER}{KUN}の　ポケモン　みせてよ！$"
 
-LilycoveCity_Text_MayNotRaisingPokemon: @ 0x081E0733
+LilycoveCity_Text_MayNotRaisingPokemon:
 	.string "ハルカ“えー　なんで？\n"
 	.string "{PLAYER}{KUN}　ポケモン　そだててないの？\p"
 	.string "それじゃあ　トレーナーとして\n"
 	.string "まだまだ　ね！$"
 
-LilycoveCity_Text_MayBattleMe: @ 0x081E0769
+LilycoveCity_Text_MayBattleMe:
 	.string "ハルカ“しょうぶ　してあげるから\n"
 	.string "{PLAYER}{KUN}の　ポケモン　みせてよ！$"
 
-LilycoveCity_Text_MayWontBeBeaten: @ 0x081E078B
+LilycoveCity_Text_MayWontBeBeaten:
 	.string "ハルカ“あたしの　そだてた　ポケモンが\n"
 	.string "{PLAYER}{KUN}の　ポケモンに\l"
 	.string "まけるわけ　ないんだから！$"
 
-LilycoveCity_Text_MayDefeat: @ 0x081E07B9
+LilycoveCity_Text_MayDefeat:
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
 	.string "103ばん　どうろで\n"
 	.string "{PLAYER}{KUN}と　しょうぶ　したこと\l"
@@ -444,14 +442,14 @@ LilycoveCity_Text_MayDefeat: @ 0x081E07B9
 	.string "{PLAYER}{KUN}　ここまで\l"
 	.string "つよく　なったんだね！$"
 
-LilycoveCity_Text_MayGoingBackToLittleroot: @ 0x081E080D
+LilycoveCity_Text_MayGoingBackToLittleroot:
 	.string "ハルカ“あたし　そろそろ\n"
 	.string "ミシロタウンに　かえる　つもりなの\p"
 	.string "いろいろ　ポケモン　つかまえて\n"
 	.string "ずかんも　けっこう　できてきたから\l"
 	.string "おとうさんに　みせるんだ！$"
 
-LilycoveCity_Text_MayYouGoingToCollectBadges: @ 0x081E085C
+LilycoveCity_Text_MayYouGoingToCollectBadges:
 	.string "{PLAYER}{KUN}は　どうするの？\p"
 	.string "あちこちの　ジムバッジを　あつめて\n"
 	.string "ポケモンリーグ　ちょうせん　するの？\p"
@@ -460,7 +458,7 @@ LilycoveCity_Text_MayYouGoingToCollectBadges: @ 0x081E085C
 	.string "ポケモンずかんを　かんせい　させちゃお！\p"
 	.string "じゃね！$"
 
-LilycoveCity_Text_MayYouGoingToPokemonLeague: @ 0x081E08C7
+LilycoveCity_Text_MayYouGoingToPokemonLeague:
 	.string "{PLAYER}{KUN}は　どうするの？\p"
 	.string "ポケモンリーグ　ちょうせん　するの？\p"
 	.string "それとも　ポケモンずかん\l"
@@ -470,7 +468,7 @@ LilycoveCity_Text_MayYouGoingToPokemonLeague: @ 0x081E08C7
 	.string "さきに　かんせい　させるんだから！\p"
 	.string "じゃね！$"
 
-LilycoveCity_Text_MayYouGoingToBattleFrontier: @ 0x081E0939
+LilycoveCity_Text_MayYouGoingToBattleFrontier:
 	.string "{PLAYER}{KUN}は　どうするの？\p"
 	.string "バトルフロンティアに　ちょうせん　する？\n"
 	.string "それとも　ずかんを　かんせい　させる？\p"
@@ -479,7 +477,7 @@ LilycoveCity_Text_MayYouGoingToBattleFrontier: @ 0x081E0939
 	.string "さきに　かんせい　させるんだから！\p"
 	.string "じゃね！$"
 
-LilycoveCity_Text_BrendanShoppingLetsBattle: @ 0x081E09A9
+LilycoveCity_Text_BrendanShoppingLetsBattle:
 	.string "ユウキ“なんだ　{PLAYER}か\p"
 	.string "オレ　とうさんに　たのまれた\n"
 	.string "かいものを　してたんだ\l"
@@ -489,34 +487,34 @@ LilycoveCity_Text_BrendanShoppingLetsBattle: @ 0x081E09A9
 	.string "ポケモン　そだてているか\l"
 	.string "しょうぶ　してやろうか？$"
 
-LilycoveCity_Text_BrendanNoConfidence: @ 0x081E0A1B
+LilycoveCity_Text_BrendanNoConfidence:
 	.string "ユウキ“なんだよ\n"
 	.string "じしんが　ないのかよ$"
 
-LilycoveCity_Text_BrendanBattleMe: @ 0x081E0A2F
+LilycoveCity_Text_BrendanBattleMe:
 	.string "ユウキ“どっちが　うまく\n"
 	.string "ポケモン　そだてているか\l"
 	.string "しょうぶ　してやろうか？$"
 
-LilycoveCity_Text_BrendanWontBeBeaten: @ 0x081E0A56
+LilycoveCity_Text_BrendanWontBeBeaten:
 	.string "ユウキ“まあ　オレが\n"
 	.string "{PLAYER}に　まけるわけ　ないんだけど$"
 
-LilycoveCity_Text_BrendanDefeat: @ 0x081E0A72
+LilycoveCity_Text_BrendanDefeat:
 	.string "ふうん⋯⋯\n"
 	.string "かなり　そだててるんだな\p"
 	.string "ちょっと　くやしいな\n"
 	.string "トレーナーとしては　オレの　ほうが\l"
 	.string "センパイ　だったのに⋯⋯$"
 
-LilycoveCity_Text_BrendanGoingBackToLittleroot: @ 0x081E0AAF
+LilycoveCity_Text_BrendanGoingBackToLittleroot:
 	.string "ユウキ“オレ⋯⋯\n"
 	.string "ミシロタウンに　もどるつもり　なんだ\p"
 	.string "とうさんの　てつだいで　つくっている\n"
 	.string "ポケモンずかんも　けっこう　できてきたし\l"
 	.string "いちど　とうさんに　みせておかないと$"
 
-LilycoveCity_Text_BrendanYouGoingToCollectBadges: @ 0x081E0B06
+LilycoveCity_Text_BrendanYouGoingToCollectBadges:
 	.string "{PLAYER}は　どうする？\p"
 	.string "やっぱり　ぜんぶの　ジムバッジ　あつめて\n"
 	.string "ポケモンリーグ　ちょうせん　するのか？\p"
@@ -524,7 +522,7 @@ LilycoveCity_Text_BrendanYouGoingToCollectBadges: @ 0x081E0B06
 	.string "まあ　いいや\n"
 	.string "とにかく　がんばれよ！$"
 
-LilycoveCity_Text_BrendanYouGoingToPokemonLeague: @ 0x081E0B58
+LilycoveCity_Text_BrendanYouGoingToPokemonLeague:
 	.string "{PLAYER}は　どうする？\p"
 	.string "そんなに　つよいんだから\n"
 	.string "ポケモンリーグに　ちょうせん　するのか？\p"
@@ -534,7 +532,7 @@ LilycoveCity_Text_BrendanYouGoingToPokemonLeague: @ 0x081E0B58
 	.string "まあ　いいや\n"
 	.string "とにかく　がんばれよ！$"
 
-LilycoveCity_Text_BrendanYouGoingToBattleFrontier: @ 0x081E0BC3
+LilycoveCity_Text_BrendanYouGoingToBattleFrontier:
 	.string "{PLAYER}は　どうする？\p"
 	.string "バトルフロンティアに　ちょうせん　する？\n"
 	.string "それとも　ずかんを　かんせい　させる？\p"
@@ -547,14 +545,14 @@ LilycoveCity_Text_BrendanYouGoingToBattleFrontier: @ 0x081E0BC3
 	.string "まあ　いいや\n"
 	.string "とにかく　がんばれよ！$"
 
-LilycoveCity_Text_MovedLootIntoHideoutToday: @ 0x081E0C6D
+LilycoveCity_Text_MovedLootIntoHideoutToday:
 	.string "ふふふ⋯⋯\p"
 	.string "きょうも　うばった　ブツを\n"
 	.string "アジトに　はこびこんだぞ⋯⋯\p"
 	.string "なっ　なんだ　おまえ！\n"
 	.string "いっ　いまのは　ひとりごと　だぞ！$"
 
-LilycoveCity_Text_ChanceToDoBigThings: @ 0x081E0CAE
+LilycoveCity_Text_ChanceToDoBigThings:
 	.string "リーダーが　なに　かんがえてるのか\n"
 	.string "したっぱの　オレには　わからんが\p"
 	.string "アクアだんに　いると\n"
@@ -562,46 +560,46 @@ LilycoveCity_Text_ChanceToDoBigThings: @ 0x081E0CAE
 	.string "なっ　なんだ　おまえ！\n"
 	.string "いっ　いまのは　ひとりごと　だぞ！$"
 
-LilycoveCity_Text_DontGoNearCaveInCove: @ 0x081E0D08
+LilycoveCity_Text_DontGoNearCaveInCove:
 	.string "おい　おまえ！\p"
 	.string "いりえに　ある\n"
 	.string "どうくつには　ちかづくなよ！\p"
 	.string "なぜって？　りゆうは　どうでも　いいんだ！\n"
 	.string "おとなの　いうこと　きけよな！！$"
 
-LilycoveCity_Text_IfWorldBecomesOurs: @ 0x081E0D4E
+LilycoveCity_Text_IfWorldBecomesOurs:
 	.string "この　ひろい　せかい　すべてが\n"
 	.string "おれら　アクアだんの　ものに　なったら\l"
 	.string "ポケモンも　しあわせに　なれるはずだ！$"
 
-LilycoveCity_Text_WailmerLeapOutOfWater: @ 0x081E0D86
+LilycoveCity_Text_WailmerLeapOutOfWater:
 	.string "それっ！　ホエルコ！\n"
 	.string "そこで　すいめんから　ジャンプするのだ！$"
 
-LilycoveCity_Text_GetLostMessingUpTraining: @ 0x081E0DA6
+LilycoveCity_Text_GetLostMessingUpTraining:
 	.string "⋯⋯ん？　なんだ　おまえは？\p"
 	.string "トレーニングの　じゃまに　なるから\n"
 	.string "あっちに　いっててくれ！$"
 
-LilycoveCity_Text_ContestHallInTown: @ 0x081E0DD4
+LilycoveCity_Text_ContestHallInTown:
 	.string "この　まちに　ポケモンコンテストの\n"
 	.string "かいじょうが　あるんだな！\p"
 	.string "ということは　よく　そだった　ポケモンが\n"
 	.string "いっぱい　あつまって　いるんだな！\p"
 	.string "わしの　ハートは　わくわく　なんだな！$"
 
-LilycoveCity_Text_StrangeCaveInCove: @ 0x081E0E2F
+LilycoveCity_Text_StrangeCaveInCove:
 	.string "まちの　はずれの　いりえに\n"
 	.string "おかしな　どうくつが　あるの　みた？$"
 
-LilycoveCity_Text_GoingToMoveDeleterForHMs: @ 0x081E0E50
+LilycoveCity_Text_GoingToMoveDeleterForHMs:
 	.string "あたしの　ポケモン\n"
 	.string "コンテストの　ために　あたらしい　わざを\l"
 	.string "おぼえさせる　つもりなの！\p"
 	.string "だからね　わざわすれ　じいさんに　たのんで\n"
 	.string "ひでんわざを　わすれさせて　もらうのよ！$"
 
-LilycoveCity_Text_ImFromKanto: @ 0x081E0EA8
+LilycoveCity_Text_ImFromKanto:
 	.string "ぼくは　カントーから　きました！\p"
 	.string "ホウエン　ちほうは　みずと　みどりに\n"
 	.string "あふれた　うつくしい　ところ　ですね！\p"
@@ -609,21 +607,21 @@ LilycoveCity_Text_ImFromKanto: @ 0x081E0EA8
 	.string "この　とち　だけに　せいそくする\n"
 	.string "めずらしい　ポケモンが　いるのかも？$"
 
-LilycoveCity_Text_TeamAquaBeenTrainingWailmer: @ 0x081E0F11
+LilycoveCity_Text_TeamAquaBeenTrainingWailmer:
 	.string "アクアだんの　れんちゅうが\n"
 	.string "いりえで　ホエルコを\l"
 	.string "トレーニング　してるんだよ！\p"
 	.string "おいらたち　ふなのり\n"
 	.string "このままじゃ　うみに　でられないよ！$"
 
-LilycoveCity_Text_SomeonePuntedTeamAquaOut: @ 0x081E0F57
+LilycoveCity_Text_SomeonePuntedTeamAquaOut:
 	.string "あんた　しってるかい？\p"
 	.string "だれかが　アクアだんを\n"
 	.string "けちらしてくれた　らしいんだ！\p"
 	.string "おかげで　ホエルコ　いなくなって\n"
 	.string "うみに　でられるように　なったよ！$"
 
-LilycoveCity_Text_SomeoneStoleMyPokemon: @ 0x081E0FA2
+LilycoveCity_Text_SomeoneStoleMyPokemon:
 	.string "うみべの　やどで　なみの　おとを\n"
 	.string "ききながら　のんびり　おひるね\l"
 	.string "⋯⋯を　していたら\p"
@@ -631,11 +629,11 @@ LilycoveCity_Text_SomeoneStoleMyPokemon: @ 0x081E0FA2
 	.string "はんにんは　だれー！？\n"
 	.string "アクアだん？　アクアだん　なのー！？$"
 
-LilycoveCity_Text_MissingPokemonCameBack: @ 0x081E0FFF
+LilycoveCity_Text_MissingPokemonCameBack:
 	.string "いなくなってた　わたしの　ポケモン\n"
 	.string "いつのまにか　かえってきたの！$"
 
-LilycoveCity_Text_ImArtDealer: @ 0x081E1021
+LilycoveCity_Text_ImArtDealer:
 	.string "わたしは　ガショウ　です！\p"
 	.string "いや　そういう　なまえ　なのではなく\n"
 	.string "かちのある　えを　かったり　うったりする\l"
@@ -643,19 +641,19 @@ LilycoveCity_Text_ImArtDealer: @ 0x081E1021
 	.string "このまちの　びじゅつかんに　すばらしい\n"
 	.string "めいが　が　あると　きいたの　ですが⋯⋯$"
 
-LilycoveCity_Text_SeaRemainsForeverYoung: @ 0x081E1092
+LilycoveCity_Text_SeaRemainsForeverYoung:
 	.string "わしらが　しわくちゃに　なっても\n"
 	.string "このうみは　いつまでも　わかわかしく\l"
 	.string "いのちの　かがやきに　あふれとる\p"
 	.string "ふほほ　ふほほほほ⋯⋯$"
 
-LilycoveCity_Text_SixtyYearsAgoHusbandProposed: @ 0x081E10D3
+LilycoveCity_Text_SixtyYearsAgoHusbandProposed:
 	.string "60ねんまえ　ここで　おじいしゃんが\n"
 	.string "わしに　プロポーズ　してくれた　ときから\l"
 	.string "このうみは　うつくしいまま　ですのじゃ\p"
 	.string "むふふ　むふふふふ⋯⋯$"
 
-LilycoveCity_Text_TeamAquaRenovatedCavern: @ 0x081E111B
+LilycoveCity_Text_TeamAquaRenovatedCavern:
 	.string "この　いりえの　ところに　おかしな\n"
 	.string "どうくつの　いりぐちが　ある　じゃろう？\p"
 	.string "いぜんは　てんねんの　どうくつ　だったが\n"
@@ -665,83 +663,83 @@ LilycoveCity_Text_TeamAquaRenovatedCavern: @ 0x081E111B
 	.string "⋯⋯と　いっておるが\p"
 	.string "いうことと　やることが　ちがっとる！$"
 
-LilycoveCity_Text_TeamAquaLotGoneForGood: @ 0x081E11AF
+LilycoveCity_Text_TeamAquaLotGoneForGood:
 	.string "いりえに　あった　どうくつ⋯⋯\n"
 	.string "いつのまにやら　カラッポに　なっておる\p"
 	.string "アクアだんの　れんちゅう\n"
 	.string "どこかへ　いって　しまったらしい　のう$"
 
-LilycoveCity_Text_CitySign: @ 0x081E11F4
+LilycoveCity_Text_CitySign:
 	.string "ここは　ミナモ　シティ\n"
 	.string "りくちの　さいはて　うみの　はじまり$"
 
-LilycoveCity_Text_ContestHallSign: @ 0x081E1213
+LilycoveCity_Text_ContestHallSign:
 	.string "ポケモンコンテスト　かいじょう\n"
 	.string "あつまれ！　ポケモン　トレーナー$"
 
-LilycoveCity_Text_MotelSign: @ 0x081E1234
+LilycoveCity_Text_MotelSign:
 	.string "‘みんしゅく　モナミ’\n"
 	.string "ミナモのモナミ　と　おぼえて　ください$"
 
-LilycoveCity_Text_MuseumSign: @ 0x081E1254
+LilycoveCity_Text_MuseumSign:
 	.string "‘ミナモ　びじゅつかん’\n"
 	.string "ポケモン　めいがてん　かいさい　ちゅう！$"
 
-LilycoveCity_Text_MuseumSignPlayersExhibit: @ 0x081E1276
+LilycoveCity_Text_MuseumSignPlayersExhibit:
 	.string "‘ミナモ　びじゅつかん’\p"
 	.string "{PLAYER}の　ポケモン　コレクション\n"
 	.string "かいさい　ちゅう！$"
 
-LilycoveCity_Text_HarborSignUnderConstruction: @ 0x081E129D
+LilycoveCity_Text_HarborSignUnderConstruction:
 	.string "‘ミナモ　シティ　ふねのりば’\p"
 	.string "れんらくせん　タイドリップごう　は\n"
 	.string "カイナシティにて　けんぞう　ちゅう！\p"
 	.string "もう　しばらく　おまちください！$"
 
-LilycoveCity_Text_HarborSign: @ 0x081E12E3
+LilycoveCity_Text_HarborSign:
 	.string "‘ミナモ　シティ　ふねのりば’\p"
 	.string "れんらくせん　タイドリップごうで\n"
 	.string "ふねの　たびを　おたのしみ　ください！$"
 
-LilycoveCity_Text_TrainerFanClubSign: @ 0x081E1318
+LilycoveCity_Text_TrainerFanClubSign:
 	.string "‘ポケモン　トレーナー　ファンクラブ’\p"
 	.string "かんばんに　いろんな　トレーナーの\n"
 	.string "なまえが　らくがき　されている⋯⋯$"
 
-LilycoveCity_Text_DepartmentStoreSign: @ 0x081E1350
+LilycoveCity_Text_DepartmentStoreSign:
 	.string "‘ミナモ　デパート’\p"
 	.string "グッズ　いっぱい！　ドキドキ　いっぱい！\n"
 	.string "なにかが　みつかる　すてきな　ところ$"
 
-LilycoveCity_Text_MoveDeletersHouseSign: @ 0x081E1383
+LilycoveCity_Text_MoveDeletersHouseSign:
 	.string "‘わざわすれ　じいさんの　いえ’\n"
 	.string "ポケモンの　わざ　わすれさせます$"
 
-LilycoveCity_Text_DoYouKnowAboutBerryBlender: @ 0x081E13A5
+LilycoveCity_Text_DoYouKnowAboutBerryBlender:
 	.string "きのみブレンダー　っていう\n"
 	.string "マシンを　しってるかい？$"
 
-LilycoveCity_Text_FasterSpinBetterPokeblocks: @ 0x081E13C0
+LilycoveCity_Text_FasterSpinBetterPokeblocks:
 	.string "みんなで　こうそくで　まわし　まくるんだ\p"
 	.string "すっげー　はやいと\n"
 	.string "すっげー　いいポロックが　できるらしいぜ！$"
 
-LilycoveCity_Text_ExplainBerryBlender: @ 0x081E13F5
+LilycoveCity_Text_ExplainBerryBlender:
 	.string "ポロックっていう　おかしが　できるんだぜ\p"
 	.string "いいポロックを　つくると　ポケモンの\n"
 	.string "コンディションも　ぐーんと　アップさ！$"
 
-LilycoveCity_Text_HeardTowerCalledSkyPillar: @ 0x081E1431
+LilycoveCity_Text_HeardTowerCalledSkyPillar:
 	.string "あのな　どこかの　すいどうに\n"
 	.string "そらのはしら　とかいう　とうが\l"
 	.string "たってる　らしいぜ$"
 
-LilycoveCity_Text_SawTallTowerOnRoute131: @ 0x081E145A
+LilycoveCity_Text_SawTallTowerOnRoute131:
 	.string "オレな　131ばん　すいどうの　あたりで\n"
 	.string "たかーい　とうを　みたんだけど\l"
 	.string "もしかして　それって⋯⋯？$"
 
-LilycoveCity_Text_JustArrivedAndSawRarePokemon: @ 0x081E148D
+LilycoveCity_Text_JustArrivedAndSawRarePokemon:
 	.string "ぼくら　しんこん　りょこうで\n"
 	.string "このまちに　きたばかり　なんだけど\p"
 	.string "ドラゴンタイプの　ポケモンが\n"
@@ -750,7 +748,7 @@ LilycoveCity_Text_JustArrivedAndSawRarePokemon: @ 0x081E148D
 	.string "あんな　かっこいい　ポケモンが\l"
 	.string "せいそく　してるのかい？$"
 
-LilycoveCity_Text_HoneymoonVowToSeeRarePokemon: @ 0x081E14F9
+LilycoveCity_Text_HoneymoonVowToSeeRarePokemon:
 	.string "わたしたちの　しんこん　りょこうは\n"
 	.string "かくちの　めずらしい　ポケモンを\l"
 	.string "できるだけ　たくさん　みること　なんです\p"

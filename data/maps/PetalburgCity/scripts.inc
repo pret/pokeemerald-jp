@@ -1,5 +1,3 @@
-@ PetalburgCity scripts (JP map g0 m0 @ 0x081DB7E8)
-
 PetalburgCity_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, PetalburgCity_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, PetalburgCity_OnFrame
@@ -680,13 +678,13 @@ PetalburgCity_EventScript_GymBoy::
 	msgbox PetalburgCity_Text_AreYouRookieTrainer, MSGBOX_NPC
 	end
 
-PetalburgCity_Text_WhereIsWally: @ 0x081DBD53
+PetalburgCity_Text_WhereIsWally:
 	.string "うちの　ミツルは　どこまで\n"
 	.string "あそびに　いっちゃったの　かしら⋯⋯\p"
 	.string "もう　そろそろ　シダケタウンに\n"
 	.string "でかける　じかん　だって　いうのに⋯⋯$"
 
-PetalburgCity_Text_AreYouRookieTrainer: @ 0x081DBD98
+PetalburgCity_Text_AreYouRookieTrainer:
 	.string "きみ！　もしかして⋯⋯\n"
 	.string "トレーナーに　なりたて　かい？\p"
 	.string "ぼくら　ポケモン　トレーナーは\n"
@@ -694,14 +692,14 @@ PetalburgCity_Text_AreYouRookieTrainer: @ 0x081DBD98
 	.string "まずは　そこに　どんな　ジムがあるのか\n"
 	.string "かくにん　しておく　ものなんだ！$"
 
-PetalburgCity_Text_ThisIsPetalburgGym: @ 0x081DBDFD
+PetalburgCity_Text_ThisIsPetalburgGym:
 	.string "ほら　ここが　トウカシティの　ジムさ！$"
 
-PetalburgCity_Text_ThisIsGymSign: @ 0x081DBE11
+PetalburgCity_Text_ThisIsGymSign:
 	.string "これが　ジムの　かんばん　だから\n"
 	.string "かたちを　よく　おぼえておくと　いいね！$"
 
-PetalburgCity_Text_WaterReflection: @ 0x081DBE37
+PetalburgCity_Text_WaterReflection:
 	.string "ぼくの　かおが　すいめんに　うつってる⋯⋯\p"
 	.string "きぼうに　あふれた\n"
 	.string "かがやく　えがお⋯⋯\p"
@@ -709,36 +707,36 @@ PetalburgCity_Text_WaterReflection: @ 0x081DBE37
 	.string "しずかな　ちんもく⋯⋯\p"
 	.string "きみの　かおは　どんなふうに　うつってる？$"
 
-PetalburgCity_Text_FullPartyExplanation: @ 0x081DBE8E
+PetalburgCity_Text_FullPartyExplanation:
 	.string "ポケモンを　すでに　6ぴき　もってるときに\n"
 	.string "あたらしく　ポケモンを　つかまえる\p"
 	.string "すると　パソコン　つうしんで　じどうてきに\n"
 	.string "ボックスに　おくられるのだよ！$"
 
-PetalburgCity_Text_GymSign: @ 0x081DBEDC
+PetalburgCity_Text_GymSign:
 	.string "トウカ　シティ　ポケモンジム\n"
 	.string "リーダー　センリ\l"
 	.string "つよさを　おいもとめる　おとこ！$"
 
-PetalburgCity_Text_CitySign: @ 0x081DBF05
+PetalburgCity_Text_CitySign:
 	.string "ここは　トウカ　シティ\n"
 	.string "しぜんと　ひとが　ふれあう　まち$"
 
-PetalburgCity_Text_WallyHouseSign: @ 0x081DBF22
+PetalburgCity_Text_WallyHouseSign:
 	.string "‘ミツルの　いえ’$"
 
-PetalburgCity_Text_AreYouATrainer: @ 0x081DBF2C
+PetalburgCity_Text_AreYouATrainer:
 	.string "きみ！　その　いでたちは⋯⋯\n"
 	.string "ポケモン　トレーナーさん　かい？$"
 
-PetalburgCity_Text_WellMaybeNot: @ 0x081DBF4C
+PetalburgCity_Text_WellMaybeNot:
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
 	.string "いや　それにしては\n"
 	.string "ふくが　あまり　よごれて　いない⋯⋯\p"
 	.string "デビューしたての　トレーナーか\n"
 	.string "あるいは　ふつうの　おこさま⋯⋯　かな？$"
 
-PetalburgCity_Text_ImLookingForTalentedTrainers: @ 0x081DBF97
+PetalburgCity_Text_ImLookingForTalentedTrainers:
 	.string "わたしは　さいのうある　トレーナーを\n"
 	.string "さがし　もとめて\l"
 	.string "かくちを　たびして　いるんだ\p"

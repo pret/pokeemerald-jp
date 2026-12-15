@@ -1,10 +1,8 @@
-@ MossdeepCity scripts (JP map g0 m6 @ 0x081E1565)
-
 MossdeepCity_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, MossdeepCity_OnTransition
 	.byte 0
 
-MossdeepCity_OnTransition::
+MossdeepCity_OnTransition:
 	clearflag FLAG_MOSSDEEP_GYM_SWITCH_1
 	clearflag FLAG_MOSSDEEP_GYM_SWITCH_2
 	clearflag FLAG_MOSSDEEP_GYM_SWITCH_3
@@ -303,26 +301,26 @@ MossdeepCity_Movement_ScottExitEast:
 	walk_left
 	step_end
 
-MossdeepCity_Text_WantKingsRockStevenGaveMe: @ 0x081E17BC
+MossdeepCity_Text_WantKingsRockStevenGaveMe:
 	.string "これ⋯⋯　ダイゴさんに　もらったけど\n"
 	.string "なんだか　よく　わかんないや！\p"
 	.string "おうじゃのしるし　って　いうらしいけど\n"
 	.string "おまえ　ほしい？$"
 
-MossdeepCity_Text_YouCanKeepIt: @ 0x081E17FC
+MossdeepCity_Text_YouCanKeepIt:
 	.string "これが　ほしいなんて\n"
 	.string "おまえも　かわってるよな！\p"
 	.string "やるけど　そのかわり\n"
 	.string "ダイゴさんには　ないしょ　だぜ！$"
 
-MossdeepCity_Text_StevensHouseOverThere: @ 0x081E1831
+MossdeepCity_Text_StevensHouseOverThere:
 	.string "ダイゴさんの　いえなら　すぐそこだよ！$"
 
-MossdeepCity_Text_WhatToDoWithWeirdRock: @ 0x081E1845
+MossdeepCity_Text_WhatToDoWithWeirdRock:
 	.string "そうだろ！　へんてこな　いしを\n"
 	.string "もらっても　こまっちゃうよな！$"
 
-MossdeepCity_Text_WailmerWatching: @ 0x081E1865
+MossdeepCity_Text_WailmerWatching:
 	.string "この　トクサネの　しゅうへん　では\n"
 	.string "やせいの　ホエルコが　けんぶつ　できるんだ\p"
 	.string "そーいうのを　えーと⋯⋯\n"
@@ -330,18 +328,18 @@ MossdeepCity_Text_WailmerWatching: @ 0x081E1865
 	.string "ホエ　ホエ　ホエ⋯⋯\p"
 	.string "ホエルコ　ウオッチング　だ！$"
 
-MossdeepCity_Text_SpaceCenterReceivedLetter: @ 0x081E18C3
+MossdeepCity_Text_SpaceCenterReceivedLetter:
 	.string "しまの　うちゅうセンター　では\n"
 	.string "すんごい　ロケット　とばしとるけど⋯⋯\p"
 	.string "さいきん　あそこに\n"
 	.string "おかしなてがみ　が　とどいた　とかで\l"
 	.string "ちょっとした　さわぎに　なっとるのよ$"
 
-MossdeepCity_Text_SpaceCenterLaunchingRockets: @ 0x081E1917
+MossdeepCity_Text_SpaceCenterLaunchingRockets:
 	.string "しまの　うちゅうセンター　では\n"
 	.string "すんごい　ロケット　とばしとるのよ！$"
 
-MossdeepCity_Text_MossdeepTargetedByMagma: @ 0x081E193A
+MossdeepCity_Text_MossdeepTargetedByMagma:
 	.string "ふなのりの　なかまから　きいたんだけど\n"
 	.string "ミナモに　すみついていた　アクアだん\l"
 	.string "だれかが　やっつけたんだってな！\p"
@@ -350,18 +348,18 @@ MossdeepCity_Text_MossdeepTargetedByMagma: @ 0x081E193A
 	.string "あいつらが　なにをするき　なのかは\n"
 	.string "うちゅうセンターに　いけば　わかるさ$"
 
-MossdeepCity_Text_FeelReliefOnLand: @ 0x081E19B8
+MossdeepCity_Text_FeelReliefOnLand:
 	.string "おれは　ふなのり　だから\n"
 	.string "やっぱり　うみのほうが　だいじさ！\p"
 	.string "でも　ひさしぶりに　りくに　あがると\n"
 	.string "やっぱり　ホッと　するんだよな！$"
 
-MossdeepCity_Text_NiceIfWorldCoveredByFlowers: @ 0x081E19FB
+MossdeepCity_Text_NiceIfWorldCoveredByFlowers:
 	.string "せかいじゅうの　すべてが！\p"
 	.string "このしま　みたいに　くさばなで\n"
 	.string "いっぱいに　なれば　いいのにね！$"
 
-MossdeepCity_Text_LifeNeedsSeaToLive: @ 0x081E1A2A
+MossdeepCity_Text_LifeNeedsSeaToLive:
 	.string "いのちの　みなもとは　うみから　うまれて\n"
 	.string "りくに　あがって　きた\p"
 	.string "やくめを　おえた　いのちは\n"
@@ -370,14 +368,14 @@ MossdeepCity_Text_LifeNeedsSeaToLive: @ 0x081E1A2A
 	.string "いつでも　つながって　いる⋯⋯\p"
 	.string "そう　この　かいがんせんの　ようにな$"
 
-MossdeepCity_Text_SurfExhilarating: @ 0x081E1A9E
+MossdeepCity_Text_SurfExhilarating:
 	.string "ふねのたびも　いいけどな\p"
 	.string "ポケモンと　ともに　なみのりで\n"
 	.string "うみを　わたるのは　なんとも　いえない\l"
 	.string "きもちよさが　あるよな⋯⋯\p"
 	.string "そう　おもわないか？　わかものよ$"
 
-MossdeepCity_Text_SpecialSpaceCenterRock: @ 0x081E1AEE
+MossdeepCity_Text_SpecialSpaceCenterRock:
 	.string "この　いわ　って\n"
 	.string "うちゅうセンターの　みんなに　とって\l"
 	.string "だいじな　いわ　なの\p"
@@ -389,23 +387,23 @@ MossdeepCity_Text_SpecialSpaceCenterRock: @ 0x081E1AEE
 	.string "あたしなら　たんざくに\n"
 	.string "おねがいごとを　かくかな　やっぱ！$"
 
-MossdeepCity_Text_ItsAWhiteRock: @ 0x081E1B7D
+MossdeepCity_Text_ItsAWhiteRock:
 	.string "しろい　いわ　だ！$"
 
-MossdeepCity_Text_GymSign: @ 0x081E1B87
+MossdeepCity_Text_GymSign:
 	.string "トクサネ　シティ　ポケモンジム\n"
 	.string "リーダー　フウ　ラン\l"
 	.string "しんぴの　コンビネーション！！$"
 
-MossdeepCity_Text_CitySign: @ 0x081E1BB2
+MossdeepCity_Text_CitySign:
 	.string "ここは　トクサネ　シティ\n"
 	.string "‘ポケモンを　たいせつに！’が　あいことば$"
 
-MossdeepCity_Text_SpaceCenterSign: @ 0x081E1BD5
+MossdeepCity_Text_SpaceCenterSign:
 	.string "‘トクサネ　うちゅうセンター’\n"
 	.string "うちゅうに　いちばん　ちかい　ばしょ$"
 
-MossdeepCity_Text_ScottSomethingWrongWithTown: @ 0x081E1BF8
+MossdeepCity_Text_ScottSomethingWrongWithTown:
 	.string "エニシダ“{PLAYER}{KUN}　げんき？\n"
 	.string "わたしは　げんきさ！\p"
 	.string "トクサネシティの　ジムリーダーが\n"
@@ -416,7 +414,7 @@ MossdeepCity_Text_ScottSomethingWrongWithTown: @ 0x081E1BF8
 	.string "うちゅうセンターが　どうした　とか⋯⋯\p"
 	.string "わたしには　かんけい　なさそうだなあ$"
 
-MossdeepCity_Text_SootopolisNewGymLeader: @ 0x081E1C8D
+MossdeepCity_Text_SootopolisNewGymLeader:
 	.string "あー　あしもとが　じゃぶじゃぶして\n"
 	.string "きもちが　いい⋯⋯\p"
 	.string "そうだ！　じゃぶじゃぶ　といえば\n"
