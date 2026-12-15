@@ -1064,220 +1064,80 @@ u8 HofPCTopBar_AddWindow(u8 bg, u8 xPos, u8 yPos, u8 palette, u16 baseTile)
 // All the below functions checking WINDOW_NONE only handle failure of AddWindow in the above function.
 // Because sHofPCTopBarWindowId is not initialized to WINDOW_NONE anywhere it does not handle
 // the window not having been drawn yet.
-__attribute__((naked)) void HofPCTopBar_Print(const u8 *string, u8 left, bool8 copyToVram)
+void HofPCTopBar_Print(const u8 *string, u8 left, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _081982E0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081982D4\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "	cmp r5, r4\n\t"
-        "	bhs _08198298\n\t"
-        "_08198280:\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xf8\n\t"
-        "	bne _0819828E\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_0819828E:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, r1\n\t"
-        "	blo _08198280\n\t"
-        "_08198298:\n\t"
-        "	lsls r0, r4, #0x13\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r5, _081982E0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetWindowAttribute\n\t"
-        "	movs r2, #0xec\n\t"
-        "	mov r1, r8\n\t"
-        "	subs r2, r2, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	subs r2, r2, r4\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	ldr r1, _081982E4\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _081982D4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_081982D4:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081982E0: .4byte sHofPCTopBarWindowId\n\t"
-        "_081982E4: .4byte sTextColors\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 width = 0;
+    u16 i = 0, length;
+
+    if (sHofPCTopBarWindowId != WINDOW_NONE)
+    {
+        PutWindowTilemap(sHofPCTopBarWindowId);
+        FillWindowPixelBuffer(sHofPCTopBarWindowId, PIXEL_FILL(15));
+        // A keypad icon uses two bytes but occupies one eight-pixel cell.
+        length = width = StringLength(string);
+        for (; i < length; i++)
+        {
+            if (string[i] == CHAR_KEYPAD_ICON)
+                width--;
+        }
+        width *= 8;
+        AddTextPrinterParameterized3(sHofPCTopBarWindowId,
+                  FONT_SMALL,
+                  236 - (GetWindowAttribute(sHofPCTopBarWindowId, WINDOW_TILEMAP_LEFT) * 8) - left - width,
+                  1,
+                  sTextColors,
+                  0,
+                  string);
+        // Preserve the JP byte test before copying the window.
+        if ((u32)copyToVram << 24)
+            CopyWindowToVram(sHofPCTopBarWindowId, COPYWIN_FULL);
+    }
 }
 
-__attribute__((naked)) void HofPCTopBar_PrintPair(const u8 *string, const u8 *string2, bool8 noBg, u8 left, bool8 copyToVram)
+void HofPCTopBar_PrintPair(const u8 *string, const u8 *string2, bool8 noBg, u8 left, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r0, [sp, #0x34]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _0819831C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081983C8\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08198320\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _08198326\n\t"
-        "	.align 2, 0\n\t"
-        "_0819831C: .4byte sHofPCTopBarWindowId\n\t"
-        "_08198320:\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08198326:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r4, _081983D8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0819839E\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r5\n\t"
-        "	bhs _0819836E\n\t"
-        "_08198356:\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xf8\n\t"
-        "	bne _08198364\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_08198364:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r2\n\t"
-        "	blo _08198356\n\t"
-        "_0819836E:\n\t"
-        "	lsls r0, r5, #0x13\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r4, _081983D8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetWindowAttribute\n\t"
-        "	movs r2, #0xec\n\t"
-        "	mov r1, r8\n\t"
-        "	subs r2, r2, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	subs r2, r2, r5\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_0819839E:\n\t"
-        "	ldr r4, _081983D8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	mov r1, sb\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _081983C8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_081983C8:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081983D8: .4byte sHofPCTopBarWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 color[3];
+    u16 width = 0;
+    u16 i, length;
+
+    if (sHofPCTopBarWindowId != WINDOW_NONE)
+    {
+        if (noBg)
+        {
+            color[0] = TEXT_COLOR_TRANSPARENT;
+            color[1] = TEXT_COLOR_WHITE;
+            color[2] = TEXT_COLOR_DARK_GRAY;
+        }
+        else
+        {
+            color[0] = TEXT_DYNAMIC_COLOR_6;
+            color[1] = TEXT_COLOR_WHITE;
+            color[2] = TEXT_COLOR_DARK_GRAY;
+        }
+        PutWindowTilemap(sHofPCTopBarWindowId);
+        FillWindowPixelBuffer(sHofPCTopBarWindowId, PIXEL_FILL(15));
+        if (string2 != NULL)
+        {
+            length = width = StringLength(string2);
+            for (i = 0; i < length; i++)
+            {
+                if (string2[i] == CHAR_KEYPAD_ICON)
+                    width--;
+            }
+            width *= 8;
+            AddTextPrinterParameterized3(sHofPCTopBarWindowId,
+                      FONT_SMALL,
+                      236 - (GetWindowAttribute(sHofPCTopBarWindowId, WINDOW_TILEMAP_LEFT) * 8) - left - width,
+                      1,
+                      color,
+                      0,
+                      string2);
+        }
+        AddTextPrinterParameterized4(sHofPCTopBarWindowId, FONT_NORMAL, 4, 1, 0, 0, color, 0, string);
+        // Preserve the JP byte test before copying the window.
+        if ((u32)copyToVram << 24)
+            CopyWindowToVram(sHofPCTopBarWindowId, COPYWIN_FULL);
+    }
 }
 
 static void UNUSED HofPCTopBar_CopyToVram(void)
