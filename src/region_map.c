@@ -1,16 +1,42 @@
 #include "global.h"
+#include "main.h"
+#include "text.h"
+#include "menu.h"
+#include "malloc.h"
+#include "gpu_regs.h"
 #include "palette.h"
-#include "region_map.h"
+#include "party_menu.h"
+#include "trig.h"
+#include "overworld.h"
 #include "event_data.h"
+#include "secret_base.h"
+#include "string_util.h"
+#include "international_string_util.h"
+#include "strings.h"
+#include "text_window.h"
+#include "constants/songs.h"
+#include "m4a.h"
+#include "field_effect.h"
+#include "field_specials.h"
+#include "fldeff.h"
+#include "region_map.h"
 #include "constants/region_map_sections.h"
+#include "heal_location.h"
+#include "constants/field_specials.h"
+#include "constants/heal_locations.h"
+#include "constants/map_types.h"
+#include "constants/rgb.h"
 #include "constants/weather.h"
 
-#include "bg.h"
-#include "window.h"
-#include "strings.h"
-#include "constants/flags.h"
-#include "constants/heal_locations.h"
-#include "constants/maps.h"
+/*
+ *  This file handles region maps generally, and the map used when selecting a fly destination.
+ *  Specific features of other region map uses are handled elsewhere
+ *
+ *  For the region map in the pokenav, see pokenav_region_map.c
+ *  For the region map in the pokedex, see pokdex_area_screen.c/pokedex_area_region_map.c
+ *  For the region map that can be viewed on the wall of pokemon centers, see field_region_map.c
+ *
+ */
 
 #define MAP_WIDTH 28
 #define MAP_HEIGHT 15
@@ -55,7 +81,39 @@ static EWRAM_DATA struct {
 
 static bool32 sDrawFlyDestTextWindow;
 
+static u8 ProcessRegionMapInput_Full(void);
+static u8 MoveRegionMapCursor_Full(void);
+static u8 ProcessRegionMapInput_Zoomed(void);
+static u8 MoveRegionMapCursor_Zoomed(void);
+static void CalcZoomScrollParams(s16 scrollX, s16 scrollY, s16 c, s16 d, u16 e, u16 f, u8 rotation);
+static mapsec_u16_t GetMapSecIdAt(u16 x, u16 y);
+static void RegionMap_SetBG2XAndBG2Y(s16 x, s16 y);
+static void InitMapBasedOnPlayerLocation(void);
+static void RegionMap_InitializeStateBasedOnSSTidalLocation(void);
+static u8 GetMapsecType(mapsec_u16_t mapSecId);
+static mapsec_u16_t CorrectSpecialMapSecId_Internal(mapsec_u16_t mapSecId);
+static mapsec_u16_t GetTerraOrMarineCaveMapSecId(void);
+static void GetMarineCaveCoords(u16 *x, u16 *y);
+static bool32 IsPlayerInAquaHideout(mapsec_u8_t mapSecId);
+static void GetPositionOfCursorWithinMapSec(void);
+static bool8 RegionMap_IsMapSecIdInNextRow(u16 y);
 static void SpriteCB_CursorMapFull(struct Sprite *sprite);
+static void FreeRegionMapCursorSprite(void);
+static void HideRegionMapPlayerIcon(void);
+static void UnhideRegionMapPlayerIcon(void);
+static void SpriteCB_PlayerIconMapZoomed(struct Sprite *sprite);
+static void SpriteCB_PlayerIconMapFull(struct Sprite *sprite);
+static void SpriteCB_PlayerIcon(struct Sprite *sprite);
+static void VBlankCB_FlyMap(void);
+static void CB2_FlyMap(void);
+static void SetFlyMapCallback(void callback(void));
+static void DrawFlyDestTextWindow(void);
+static void LoadFlyDestIcons(void);
+static void CreateFlyDestIcons(void);
+static void TryCreateRedOutlineFlyDestIcons(void);
+static void SpriteCB_FlyDestIcon(struct Sprite *sprite);
+static void CB_FadeInFlyMap(void);
+static void CB_HandleFlyMapInput(void);
 static void CB_ExitFlyMap(void);
 
 static const u16 sRegionMapCursorPal[] = INCGFX_U16("graphics/pokenav/region_map/cursor.pal", ".gbapal");
@@ -133,7 +191,7 @@ static const mapsec_u16_t sTerraOrMarineCaveMapSecIds[ABNORMAL_WEATHER_LOCATIONS
 
 #define MARINE_CAVE_COORD(location) (ABNORMAL_WEATHER_##location - MARINE_CAVE_LOCATIONS_START)
 
-ALIGNED(4) static const struct UCoords16 sMarineCaveLocationCoords[MARINE_CAVE_LOCATIONS] =
+static const struct UCoords16 sMarineCaveLocationCoords[MARINE_CAVE_LOCATIONS] =
 {
     [MARINE_CAVE_COORD(ROUTE_105_NORTH)] = {0, 10},
     [MARINE_CAVE_COORD(ROUTE_105_SOUTH)] = {0, 12},
@@ -448,2457 +506,724 @@ static const struct SpriteTemplate sFlyDestIconSpriteTemplate =
     .callback = SpriteCallbackDummy
 };
 
-__attribute__((naked)) void InitRegionMap(struct RegionMap *regionMap, bool8 zoomed)
+void InitRegionMap(struct RegionMap *regionMap, bool8 zoomed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r2, r1, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl InitRegionMapData\n\t"
-        "_08122CF4:\n\t"
-        "	bl LoadRegionMapGfx\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08122CF4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    InitRegionMapData(regionMap, NULL, zoomed);
+    while (LoadRegionMapGfx());
 }
 
-__attribute__((naked)) void InitRegionMapData(struct RegionMap *regionMap, const struct BgTemplate *template, bool8 zoomed)
+void InitRegionMapData(struct RegionMap *regionMap, const struct BgTemplate *template, bool8 zoomed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r3, _08122D2C\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r1, #0x79\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov ip, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r5, ip\n\t"
-        "	strb r1, [r5]\n\t"
-        "	adds r0, #0x78\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08122D34\n\t"
-        "	ldr r0, _08122D30\n\t"
-        "	b _08122D36\n\t"
-        "	.align 2, 0\n\t"
-        "_08122D2C: .4byte sRegionMap\n\t"
-        "_08122D30: .4byte ProcessRegionMapInput_Zoomed + 1\n\t"
-        "_08122D34:\n\t"
-        "	ldr r0, _08122D6C\n\t"
-        "_08122D36:\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08122D70\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r1, #0x80\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r1, #0x81\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r0, r0, #0x17\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	adds r1, #0x82\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x83\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _08122D8C\n\t"
-        "	.align 2, 0\n\t"
-        "_08122D6C: .4byte ProcessRegionMapInput_Full + 1\n\t"
-        "_08122D70:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x80\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x82\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x83\n\t"
-        "	strb r4, [r0]\n\t"
-        "_08122D8C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sRegionMap = regionMap;
+    sRegionMap->initStep = 0;
+    sRegionMap->zoomed = zoomed;
+    sRegionMap->inputCallback = zoomed == TRUE ? ProcessRegionMapInput_Zoomed : ProcessRegionMapInput_Full;
+    if (template != NULL)
+    {
+        sRegionMap->bgNum = template->bg;
+        sRegionMap->charBaseIdx = template->charBaseIndex;
+        sRegionMap->mapBaseIdx = template->mapBaseIndex;
+        sRegionMap->bgManaged = TRUE;
+    }
+    else
+    {
+        sRegionMap->bgNum = 2;
+        sRegionMap->charBaseIdx = 2;
+        sRegionMap->mapBaseIdx = 28;
+        sRegionMap->bgManaged = FALSE;
+    }
 }
 
-__attribute__((naked)) void ShowRegionMapForPokedexAreaScreen(struct RegionMap *regionMap)
+void ShowRegionMapForPokedexAreaScreen(struct RegionMap *regionMap)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08122DB8\n\t"
-        "	str r0, [r4]\n\t"
-        "	bl InitMapBasedOnPlayerLocation\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strh r1, [r0]\n\t"
-        "	subs r0, #0x1e\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08122DB8: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sRegionMap = regionMap;
+    InitMapBasedOnPlayerLocation();
+    sRegionMap->playerIconSpritePosX = sRegionMap->cursorPosX;
+    sRegionMap->playerIconSpritePosY = sRegionMap->cursorPosY;
 }
 
-__attribute__((naked)) bool8 LoadRegionMapGfx(void)
+bool8 LoadRegionMapGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _08122DD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x79\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08122DCE\n\t"
-        "	b _08123018\n\t"
-        "_08122DCE:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08122DDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08122DD8: .4byte sRegionMap\n\t"
-        "_08122DDC: .4byte _08122DE0\n\t"
-        "_08122DE0:\n\t"
-        "	.4byte _08122E00\n\t"
-        "	.4byte _08122E38\n\t"
-        "	.4byte _08122E84\n\t"
-        "	.4byte _08122EA0\n\t"
-        "	.4byte _08122EBC\n\t"
-        "	.4byte _08122ED8\n\t"
-        "	.4byte _08122F1C\n\t"
-        "	.4byte _08122F98\n\t"
-        "_08122E00:\n\t"
-        "	ldr r0, _08122E1C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x83\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08122E24\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08122E20\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	b _08122E5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08122E1C: .4byte sRegionMap\n\t"
-        "_08122E20: .4byte sRegionMapBg_GfxLZ\n\t"
-        "_08122E24:\n\t"
-        "	ldr r0, _08122E30\n\t"
-        "	ldr r1, _08122E34\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122E30: .4byte sRegionMapBg_GfxLZ\n\t"
-        "_08122E34: .4byte 0x06008000\n\t"
-        "_08122E38:\n\t"
-        "	ldr r4, _08122E68\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x83\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08122E70\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08122E50\n\t"
-        "	b _08123020\n\t"
-        "_08122E50:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08122E6C\n\t"
-        "	movs r2, #1\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "_08122E5E:\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122E68: .4byte sRegionMap\n\t"
-        "_08122E6C: .4byte sRegionMapBg_TilemapLZ\n\t"
-        "_08122E70:\n\t"
-        "	ldr r0, _08122E7C\n\t"
-        "	ldr r1, _08122E80\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122E7C: .4byte sRegionMapBg_TilemapLZ\n\t"
-        "_08122E80: .4byte 0x0600E000\n\t"
-        "_08122E84:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08122E90\n\t"
-        "	b _08123020\n\t"
-        "_08122E90:\n\t"
-        "	ldr r0, _08122E9C\n\t"
-        "	movs r1, #0x70\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122E9C: .4byte sRegionMapBg_Pal\n\t"
-        "_08122EA0:\n\t"
-        "	ldr r0, _08122EB4\n\t"
-        "	ldr r1, _08122EB8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0xc2\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl LZ77UnCompWram\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122EB4: .4byte sRegionMapCursorSmallGfxLZ\n\t"
-        "_08122EB8: .4byte sRegionMap\n\t"
-        "_08122EBC:\n\t"
-        "	ldr r0, _08122ED0\n\t"
-        "	ldr r1, _08122ED4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r5, #0xa1\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl LZ77UnCompWram\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122ED0: .4byte sRegionMapCursorLargeGfxLZ\n\t"
-        "_08122ED4: .4byte sRegionMap\n\t"
-        "_08122ED8:\n\t"
-        "	bl InitMapBasedOnPlayerLocation\n\t"
-        "	ldr r4, _08122F18\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strh r1, [r0]\n\t"
-        "	subs r0, #0x1e\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x76\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	bl CorrectSpecialMapSecId_Internal\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl GetMapsecType\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl GetMapName\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122F18: .4byte sRegionMap\n\t"
-        "_08122F1C:\n\t"
-        "	ldr r0, _08122F44\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08122F48\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CalcZoomScrollParams\n\t"
-        "	b _08123020\n\t"
-        "	.align 2, 0\n\t"
-        "_08122F44: .4byte sRegionMap\n\t"
-        "_08122F48:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x54\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r0, #0x34\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x5c\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r0, #0x56\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r0, #0x44\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x5e\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x66\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	movs r2, #0x38\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl CalcZoomScrollParams\n\t"
-        "	b _08123020\n\t"
-        "_08122F98:\n\t"
-        "	bl GetPositionOfCursorWithinMapSec\n\t"
-        "	bl UpdateRegionMapVideoRegs\n\t"
-        "	ldr r4, _0812301C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0, #0x1c]\n\t"
-        "	str r1, [r0, #0x20]\n\t"
-        "	adds r0, #0x7a\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x7e\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x83\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812300E\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, #0x81\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, #0x82\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "_0812300E:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x79\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08123018:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0812302E\n\t"
-        "	.align 2, 0\n\t"
-        "_0812301C: .4byte sRegionMap\n\t"
-        "_08123020:\n\t"
-        "	ldr r0, _08123038\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x79\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "_0812302E:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08123038: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sRegionMap->initStep)
+    {
+    case 0:
+        if (sRegionMap->bgManaged)
+            DecompressAndCopyTileDataToVram(sRegionMap->bgNum, sRegionMapBg_GfxLZ, 0, 0, 0);
+        else
+            LZ77UnCompVram(sRegionMapBg_GfxLZ, (u16 *)BG_CHAR_ADDR(2));
+        break;
+    case 1:
+        if (sRegionMap->bgManaged)
+        {
+            if (!FreeTempTileDataBuffersIfPossible())
+                DecompressAndCopyTileDataToVram(sRegionMap->bgNum, sRegionMapBg_TilemapLZ, 0, 0, 1);
+        }
+        else
+        {
+            LZ77UnCompVram(sRegionMapBg_TilemapLZ, (u16 *)BG_SCREEN_ADDR(28));
+        }
+        break;
+    case 2:
+        if (!FreeTempTileDataBuffersIfPossible())
+            LoadPalette(sRegionMapBg_Pal, BG_PLTT_ID(7), 3 * PLTT_SIZE_4BPP);
+        break;
+    case 3:
+        LZ77UnCompWram(sRegionMapCursorSmallGfxLZ, sRegionMap->cursorSmallImage);
+        break;
+    case 4:
+        LZ77UnCompWram(sRegionMapCursorLargeGfxLZ, sRegionMap->cursorLargeImage);
+        break;
+    case 5:
+        InitMapBasedOnPlayerLocation();
+        sRegionMap->playerIconSpritePosX = sRegionMap->cursorPosX;
+        sRegionMap->playerIconSpritePosY = sRegionMap->cursorPosY;
+        sRegionMap->mapSecId = CorrectSpecialMapSecId_Internal(sRegionMap->mapSecId);
+        sRegionMap->mapSecType = GetMapsecType(sRegionMap->mapSecId);
+        GetMapName(sRegionMap->mapSecName, sRegionMap->mapSecId, MAP_NAME_LENGTH);
+        break;
+    case 6:
+        if (sRegionMap->zoomed == FALSE)
+        {
+            CalcZoomScrollParams(0, 0, 0, 0, 0x100, 0x100, 0);
+        }
+        else
+        {
+            sRegionMap->scrollX = sRegionMap->cursorPosX * 8 - 0x34;
+            sRegionMap->scrollY = sRegionMap->cursorPosY * 8 - 0x44;
+            sRegionMap->zoomedCursorPosX = sRegionMap->cursorPosX;
+            sRegionMap->zoomedCursorPosY = sRegionMap->cursorPosY;
+            CalcZoomScrollParams(sRegionMap->scrollX, sRegionMap->scrollY, 0x38, 0x48, 0x80, 0x80, 0);
+        }
+        break;
+    case 7:
+        GetPositionOfCursorWithinMapSec();
+        UpdateRegionMapVideoRegs();
+        sRegionMap->cursorSprite = NULL;
+        sRegionMap->playerIconSprite = NULL;
+        sRegionMap->cursorMovementFrameCounter = 0;
+        sRegionMap->blinkPlayerIcon = FALSE;
+        if (sRegionMap->bgManaged)
+        {
+            SetBgAttribute(sRegionMap->bgNum, BG_ATTR_SCREENSIZE, 2);
+            SetBgAttribute(sRegionMap->bgNum, BG_ATTR_CHARBASEINDEX, sRegionMap->charBaseIdx);
+            SetBgAttribute(sRegionMap->bgNum, BG_ATTR_MAPBASEINDEX, sRegionMap->mapBaseIdx);
+            SetBgAttribute(sRegionMap->bgNum, BG_ATTR_WRAPAROUND, 1);
+            SetBgAttribute(sRegionMap->bgNum, BG_ATTR_PALETTEMODE, 1);
+        }
+        sRegionMap->initStep++;
+        return FALSE;
+    default:
+        return FALSE;
+    }
+    sRegionMap->initStep++;
+    return TRUE;
 }
 
-__attribute__((naked)) void BlendRegionMap(u16 color, u32 coeff)
+void BlendRegionMap(u16 color, u32 coeff)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r0, _08123060\n\t"
-        "	ldr r1, _08123064\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl CpuSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123060: .4byte gPlttBufferFaded + 0xe0\n\t"
-        "_08123064: .4byte gPlttBufferUnfaded + 0xe0\n\t"
-        ".syntax divided\n\t"
-    );
+    BlendPalettes(0x380, coeff, color);
+    CpuCopy16(&gPlttBufferFaded[BG_PLTT_ID(7)], &gPlttBufferUnfaded[BG_PLTT_ID(7)], 3 * PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void FreeRegionMapIconResources(void)
+void FreeRegionMapIconResources(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081230B4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812308C\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x5a\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "_0812308C:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x20]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081230AC\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x70\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x72\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "_081230AC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081230B4: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->cursorSprite != NULL)
+    {
+        DestroySprite(sRegionMap->cursorSprite);
+        FreeSpriteTilesByTag(sRegionMap->cursorTileTag);
+        FreeSpritePaletteByTag(sRegionMap->cursorPaletteTag);
+    }
+    if (sRegionMap->playerIconSprite != NULL)
+    {
+        DestroySprite(sRegionMap->playerIconSprite);
+        FreeSpriteTilesByTag(sRegionMap->playerIconTileTag);
+        FreeSpritePaletteByTag(sRegionMap->playerIconPaletteTag);
+    }
 }
 
-__attribute__((naked)) u8 DoRegionMapInputCallback(void)
+u8 DoRegionMapInputCallback(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081230CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081230CC: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    return sRegionMap->inputCallback();
 }
 
-__attribute__((naked)) static u8 ProcessRegionMapInput_Full(void)
+static u8 ProcessRegionMapInput_Full(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r2, _0812316C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x7b\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x7c\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r3, _08123170\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123102\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x56\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _08123102\n\t"
-        "	adds r1, #0x7c\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_08123102:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123120\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x56\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bhi _08123120\n\t"
-        "	adds r1, #0x7c\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_08123120:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812313E\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _0812313E\n\t"
-        "	adds r1, #0x7b\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_0812313E:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812315C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0x1b\n\t"
-        "	bhi _0812315C\n\t"
-        "	adds r1, #0x7b\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_0812315C:\n\t"
-        "	ldrh r3, [r3, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123174\n\t"
-        "	movs r4, #4\n\t"
-        "	b _0812317E\n\t"
-        "	.align 2, 0\n\t"
-        "_0812316C: .4byte sRegionMap\n\t"
-        "_08123170: .4byte gMain\n\t"
-        "_08123174:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812317E\n\t"
-        "	movs r4, #5\n\t"
-        "_0812317E:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08123190\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x7a\n\t"
-        "	movs r1, #4\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, _08123198\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "_08123190:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08123198: .4byte MoveRegionMapCursor_Full + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 input;
+
+    input = MAP_INPUT_NONE;
+    sRegionMap->cursorDeltaX = 0;
+    sRegionMap->cursorDeltaY = 0;
+    if (JOY_HELD(DPAD_UP) && sRegionMap->cursorPosY > MAPCURSOR_Y_MIN)
+    {
+        sRegionMap->cursorDeltaY = -1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_DOWN) && sRegionMap->cursorPosY < MAPCURSOR_Y_MAX)
+    {
+        sRegionMap->cursorDeltaY = +1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_LEFT) && sRegionMap->cursorPosX > MAPCURSOR_X_MIN)
+    {
+        sRegionMap->cursorDeltaX = -1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_RIGHT) && sRegionMap->cursorPosX < MAPCURSOR_X_MAX)
+    {
+        sRegionMap->cursorDeltaX = +1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_NEW(A_BUTTON))
+    {
+        input = MAP_INPUT_A_BUTTON;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        input = MAP_INPUT_B_BUTTON;
+    }
+    if (input == MAP_INPUT_MOVE_START)
+    {
+        sRegionMap->cursorMovementFrameCounter = 4;
+        sRegionMap->inputCallback = MoveRegionMapCursor_Full;
+    }
+    return input;
 }
 
-__attribute__((naked)) static u8 MoveRegionMapCursor_Full(void)
+static u8 MoveRegionMapCursor_Full(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _081231B4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7a\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081231B8\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08123254\n\t"
-        "	.align 2, 0\n\t"
-        "_081231B4: .4byte sRegionMap\n\t"
-        "_081231B8:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7b\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _081231CE\n\t"
-        "	adds r1, #0x54\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081231CE:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7b\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _081231E6\n\t"
-        "	adds r1, #0x54\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081231E6:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7c\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _081231FE\n\t"
-        "	adds r1, #0x56\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081231FE:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7c\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08123216\n\t"
-        "	adds r1, #0x56\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08123216:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, #0x56\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl GetMapSecIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMapsecType\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08123248\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r0, r1, #4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl GetMapName\n\t"
-        "_08123248:\n\t"
-        "	bl GetPositionOfCursorWithinMapSec\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0812325C\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "	movs r0, #3\n\t"
-        "_08123254:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0812325C: .4byte ProcessRegionMapInput_Full + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    mapsec_u16_t mapSecId;
+
+    if (sRegionMap->cursorMovementFrameCounter != 0)
+        return MAP_INPUT_MOVE_CONT;
+
+    if (sRegionMap->cursorDeltaX > 0)
+    {
+        sRegionMap->cursorPosX++;
+    }
+    if (sRegionMap->cursorDeltaX < 0)
+    {
+        sRegionMap->cursorPosX--;
+    }
+    if (sRegionMap->cursorDeltaY > 0)
+    {
+        sRegionMap->cursorPosY++;
+    }
+    if (sRegionMap->cursorDeltaY < 0)
+    {
+        sRegionMap->cursorPosY--;
+    }
+
+    mapSecId = GetMapSecIdAt(sRegionMap->cursorPosX, sRegionMap->cursorPosY);
+    sRegionMap->mapSecType = GetMapsecType(mapSecId);
+    if (mapSecId != sRegionMap->mapSecId)
+    {
+        sRegionMap->mapSecId = mapSecId;
+        GetMapName(sRegionMap->mapSecName, sRegionMap->mapSecId, MAP_NAME_LENGTH);
+    }
+    GetPositionOfCursorWithinMapSec();
+    sRegionMap->inputCallback = ProcessRegionMapInput_Full;
+    return MAP_INPUT_MOVE_END;
 }
 
-__attribute__((naked)) static u8 ProcessRegionMapInput_Zoomed(void)
+static u8 ProcessRegionMapInput_Zoomed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r3, _08123330\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r0, #0x6a\n\t"
-        "	strh r4, [r0]\n\t"
-        "	mov r5, ip\n\t"
-        "	adds r5, #0x68\n\t"
-        "	strh r4, [r5]\n\t"
-        "	ldr r2, _08123334\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812329A\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x5e\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0812329A\n\t"
-        "	ldr r0, _08123338\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r4, #1\n\t"
-        "_0812329A:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081232BA\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x5e\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bgt _081232BA\n\t"
-        "	adds r1, #0x68\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_081232BA:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081232E0\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r1, [r0, r5]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _081232E0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x6a\n\t"
-        "	ldr r0, _08123338\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_081232E0:\n\t"
-        "	ldrh r1, [r3, #0x2c]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123300\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0xab\n\t"
-        "	bgt _08123300\n\t"
-        "	adds r1, #0x6a\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "_08123300:\n\t"
-        "	ldrh r2, [r3, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812330C\n\t"
-        "	movs r4, #4\n\t"
-        "_0812330C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123316\n\t"
-        "	movs r4, #5\n\t"
-        "_08123316:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08123326\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _0812333C\n\t"
-        "	str r1, [r0, #0x18]\n\t"
-        "	adds r0, #0x6c\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "_08123326:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08123330: .4byte sRegionMap\n\t"
-        "_08123334: .4byte gMain\n\t"
-        "_08123338: .4byte 0x0000FFFF\n\t"
-        "_0812333C: .4byte MoveRegionMapCursor_Zoomed + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 input;
+
+    input = MAP_INPUT_NONE;
+    sRegionMap->zoomedCursorDeltaX = 0;
+    sRegionMap->zoomedCursorDeltaY = 0;
+    if (JOY_HELD(DPAD_UP) && sRegionMap->scrollY > -0x34)
+    {
+        sRegionMap->zoomedCursorDeltaY = -1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_DOWN) && sRegionMap->scrollY < 0x3c)
+    {
+        sRegionMap->zoomedCursorDeltaY = +1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_LEFT) && sRegionMap->scrollX > -0x2c)
+    {
+        sRegionMap->zoomedCursorDeltaX = -1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_HELD(DPAD_RIGHT) && sRegionMap->scrollX < 0xac)
+    {
+        sRegionMap->zoomedCursorDeltaX = +1;
+        input = MAP_INPUT_MOVE_START;
+    }
+    if (JOY_NEW(A_BUTTON))
+    {
+        input = MAP_INPUT_A_BUTTON;
+    }
+    if (JOY_NEW(B_BUTTON))
+    {
+        input = MAP_INPUT_B_BUTTON;
+    }
+    if (input == MAP_INPUT_MOVE_START)
+    {
+        sRegionMap->inputCallback = MoveRegionMapCursor_Zoomed;
+        sRegionMap->zoomedCursorMovementFrameCounter = 0;
+    }
+    return input;
 }
 
-__attribute__((naked)) static u8 MoveRegionMapCursor_Zoomed(void)
+static u8 MoveRegionMapCursor_Zoomed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08123414\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x5e\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x68\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x6a\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r1, r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r3, r2]\n\t"
-        "	bl RegionMap_SetBG2XAndBG2Y\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x6c\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _0812341C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08123398\n\t"
-        "	adds r0, #7\n\t"
-        "_08123398:\n\t"
-        "	asrs r0, r0, #3\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5e\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x34\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _081233B2\n\t"
-        "	adds r0, #7\n\t"
-        "_081233B2:\n\t"
-        "	asrs r0, r0, #3\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x66\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bne _081233CE\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	cmp r1, r2\n\t"
-        "	beq _081233FE\n\t"
-        "_081233CE:\n\t"
-        "	strh r3, [r4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl GetMapSecIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMapsecType\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r3, [r1]\n\t"
-        "	cmp r4, r3\n\t"
-        "	beq _081233FA\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r0, r1, #4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl GetMapName\n\t"
-        "_081233FA:\n\t"
-        "	bl GetPositionOfCursorWithinMapSec\n\t"
-        "_081233FE:\n\t"
-        "	ldr r0, _08123414\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x6c\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08123418\n\t"
-        "	str r0, [r2, #0x18]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0812341E\n\t"
-        "	.align 2, 0\n\t"
-        "_08123414: .4byte sRegionMap\n\t"
-        "_08123418: .4byte ProcessRegionMapInput_Zoomed + 1\n\t"
-        "_0812341C:\n\t"
-        "	movs r0, #2\n\t"
-        "_0812341E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 x;
+    u16 y;
+    mapsec_u16_t mapSecId;
+
+    sRegionMap->scrollY += sRegionMap->zoomedCursorDeltaY;
+    sRegionMap->scrollX += sRegionMap->zoomedCursorDeltaX;
+    RegionMap_SetBG2XAndBG2Y(sRegionMap->scrollX, sRegionMap->scrollY);
+    sRegionMap->zoomedCursorMovementFrameCounter++;
+    if (sRegionMap->zoomedCursorMovementFrameCounter == 8)
+    {
+        x = (sRegionMap->scrollX + 0x2c) / 8 + 1;
+        y = (sRegionMap->scrollY + 0x34) / 8 + 2;
+        if (x != sRegionMap->zoomedCursorPosX || y != sRegionMap->zoomedCursorPosY)
+        {
+            sRegionMap->zoomedCursorPosX = x;
+            sRegionMap->zoomedCursorPosY = y;
+            mapSecId = GetMapSecIdAt(x, y);
+            sRegionMap->mapSecType = GetMapsecType(mapSecId);
+            if (mapSecId != sRegionMap->mapSecId)
+            {
+                sRegionMap->mapSecId = mapSecId;
+                GetMapName(sRegionMap->mapSecName, sRegionMap->mapSecId, MAP_NAME_LENGTH);
+            }
+            GetPositionOfCursorWithinMapSec();
+        }
+        sRegionMap->zoomedCursorMovementFrameCounter = 0;
+        sRegionMap->inputCallback = ProcessRegionMapInput_Zoomed;
+        return MAP_INPUT_MOVE_END;
+    }
+    return MAP_INPUT_MOVE_CONT;
 }
 
-__attribute__((naked)) void SetRegionMapDataForZoom(void)
+void SetRegionMapDataForZoom(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r1, _081234A0\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _081234A8\n\t"
-        "	subs r0, #0x1a\n\t"
-        "	strh r3, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	str r3, [r2, #0x40]\n\t"
-        "	str r3, [r2, #0x3c]\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r4, #0x54\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r0, #0x34\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x60\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x56\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	subs r0, #0x44\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x62\n\t"
-        "	strh r0, [r3]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r1, r6]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08123470\n\t"
-        "	adds r0, #0xf\n\t"
-        "_08123470:\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	str r0, [r2, #0x44]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08123480\n\t"
-        "	adds r0, #0xf\n\t"
-        "_08123480:\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	str r0, [r2, #0x48]\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r3, ip\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x66\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	str r0, [r2, #0x4c]\n\t"
-        "	ldr r0, _081234A4\n\t"
-        "	b _08123506\n\t"
-        "	.align 2, 0\n\t"
-        "_081234A0: .4byte sRegionMap\n\t"
-        "_081234A4: .4byte 0xFFFFF800\n\t"
-        "_081234A8:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r0, r6]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	str r0, [r2, #0x3c]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5e\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	str r0, [r2, #0x40]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, [r2, #0x3c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _081234D4\n\t"
-        "	adds r0, #0xf\n\t"
-        "_081234D4:\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r2, #0x44]\n\t"
-        "	ldr r0, [r2, #0x40]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _081234E2\n\t"
-        "	adds r0, #0xf\n\t"
-        "_081234E2:\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r2, #0x48]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	subs r0, #0x10\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0x12\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x56\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	str r0, [r2, #0x4c]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "_08123506:\n\t"
-        "	str r0, [r2, #0x50]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x6e\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bl FreeRegionMapCursorSprite\n\t"
-        "	bl HideRegionMapPlayerIcon\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->zoomed == FALSE)
+    {
+        sRegionMap->scrollY = 0;
+        sRegionMap->scrollX = 0;
+        sRegionMap->unk_040 = 0;
+        sRegionMap->unk_03c = 0;
+        sRegionMap->unk_060 = sRegionMap->cursorPosX * 8 - 0x34;
+        sRegionMap->unk_062 = sRegionMap->cursorPosY * 8 - 0x44;
+        sRegionMap->unk_044 = (sRegionMap->unk_060 << 8) / 16;
+        sRegionMap->unk_048 = (sRegionMap->unk_062 << 8) / 16;
+        sRegionMap->zoomedCursorPosX = sRegionMap->cursorPosX;
+        sRegionMap->zoomedCursorPosY = sRegionMap->cursorPosY;
+        sRegionMap->unk_04c = 0x10000;
+        sRegionMap->unk_050 = -0x800;
+    }
+    else
+    {
+        sRegionMap->unk_03c = sRegionMap->scrollX * 0x100;
+        sRegionMap->unk_040 = sRegionMap->scrollY * 0x100;
+        sRegionMap->unk_060 = 0;
+        sRegionMap->unk_062 = 0;
+        sRegionMap->unk_044 = -(sRegionMap->unk_03c / 16);
+        sRegionMap->unk_048 = -(sRegionMap->unk_040 / 16);
+        sRegionMap->cursorPosX = sRegionMap->zoomedCursorPosX;
+        sRegionMap->cursorPosY = sRegionMap->zoomedCursorPosY;
+        sRegionMap->unk_04c = 0x8000;
+        sRegionMap->unk_050 = 0x800;
+    }
+    sRegionMap->unk_06e = 0;
+    FreeRegionMapCursorSprite();
+    HideRegionMapPlayerIcon();
 }
 
-__attribute__((naked)) bool8 UpdateRegionMapZoom(void)
+bool8 UpdateRegionMapZoom(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _08123538\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x6e\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _0812353C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081236C4\n\t"
-        "	.align 2, 0\n\t"
-        "_08123538: .4byte sRegionMap\n\t"
-        "_0812353C:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _081235B0\n\t"
-        "	str r1, [r3, #0x44]\n\t"
-        "	str r1, [r3, #0x48]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x5e\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08123572\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "_08123572:\n\t"
-        "	str r2, [r3, #0x4c]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812357E\n\t"
-        "	movs r2, #1\n\t"
-        "_0812357E:\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _081235A8\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08123590\n\t"
-        "	ldr r2, _081235AC\n\t"
-        "_08123590:\n\t"
-        "	str r2, [r1, #0x18]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, #0x5a\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CreateRegionMapCursor\n\t"
-        "	bl UnhideRegionMapPlayerIcon\n\t"
-        "	movs r4, #0\n\t"
-        "	b _08123692\n\t"
-        "	.align 2, 0\n\t"
-        "_081235A8: .4byte ProcessRegionMapInput_Zoomed + 1\n\t"
-        "_081235AC: .4byte ProcessRegionMapInput_Full + 1\n\t"
-        "_081235B0:\n\t"
-        "	ldr r2, [r3, #0x3c]\n\t"
-        "	ldr r0, [r3, #0x44]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	str r2, [r3, #0x3c]\n\t"
-        "	ldr r0, [r3, #0x40]\n\t"
-        "	ldr r1, [r3, #0x48]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r3, #0x40]\n\t"
-        "	asrs r2, r2, #8\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x5c\n\t"
-        "	strh r2, [r4]\n\t"
-        "	ldr r0, [r3, #0x40]\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x5e\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, [r3, #0x4c]\n\t"
-        "	ldr r1, [r3, #0x50]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r3, #0x4c]\n\t"
-        "	ldr r2, [r3, #0x44]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _081235F0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r4, r6]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r0, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _08123604\n\t"
-        "_081235F0:\n\t"
-        "	cmp r2, #0\n\t"
-        "	ble _08123614\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r0, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _08123614\n\t"
-        "_08123604:\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	subs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	str r1, [r3, #0x44]\n\t"
-        "_08123614:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r4, [r2, #0x48]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _08123630\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x5e\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x62\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r0, r6]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r3, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _08123648\n\t"
-        "_08123630:\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _0812365A\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x5e\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x62\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r0, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0812365A\n\t"
-        "_08123648:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x62\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x5e\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	str r0, [r2, #0x48]\n\t"
-        "_0812365A:\n\t"
-        "	ldr r0, _08123678\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08123680\n\t"
-        "	ldr r1, [r2, #0x4c]\n\t"
-        "	ldr r0, _0812367C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08123690\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r2, #0x4c]\n\t"
-        "	str r3, [r2, #0x50]\n\t"
-        "	b _08123690\n\t"
-        "	.align 2, 0\n\t"
-        "_08123678: .4byte sRegionMap\n\t"
-        "_0812367C: .4byte 0x00007FFF\n\t"
-        "_08123680:\n\t"
-        "	ldr r0, [r2, #0x4c]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08123690\n\t"
-        "	str r1, [r2, #0x4c]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r2, #0x50]\n\t"
-        "_08123690:\n\t"
-        "	movs r4, #1\n\t"
-        "_08123692:\n\t"
-        "	ldr r0, _081236CC\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x5e\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	ldr r2, [r3, #0x4c]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp]\n\t"
-        "	ldr r2, [r3, #0x4c]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r2, #0x38\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl CalcZoomScrollParams\n\t"
-        "	adds r0, r4, #0\n\t"
-        "_081236C4:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081236CC: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 retVal;
+
+    if (sRegionMap->unk_06e >= 16)
+    {
+        return FALSE;
+    }
+    sRegionMap->unk_06e++;
+    if (sRegionMap->unk_06e == 16)
+    {
+        sRegionMap->unk_044 = 0;
+        sRegionMap->unk_048 = 0;
+        sRegionMap->scrollX = sRegionMap->unk_060;
+        sRegionMap->scrollY = sRegionMap->unk_062;
+        sRegionMap->unk_04c = (sRegionMap->zoomed == FALSE) ? (128 << 8) : (256 << 8);
+        sRegionMap->zoomed = !sRegionMap->zoomed;
+        sRegionMap->inputCallback = (sRegionMap->zoomed == FALSE) ? ProcessRegionMapInput_Full : ProcessRegionMapInput_Zoomed;
+        CreateRegionMapCursor(sRegionMap->cursorTileTag, sRegionMap->cursorPaletteTag);
+        UnhideRegionMapPlayerIcon();
+        retVal = FALSE;
+    }
+    else
+    {
+        sRegionMap->unk_03c += sRegionMap->unk_044;
+        sRegionMap->unk_040 += sRegionMap->unk_048;
+        sRegionMap->scrollX = sRegionMap->unk_03c >> 8;
+        sRegionMap->scrollY = sRegionMap->unk_040 >> 8;
+        sRegionMap->unk_04c += sRegionMap->unk_050;
+        if ((sRegionMap->unk_044 < 0 && sRegionMap->scrollX < sRegionMap->unk_060) || (sRegionMap->unk_044 > 0 && sRegionMap->scrollX > sRegionMap->unk_060))
+        {
+            sRegionMap->scrollX = sRegionMap->unk_060;
+            sRegionMap->unk_044 = 0;
+        }
+        if ((sRegionMap->unk_048 < 0 && sRegionMap->scrollY < sRegionMap->unk_062) || (sRegionMap->unk_048 > 0 && sRegionMap->scrollY > sRegionMap->unk_062))
+        {
+            sRegionMap->scrollY = sRegionMap->unk_062;
+            sRegionMap->unk_048 = 0;
+        }
+        if (sRegionMap->zoomed == FALSE)
+        {
+            if (sRegionMap->unk_04c < (128 << 8))
+            {
+                sRegionMap->unk_04c = (128 << 8);
+                sRegionMap->unk_050 = 0;
+            }
+        }
+        else
+        {
+            if (sRegionMap->unk_04c > (256 << 8))
+            {
+                sRegionMap->unk_04c = (256 << 8);
+                sRegionMap->unk_050 = 0;
+            }
+        }
+        retVal = TRUE;
+    }
+    CalcZoomScrollParams(sRegionMap->scrollX, sRegionMap->scrollY, 0x38, 0x48, sRegionMap->unk_04c >> 8, sRegionMap->unk_04c >> 8, 0);
+    return retVal;
 }
 
-__attribute__((naked)) static void CalcZoomScrollParams(s16 scrollX, s16 scrollY, s16 c, s16 d, u16 e, u16 f, u8 rotation)
+static void CalcZoomScrollParams(s16 scrollX, s16 scrollY, s16 c, s16 d, u16 e, u16 f, u8 rotation)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	ldr r7, [sp, #0x28]\n\t"
-        "	ldr r5, [sp, #0x2c]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	mov r8, r4\n\t"
-        "	lsls r7, r7, #0x10\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	mov sb, r4\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r4, _08123790\n\t"
-        "	ldr r6, [r4]\n\t"
-        "	ldr r7, _08123794\n\t"
-        "	mov ip, r7\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x40\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	add r4, ip\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r4, [r4, r7]\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r7, r8\n\t"
-        "	muls r7, r4, r7\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	asrs r4, r4, #8\n\t"
-        "	mov sl, r4\n\t"
-        "	str r4, [r6, #0x2c]\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	add r5, ip\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r5, [r5, r7]\n\t"
-        "	rsbs r4, r5, #0\n\t"
-        "	mov r7, r8\n\t"
-        "	muls r7, r4, r7\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	asrs r4, r4, #8\n\t"
-        "	mov ip, r4\n\t"
-        "	str r4, [r6, #0x30]\n\t"
-        "	mov r7, sb\n\t"
-        "	muls r7, r5, r7\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	asrs r5, r5, #8\n\t"
-        "	str r5, [r6, #0x34]\n\t"
-        "	ldr r7, [sp]\n\t"
-        "	mov r4, sb\n\t"
-        "	muls r4, r7, r4\n\t"
-        "	asrs r4, r4, #8\n\t"
-        "	mov r8, r4\n\t"
-        "	str r4, [r6, #0x38]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	lsls r4, r2, #8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	muls r4, r5, r4\n\t"
-        "	mov r5, sl\n\t"
-        "	muls r5, r2, r5\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	str r0, [r6, #0x24]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #8\n\t"
-        "	lsls r0, r3, #8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	mov r3, ip\n\t"
-        "	muls r3, r2, r3\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	str r1, [r6, #0x28]\n\t"
-        "	adds r6, #0x7d\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123790: .4byte sRegionMap\n\t"
-        "_08123794: .4byte gSineTable\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 var1;
+    s32 var2;
+    s32 var3;
+    s32 var4;
+
+    sRegionMap->bg2pa = e * gSineTable[rotation + 64] >> 8;
+    sRegionMap->bg2pc = e * -gSineTable[rotation] >> 8;
+    sRegionMap->bg2pb = f * gSineTable[rotation] >> 8;
+    sRegionMap->bg2pd = f * gSineTable[rotation + 64] >> 8;
+
+    var1 = (scrollX << 8) + (c << 8);
+    var2 = d * sRegionMap->bg2pb + sRegionMap->bg2pa * c;
+    sRegionMap->bg2x = var1 - var2;
+
+    var3 = (scrollY << 8) + (d << 8);
+    var4 = sRegionMap->bg2pd * d + sRegionMap->bg2pc * c;
+    sRegionMap->bg2y = var3 - var4;
+
+    sRegionMap->needUpdateVideoRegs = TRUE;
 }
 
-__attribute__((naked)) static void RegionMap_SetBG2XAndBG2Y(s16 x, s16 y)
+static void RegionMap_SetBG2XAndBG2Y(s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _081237BC\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	movs r3, #0xe0\n\t"
-        "	lsls r3, r3, #5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [r2, #0x24]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #8\n\t"
-        "	movs r0, #0x90\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2, #0x28]\n\t"
-        "	adds r2, #0x7d\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081237BC: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sRegionMap->bg2x = (x << 8) + 0x1c00;
+    sRegionMap->bg2y = (y << 8) + 0x2400;
+    sRegionMap->needUpdateVideoRegs = TRUE;
 }
 
-__attribute__((naked)) void UpdateRegionMapVideoRegs(void)
+void UpdateRegionMapVideoRegs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0812382C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7d\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123826\n\t"
-        "	ldrh r1, [r1, #0x2c]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x34]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x30]\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x38]\n\t"
-        "	movs r0, #0x26\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x24]\n\t"
-        "	movs r0, #0x28\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x26]\n\t"
-        "	movs r0, #0x2a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x28]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0x2a]\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x7d\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08123826:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812382C: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->needUpdateVideoRegs)
+    {
+        SetGpuReg(REG_OFFSET_BG2PA, sRegionMap->bg2pa);
+        SetGpuReg(REG_OFFSET_BG2PB, sRegionMap->bg2pb);
+        SetGpuReg(REG_OFFSET_BG2PC, sRegionMap->bg2pc);
+        SetGpuReg(REG_OFFSET_BG2PD, sRegionMap->bg2pd);
+        SetGpuReg(REG_OFFSET_BG2X_L, sRegionMap->bg2x);
+        SetGpuReg(REG_OFFSET_BG2X_H, sRegionMap->bg2x >> 16);
+        SetGpuReg(REG_OFFSET_BG2Y_L, sRegionMap->bg2y);
+        SetGpuReg(REG_OFFSET_BG2Y_H, sRegionMap->bg2y >> 16);
+        sRegionMap->needUpdateVideoRegs = FALSE;
+    }
 }
 
-__attribute__((naked)) void PokedexAreaScreen_UpdateRegionMapVariablesAndVideoRegs(s16 x, s16 y)
+void PokedexAreaScreen_UpdateRegionMapVariablesAndVideoRegs(s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r4, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r5, r1, #0x10\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl CalcZoomScrollParams\n\t"
-        "	bl UpdateRegionMapVideoRegs\n\t"
-        "	ldr r0, _08123874\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0812386C\n\t"
-        "	rsbs r0, r4, #0\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	rsbs r0, r5, #0\n\t"
-        "	strh r0, [r1, #0x26]\n\t"
-        "_0812386C:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123874: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    CalcZoomScrollParams(x, y, 0x38, 0x48, 0x100, 0x100, 0);
+    UpdateRegionMapVideoRegs();
+    if (sRegionMap->playerIconSprite != NULL)
+    {
+        sRegionMap->playerIconSprite->x2 = -x;
+        sRegionMap->playerIconSprite->y2 = -y;
+    }
 }
 
-__attribute__((naked)) static mapsec_u16_t GetMapSecIdAt(u16 x, u16 y)
+static mapsec_u16_t GetMapSecIdAt(u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _08123898\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsrs r2, r1, #0x10\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	bhi _08123892\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08123892\n\t"
-        "	cmp r3, #0x1c\n\t"
-        "	bls _0812389C\n\t"
-        "_08123892:\n\t"
-        "	movs r0, #0xd5\n\t"
-        "	b _081238B0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123898: .4byte 0xFFFE0000\n\t"
-        "_0812389C:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r1, _081238B4\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_081238B0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081238B4: .4byte sRegionMap_MapSectionLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    if (y < MAPCURSOR_Y_MIN || y > MAPCURSOR_Y_MAX || x < MAPCURSOR_X_MIN || x > MAPCURSOR_X_MAX)
+    {
+        return MAPSEC_NONE;
+    }
+    y -= MAPCURSOR_Y_MIN;
+    x -= MAPCURSOR_X_MIN;
+    return sRegionMap_MapSectionLayout[y][x];
 }
 
-__attribute__((naked)) static void InitMapBasedOnPlayerLocation(void)
+static void InitMapBasedOnPlayerLocation(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _081238E4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #0x19\n\t"
-        "	bne _081238E8\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	subs r0, #0x29\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _081238E8\n\t"
-        "	bl RegionMap_InitializeStateBasedOnSSTidalLocation\n\t"
-        "	b _08123BF8\n\t"
-        "	.align 2, 0\n\t"
-        "_081238E4: .4byte gSaveBlock1Ptr\n\t"
-        "_081238E8:\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	bl GetMapTypeByGroupAndId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #8\n\t"
-        "	bhi _08123934\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0812390C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812390C: .4byte _08123910\n\t"
-        "_08123910:\n\t"
-        "	.4byte _08123934\n\t"
-        "	.4byte _08123934\n\t"
-        "	.4byte _08123934\n\t"
-        "	.4byte _08123978\n\t"
-        "	.4byte _08123934\n\t"
-        "	.4byte _08123934\n\t"
-        "	.4byte _08123978\n\t"
-        "	.4byte _08123A34\n\t"
-        "	.4byte _081239F0\n\t"
-        "_08123934:\n\t"
-        "	ldr r4, _0812396C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r3, _08123970\n\t"
-        "	ldrb r1, [r3, #0x14]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _08123974\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	ldrh r3, [r0, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0x45\n\t"
-        "	beq _08123962\n\t"
-        "	cmp r0, #0xcc\n\t"
-        "	beq _08123962\n\t"
-        "	b _08123ACA\n\t"
-        "_08123962:\n\t"
-        "	adds r1, #0x7f\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08123ACA\n\t"
-        "	.align 2, 0\n\t"
-        "_0812396C: .4byte sRegionMap\n\t"
-        "_08123970: .4byte gMapHeader\n\t"
-        "_08123974: .4byte gSaveBlock1Ptr\n\t"
-        "_08123978:\n\t"
-        "	ldr r2, _081239C8\n\t"
-        "	ldrb r1, [r2, #0x1a]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081239D4\n\t"
-        "	ldr r4, _081239CC\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x24\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, #0x25\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _081239D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r5, #0x14]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r6, [r0, #0x28]\n\t"
-        "	ldrh r3, [r0, #0x2a]\n\t"
-        "	b _08123ACA\n\t"
-        "	.align 2, 0\n\t"
-        "_081239C8: .4byte gMapHeader\n\t"
-        "_081239CC: .4byte gSaveBlock1Ptr\n\t"
-        "_081239D0: .4byte sRegionMap\n\t"
-        "_081239D4:\n\t"
-        "	ldr r0, _081239EC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r2, #0x14]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r2, #1\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r6, #1\n\t"
-        "	movs r3, #1\n\t"
-        "	b _08123ACA\n\t"
-        "	.align 2, 0\n\t"
-        "_081239EC: .4byte sRegionMap\n\t"
-        "_081239F0:\n\t"
-        "	ldr r4, _08123A2C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1, #0x15]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _08123A30\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r5, #0x14]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r6, [r0, #0x18]\n\t"
-        "	ldrh r3, [r0, #0x1a]\n\t"
-        "	b _08123ACA\n\t"
-        "	.align 2, 0\n\t"
-        "_08123A2C: .4byte gSaveBlock1Ptr\n\t"
-        "_08123A30: .4byte sRegionMap\n\t"
-        "_08123A34:\n\t"
-        "	ldr r4, _08123A64\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08123A68\n\t"
-        "	ldrb r1, [r1, #0x14]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	cmp r1, #0x57\n\t"
-        "	beq _08123A70\n\t"
-        "	ldr r0, _08123A6C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r7, #0x24\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r7, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ldrsb r1, [r7, r1]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	b _08123A96\n\t"
-        "	.align 2, 0\n\t"
-        "_08123A64: .4byte sRegionMap\n\t"
-        "_08123A68: .4byte gMapHeader\n\t"
-        "_08123A6C: .4byte gSaveBlock1Ptr\n\t"
-        "_08123A70:\n\t"
-        "	ldr r0, _08123AB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r7, #0x14\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ldrsb r1, [r7, r1]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r5, #0x14]\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08123A96:\n\t"
-        "	ldr r4, _08123AB4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl IsPlayerInAquaHideout\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08123AB8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08123ABC\n\t"
-        "	.align 2, 0\n\t"
-        "_08123AB0: .4byte gSaveBlock1Ptr\n\t"
-        "_08123AB4: .4byte sRegionMap\n\t"
-        "_08123AB8:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "_08123ABC:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrh r6, [r7, #4]\n\t"
-        "	ldrh r3, [r7, #6]\n\t"
-        "_08123ACA:\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldr r5, _08123B50\n\t"
-        "	ldr r4, _08123B54\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldrh r7, [r0]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08123AF6\n\t"
-        "	movs r1, #1\n\t"
-        "_08123AF6:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r6, r8\n\t"
-        "	blo _08123B10\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_08123B10:\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldrb r4, [r2, #3]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08123B2A\n\t"
-        "	movs r1, #1\n\t"
-        "_08123B2A:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, r4\n\t"
-        "	blo _08123B3E\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "_08123B3E:\n\t"
-        "	cmp r7, #0x29\n\t"
-        "	beq _08123B6A\n\t"
-        "	cmp r7, #0x29\n\t"
-        "	bgt _08123B58\n\t"
-        "	cmp r7, #0x1d\n\t"
-        "	beq _08123B62\n\t"
-        "	cmp r7, #0x24\n\t"
-        "	beq _08123BA0\n\t"
-        "	b _08123BD2\n\t"
-        "	.align 2, 0\n\t"
-        "_08123B50: .4byte gRegionMapEntries\n\t"
-        "_08123B54: .4byte sRegionMap\n\t"
-        "_08123B58:\n\t"
-        "	cmp r7, #0x33\n\t"
-        "	beq _08123B6A\n\t"
-        "	cmp r7, #0xcc\n\t"
-        "	beq _08123BC4\n\t"
-        "	b _08123BD2\n\t"
-        "_08123B62:\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08123BD2\n\t"
-        "	movs r6, #0\n\t"
-        "	b _08123BD2\n\t"
-        "_08123B6A:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08123B9C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	ble _08123B7A\n\t"
-        "	movs r6, #1\n\t"
-        "_08123B7A:\n\t"
-        "	cmp r0, #0x33\n\t"
-        "	ble _08123B84\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_08123B84:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x25\n\t"
-        "	ble _08123B90\n\t"
-        "	movs r3, #1\n\t"
-        "_08123B90:\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	ble _08123BD2\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	b _08123BD2\n\t"
-        "	.align 2, 0\n\t"
-        "_08123B9C: .4byte gSaveBlock1Ptr\n\t"
-        "_08123BA0:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bls _08123BAA\n\t"
-        "	movs r6, #1\n\t"
-        "_08123BAA:\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	cmp r2, #0x1c\n\t"
-        "	bls _08123BB6\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_08123BB6:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0x36\n\t"
-        "	bls _08123BD2\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	b _08123BD2\n\t"
-        "_08123BC4:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #0x54\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r1, #0x56\n\t"
-        "	bl GetMarineCaveCoords\n\t"
-        "	b _08123BF8\n\t"
-        "_08123BD2:\n\t"
-        "	ldr r0, _08123C08\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x54\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r2, #0x56\n\t"
-        "	strh r0, [r2]\n\t"
-        "_08123BF8:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C08: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MapHeader *mapHeader;
+    u16 mapWidth;
+    u16 mapHeight;
+    u16 x;
+    u16 y;
+    u16 dimensionScale;
+    u16 xOnMap;
+    struct WarpData *warp;
+
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_SS_TIDAL_CORRIDOR)
+        && (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_SS_TIDAL_CORRIDOR)
+            || gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_SS_TIDAL_LOWER_DECK)
+            || gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_SS_TIDAL_ROOMS)))
+    {
+        RegionMap_InitializeStateBasedOnSSTidalLocation();
+        return;
+    }
+
+    switch (GetMapTypeByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum))
+    {
+    default:
+    case MAP_TYPE_TOWN:
+    case MAP_TYPE_CITY:
+    case MAP_TYPE_ROUTE:
+    case MAP_TYPE_UNDERWATER:
+    case MAP_TYPE_OCEAN_ROUTE:
+        sRegionMap->mapSecId = gMapHeader.regionMapSectionId;
+        sRegionMap->playerIsInCave = FALSE;
+        mapWidth = gMapHeader.mapLayout->width;
+        mapHeight = gMapHeader.mapLayout->height;
+        x = gSaveBlock1Ptr->pos.x;
+        y = gSaveBlock1Ptr->pos.y;
+        if (sRegionMap->mapSecId == MAPSEC_UNDERWATER_SEAFLOOR_CAVERN || sRegionMap->mapSecId == MAPSEC_UNDERWATER_MARINE_CAVE)
+            sRegionMap->playerIsInCave = TRUE;
+        break;
+    case MAP_TYPE_UNDERGROUND:
+    case MAP_TYPE_UNKNOWN:
+        if (gMapHeader.allowEscaping)
+        {
+            mapHeader = Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->escapeWarp.mapGroup, gSaveBlock1Ptr->escapeWarp.mapNum);
+            sRegionMap->mapSecId = mapHeader->regionMapSectionId;
+            sRegionMap->playerIsInCave = TRUE;
+            mapWidth = mapHeader->mapLayout->width;
+            mapHeight = mapHeader->mapLayout->height;
+            x = gSaveBlock1Ptr->escapeWarp.x;
+            y = gSaveBlock1Ptr->escapeWarp.y;
+        }
+        else
+        {
+            sRegionMap->mapSecId = gMapHeader.regionMapSectionId;
+            sRegionMap->playerIsInCave = TRUE;
+            mapWidth = 1;
+            mapHeight = 1;
+            x = 1;
+            y = 1;
+        }
+        break;
+    case MAP_TYPE_SECRET_BASE:
+        mapHeader = Overworld_GetMapHeaderByGroupAndId((u16)gSaveBlock1Ptr->dynamicWarp.mapGroup, (u16)gSaveBlock1Ptr->dynamicWarp.mapNum);
+        sRegionMap->mapSecId = mapHeader->regionMapSectionId;
+        sRegionMap->playerIsInCave = TRUE;
+        mapWidth = mapHeader->mapLayout->width;
+        mapHeight = mapHeader->mapLayout->height;
+        x = gSaveBlock1Ptr->dynamicWarp.x;
+        y = gSaveBlock1Ptr->dynamicWarp.y;
+        break;
+    case MAP_TYPE_INDOOR:
+        sRegionMap->mapSecId = gMapHeader.regionMapSectionId;
+        if (sRegionMap->mapSecId != MAPSEC_DYNAMIC)
+        {
+            warp = &gSaveBlock1Ptr->escapeWarp;
+            mapHeader = Overworld_GetMapHeaderByGroupAndId(warp->mapGroup, warp->mapNum);
+        }
+        else
+        {
+            warp = &gSaveBlock1Ptr->dynamicWarp;
+            mapHeader = Overworld_GetMapHeaderByGroupAndId(warp->mapGroup, warp->mapNum);
+            sRegionMap->mapSecId = mapHeader->regionMapSectionId;
+        }
+
+        if (IsPlayerInAquaHideout(sRegionMap->mapSecId))
+            sRegionMap->playerIsInCave = TRUE;
+        else
+            sRegionMap->playerIsInCave = FALSE;
+
+        mapWidth = mapHeader->mapLayout->width;
+        mapHeight = mapHeader->mapLayout->height;
+        x = warp->x;
+        y = warp->y;
+        break;
+    }
+
+    xOnMap = x;
+
+    dimensionScale = mapWidth / gRegionMapEntries[sRegionMap->mapSecId].width;
+    if (dimensionScale == 0)
+    {
+        dimensionScale = 1;
+    }
+    x /= dimensionScale;
+    if (x >= gRegionMapEntries[sRegionMap->mapSecId].width)
+    {
+        x = gRegionMapEntries[sRegionMap->mapSecId].width - 1;
+    }
+
+    dimensionScale = mapHeight / gRegionMapEntries[sRegionMap->mapSecId].height;
+    if (dimensionScale == 0)
+    {
+        dimensionScale = 1;
+    }
+    y /= dimensionScale;
+    if (y >= gRegionMapEntries[sRegionMap->mapSecId].height)
+    {
+        y = gRegionMapEntries[sRegionMap->mapSecId].height - 1;
+    }
+
+    switch (sRegionMap->mapSecId)
+    {
+    case MAPSEC_ROUTE_114:
+        if (y != 0)
+            x = 0;
+        break;
+    case MAPSEC_ROUTE_126:
+    case MAPSEC_UNDERWATER_126:
+        x = 0;
+        if (gSaveBlock1Ptr->pos.x > 32)
+            x++;
+        if (gSaveBlock1Ptr->pos.x > 51)
+            x++;
+
+        y = 0;
+        if (gSaveBlock1Ptr->pos.y > 37)
+            y++;
+        if (gSaveBlock1Ptr->pos.y > 56)
+            y++;
+        break;
+    case MAPSEC_ROUTE_121:
+        x = 0;
+        if (xOnMap > 14)
+            x++;
+        if (xOnMap > 28)
+            x++;
+        if (xOnMap > 54)
+            x++;
+        break;
+    case MAPSEC_UNDERWATER_MARINE_CAVE:
+        GetMarineCaveCoords(&sRegionMap->cursorPosX, &sRegionMap->cursorPosY);
+        return;
+    }
+    sRegionMap->cursorPosX = gRegionMapEntries[sRegionMap->mapSecId].x + x + MAPCURSOR_X_MIN;
+    sRegionMap->cursorPosY = gRegionMapEntries[sRegionMap->mapSecId].y + y + MAPCURSOR_Y_MIN;
 }
 
-__attribute__((naked)) static void RegionMap_InitializeStateBasedOnSSTidalLocation(void)
+static void RegionMap_InitializeStateBasedOnSSTidalLocation(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #1\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r5, #2\n\t"
-        "	add r6, sp, #4\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl GetSSTidalLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r5\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08123CA0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08123C48\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C48: .4byte _08123C4C\n\t"
-        "_08123C4C:\n\t"
-        "	.4byte _08123CA0\n\t"
-        "	.4byte _08123C60\n\t"
-        "	.4byte _08123C70\n\t"
-        "	.4byte _08123C80\n\t"
-        "	.4byte _08123C90\n\t"
-        "_08123C60:\n\t"
-        "	ldr r2, _08123C6C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08123D1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C6C: .4byte sRegionMap\n\t"
-        "_08123C70:\n\t"
-        "	ldr r2, _08123C7C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08123D1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C7C: .4byte sRegionMap\n\t"
-        "_08123C80:\n\t"
-        "	ldr r2, _08123C8C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x27\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08123D1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C8C: .4byte sRegionMap\n\t"
-        "_08123C90:\n\t"
-        "	ldr r2, _08123C9C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08123D1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08123C9C: .4byte sRegionMap\n\t"
-        "_08123CA0:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	ldr r1, _08123D5C\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	ldr r1, _08123D60\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r4, [r5, #2]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08123CD2\n\t"
-        "	movs r1, #1\n\t"
-        "_08123CD2:\n\t"
-        "	mov r2, sl\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r8, r4\n\t"
-        "	blo _08123CEE\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "_08123CEE:\n\t"
-        "	ldrb r4, [r5, #3]\n\t"
-        "	ldr r0, [r6, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08123D02\n\t"
-        "	movs r1, #1\n\t"
-        "_08123D02:\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #4\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r7, r4\n\t"
-        "	blo _08123D1C\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "_08123D1C:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldr r3, _08123D60\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x54\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r2, #0x56\n\t"
-        "	strh r0, [r2]\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123D5C: .4byte sRegionMap\n\t"
-        "_08123D60: .4byte gRegionMapEntries\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 y;
+    u16 x;
+    u8 mapGroup;
+    u8 mapNum;
+    u16 dimensionScale;
+    s16 xOnMap;
+    s16 yOnMap;
+    const struct MapHeader *mapHeader;
+
+    y = 0;
+    x = 0;
+    switch (GetSSTidalLocation(&mapGroup, &mapNum, &xOnMap, &yOnMap))
+    {
+    case SS_TIDAL_LOCATION_SLATEPORT:
+        sRegionMap->mapSecId = MAPSEC_SLATEPORT_CITY;
+        break;
+    case SS_TIDAL_LOCATION_LILYCOVE:
+        sRegionMap->mapSecId = MAPSEC_LILYCOVE_CITY;
+        break;
+    case SS_TIDAL_LOCATION_ROUTE124:
+        sRegionMap->mapSecId = MAPSEC_ROUTE_124;
+        break;
+    case SS_TIDAL_LOCATION_ROUTE131:
+        sRegionMap->mapSecId = MAPSEC_ROUTE_131;
+        break;
+    default:
+    case SS_TIDAL_LOCATION_CURRENTS:
+        mapHeader = Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum);
+
+        sRegionMap->mapSecId = mapHeader->regionMapSectionId;
+        dimensionScale = mapHeader->mapLayout->width / gRegionMapEntries[sRegionMap->mapSecId].width;
+        if (dimensionScale == 0)
+            dimensionScale = 1;
+        x = xOnMap / dimensionScale;
+        if (x >= gRegionMapEntries[sRegionMap->mapSecId].width)
+            x = gRegionMapEntries[sRegionMap->mapSecId].width - 1;
+
+        dimensionScale = mapHeader->mapLayout->height / gRegionMapEntries[sRegionMap->mapSecId].height;
+        if (dimensionScale == 0)
+            dimensionScale = 1;
+        y = yOnMap / dimensionScale;
+        if (y >= gRegionMapEntries[sRegionMap->mapSecId].height)
+            y = gRegionMapEntries[sRegionMap->mapSecId].height - 1;
+        break;
+    }
+    sRegionMap->playerIsInCave = FALSE;
+    sRegionMap->cursorPosX = gRegionMapEntries[sRegionMap->mapSecId].x + x + MAPCURSOR_X_MIN;
+    sRegionMap->cursorPosY = gRegionMapEntries[sRegionMap->mapSecId].y + y + MAPCURSOR_Y_MIN;
 }
 
-__attribute__((naked)) static u8 GetMapsecType(mapsec_u16_t mapSecId)
+static u8 GetMapsecType(mapsec_u16_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #9\n\t"
-        "	beq _08123E24\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _08123DA6\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _08123DFC\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _08123D94\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08123DE4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08123D8A\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123DDC\n\t"
-        "	b _08123EA0\n\t"
-        "_08123D8A:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08123DEA\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08123DF4\n\t"
-        "	b _08123EA0\n\t"
-        "_08123D94:\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _08123E0C\n\t"
-        "	cmp r0, #6\n\t"
-        "	blt _08123E04\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _08123E14\n\t"
-        "	cmp r0, #8\n\t"
-        "	beq _08123E1C\n\t"
-        "	b _08123EA0\n\t"
-        "_08123DA6:\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	beq _08123E4C\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bgt _08123DC0\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	beq _08123E34\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	blt _08123E2C\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	beq _08123E3C\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	beq _08123E44\n\t"
-        "	b _08123EA0\n\t"
-        "_08123DC0:\n\t"
-        "	cmp r0, #0x3a\n\t"
-        "	beq _08123E6C\n\t"
-        "	cmp r0, #0x3a\n\t"
-        "	bgt _08123DCE\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	beq _08123E54\n\t"
-        "	b _08123EA0\n\t"
-        "_08123DCE:\n\t"
-        "	cmp r1, #0x49\n\t"
-        "	beq _08123E88\n\t"
-        "	cmp r1, #0xd5\n\t"
-        "	beq _08123DD8\n\t"
-        "	b _08123EA0\n\t"
-        "_08123DD8:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08123EA2\n\t"
-        "_08123DDC:\n\t"
-        "	ldr r0, _08123DE0\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123DE0: .4byte 0x0000086F\n\t"
-        "_08123DE4:\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	b _08123E56\n\t"
-        "_08123DEA:\n\t"
-        "	ldr r0, _08123DF0\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123DF0: .4byte 0x00000871\n\t"
-        "_08123DF4:\n\t"
-        "	ldr r0, _08123DF8\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123DF8: .4byte 0x00000872\n\t"
-        "_08123DFC:\n\t"
-        "	ldr r0, _08123E00\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E00: .4byte 0x00000873\n\t"
-        "_08123E04:\n\t"
-        "	ldr r0, _08123E08\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E08: .4byte 0x00000874\n\t"
-        "_08123E0C:\n\t"
-        "	ldr r0, _08123E10\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E10: .4byte 0x00000875\n\t"
-        "_08123E14:\n\t"
-        "	ldr r0, _08123E18\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E18: .4byte 0x00000876\n\t"
-        "_08123E1C:\n\t"
-        "	ldr r0, _08123E20\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E20: .4byte 0x00000877\n\t"
-        "_08123E24:\n\t"
-        "	ldr r0, _08123E28\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E28: .4byte 0x00000878\n\t"
-        "_08123E2C:\n\t"
-        "	ldr r0, _08123E30\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E30: .4byte 0x00000879\n\t"
-        "_08123E34:\n\t"
-        "	ldr r0, _08123E38\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E38: .4byte 0x0000087A\n\t"
-        "_08123E3C:\n\t"
-        "	ldr r0, _08123E40\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E40: .4byte 0x0000087B\n\t"
-        "_08123E44:\n\t"
-        "	ldr r0, _08123E48\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E48: .4byte 0x0000087C\n\t"
-        "_08123E4C:\n\t"
-        "	ldr r0, _08123E50\n\t"
-        "	b _08123E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E50: .4byte 0x0000087D\n\t"
-        "_08123E54:\n\t"
-        "	ldr r0, _08123E68\n\t"
-        "_08123E56:\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r1, #3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08123E64\n\t"
-        "	movs r1, #2\n\t"
-        "_08123E64:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _08123EA2\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E68: .4byte 0x0000087E\n\t"
-        "_08123E6C:\n\t"
-        "	ldr r0, _08123E84\n\t"
-        "	bl FlagGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	asrs r0, r0, #0x1f\n\t"
-        "	movs r1, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	b _08123EA2\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E84: .4byte 0x000008A8\n\t"
-        "_08123E88:\n\t"
-        "	ldr r0, _08123E9C\n\t"
-        "	bl FlagGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	b _08123EA2\n\t"
-        "	.align 2, 0\n\t"
-        "_08123E9C: .4byte 0x000008A9\n\t"
-        "_08123EA0:\n\t"
-        "	movs r0, #1\n\t"
-        "_08123EA2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (mapSecId)
+    {
+    case MAPSEC_NONE:
+        return MAPSECTYPE_NONE;
+    case MAPSEC_LITTLEROOT_TOWN:
+        return FlagGet(FLAG_VISITED_LITTLEROOT_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_OLDALE_TOWN:
+        return FlagGet(FLAG_VISITED_OLDALE_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_DEWFORD_TOWN:
+        return FlagGet(FLAG_VISITED_DEWFORD_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_LAVARIDGE_TOWN:
+        return FlagGet(FLAG_VISITED_LAVARIDGE_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_FALLARBOR_TOWN:
+        return FlagGet(FLAG_VISITED_FALLARBOR_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_VERDANTURF_TOWN:
+        return FlagGet(FLAG_VISITED_VERDANTURF_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_PACIFIDLOG_TOWN:
+        return FlagGet(FLAG_VISITED_PACIFIDLOG_TOWN) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_PETALBURG_CITY:
+        return FlagGet(FLAG_VISITED_PETALBURG_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_SLATEPORT_CITY:
+        return FlagGet(FLAG_VISITED_SLATEPORT_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_MAUVILLE_CITY:
+        return FlagGet(FLAG_VISITED_MAUVILLE_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_RUSTBORO_CITY:
+        return FlagGet(FLAG_VISITED_RUSTBORO_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_FORTREE_CITY:
+        return FlagGet(FLAG_VISITED_FORTREE_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_LILYCOVE_CITY:
+        return FlagGet(FLAG_VISITED_LILYCOVE_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_MOSSDEEP_CITY:
+        return FlagGet(FLAG_VISITED_MOSSDEEP_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_SOOTOPOLIS_CITY:
+        return FlagGet(FLAG_VISITED_SOOTOPOLIS_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_EVER_GRANDE_CITY:
+        return FlagGet(FLAG_VISITED_EVER_GRANDE_CITY) ? MAPSECTYPE_CITY_CANFLY : MAPSECTYPE_CITY_CANTFLY;
+    case MAPSEC_BATTLE_FRONTIER:
+        return FlagGet(FLAG_LANDMARK_BATTLE_FRONTIER) ? MAPSECTYPE_BATTLE_FRONTIER : MAPSECTYPE_NONE;
+    case MAPSEC_SOUTHERN_ISLAND:
+        return FlagGet(FLAG_LANDMARK_SOUTHERN_ISLAND) ? MAPSECTYPE_ROUTE : MAPSECTYPE_NONE;
+    default:
+        return MAPSECTYPE_ROUTE;
+    }
 }
 
-__attribute__((naked)) mapsec_u16_t GetRegionMapSecIdAt(u16 x, u16 y)
+mapsec_u16_t GetRegionMapSecIdAt(u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl GetMapSecIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetMapSecIdAt(x, y);
 }
-
-static mapsec_u16_t GetTerraOrMarineCaveMapSecId(void);
 
 static mapsec_u16_t CorrectSpecialMapSecId_Internal(mapsec_u16_t mapSecId)
 {
@@ -2933,2195 +1258,766 @@ static mapsec_u16_t GetTerraOrMarineCaveMapSecId(void)
     return sTerraOrMarineCaveMapSecIds[idx];
 }
 
-__attribute__((naked)) static void GetMarineCaveCoords(u16 *x, u16 *y)
+static void GetMarineCaveCoords(u16 *x, u16 *y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r0, _08123F74\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r2, _08123F78\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08123F58\n\t"
-        "	movs r1, #9\n\t"
-        "_08123F58:\n\t"
-        "	subs r1, #9\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _08123F7C\n\t"
-        "	lsrs r1, r1, #0xe\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08123F74: .4byte 0x00004037\n\t"
-        "_08123F78: .4byte 0xFFF70000\n\t"
-        "_08123F7C: .4byte sMarineCaveLocationCoords\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 idx;
+
+    idx = VarGet(VAR_ABNORMAL_WEATHER_LOCATION);
+    if (idx < MARINE_CAVE_LOCATIONS_START || idx > ABNORMAL_WEATHER_LOCATIONS)
+    {
+        idx = MARINE_CAVE_LOCATIONS_START;
+    }
+    idx -= MARINE_CAVE_LOCATIONS_START;
+
+    *x = sMarineCaveLocationCoords[idx].x + MAPCURSOR_X_MIN;
+    *y = sMarineCaveLocationCoords[idx].y + MAPCURSOR_Y_MIN;
 }
 
-__attribute__((naked)) static bool32 IsPlayerInAquaHideout(mapsec_u8_t mapSecId)
+// Probably meant to be an "IsPlayerInIndoorDungeon" function, but in practice it only has the one mapsec
+// Additionally, because the mapsec doesnt exist in Emerald, this function always returns FALSE
+static bool32 IsPlayerInAquaHideout(mapsec_u8_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08123F98\n\t"
-        "_08123F8A:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08123F9C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08123FA4\n\t"
-        "	.align 2, 0\n\t"
-        "_08123F98: .4byte sMapSecAquaHideoutOld\n\t"
-        "_08123F9C:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08123F8A\n\t"
-        "	movs r0, #0\n\t"
-        "_08123FA4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) mapsec_u16_t CorrectSpecialMapSecId(mapsec_u16_t mapSecId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl CorrectSpecialMapSecId_Internal\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMapSecAquaHideoutOld); i++)
+    {
+        if (sMapSecAquaHideoutOld[i] == mapSecId)
+            return TRUE;
+    }
+    return FALSE;
 }
 
-
-
-__attribute__((naked)) static void GetPositionOfCursorWithinMapSec(void)
+mapsec_u16_t CorrectSpecialMapSecId(mapsec_u16_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08123FD0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0xd5\n\t"
-        "	bne _08123FD4\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	b _0812403A\n\t"
-        "	.align 2, 0\n\t"
-        "_08123FD0: .4byte sRegionMap\n\t"
-        "_08123FD4:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08123FE4\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	b _08123FE8\n\t"
-        "_08123FE4:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "_08123FE8:\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	ldrh r5, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	b _08124014\n\t"
-        "_08123FF2:\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetMapSecIdAt\n\t"
-        "	ldr r1, _08124030\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08124014\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_08124014:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bhi _08123FF2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl RegionMap_IsMapSecIdInNextRow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124034\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	movs r4, #0x1d\n\t"
-        "	b _08124014\n\t"
-        "	.align 2, 0\n\t"
-        "_08124030: .4byte sRegionMap\n\t"
-        "_08124034:\n\t"
-        "	ldr r0, _08124040\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r6, [r0, #3]\n\t"
-        "_0812403A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124040: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    return CorrectSpecialMapSecId_Internal(mapSecId);
 }
 
-__attribute__((naked)) static bool8 RegionMap_IsMapSecIdInNextRow(u16 y)
+static void GetPositionOfCursorWithinMapSec(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _08124058\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _0812405C\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08124064\n\t"
-        "	b _08124086\n\t"
-        "	.align 2, 0\n\t"
-        "_08124058: .4byte 0xFFFF0000\n\t"
-        "_0812405C: .4byte 0x0000FFFF\n\t"
-        "_08124060:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08124088\n\t"
-        "_08124064:\n\t"
-        "	movs r4, #1\n\t"
-        "_08124066:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetMapSecIdAt\n\t"
-        "	ldr r1, _08124090\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08124060\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x1c\n\t"
-        "	bls _08124066\n\t"
-        "_08124086:\n\t"
-        "	movs r0, #0\n\t"
-        "_08124088:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08124090: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 x;
+    u16 y;
+    u16 posWithinMapSec;
+
+    if (sRegionMap->mapSecId == MAPSEC_NONE)
+    {
+        sRegionMap->posWithinMapSec = 0;
+        return;
+    }
+    if (!sRegionMap->zoomed)
+    {
+        x = sRegionMap->cursorPosX;
+        y = sRegionMap->cursorPosY;
+    }
+    else
+    {
+        x = sRegionMap->zoomedCursorPosX;
+        y = sRegionMap->zoomedCursorPosY;
+    }
+    posWithinMapSec = 0;
+    while (1)
+    {
+        if (x <= MAPCURSOR_X_MIN)
+        {
+            if (RegionMap_IsMapSecIdInNextRow(y))
+            {
+                y--;
+                x = MAPCURSOR_X_MAX + 1;
+            }
+            else
+            {
+                break;
+            }
+        }
+        else
+        {
+            x--;
+            if (GetMapSecIdAt(x, y) == sRegionMap->mapSecId)
+            {
+                posWithinMapSec++;
+            }
+        }
+    }
+    sRegionMap->posWithinMapSec = posWithinMapSec;
 }
 
-__attribute__((naked)) static void SpriteCB_CursorMapFull(struct Sprite *sprite)
+static bool8 RegionMap_IsMapSecIdInNextRow(u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _081240D8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x7a\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081240D2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7b\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrh r4, [r2, #0x20]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7c\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrh r1, [r2, #0x22]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_081240D2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081240D8: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 x;
+
+    if (y-- == 0)
+    {
+        return FALSE;
+    }
+    for (x = MAPCURSOR_X_MIN; x <= MAPCURSOR_X_MAX; x++)
+    {
+        if (GetMapSecIdAt(x, y) == sRegionMap->mapSecId)
+        {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static void SpriteCB_CursorMapFull(struct Sprite *sprite)
+{
+    if (sRegionMap->cursorMovementFrameCounter != 0)
+    {
+        sprite->x += 2 * sRegionMap->cursorDeltaX;
+        sprite->y += 2 * sRegionMap->cursorDeltaY;
+        sRegionMap->cursorMovementFrameCounter--;
+    }
 }
 
 static void SpriteCB_CursorMapZoomed(struct Sprite *sprite)
 {
 
 }
-__attribute__((naked)) void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
+
+void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r6, r1, #0x10\n\t"
-        "	ldr r1, _08124150\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "	str r2, [sp, #0x24]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldr r1, _08124154\n\t"
-        "	ldm r1!, {r3, r4, r5}\n\t"
-        "	stm r2!, {r3, r4, r5}\n\t"
-        "	ldm r1!, {r3, r4, r5}\n\t"
-        "	stm r2!, {r3, r4, r5}\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	add r2, sp, #0x18\n\t"
-        "	ldrh r1, [r2, #4]\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldr r0, _08124158\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x58\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldr r5, _0812415C\n\t"
-        "	add r1, sp, #0x20\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	ands r0, r5\n\t"
-        "	orrs r0, r6\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r6, [r0, #2]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x5a\n\t"
-        "	strh r6, [r0]\n\t"
-        "	adds r0, #0x1e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124164\n\t"
-        "	movs r1, #0xc2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	ands r0, r5\n\t"
-        "	subs r1, #0x84\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	ldr r0, _08124160\n\t"
-        "	b _0812417A\n\t"
-        "	.align 2, 0\n\t"
-        "_08124150: .4byte sRegionMapCursorSpritePalette\n\t"
-        "_08124154: .4byte sRegionMapCursorSpriteTemplate\n\t"
-        "_08124158: .4byte sRegionMap\n\t"
-        "_0812415C: .4byte 0xFFFF0000\n\t"
-        "_08124160: .4byte SpriteCB_CursorMapFull + 1\n\t"
-        "_08124164:\n\t"
-        "	movs r3, #0xa1\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	ands r0, r5\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	ldr r0, _081241DC\n\t"
-        "_0812417A:\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0x48\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _08124234\n\t"
-        "	ldr r4, _081241E0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081241E4\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	str r3, [r2, #0x1c]\n\t"
-        "	adds r2, #0x78\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081241E8\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #3]\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, [r2, #0x1c]\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r2, #0x1c]\n\t"
-        "	ldrh r0, [r1, #0x22]\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r0, [r2, #0x1c]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _08124210\n\t"
-        "	.align 2, 0\n\t"
-        "_081241DC: .4byte SpriteCB_CursorMapZoomed + 1\n\t"
-        "_081241E0: .4byte sRegionMap\n\t"
-        "_081241E4: .4byte gSprites\n\t"
-        "_081241E8:\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #3]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, [r1, #0x1c]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldr r2, [r1, #0x1c]\n\t"
-        "	adds r1, #0x56\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "_08124210:\n\t"
-        "	ldr r4, _0812423C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, [r1, #0x1c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x14\n\t"
-        "	ldr r4, _08124240\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r2, #0x32]\n\t"
-        "	ldr r1, [r1, #0x1c]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x34]\n\t"
-        "_08124234:\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812423C: .4byte sRegionMap\n\t"
-        "_08124240: .4byte SPECIAL_RetrieveLotteryNumber\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    struct SpriteTemplate template;
+    struct SpritePalette palette;
+    struct SpriteSheet sheet;
+
+    palette = sRegionMapCursorSpritePalette;
+    template = sRegionMapCursorSpriteTemplate;
+    sheet.tag = tileTag;
+    template.tileTag = tileTag;
+    sRegionMap->cursorTileTag = tileTag;
+    palette.tag = paletteTag;
+    template.paletteTag = paletteTag;
+    sRegionMap->cursorPaletteTag = paletteTag;
+    if (!sRegionMap->zoomed)
+    {
+        sheet.data = sRegionMap->cursorSmallImage;
+        sheet.size = sizeof(sRegionMap->cursorSmallImage);
+        template.callback = SpriteCB_CursorMapFull;
+    }
+    else
+    {
+        sheet.data = sRegionMap->cursorLargeImage;
+        sheet.size = sizeof(sRegionMap->cursorLargeImage);
+        template.callback = SpriteCB_CursorMapZoomed;
+    }
+    LoadSpriteSheet(&sheet);
+    LoadSpritePalette(&palette);
+    spriteId = CreateSprite(&template, 56, 72, 0);
+    if (spriteId != MAX_SPRITES)
+    {
+        sRegionMap->cursorSprite = &gSprites[spriteId];
+        if (sRegionMap->zoomed == TRUE)
+        {
+            sRegionMap->cursorSprite->oam.size = SPRITE_SIZE(32x32);
+            sRegionMap->cursorSprite->x -= 8;
+            sRegionMap->cursorSprite->y -= 8;
+            StartSpriteAnim(sRegionMap->cursorSprite, 1);
+        }
+        else
+        {
+            sRegionMap->cursorSprite->oam.size = SPRITE_SIZE(16x16);
+            sRegionMap->cursorSprite->x = 8 * sRegionMap->cursorPosX + 4;
+            sRegionMap->cursorSprite->y = 8 * sRegionMap->cursorPosY + 4;
+        }
+        sRegionMap->cursorSprite->data[1] = 2;
+        sRegionMap->cursorSprite->data[2] = OBJ_PLTT_ID(IndexOfSpritePaletteTag(paletteTag)) + 1;
+        sRegionMap->cursorSprite->data[3] = TRUE;
+    }
 }
 
-__attribute__((naked)) static void FreeRegionMapCursorSprite(void)
+static void FreeRegionMapCursorSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08124270\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124268\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x5a\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "_08124268:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124270: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->cursorSprite != NULL)
+    {
+        DestroySprite(sRegionMap->cursorSprite);
+        FreeSpriteTilesByTag(sRegionMap->cursorTileTag);
+        FreeSpritePaletteByTag(sRegionMap->cursorPaletteTag);
+    }
 }
 
-__attribute__((naked)) static void UNUSED SetUnkCursorSpriteData(void)
+static void UNUSED SetUnkCursorSpriteData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08124280\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x34]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08124280: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sRegionMap->cursorSprite->data[3] = TRUE;
 }
 
-__attribute__((naked)) static void UNUSED ClearUnkCursorSpriteData(void)
+static void UNUSED ClearUnkCursorSpriteData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08124290\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x34]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08124290: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sRegionMap->cursorSprite->data[3] = FALSE;
 }
 
-__attribute__((naked)) void CreateRegionMapPlayerIcon(u16 tileTag, u16 paletteTag)
+void CreateRegionMapPlayerIcon(u16 tileTag, u16 paletteTag)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r2, _081242EC\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	add r6, sp, #0x18\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	str r0, [r6, #4]\n\t"
-        "	ldr r0, _081242F0\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	ldr r2, _081242F4\n\t"
-        "	add r4, sp, #0x20\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r4, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r3, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	ldr r0, _081242F8\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _081242FC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	ldr r0, _08124300\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldr r0, _08124304\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r0, _08124308\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	bl IsEventIslandMapSecId\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124310\n\t"
-        "	ldr r0, _0812430C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r5, [r0, #0x20]\n\t"
-        "	b _081243B0\n\t"
-        "	.align 2, 0\n\t"
-        "_081242EC: .4byte sRegionMapPlayerIcon_BrendanGfx\n\t"
-        "_081242F0: .4byte sRegionMapPlayerIcon_BrendanPal\n\t"
-        "_081242F4: .4byte 0xFFFF0000\n\t"
-        "_081242F8: .4byte sRegionMapPlayerIconOam\n\t"
-        "_081242FC: .4byte sRegionMapPlayerIconAnimTable\n\t"
-        "_08124300: .4byte gDummySpriteAffineAnimTable\n\t"
-        "_08124304: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08124308: .4byte gMapHeader\n\t"
-        "_0812430C: .4byte sRegionMap\n\t"
-        "_08124310:\n\t"
-        "	ldr r0, _08124378\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08124322\n\t"
-        "	ldr r0, _0812437C\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r0, _08124380\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "_08124322:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08124384\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _08124388\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2, #0x20]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124390\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x76\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	ldr r0, _0812438C\n\t"
-        "	b _081243AE\n\t"
-        "	.align 2, 0\n\t"
-        "_08124378: .4byte gSaveBlock2Ptr\n\t"
-        "_0812437C: .4byte sRegionMapPlayerIcon_MayGfx\n\t"
-        "_08124380: .4byte sRegionMapPlayerIcon_MayPal\n\t"
-        "_08124384: .4byte sRegionMap\n\t"
-        "_08124388: .4byte gSprites\n\t"
-        "_0812438C: .4byte SpriteCB_PlayerIconMapFull + 1\n\t"
-        "_08124390:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	subs r0, #0x30\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x76\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	subs r0, #0x42\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	ldr r0, _081243B8\n\t"
-        "_081243AE:\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_081243B0:\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081243B8: .4byte SpriteCB_PlayerIconMapZoomed + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    struct SpriteSheet sheet = {sRegionMapPlayerIcon_BrendanGfx, 0x80, tileTag};
+    struct SpritePalette palette = {sRegionMapPlayerIcon_BrendanPal, paletteTag};
+    struct SpriteTemplate template = {tileTag, paletteTag, &sRegionMapPlayerIconOam, sRegionMapPlayerIconAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy};
+
+    if (IsEventIslandMapSecId(gMapHeader.regionMapSectionId))
+    {
+        sRegionMap->playerIconSprite = NULL;
+        return;
+    }
+    if (gSaveBlock2Ptr->playerGender == FEMALE)
+    {
+        sheet.data = sRegionMapPlayerIcon_MayGfx;
+        palette.data = sRegionMapPlayerIcon_MayPal;
+    }
+    LoadSpriteSheet(&sheet);
+    LoadSpritePalette(&palette);
+    spriteId = CreateSprite(&template, 0, 0, 1);
+    sRegionMap->playerIconSprite = &gSprites[spriteId];
+    if (!sRegionMap->zoomed)
+    {
+        sRegionMap->playerIconSprite->x = sRegionMap->playerIconSpritePosX * 8 + 4;
+        sRegionMap->playerIconSprite->y = sRegionMap->playerIconSpritePosY * 8 + 4;
+        sRegionMap->playerIconSprite->callback = SpriteCB_PlayerIconMapFull;
+    }
+    else
+    {
+        sRegionMap->playerIconSprite->x = sRegionMap->playerIconSpritePosX * 16 - 0x30;
+        sRegionMap->playerIconSprite->y = sRegionMap->playerIconSpritePosY * 16 - 0x42;
+        sRegionMap->playerIconSprite->callback = SpriteCB_PlayerIconMapZoomed;
+    }
 }
 
-__attribute__((naked)) static void HideRegionMapPlayerIcon(void)
+static void HideRegionMapPlayerIcon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _081243E0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, [r0, #0x20]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _081243DA\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0x20]\n\t"
-        "	ldr r0, _081243E4\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_081243DA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081243E0: .4byte sRegionMap\n\t"
-        "_081243E4: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->playerIconSprite != NULL)
+    {
+        sRegionMap->playerIconSprite->invisible = TRUE;
+        sRegionMap->playerIconSprite->callback = SpriteCallbackDummy;
+    }
 }
 
-__attribute__((naked)) static void UnhideRegionMapPlayerIcon(void)
+static void UnhideRegionMapPlayerIcon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08124420\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, [r3, #0x20]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0812445E\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08124428\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	subs r0, #0x30\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r3, #0x20]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x76\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	subs r0, #0x42\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r1, [r3, #0x20]\n\t"
-        "	ldr r0, _08124424\n\t"
-        "	b _08124450\n\t"
-        "	.align 2, 0\n\t"
-        "_08124420: .4byte sRegionMap\n\t"
-        "_08124424: .4byte SpriteCB_PlayerIconMapZoomed + 1\n\t"
-        "_08124428:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r3, #0x20]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x76\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r0, [r3, #0x20]\n\t"
-        "	strh r2, [r0, #0x24]\n\t"
-        "	ldr r0, [r3, #0x20]\n\t"
-        "	strh r2, [r0, #0x26]\n\t"
-        "	ldr r1, [r3, #0x20]\n\t"
-        "	ldr r0, _08124464\n\t"
-        "_08124450:\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0812445E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124464: .4byte SpriteCB_PlayerIconMapFull + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->playerIconSprite != NULL)
+    {
+        if (sRegionMap->zoomed == TRUE)
+        {
+            sRegionMap->playerIconSprite->x = sRegionMap->playerIconSpritePosX * 16 - 0x30;
+            sRegionMap->playerIconSprite->y = sRegionMap->playerIconSpritePosY * 16 - 0x42;
+            sRegionMap->playerIconSprite->callback = SpriteCB_PlayerIconMapZoomed;
+            sRegionMap->playerIconSprite->invisible = FALSE;
+        }
+        else
+        {
+            sRegionMap->playerIconSprite->x = sRegionMap->playerIconSpritePosX * 8 + 4;
+            sRegionMap->playerIconSprite->y = sRegionMap->playerIconSpritePosY * 8 + 4;
+            sRegionMap->playerIconSprite->x2 = 0;
+            sRegionMap->playerIconSprite->y2 = 0;
+            sRegionMap->playerIconSprite->callback = SpriteCB_PlayerIconMapFull;
+            sRegionMap->playerIconSprite->invisible = FALSE;
+        }
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_PlayerIconMapZoomed(struct Sprite *sprite)
+#define sY       data[0]
+#define sX       data[1]
+#define sVisible data[2]
+#define sTimer   data[7]
+
+static void SpriteCB_PlayerIconMapZoomed(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r0, _081244CC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r2, [r0, r4]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	strh r2, [r3, #0x24]\n\t"
-        "	adds r1, #0x5e\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r1, r4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r3, #0x26]\n\t"
-        "	ldrh r1, [r3, #0x22]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x29\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r3, #0x2e]\n\t"
-        "	ldrh r1, [r3, #0x20]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x28\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strh r2, [r3, #0x30]\n\t"
-        "	adds r0, #8\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xb0\n\t"
-        "	bhi _081244C8\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	blt _081244C8\n\t"
-        "	cmp r2, #0xf8\n\t"
-        "	ble _081244D0\n\t"
-        "_081244C8:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081244D2\n\t"
-        "	.align 2, 0\n\t"
-        "_081244CC: .4byte sRegionMap\n\t"
-        "_081244D0:\n\t"
-        "	movs r0, #1\n\t"
-        "_081244D2:\n\t"
-        "	strh r0, [r3, #0x32]\n\t"
-        "	movs r1, #0x32\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081244E4\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl SpriteCB_PlayerIcon\n\t"
-        "	b _081244F0\n\t"
-        "_081244E4:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081244F0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sprite->x2 = -2 * sRegionMap->scrollX;
+    sprite->y2 = -2 * sRegionMap->scrollY;
+    sprite->sY = sprite->y + sprite->y2 + sprite->centerToCornerVecY;
+    sprite->sX = sprite->x + sprite->x2 + sprite->centerToCornerVecX;
+    if (sprite->sY < -8 || sprite->sY > DISPLAY_HEIGHT + 8 || sprite->sX < -8 || sprite->sX > DISPLAY_WIDTH + 8)
+        sprite->sVisible = FALSE;
+    else
+        sprite->sVisible = TRUE;
+
+    if (sprite->sVisible == TRUE)
+        SpriteCB_PlayerIcon(sprite);
+    else
+        sprite->invisible = TRUE;
 }
 
-__attribute__((naked)) static void SpriteCB_PlayerIconMapFull(struct Sprite *sprite)
+static void SpriteCB_PlayerIconMapFull(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SpriteCB_PlayerIcon\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SpriteCB_PlayerIcon(sprite);
 }
 
-__attribute__((naked)) static void SpriteCB_PlayerIcon(struct Sprite *sprite)
+static void SpriteCB_PlayerIcon(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _08124544\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x7e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124548\n\t"
-        "	ldrh r0, [r2, #0x3c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x3c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	ble _08124554\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x3c]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsrs r1, r2, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _08124554\n\t"
-        "	.align 2, 0\n\t"
-        "_08124544: .4byte sRegionMap\n\t"
-        "_08124548:\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_08124554:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->blinkPlayerIcon)
+    {
+        if (++sprite->sTimer > 16)
+        {
+            sprite->sTimer = 0;
+            sprite->invisible = sprite->invisible ? FALSE : TRUE;
+        }
+    }
+    else
+    {
+        sprite->invisible = FALSE;
+    }
 }
 
-__attribute__((naked)) void TrySetPlayerIconBlink(void)
+void TrySetPlayerIconBlink(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08124574\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812456E\n\t"
-        "	adds r1, #0x7e\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0812456E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124574: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sRegionMap->playerIsInCave)
+        sRegionMap->blinkPlayerIcon = TRUE;
 }
 
-__attribute__((naked)) u8 *GetMapName(u8 *dest, mapsec_u16_t regionMapId, u16 padLength)
+#undef sY
+#undef sX
+#undef sVisible
+#undef sTimer
+
+u8 *GetMapName(u8 *dest, mapsec_u16_t regionMapId, u16 padLength)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r4, r2, #0x10\n\t"
-        "	cmp r1, #0x56\n\t"
-        "	bne _08124590\n\t"
-        "	bl GetSecretBaseMapName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _081245BE\n\t"
-        "_08124590:\n\t"
-        "	cmp r1, #0xd4\n\t"
-        "	bhi _081245AC\n\t"
-        "	ldr r0, _081245A8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _081245BE\n\t"
-        "	.align 2, 0\n\t"
-        "_081245A8: .4byte gRegionMapEntries\n\t"
-        "_081245AC:\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _081245B2\n\t"
-        "	movs r4, #0x12\n\t"
-        "_081245B2:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl StringFill\n\t"
-        "	b _081245E2\n\t"
-        "_081245BE:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081245E0\n\t"
-        "	subs r0, r1, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	bhs _081245DC\n\t"
-        "	movs r2, #0\n\t"
-        "_081245CE:\n\t"
-        "	strb r2, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	blo _081245CE\n\t"
-        "_081245DC:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081245E0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "_081245E2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *str;
+    u16 i;
+
+    if (regionMapId == MAPSEC_SECRET_BASE)
+    {
+        str = GetSecretBaseMapName(dest);
+    }
+    else if (regionMapId < MAPSEC_NONE)
+    {
+        str = StringCopy(dest, gRegionMapEntries[regionMapId].name);
+    }
+    else
+    {
+        if (padLength == 0)
+        {
+            padLength = 18;
+        }
+        return StringFill(dest, CHAR_SPACE, padLength);
+    }
+    if (padLength != 0)
+    {
+        for (i = str - dest; i < padLength; i++)
+        {
+            *str++ = CHAR_SPACE;
+        }
+        *str = EOS;
+    }
+    return str;
 }
 
-__attribute__((naked)) u8 *GetMapNameGeneric(u8 *dest, mapsec_u16_t mapSecId)
+// TODO: probably needs a better name
+u8 *GetMapNameGeneric(u8 *dest, mapsec_u16_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	cmp r1, #0x56\n\t"
-        "	beq _08124604\n\t"
-        "	cmp r1, #0x57\n\t"
-        "	bne _08124610\n\t"
-        "	ldr r1, _08124600\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08124616\n\t"
-        "	.align 2, 0\n\t"
-        "_08124600: .4byte gText_Ferry\n\t"
-        "_08124604:\n\t"
-        "	ldr r1, _0812460C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08124616\n\t"
-        "	.align 2, 0\n\t"
-        "_0812460C: .4byte gText_SecretBase\n\t"
-        "_08124610:\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "_08124616:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (mapSecId)
+    {
+    case MAPSEC_DYNAMIC:
+        return StringCopy(dest, gText_Ferry);
+    case MAPSEC_SECRET_BASE:
+        return StringCopy(dest, gText_SecretBase);
+    default:
+        return GetMapName(dest, mapSecId, 0);
+    }
 }
 
-__attribute__((naked)) u8 *GetMapNameHandleAquaHideout(u8 *dest, mapsec_u16_t mapSecId)
+u8 *GetMapNameHandleAquaHideout(u8 *dest, mapsec_u16_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	cmp r1, #0x42\n\t"
-        "	beq _0812462C\n\t"
-        "	bl GetMapNameGeneric\n\t"
-        "	b _08124632\n\t"
-        "_0812462C:\n\t"
-        "	ldr r1, _08124638\n\t"
-        "	bl StringCopy\n\t"
-        "_08124632:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08124638: .4byte gText_Hideout\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mapSecId == MAPSEC_AQUA_HIDEOUT_OLD)
+        return StringCopy(dest, gText_Hideout);
+    else
+        return GetMapNameGeneric(dest, mapSecId);
 }
 
-__attribute__((naked)) static void GetMapSecDimensions(mapsec_u16_t mapSecId, u16 *x, u16 *y, u16 *width, u16 *height)
+static void GetMapSecDimensions(mapsec_u16_t mapSecId, u16 *x, u16 *y, u16 *width, u16 *height)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, [sp, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r4, _08124660\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	strh r4, [r1]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	strh r1, [r3]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	strh r0, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124660: .4byte gRegionMapEntries\n\t"
-        ".syntax divided\n\t"
-    );
+    *x = gRegionMapEntries[mapSecId].x;
+    *y = gRegionMapEntries[mapSecId].y;
+    *width = gRegionMapEntries[mapSecId].width;
+    *height = gRegionMapEntries[mapSecId].height;
 }
 
-__attribute__((naked)) bool8 IsRegionMapZoomed(void)
+bool8 IsRegionMapZoomed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08124670\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08124670: .4byte sRegionMap\n\t"
-        ".syntax divided\n\t"
-    );
+    return sRegionMap->zoomed;
 }
 
-__attribute__((naked)) bool32 IsEventIslandMapSecId(mapsec_u8_t mapSecId)
+bool32 IsEventIslandMapSecId(mapsec_u8_t mapSecId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _0812468C\n\t"
-        "_0812467E:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _08124690\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08124698\n\t"
-        "	.align 2, 0\n\t"
-        "_0812468C: .4byte sMapSecIdsOffMap\n\t"
-        "_08124690:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #2\n\t"
-        "	bls _0812467E\n\t"
-        "	movs r0, #0\n\t"
-        "_08124698:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sMapSecIdsOffMap); i++)
+    {
+        if (mapSecId == sMapSecIdsOffMap[i])
+            return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void CB2_OpenFlyMap(void)
+void CB2_OpenFlyMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _081246BC\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _081246B0\n\t"
-        "	b _081248B6\n\t"
-        "_081246B0:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081246C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081246BC: .4byte gMain\n\t"
-        "_081246C0: .4byte _081246C4\n\t"
-        "_081246C4:\n\t"
-        "	.4byte _081246F0\n\t"
-        "	.4byte _08124772\n\t"
-        "	.4byte _08124788\n\t"
-        "	.4byte _08124798\n\t"
-        "	.4byte _081247A8\n\t"
-        "	.4byte _081247F0\n\t"
-        "	.4byte _08124804\n\t"
-        "	.4byte _08124818\n\t"
-        "	.4byte _08124858\n\t"
-        "	.4byte _0812485E\n\t"
-        "	.4byte _08124878\n\t"
-        "_081246F0:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r4, _08124754\n\t"
-        "	ldr r0, _08124758\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124760\n\t"
-        "	ldr r0, _0812475C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _081248B6\n\t"
-        "	.align 2, 0\n\t"
-        "_08124754: .4byte sFlyMap\n\t"
-        "_08124758: .4byte 0x00000A74\n\t"
-        "_0812475C: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        "_08124760:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeSpriteTileRanges\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _081248A8\n\t"
-        "_08124772:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _08124784\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08124784: .4byte sFlyMapBgTemplates\n\t"
-        "_08124788:\n\t"
-        "	ldr r0, _08124794\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08124794: .4byte sFlyMapWindowTemplates\n\t"
-        "_08124798:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x51\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	bl ClearScheduledBgCopiesToVram\n\t"
-        "	b _081248A8\n\t"
-        "_081247A8:\n\t"
-        "	ldr r4, _081247E4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl InitRegionMap\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateRegionMapCursor\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateRegionMapPlayerIcon\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #6]\n\t"
-        "	ldr r1, _081247E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl StringFill\n\t"
-        "	ldr r1, _081247EC\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl DrawFlyDestTextWindow\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_081247E4: .4byte sFlyMap\n\t"
-        "_081247E8: .4byte 0x00000A4C\n\t"
-        "_081247EC: .4byte sDrawFlyDestTextWindow\n\t"
-        "_081247F0:\n\t"
-        "	ldr r0, _081247FC\n\t"
-        "	ldr r1, _08124800\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_081247FC: .4byte sRegionMapFrameGfxLZ\n\t"
-        "_08124800: .4byte 0x0600C000\n\t"
-        "_08124804:\n\t"
-        "	ldr r0, _08124810\n\t"
-        "	ldr r1, _08124814\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08124810: .4byte sRegionMapFrameTilemapLZ\n\t"
-        "_08124814: .4byte 0x0600F000\n\t"
-        "_08124818:\n\t"
-        "	ldr r0, _08124850\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, _08124854\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08124850: .4byte sRegionMapFramePal\n\t"
-        "_08124854: .4byte gText_FlyToWhere\n\t"
-        "_08124858:\n\t"
-        "	bl LoadFlyDestIcons\n\t"
-        "	b _081248A8\n\t"
-        "_0812485E:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r0, _08124874\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	b _081248A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08124874: .4byte VBlankCB_FlyMap + 1\n\t"
-        "_08124878:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r0, _081248C0\n\t"
-        "	bl SetFlyMapCallback\n\t"
-        "	ldr r0, _081248C4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_081248A8:\n\t"
-        "	ldr r1, _081248C8\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081248B6:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081248C0: .4byte CB_FadeInFlyMap + 1\n\t"
-        "_081248C4: .4byte CB2_FlyMap + 1\n\t"
-        "_081248C8: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+        SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+        SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+        SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+        sFlyMap = Alloc(sizeof(*sFlyMap));
+        if (sFlyMap == NULL)
+        {
+            SetMainCallback2(CB2_ReturnToFieldWithOpenMenu);
+        }
+        else
+        {
+            ResetPaletteFade();
+            ResetSpriteData();
+            FreeSpriteTileRanges();
+            FreeAllSpritePalettes();
+            gMain.state++;
+        }
+        break;
+    case 1:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(1, sFlyMapBgTemplates, ARRAY_COUNT(sFlyMapBgTemplates));
+        gMain.state++;
+        break;
+    case 2:
+        InitWindows(sFlyMapWindowTemplates);
+        DeactivateAllTextPrinters();
+        gMain.state++;
+        break;
+    case 3:
+        LoadUserWindowBorderGfx(0, 0x51, BG_PLTT_ID(13));
+        ClearScheduledBgCopiesToVram();
+        gMain.state++;
+        break;
+    case 4:
+        InitRegionMap(&sFlyMap->regionMap, FALSE);
+        CreateRegionMapCursor(TAG_CURSOR, TAG_CURSOR);
+        CreateRegionMapPlayerIcon(TAG_PLAYER_ICON, TAG_PLAYER_ICON);
+        sFlyMap->mapSecId = sFlyMap->regionMap.mapSecId;
+        StringFill(sFlyMap->nameBuffer, CHAR_SPACE, MAP_NAME_LENGTH);
+        sDrawFlyDestTextWindow = TRUE;
+        DrawFlyDestTextWindow();
+        gMain.state++;
+        break;
+    case 5:
+        LZ77UnCompVram(sRegionMapFrameGfxLZ, (u16 *)BG_CHAR_ADDR(3));
+        gMain.state++;
+        break;
+    case 6:
+        LZ77UnCompVram(sRegionMapFrameTilemapLZ, (u16 *)BG_SCREEN_ADDR(30));
+        gMain.state++;
+        break;
+    case 7:
+        LoadPalette(sRegionMapFramePal, BG_PLTT_ID(1), sizeof(sRegionMapFramePal));
+        PutWindowTilemap(WIN_FLY_TO_WHERE);
+        FillWindowPixelBuffer(WIN_FLY_TO_WHERE, PIXEL_FILL(0));
+        AddTextPrinterParameterized(WIN_FLY_TO_WHERE, FONT_NORMAL, gText_FlyToWhere, 0, 2, 0, NULL);
+        ScheduleBgCopyTilemapToVram(0);
+        gMain.state++;
+        break;
+    case 8:
+        LoadFlyDestIcons();
+        gMain.state++;
+        break;
+    case 9:
+        BlendPalettes(PALETTES_ALL, 16, 0);
+        SetVBlankCallback(VBlankCB_FlyMap);
+        gMain.state++;
+        break;
+    case 10:
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        SetFlyMapCallback(CB_FadeInFlyMap);
+        SetMainCallback2(CB2_FlyMap);
+        gMain.state++;
+        break;
+    }
 }
 
-__attribute__((naked)) static void VBlankCB_FlyMap(void)
+static void VBlankCB_FlyMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
 }
 
-__attribute__((naked)) static void CB2_FlyMap(void)
+static void CB2_FlyMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081248FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl DoScheduledBgTilemapCopiesToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081248FC: .4byte sFlyMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sFlyMap->callback();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
 }
 
-__attribute__((naked)) static void SetFlyMapCallback(void callback(void))
+static void SetFlyMapCallback(void callback(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0812490C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0812490C: .4byte sFlyMap\n\t"
-        ".syntax divided\n\t"
-    );
+    sFlyMap->callback = callback;
+    sFlyMap->state = 0;
 }
 
-__attribute__((naked)) static void DrawFlyDestTextWindow(void)
+static void DrawFlyDestTextWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r2, _081249B4\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _08124A14\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _081249B8\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_08124930:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081249C0\n\t"
-        "	ldrh r0, [r4, #6]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081249CA\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xb]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl StringLength\n\t"
-        "	movs r7, #1\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r2, #0xc\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xb]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _081249BC\n\t"
-        "	str r7, [r0]\n\t"
-        "	b _081249CA\n\t"
-        "	.align 2, 0\n\t"
-        "_081249B4: .4byte sFlyMap\n\t"
-        "_081249B8: .4byte sMultiNameFlyDestinations\n\t"
-        "_081249BC: .4byte sDrawFlyDestTextWindow\n\t"
-        "_081249C0:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08124930\n\t"
-        "_081249CA:\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08124A4A\n\t"
-        "	ldr r4, _08124A0C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081249EA\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "_081249EA:\n\t"
-        "	ldr r0, _08124A10\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r2, #0xc\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	str r7, [r4]\n\t"
-        "	b _08124A4A\n\t"
-        "	.align 2, 0\n\t"
-        "_08124A0C: .4byte sDrawFlyDestTextWindow\n\t"
-        "_08124A10: .4byte sFlyMap\n\t"
-        "_08124A14:\n\t"
-        "	ldr r4, _08124A54\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08124A30\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "_08124A30:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_08124A4A:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124A54: .4byte sDrawFlyDestTextWindow\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    bool32 namePrinted;
+    const u8 *name;
+
+    if (sFlyMap->regionMap.mapSecType > MAPSECTYPE_NONE && sFlyMap->regionMap.mapSecType < NUM_MAPSEC_TYPES)
+    {
+        namePrinted = FALSE;
+        for (i = 0; i < ARRAY_COUNT(sMultiNameFlyDestinations); i++)
+        {
+            if (sFlyMap->regionMap.mapSecId == sMultiNameFlyDestinations[i].mapSecId)
+            {
+                if (FlagGet(sMultiNameFlyDestinations[i].flag))
+                {
+                    StringLength(sMultiNameFlyDestinations[i].name[sFlyMap->regionMap.posWithinMapSec]);
+                    namePrinted = TRUE;
+                    ClearStdWindowAndFrameToTransparent(WIN_MAPSEC_NAME, FALSE);
+                    DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME_TALL, FALSE, 81, 13);
+                    AddTextPrinterParameterized(WIN_MAPSEC_NAME_TALL, FONT_NORMAL, sFlyMap->regionMap.mapSecName, 0, 2, 0, NULL);
+                    name = sMultiNameFlyDestinations[i].name[sFlyMap->regionMap.posWithinMapSec];
+                    AddTextPrinterParameterized(WIN_MAPSEC_NAME_TALL, FONT_NORMAL, name, 16, 18, 0, NULL);
+                    ScheduleBgCopyTilemapToVram(0);
+                    sDrawFlyDestTextWindow = TRUE;
+                }
+                break;
+            }
+        }
+        if (!namePrinted)
+        {
+            if (sDrawFlyDestTextWindow == TRUE)
+            {
+                ClearStdWindowAndFrameToTransparent(WIN_MAPSEC_NAME_TALL, FALSE);
+                DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, FALSE, 81, 13);
+            }
+            AddTextPrinterParameterized(WIN_MAPSEC_NAME, FONT_NORMAL, sFlyMap->regionMap.mapSecName, 0, 2, 0, NULL);
+            ScheduleBgCopyTilemapToVram(0);
+            sDrawFlyDestTextWindow = FALSE;
+        }
+    }
+    else
+    {
+        // Selection is on MAPSECTYPE_NONE, draw empty fly destination text window
+        if (sDrawFlyDestTextWindow == TRUE)
+        {
+            ClearStdWindowAndFrameToTransparent(WIN_MAPSEC_NAME_TALL, FALSE);
+            DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, FALSE, 81, 13);
+        }
+        FillWindowPixelBuffer(WIN_MAPSEC_NAME, PIXEL_FILL(1));
+        CopyWindowToVram(WIN_MAPSEC_NAME, COPYWIN_GFX);
+        ScheduleBgCopyTilemapToVram(0);
+        sDrawFlyDestTextWindow = FALSE;
+    }
 }
 
-__attribute__((naked)) static void LoadFlyDestIcons(void)
+
+static void LoadFlyDestIcons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _08124AA4\n\t"
-        "	ldr r5, _08124AA8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r4, _08124AAC\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl LZ77UnCompWram\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _08124AB0\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldr r1, _08124AB4\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0xa\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	ldr r0, _08124AB8\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	bl CreateFlyDestIcons\n\t"
-        "	bl TryCreateRedOutlineFlyDestIcons\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124AA4: .4byte sFlyTargetIcons_Gfx\n\t"
-        "_08124AA8: .4byte sFlyMap\n\t"
-        "_08124AAC: .4byte 0x0000088C\n\t"
-        "_08124AB0: .4byte 0xFFFF0000\n\t"
-        "_08124AB4: .4byte 0x0000FFFF\n\t"
-        "_08124AB8: .4byte sFlyTargetIconsSpritePalette\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SpriteSheet sheet;
+
+    LZ77UnCompWram(sFlyTargetIcons_Gfx, sFlyMap->tileBuffer);
+    sheet.data = sFlyMap->tileBuffer;
+    sheet.size = sizeof(sFlyMap->tileBuffer);
+    sheet.tag = TAG_FLY_ICON;
+    LoadSpriteSheet(&sheet);
+    LoadSpritePalette(&sFlyTargetIconsSpritePalette);
+    CreateFlyDestIcons();
+    TryCreateRedOutlineFlyDestIcons();
 }
 
-__attribute__((naked)) static void CreateFlyDestIcons(void)
+// Sprite data for SpriteCB_FlyDestIcon
+#define sIconMapSec   data[0]
+#define sFlickerTimer data[1]
+
+static void CreateFlyDestIcons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	ldr r0, _08124B1C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #6\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0xa\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	add r1, sp, #4\n\t"
-        "	mov sl, r1\n\t"
-        "_08124AE6:\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r1, sp, #4\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #6\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	bl GetMapSecDimensions\n\t"
-        "	mov r3, sl\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r3]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08124B20\n\t"
-        "	movs r7, #1\n\t"
-        "	b _08124B2C\n\t"
-        "	.align 2, 0\n\t"
-        "_08124B1C: .4byte 0x0000086F\n\t"
-        "_08124B20:\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08124B2C\n\t"
-        "	movs r7, #2\n\t"
-        "_08124B2C:\n\t"
-        "	mov r0, sl\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r3, r0]\n\t"
-        "	ldr r0, _08124B78\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x40\n\t"
-        "	beq _08124BA0\n\t"
-        "	ldr r1, _08124B7C\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	lsls r6, r0, #2\n\t"
-        "	adds r2, r6, r1\n\t"
-        "	lsls r3, r7, #6\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124B84\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _08124B80\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _08124B8A\n\t"
-        "	.align 2, 0\n\t"
-        "_08124B78: .4byte sFlyDestIconSpriteTemplate\n\t"
-        "_08124B7C: .4byte gSprites\n\t"
-        "_08124B80: .4byte SpriteCB_FlyDestIcon + 1\n\t"
-        "_08124B84:\n\t"
-        "	adds r0, r7, #3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "_08124B8A:\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r0, _08124BC8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r1, r7, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	mov r2, sb\n\t"
-        "	strh r2, [r4, #0x2e]\n\t"
-        "_08124BA0:\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _08124AE6\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124BC8: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 canFlyFlag;
+    mapsec_u16_t mapSecId;
+    u16 x;
+    u16 y;
+    u16 width;
+    u16 height;
+    u16 shape;
+    u8 spriteId;
+
+    canFlyFlag = FLAG_VISITED_LITTLEROOT_TOWN;
+    for (mapSecId = MAPSEC_LITTLEROOT_TOWN; mapSecId <= MAPSEC_EVER_GRANDE_CITY; mapSecId++)
+    {
+        GetMapSecDimensions(mapSecId, &x, &y, &width, &height);
+        x = (x + MAPCURSOR_X_MIN) * 8 + 4;
+        y = (y + MAPCURSOR_Y_MIN) * 8 + 4;
+
+        if (width == 2)
+            shape = SPRITE_SHAPE(16x8);
+        else if (height == 2)
+            shape = SPRITE_SHAPE(8x16);
+        else
+            shape = SPRITE_SHAPE(8x8);
+
+        spriteId = CreateSprite(&sFlyDestIconSpriteTemplate, x, y, 10);
+        if (spriteId != MAX_SPRITES)
+        {
+            gSprites[spriteId].oam.shape = shape;
+
+            if (FlagGet(canFlyFlag))
+                gSprites[spriteId].callback = SpriteCB_FlyDestIcon;
+            else
+                shape += 3;
+
+            StartSpriteAnim(&gSprites[spriteId], shape);
+            gSprites[spriteId].sIconMapSec = mapSecId;
+        }
+        canFlyFlag++;
+    }
 }
 
-__attribute__((naked)) static void TryCreateRedOutlineFlyDestIcons(void)
+// Draw a red outline box on the mapsec if its corresponding flag has been set
+// Only used for Battle Frontier, but set up to handle more
+static void TryCreateRedOutlineFlyDestIcons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r6, _08124C94\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	cmp r0, #0xd5\n\t"
-        "	beq _08124C84\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r5, #6\n\t"
-        "	add r7, sp, #4\n\t"
-        "	ldr r1, _08124C98\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	add r0, sb\n\t"
-        "	mov sl, r0\n\t"
-        "_08124BF4:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r4, r1, #2\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124C6C\n\t"
-        "	adds r0, r6, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #0xa\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	add r1, sp, #4\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	add r3, sp, #8\n\t"
-        "	bl GetMapSecDimensions\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r7]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r7, r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r5, r0]\n\t"
-        "	ldr r0, _08124C9C\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _08124C6C\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r2, r1\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	add r2, sl\n\t"
-        "	ldr r0, _08124CA0\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "_08124C6C:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r6, _08124C94\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xd5\n\t"
-        "	bne _08124BF4\n\t"
-        "_08124C84:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124C94: .4byte sRedOutlineFlyDestinations\n\t"
-        "_08124C98: .4byte gSprites\n\t"
-        "_08124C9C: .4byte sFlyDestIconSpriteTemplate\n\t"
-        "_08124CA0: .4byte SpriteCB_FlyDestIcon + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 x;
+    u16 y;
+    u16 width;
+    u16 height;
+    mapsec_u16_t mapSecId;
+    u8 spriteId;
+
+    for (i = 0; sRedOutlineFlyDestinations[i][1] != MAPSEC_NONE; i++)
+    {
+        if (FlagGet(sRedOutlineFlyDestinations[i][0]))
+        {
+            mapSecId = sRedOutlineFlyDestinations[i][1];
+            GetMapSecDimensions(mapSecId, &x, &y, &width, &height);
+            x = (x + MAPCURSOR_X_MIN) * 8;
+            y = (y + MAPCURSOR_Y_MIN) * 8;
+            spriteId = CreateSprite(&sFlyDestIconSpriteTemplate, x, y, 10);
+            if (spriteId != MAX_SPRITES)
+            {
+                gSprites[spriteId].oam.size = SPRITE_SIZE(16x16);
+                gSprites[spriteId].callback = SpriteCB_FlyDestIcon;
+                StartSpriteAnim(&gSprites[spriteId], FLYDESTICON_RED_OUTLINE);
+                gSprites[spriteId].sIconMapSec = mapSecId;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_FlyDestIcon(struct Sprite *sprite)
+// Flickers fly destination icon color (by hiding the fly icon sprite) if the cursor is currently on it
+static void SpriteCB_FlyDestIcon(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _08124CE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08124CE8\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	ble _08124CF6\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsrs r1, r2, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _08124CF6\n\t"
-        "	.align 2, 0\n\t"
-        "_08124CE4: .4byte sFlyMap\n\t"
-        "_08124CE8:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	subs r0, #0x15\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_08124CF6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sFlyMap->regionMap.mapSecId == sprite->sIconMapSec)
+    {
+        if (++sprite->sFlickerTimer > 16)
+        {
+            sprite->sFlickerTimer = 0;
+            sprite->invisible = sprite->invisible ? FALSE : TRUE;
+        }
+    }
+    else
+    {
+        sprite->sFlickerTimer = 16;
+        sprite->invisible = FALSE;
+    }
 }
 
-__attribute__((naked)) static void CB_FadeInFlyMap(void)
+#undef sIconMapSec
+#undef sFlickerTimer
+
+static void CB_FadeInFlyMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _08124D10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08124D14\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _08124D2E\n\t"
-        "	b _08124D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_08124D10: .4byte sFlyMap\n\t"
-        "_08124D14:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	b _08124D3E\n\t"
-        "_08124D2E:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124D3E\n\t"
-        "	ldr r0, _08124D48\n\t"
-        "	bl SetFlyMapCallback\n\t"
-        "_08124D3E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124D48: .4byte CB_HandleFlyMapInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sFlyMap->state)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        sFlyMap->state++;
+        break;
+    case 1:
+        if (!UpdatePaletteFade())
+        {
+            SetFlyMapCallback(CB_HandleFlyMapInput);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) static void CB_HandleFlyMapInput(void)
+static void CB_HandleFlyMapInput(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08124D70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124DE0\n\t"
-        "	bl DoRegionMapInputCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _08124DE0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08124D74\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124D70: .4byte sFlyMap\n\t"
-        "_08124D74: .4byte _08124D78\n\t"
-        "_08124D78:\n\t"
-        "	.4byte _08124DE0\n\t"
-        "	.4byte _08124DE0\n\t"
-        "	.4byte _08124DE0\n\t"
-        "	.4byte _08124D90\n\t"
-        "	.4byte _08124D96\n\t"
-        "	.4byte _08124DC8\n\t"
-        "_08124D90:\n\t"
-        "	bl DrawFlyDestTextWindow\n\t"
-        "	b _08124DE0\n\t"
-        "_08124D96:\n\t"
-        "	ldr r4, _08124DBC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08124DA4\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08124DE0\n\t"
-        "_08124DA4:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl m4aSongNumStart\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08124DC0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08124DC4\n\t"
-        "	bl SetFlyMapCallback\n\t"
-        "	b _08124DE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124DBC: .4byte sFlyMap\n\t"
-        "_08124DC0: .4byte 0x00000A72\n\t"
-        "_08124DC4: .4byte CB_ExitFlyMap + 1\n\t"
-        "_08124DC8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl m4aSongNumStart\n\t"
-        "	ldr r0, _08124DE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08124DEC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08124DF0\n\t"
-        "	bl SetFlyMapCallback\n\t"
-        "_08124DE0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124DE8: .4byte sFlyMap\n\t"
-        "_08124DEC: .4byte 0x00000A72\n\t"
-        "_08124DF0: .4byte CB_ExitFlyMap + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sFlyMap->state == 0)
+    {
+        switch (DoRegionMapInputCallback())
+        {
+        case MAP_INPUT_NONE:
+        case MAP_INPUT_MOVE_START:
+        case MAP_INPUT_MOVE_CONT:
+            break;
+        case MAP_INPUT_MOVE_END:
+            DrawFlyDestTextWindow();
+            break;
+        case MAP_INPUT_A_BUTTON:
+            if (sFlyMap->regionMap.mapSecType == MAPSECTYPE_CITY_CANFLY || sFlyMap->regionMap.mapSecType == MAPSECTYPE_BATTLE_FRONTIER)
+            {
+                m4aSongNumStart(SE_SELECT);
+                sFlyMap->choseFlyLocation = TRUE;
+                SetFlyMapCallback(CB_ExitFlyMap);
+            }
+            break;
+        case MAP_INPUT_B_BUTTON:
+            m4aSongNumStart(SE_SELECT);
+            sFlyMap->choseFlyLocation = FALSE;
+            SetFlyMapCallback(CB_ExitFlyMap);
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) static void CB_ExitFlyMap(void)
+static void CB_ExitFlyMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _08124E08\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08124E0C\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _08124E26\n\t"
-        "	b _08124F02\n\t"
-        "	.align 2, 0\n\t"
-        "_08124E08: .4byte sFlyMap\n\t"
-        "_08124E0C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	b _08124F02\n\t"
-        "_08124E26:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124F02\n\t"
-        "	bl FreeRegionMapIconResources\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _08124E50\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124EE8\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	beq _08124E80\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bgt _08124E54\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124E6C\n\t"
-        "	b _08124EA4\n\t"
-        "	.align 2, 0\n\t"
-        "_08124E50: .4byte 0x00000A72\n\t"
-        "_08124E54:\n\t"
-        "	cmp r0, #0x3a\n\t"
-        "	beq _08124E64\n\t"
-        "	cmp r0, #0x49\n\t"
-        "	bne _08124EA4\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl SetWarpDestinationToHealLocation\n\t"
-        "	b _08124EE2\n\t"
-        "_08124E64:\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetWarpDestinationToHealLocation\n\t"
-        "	b _08124EE2\n\t"
-        "_08124E6C:\n\t"
-        "	ldr r0, _08124E7C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124E98\n\t"
-        "	movs r1, #0xc\n\t"
-        "	b _08124E98\n\t"
-        "	.align 2, 0\n\t"
-        "_08124E7C: .4byte gSaveBlock2Ptr\n\t"
-        "_08124E80:\n\t"
-        "	ldr r0, _08124EA0\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r1, #0xb\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124E98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08124E98\n\t"
-        "	movs r1, #0x14\n\t"
-        "_08124E98:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl SetWarpDestinationToHealLocation\n\t"
-        "	b _08124EE2\n\t"
-        "	.align 2, 0\n\t"
-        "_08124EA0: .4byte 0x000008B4\n\t"
-        "_08124EA4:\n\t"
-        "	ldr r3, _08124EC0\n\t"
-        "	ldr r0, _08124EC4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124EC8\n\t"
-        "	bl SetWarpDestinationToHealLocation\n\t"
-        "	b _08124EE2\n\t"
-        "	.align 2, 0\n\t"
-        "_08124EC0: .4byte sMapHealLocations\n\t"
-        "_08124EC4: .4byte sFlyMap\n\t"
-        "_08124EC8:\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r1, r3, #1\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	bl SetWarpDestinationToMapWarp\n\t"
-        "_08124EE2:\n\t"
-        "	bl ReturnToFieldFromFlyMapSelect\n\t"
-        "	b _08124EEE\n\t"
-        "_08124EE8:\n\t"
-        "	ldr r0, _08124F0C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08124EEE:\n\t"
-        "	ldr r4, _08124F10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08124EFE\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_08124EFE:\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "_08124F02:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08124F0C: .4byte CB2_ReturnToPartyMenuFromFlyMap + 1\n\t"
-        "_08124F10: .4byte sFlyMap\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sFlyMap->state)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        sFlyMap->state++;
+        break;
+    case 1:
+        if (!UpdatePaletteFade())
+        {
+            FreeRegionMapIconResources();
+            if (sFlyMap->choseFlyLocation)
+            {
+                switch (sFlyMap->regionMap.mapSecId)
+                {
+                case MAPSEC_SOUTHERN_ISLAND:
+                    SetWarpDestinationToHealLocation(HEAL_LOCATION_SOUTHERN_ISLAND_EXTERIOR);
+                    break;
+                case MAPSEC_BATTLE_FRONTIER:
+                    SetWarpDestinationToHealLocation(HEAL_LOCATION_BATTLE_FRONTIER_OUTSIDE_EAST);
+                    break;
+                case MAPSEC_LITTLEROOT_TOWN:
+                    SetWarpDestinationToHealLocation(gSaveBlock2Ptr->playerGender == MALE ? HEAL_LOCATION_LITTLEROOT_TOWN_BRENDANS_HOUSE : HEAL_LOCATION_LITTLEROOT_TOWN_MAYS_HOUSE);
+                    break;
+                case MAPSEC_EVER_GRANDE_CITY:
+                    SetWarpDestinationToHealLocation(FlagGet(FLAG_LANDMARK_POKEMON_LEAGUE) && sFlyMap->regionMap.posWithinMapSec == 0 ? HEAL_LOCATION_EVER_GRANDE_CITY_POKEMON_LEAGUE : HEAL_LOCATION_EVER_GRANDE_CITY);
+                    break;
+                default:
+                    if (sMapHealLocations[sFlyMap->regionMap.mapSecId][2] != HEAL_LOCATION_NONE)
+                        SetWarpDestinationToHealLocation(sMapHealLocations[sFlyMap->regionMap.mapSecId][2]);
+                    else
+                        SetWarpDestinationToMapWarp(sMapHealLocations[sFlyMap->regionMap.mapSecId][0], sMapHealLocations[sFlyMap->regionMap.mapSecId][1], WARP_ID_NONE);
+                    break;
+                }
+                ReturnToFieldFromFlyMapSelect();
+            }
+            else
+            {
+                SetMainCallback2(CB2_ReturnToPartyMenuFromFlyMap);
+            }
+            TRY_FREE_AND_SET_NULL(sFlyMap);
+            FreeAllWindowBuffers();
+        }
+        break;
+    }
 }
