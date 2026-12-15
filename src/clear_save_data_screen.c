@@ -12,12 +12,8 @@
 #include "constants/songs.h"
 #include "constants/rgb.h"
 
-const u8 gText_ClearAllSaveData[] = _(
-    "すべての　セーブデータエリアを\n"
-    "クリア　しますか？");
-const u8 gText_ClearingData[22] = _(
-    "クリア　しています\n"
-    "おまち　ください");
+const u8 gText_ClearAllSaveData[] = _("すべての　セーブデータエリアを\nクリア　しますか？");
+const u8 gText_ClearingData[22] = _("クリア　しています\nおまち　ください");
 
 static void Task_DoClearSaveDataScreenYesNo(u8);
 static void Task_ClearSaveDataScreenYesNoChoice(u8);

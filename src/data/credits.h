@@ -1,5 +1,3 @@
-// JP Credits text and page table; values are reconstructed from baserom_jp.gba.
-
 enum
 {
     PAGE_TITLE,
@@ -580,7 +578,7 @@ static const struct CreditsEntry *const sCreditsEntryPointerTable[PAGE_COUNT][EN
         &sCreditsEntry_PkmnEmeraldVersion,
         &sCreditsEntry_Credits,
         _,
-        _,
+        _
     },
     [PAGE_DIRECTOR] = {
         _,

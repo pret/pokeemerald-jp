@@ -610,13 +610,13 @@ void CB2_InitTitleScreen(void)
         // bg2
         LZ77UnCompVram(gTitleScreenPokemonLogoGfx, (void *)(BG_CHAR_ADDR(0)));
         LZ77UnCompVram(gTitleScreenPokemonLogoTilemap, (void *)(BG_SCREEN_ADDR(9)));
-        // JP copies 0x120 bytes from the 0xC0-byte palette base,
-        // including the following ROM data. Preserve the original transfer.
-        LoadPalette(gTitleScreenBgPalettes, BG_PLTT_ID(0), 0x120);
+        // Both JP transfers read nine palettes, including 0x60 bytes of
+        // gTitleScreenPokemonLogoGfx after the six palettes.
+        LoadPalette(gTitleScreenBgPalettes, BG_PLTT_ID(0), 9 * PLTT_SIZE_4BPP);
         // bg3
         LZ77UnCompVram(sTitleScreenRayquazaGfx, (void *)(BG_CHAR_ADDR(2)));
         LZ77UnCompVram(sTitleScreenRayquazaTilemap, (void *)(BG_SCREEN_ADDR(26)));
-        LoadPalette(&gTitleScreenBgPalettes[0x50], BG_PLTT_ID(14), PLTT_SIZE_4BPP);
+        LoadPalette(&gTitleScreenBgPalettes[PLTT_ID(5)], BG_PLTT_ID(14), PLTT_SIZE_4BPP);
         // bg1
         LZ77UnCompVram(sTitleScreenCloudsGfx, (void *)(BG_CHAR_ADDR(3)));
         LZ77UnCompVram(gTitleScreenCloudsTilemap, (void *)(BG_SCREEN_ADDR(27)));
@@ -628,7 +628,7 @@ void CB2_InitTitleScreen(void)
         LoadCompressedSpriteSheet(&sSpriteSheet_EmeraldVersion[0]);
         LoadCompressedSpriteSheet(&sSpriteSheet_PressStart[0]);
         LoadCompressedSpriteSheet(&sPokemonLogoShineSpriteSheet[0]);
-        LoadPalette(gTitleScreenBgPalettes, OBJ_PLTT_ID(0), 0x120);
+        LoadPalette(gTitleScreenBgPalettes, OBJ_PLTT_ID(0), 9 * PLTT_SIZE_4BPP);
         LoadSpritePalette(&sSpritePalette_PressStart[0]);
         gMain.state = 2;
         break;
@@ -744,6 +744,7 @@ static void Task_TitleScreenPhase1(u8 taskId)
 #undef sParentTaskId
 #undef sAlphaBlendIdx
 
+// Create "Press Start" and copyright banners, and slide Pokémon logo up
 // In JP, both BG2 axes scroll during the logo animation.
 __attribute__((naked)) static void Task_TitleScreenPhase2(u8 taskId)
 {

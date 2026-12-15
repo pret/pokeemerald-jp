@@ -1,10 +1,23 @@
 #include "global.h"
-#include "task.h"
 #include "rayquaza_scene.h"
 #include "sprite.h"
-#include "bg.h"
+#include "task.h"
 #include "graphics.h"
+#include "bg.h"
 #include "scanline_effect.h"
+/*
+    This file handles the cutscene showing Rayquaza arriving to settle the Groudon/Kyogre fight
+    It consists of 5 separate scenes:
+    - Groudon and Kyogre facing one another in a thunderstorm             (RAY_ANIM_DUO_FIGHT)
+    - Over-the-shoulder of Rayquaza flying                                (RAY_ANIM_TAKES_FLIGHT)
+    - Rayquaza emerging from a spotlight down through the clouds          (RAY_ANIM_DESCENDS)
+    - A close-up of Rayquaza flying down                                  (RAY_ANIM_CHARGES)
+    - Rayquaza floating above Groudon/Kyogre as they back away offscreen  (RAY_ANIM_CHASES_AWAY)
+
+    A shortened version of the first scene is used when the player first arrives
+    in Sootopolis during the Groudon/Kyogre conflict, before awakening Rayquaza (RAY_ANIM_DUO_FIGHT_PRE)
+    This is indicated with the first two arguments to DoRayquazaScene
+*/
 
 enum
 {
@@ -126,24 +139,141 @@ static const TaskFunc sTasksForAnimations[] =
     [RAY_ANIM_END]           = Task_EndAfterFadeScreen,
 };
 
-#define RAYQUAZA_SCENE_OAM(name, dimensions) \
-static const struct OamData name = \
-{ \
-    .shape = SPRITE_SHAPE(dimensions), \
-    .size = SPRITE_SIZE(dimensions), \
-    .priority = 2, \
-}
+static const struct OamData sOam_64x64 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
 
-RAYQUAZA_SCENE_OAM(sOam_64x64, 64x64);
-RAYQUAZA_SCENE_OAM(sOam_32x32, 32x32);
-RAYQUAZA_SCENE_OAM(sOam_64x32, 64x32);
-RAYQUAZA_SCENE_OAM(sOam_32x16, 32x16);
-RAYQUAZA_SCENE_OAM(sOam_16x8, 16x8);
-RAYQUAZA_SCENE_OAM(sOam_16x32, 16x32);
-RAYQUAZA_SCENE_OAM(sOam_16x16, 16x16);
-RAYQUAZA_SCENE_OAM(sOam_32x8, 32x8);
+static const struct OamData sOam_32x32 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
 
-#undef RAYQUAZA_SCENE_OAM
+static const struct OamData sOam_64x32 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x32),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_32x16 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x16),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_16x8 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_16x32 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x32),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_16x16 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_32x8 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x8),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
 
 static const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] =
 {
@@ -169,7 +299,7 @@ static const union AnimCmd *const sAnims_DuoFightPre_Groudon[] =
     sAnim_DuoFightPre_Groudon_Body
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -191,7 +321,7 @@ static const union AnimCmd *const sAnims_DuoFightPre_GroudonShoulderKyogreDorsal
     sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_SHOULDER,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -213,7 +343,7 @@ static const union AnimCmd *const sAnims_DuoFightPre_GroudonClaw[] =
     sAnim_DuoFightPre_GroudonClaw
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_CLAW,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -301,7 +431,7 @@ static const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] =
     sAnim_DuoFightPre_Kyogre_RightShoulder
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -326,7 +456,7 @@ static const union AnimCmd *const sAnims_DuoFightPre_KyogrePectoralFin[] =
     sAnim_DuoFightPre_KyogrePectoralFin
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -337,7 +467,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin =
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin =
+static const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_DORSAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -348,14 +478,14 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin =
     .callback = SpriteCallbackDummy,
 };
 
-const struct ScanlineEffectParams sScanlineParams_DuoFight_Clouds =
+static const struct ScanlineEffectParams sScanlineParams_DuoFight_Clouds =
 {
     .dmaDest = &REG_BG1HOFS,
     .dmaControl = SCANLINE_EFFECT_DMACNT_16BIT,
     .initState = 1
 };
 
-const struct BgTemplate sBgTemplates_DuoFight[] =
+static const struct BgTemplate sBgTemplates_DuoFight[] =
 {
     {
         .bg = 0,
@@ -410,17 +540,17 @@ static const union AnimCmd *const sAnims_DuoFight_Groudon[] =
     sAnim_DuoFight_Groudon_Body
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Groudon =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Groudon =
 {
     gRaySceneDuoFight_Groudon_Gfx, 0x3000, TAG_DUOFIGHT_GROUDON
 };
 
-const struct CompressedSpritePalette sSpritePal_DuoFight_Groudon =
+static const struct CompressedSpritePalette sSpritePal_DuoFight_Groudon =
 {
     gRaySceneDuoFight_Groudon_Pal, TAG_DUOFIGHT_GROUDON
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -442,12 +572,12 @@ static const union AnimCmd *const sAnims_DuoFight_GroudonShoulderKyogreDorsalFin
     sAnim_DuoFight_GroudonShoulderKyogreDorsalFin
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonShoulder =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonShoulder =
 {
     gRaySceneDuoFight_GroudonShoulder_Gfx, 0x200, TAG_DUOFIGHT_GROUDON_SHOULDER
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_SHOULDER,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -469,12 +599,12 @@ static const union AnimCmd *const sAnims_DuoFight_GroudonClaw[] =
     sAnim_DuoFight_GroudonClaw
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonClaw =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonClaw =
 {
     gRaySceneDuoFight_GroudonClaw_Gfx, 0x400, TAG_DUOFIGHT_GROUDON_CLAW
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_CLAW,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -561,17 +691,17 @@ static const union AnimCmd *const sAnims_DuoFight_Kyogre[] =
     sAnim_DuoFight_Kyogre_RightShoulder
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Kyogre =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Kyogre =
 {
     gRaySceneDuoFight_Kyogre_Gfx, 0xF00, TAG_DUOFIGHT_KYOGRE
 };
 
-const struct CompressedSpritePalette sSpritePal_DuoFight_Kyogre =
+static const struct CompressedSpritePalette sSpritePal_DuoFight_Kyogre =
 {
     gRaySceneDuoFight_Kyogre_Pal, TAG_DUOFIGHT_KYOGRE
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -596,12 +726,12 @@ static const union AnimCmd *const sAnims_DuoFight_KyogrePectoralFin[] =
     sAnim_DuoFight_KyogrePectoralFin
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogrePectoralFin =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogrePectoralFin =
 {
     gRaySceneDuoFight_KyogrePectoralFin_Gfx, 0xC0, TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -612,12 +742,12 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin =
     .callback = SpriteCallbackDummy,
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogreDorsalFin =
+static const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogreDorsalFin =
 {
     gRaySceneDuoFight_KyogreDorsalFin_Gfx, 0x200, TAG_DUOFIGHT_KYOGRE_DORSAL_FIN
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin =
+static const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_DORSAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -628,7 +758,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin =
     .callback = SpriteCallbackDummy,
 };
 
-const struct BgTemplate sBgTemplates_TakesFlight[] =
+static const struct BgTemplate sBgTemplates_TakesFlight[] =
 {
     {
         .bg = 0,
@@ -683,17 +813,17 @@ static const union AffineAnimCmd *const sAffineAnims_TakesFlight_Smoke[] =
     sAffineAnim_TakesFlight_Smoke
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_TakesFlight_Smoke =
+static const struct CompressedSpriteSheet sSpriteSheet_TakesFlight_Smoke =
 {
     gRaySceneTakesFlight_Smoke_Gfx, 0x100, TAG_FLIGHT_SMOKE
 };
 
-const struct CompressedSpritePalette sSpritePal_TakesFlight_Smoke =
+static const struct CompressedSpritePalette sSpritePal_TakesFlight_Smoke =
 {
     gRaySceneTakesFlight_Smoke_Pal, TAG_FLIGHT_SMOKE
 };
 
-const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke =
+static const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke =
 {
     .tileTag = TAG_FLIGHT_SMOKE,
     .paletteTag = TAG_FLIGHT_SMOKE,
@@ -704,7 +834,7 @@ const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke =
     .callback = SpriteCB_TakesFlight_Smoke,
 };
 
-const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] =
+static const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] =
 {
     {-1,  5},
     {-3, -4},
@@ -718,7 +848,7 @@ const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] =
     { 9,  1}
 };
 
-const struct BgTemplate sBgTemplates_Descends[] =
+static const struct BgTemplate sBgTemplates_Descends[] =
 {
     {
         .bg = 0,
@@ -782,22 +912,22 @@ static const union AnimCmd *const sAnims_Descends_RayquazaTail[] =
     sAnim_Descends_RayquazaTail
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_Descends_Rayquaza =
+static const struct CompressedSpriteSheet sSpriteSheet_Descends_Rayquaza =
 {
     gRaySceneDescends_Rayquaza_Gfx, 0x1000, TAG_DESCENDS_RAYQUAZA
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_Descends_RayquazaTail =
+static const struct CompressedSpriteSheet sSpriteSheet_Descends_RayquazaTail =
 {
     gRaySceneDescends_RayquazaTail_Gfx, 0x200, TAG_DESCENDS_RAYQUAZA_TAIL
 };
 
-const struct CompressedSpritePalette sSpritePal_Descends_Rayquaza =
+static const struct CompressedSpritePalette sSpritePal_Descends_Rayquaza =
 {
     gRaySceneTakesFlight_Rayquaza_Pal, TAG_DESCENDS_RAYQUAZA // "Takes flight" palette re-used here
 };
 
-const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza =
+static const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza =
 {
     .tileTag = TAG_DESCENDS_RAYQUAZA,
     .paletteTag = TAG_DESCENDS_RAYQUAZA,
@@ -808,7 +938,7 @@ const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza =
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail =
+static const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail =
 {
     .tileTag = TAG_DESCENDS_RAYQUAZA_TAIL,
     .paletteTag = TAG_DESCENDS_RAYQUAZA,
@@ -819,7 +949,7 @@ const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail =
     .callback = SpriteCallbackDummy,
 };
 
-const struct BgTemplate sBgTemplates_Charges[] =
+static const struct BgTemplate sBgTemplates_Charges[] =
 {
     { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
     { .bg = 1, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
@@ -850,7 +980,7 @@ static const union AnimCmd sAnim_ChasesAway_GroudonTail[] =
 
 static const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
 {
-    sAnim_ChasesAway_GroudonTail
+    sAnim_ChasesAway_GroudonTail,
 };
 
 static const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
@@ -895,49 +1025,151 @@ static const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] =
     sAnim_ChasesAway_KyogreSplash
 };
 
-#define CHASE_SHEET(name, gfx, size, tag) \
-const struct CompressedSpriteSheet name = { gfx, size, tag }
-
-CHASE_SHEET(sSpriteSheet_ChasesAway_Groudon, gRaySceneChasesAway_Groudon_Gfx, 0x1800, TAG_CHASE_GROUDON);
-CHASE_SHEET(sSpriteSheet_ChasesAway_GroudonTail, gRaySceneChasesAway_GroudonTail_Gfx, 0x80, TAG_CHASE_GROUDON_TAIL);
-CHASE_SHEET(sSpriteSheet_ChasesAway_Kyogre, gRaySceneChasesAway_Kyogre_Gfx, 0x600, TAG_CHASE_KYOGRE);
-CHASE_SHEET(sSpriteSheet_ChasesAway_Rayquaza, gRaySceneChasesAway_Rayquaza_Gfx, 0x2000, TAG_CHASE_RAYQUAZA);
-CHASE_SHEET(sSpriteSheet_ChasesAway_RayquazaTail, gRaySceneChasesAway_RayquazaTail_Gfx, 0x800, TAG_CHASE_RAYQUAZA_TAIL);
-CHASE_SHEET(sSpriteSheet_ChasesAway_KyogreSplash, gRaySceneChasesAway_KyogreSplash_Gfx, 0x300, TAG_CHASE_SPLASH);
-
-#undef CHASE_SHEET
-
-#define CHASE_PAL(name, pal, tag) \
-const struct CompressedSpritePalette name = { pal, tag }
-
-CHASE_PAL(sSpritePal_ChasesAway_Groudon, gRaySceneChasesAway_Groudon_Pal, TAG_CHASE_GROUDON);
-CHASE_PAL(sSpritePal_ChasesAway_Kyogre, gRaySceneChasesAway_Kyogre_Pal, TAG_CHASE_KYOGRE);
-CHASE_PAL(sSpritePal_ChasesAway_Rayquaza, gRaySceneChasesAway_Rayquaza_Pal, TAG_CHASE_RAYQUAZA);
-CHASE_PAL(sSpritePal_ChasesAway_KyogreSplash, gRaySceneChasesAway_KyogreSplash_Pal, TAG_CHASE_SPLASH);
-
-#undef CHASE_PAL
-
-#define CHASE_TEMPLATE(name, tileTag_, palTag_, oam_, anims_, callback_) \
-const struct SpriteTemplate name = \
-{ \
-    .tileTag = tileTag_, .paletteTag = palTag_, .oam = &oam_, .anims = anims_, .images = NULL, \
-    .affineAnims = gDummySpriteAffineAnimTable, .callback = callback_ \
-}
-
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_Groudon, TAG_CHASE_GROUDON, TAG_CHASE_GROUDON, sOam_64x64, sAnims_ChasesAway_Groudon, SpriteCallbackDummy);
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_GroudonTail, TAG_CHASE_GROUDON_TAIL, TAG_CHASE_GROUDON, sOam_16x16, sAnims_ChasesAway_GroudonTail, SpriteCallbackDummy);
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_Kyogre, TAG_CHASE_KYOGRE, TAG_CHASE_KYOGRE, sOam_32x32, sAnims_ChasesAway_Kyogre, SpriteCallbackDummy);
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_Rayquaza, TAG_CHASE_RAYQUAZA, TAG_CHASE_RAYQUAZA, sOam_64x64, sAnims_ChasesAway_Rayquaza, SpriteCB_ChasesAway_Rayquaza);
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_RayquazaTail, TAG_CHASE_RAYQUAZA_TAIL, TAG_CHASE_RAYQUAZA, sOam_32x32, sAnims_ChasesAway_RayquazaTail, SpriteCallbackDummy);
-CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_KyogreSplash, TAG_CHASE_SPLASH, TAG_CHASE_SPLASH, sOam_32x8, sAnims_ChasesAway_KyogreSplash, SpriteCallbackDummy);
-
-#undef CHASE_TEMPLATE
-
-const struct BgTemplate sBgTemplates_ChasesAway[] =
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_Groudon =
 {
-    { .bg = 0, .charBaseIndex = 1, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 0, .mapBaseIndex = 29, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 }
+    gRaySceneChasesAway_Groudon_Gfx, 0x1800, TAG_CHASE_GROUDON
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_GroudonTail =
+{
+    gRaySceneChasesAway_GroudonTail_Gfx, 0x80, TAG_CHASE_GROUDON_TAIL
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_Kyogre =
+{
+    gRaySceneChasesAway_Kyogre_Gfx, 0x600, TAG_CHASE_KYOGRE
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_Rayquaza =
+{
+    gRaySceneChasesAway_Rayquaza_Gfx, 0x2000, TAG_CHASE_RAYQUAZA
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_RayquazaTail =
+{
+    gRaySceneChasesAway_RayquazaTail_Gfx, 0x800, TAG_CHASE_RAYQUAZA_TAIL
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_ChasesAway_KyogreSplash =
+{
+    gRaySceneChasesAway_KyogreSplash_Gfx, 0x300, TAG_CHASE_SPLASH
+};
+
+static const struct CompressedSpritePalette sSpritePal_ChasesAway_Groudon =
+{
+    gRaySceneChasesAway_Groudon_Pal, TAG_CHASE_GROUDON
+};
+
+static const struct CompressedSpritePalette sSpritePal_ChasesAway_Kyogre =
+{
+    gRaySceneChasesAway_Kyogre_Pal, TAG_CHASE_KYOGRE
+};
+
+static const struct CompressedSpritePalette sSpritePal_ChasesAway_Rayquaza =
+{
+    gRaySceneChasesAway_Rayquaza_Pal, TAG_CHASE_RAYQUAZA
+};
+
+static const struct CompressedSpritePalette sSpritePal_ChasesAway_KyogreSplash =
+{
+    gRaySceneChasesAway_KyogreSplash_Pal, TAG_CHASE_SPLASH
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_Groudon =
+{
+    .tileTag = TAG_CHASE_GROUDON,
+    .paletteTag = TAG_CHASE_GROUDON,
+    .oam = &sOam_64x64,
+    .anims = sAnims_ChasesAway_Groudon,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_GroudonTail =
+{
+    .tileTag = TAG_CHASE_GROUDON_TAIL,
+    .paletteTag = TAG_CHASE_GROUDON,
+    .oam = &sOam_16x16,
+    .anims = sAnims_ChasesAway_GroudonTail,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_Kyogre =
+{
+    .tileTag = TAG_CHASE_KYOGRE,
+    .paletteTag = TAG_CHASE_KYOGRE,
+    .oam = &sOam_32x32,
+    .anims = sAnims_ChasesAway_Kyogre,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_Rayquaza =
+{
+    .tileTag = TAG_CHASE_RAYQUAZA,
+    .paletteTag = TAG_CHASE_RAYQUAZA,
+    .oam = &sOam_64x64,
+    .anims = sAnims_ChasesAway_Rayquaza,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_ChasesAway_Rayquaza,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_RayquazaTail =
+{
+    .tileTag = TAG_CHASE_RAYQUAZA_TAIL,
+    .paletteTag = TAG_CHASE_RAYQUAZA,
+    .oam = &sOam_32x32,
+    .anims = sAnims_ChasesAway_RayquazaTail,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ChasesAway_KyogreSplash =
+{
+    .tileTag = TAG_CHASE_SPLASH,
+    .paletteTag = TAG_CHASE_SPLASH,
+    .oam = &sOam_32x8,
+    .anims = sAnims_ChasesAway_KyogreSplash,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct BgTemplate sBgTemplates_ChasesAway[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+}
 };
 
 __attribute__((naked)) void DoRayquazaScene(u8 animId, bool8 endEarly, MainCallback exitCallback)

@@ -35,7 +35,6 @@
 #include "constants/rgb.h"
 
 #define HALL_OF_FAME_MAX_TEAMS 50
-#define HALL_OF_FAME_MON_NICKNAME_LENGTH 10
 #define TAG_CONFETTI 1001
 
 struct HallofFameMon
@@ -44,7 +43,7 @@ struct HallofFameMon
     u32 personality;
     u16 species:9;
     u16 lvl:7;
-    u8 nickname[HALL_OF_FAME_MON_NICKNAME_LENGTH];
+    u8 nickname[POKEMON_NAME_STORAGE_LENGTH];
 };
 
 struct HallofFameTeam
@@ -52,7 +51,9 @@ struct HallofFameTeam
     struct HallofFameMon mon[PARTY_SIZE];
 };
 
-STATIC_ASSERT(sizeof(struct HallofFameMon) == 20, HallOfFameMonSize);
+// Produce a link error if the Hall of Fame is larger than the space
+// allotted for it in the flash.
+__attribute__((section(".pseudo.hall_of_fame"))) const struct HallofFameTeam _hallOfFame[HALL_OF_FAME_MAX_TEAMS] = {0};
 
 struct HofGfx
 {
@@ -442,7 +443,7 @@ static void Task_Hof_InitMonData(u8 taskId)
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
-        u8 nickname[HALL_OF_FAME_MON_NICKNAME_LENGTH + 1];
+        u8 nickname[POKEMON_NAME_STORAGE_LENGTH + 1];
         if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES))
         {
             sHofMonPtr->mon[i].species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
@@ -450,7 +451,7 @@ static void Task_Hof_InitMonData(u8 taskId)
             sHofMonPtr->mon[i].personality = GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY);
             sHofMonPtr->mon[i].lvl = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL);
             GetMonData(&gPlayerParty[i], MON_DATA_NICKNAME, nickname);
-            for (j = 0; j < HALL_OF_FAME_MON_NICKNAME_LENGTH; j++)
+            for (j = 0; j < POKEMON_NAME_STORAGE_LENGTH; j++)
                 sHofMonPtr->mon[i].nickname[j] = nickname[j];
             gTasks[taskId].tMonNumber++;
         }
@@ -1140,7 +1141,7 @@ static void HallOfFame_PrintMonInfo(struct HallofFameMon *currMon, u8 unused1, u
 
     // nickname
     i = 0;
-    while (currMon->nickname[i] != EOS && i < HALL_OF_FAME_MON_NICKNAME_LENGTH)
+    while (currMon->nickname[i] != EOS && i < POKEMON_NAME_STORAGE_LENGTH)
     {
         text[i] = currMon->nickname[i];
         i++;
@@ -1166,7 +1167,7 @@ static void HallOfFame_PrintMonInfo(struct HallofFameMon *currMon, u8 unused1, u
     // species name and gender symbol
     text[0] = CHAR_SLASH;
     i = 1;
-    while (gSpeciesNames[currMon->species][i - 1] != EOS && i < HALL_OF_FAME_MON_NICKNAME_LENGTH)
+    while (gSpeciesNames[currMon->species][i - 1] != EOS && i < POKEMON_NAME_STORAGE_LENGTH)
     {
         text[i] = gSpeciesNames[currMon->species][i - 1];
         i++;

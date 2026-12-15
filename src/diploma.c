@@ -121,35 +121,30 @@ static void Task_DiplomaFadeOut(u8 taskId)
     }
 }
 
-static const u8 sText_Player[] = _("プレイヤー");
-static const u8 sText_Honorific[] = _("さま");
+const u8 gJPText_Player[] = _("プレイヤー");
+const u8 gJPText_Sama[] = _("さま");
 const u8 gText_DexHoenn[] = _("ホウエン");
 const u8 gText_DexNational[] = _("ぜんこく");
-const u8 gText_PokedexDiploma[] = _(
-    "　　　　　ポケモンずかんを\n"
-    "みごと　かんせい　させた\n"
-    "いだいなこうせきを　たたえ\n"
-    "ここに　しょうめい　します");
-static const u8 sText_GameFreak[] = _("{COLOR RED}{SHADOW LIGHT_RED}ゲームフリーク");
-
-static const u8 sText_NameColors[8] = _("{COLOR RED}{SHADOW LIGHT_RED}");
+const u8 gText_PokedexDiploma[] = _("　　　　　ポケモンずかんを\nみごと　かんせい　させた\nいだいなこうせきを　たたえ\nここに　しょうめい　します");
+const u8 gJPText_GameFreak[] = _("{COLOR RED}{SHADOW LIGHT_RED}ゲームフリーク");
+const u8 gText_DiplomaEmpty[8] = _("{COLOR RED}{SHADOW LIGHT_RED}");
 
 static void DisplayDiplomaText(void)
 {
     u8 buffer[12];
     u8 i;
 
-    PrintDiplomaText(sText_Player, 0, 2);
-    StringCopy(buffer, sText_NameColors);
+    PrintDiplomaText(gJPText_Player, 0, 2);
+    StringCopy(buffer, gText_DiplomaEmpty);
     for (i = 0; i < 5; i++)
         buffer[i + 6] = gSaveBlock2Ptr->playerName[i];
     buffer[i + 6] = EOS;
     PrintDiplomaText(buffer, 0x30, 2);
-    PrintDiplomaText(sText_Honorific, 0x58, 2);
+    PrintDiplomaText(gJPText_Sama, 0x58, 2);
     PrintDiplomaText(gText_PokedexDiploma, 0, 0x22);
     if (HasAllMons())
     {
-        SetGpuReg(REG_OFFSET_BG1HOFS, 0x100);
+        SetGpuReg(REG_OFFSET_BG1HOFS, DISPLAY_WIDTH + 16);
         PrintDiplomaText(gText_DexNational, 0, 0x22);
     }
     else
@@ -157,7 +152,7 @@ static void DisplayDiplomaText(void)
         SetGpuReg(REG_OFFSET_BG1HOFS, 0);
         PrintDiplomaText(gText_DexHoenn, 0, 0x22);
     }
-    PrintDiplomaText(sText_GameFreak, 0x30, 0x72);
+    PrintDiplomaText(gJPText_GameFreak, 0x30, 0x72);
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
 }
