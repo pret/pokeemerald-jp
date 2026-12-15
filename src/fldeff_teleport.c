@@ -10,10 +10,6 @@
 static void FieldCallback_Teleport(void);
 static void StartTeleportFieldEffect(void);
 
-// JP name for pokeemerald's CreateFieldMoveTask.
-extern u8 CreateFieldMoveTask(void);
-extern void FldEff_TeleportWarpOut(void);
-
 bool8 SetUpFieldMove_Teleport(void)
 {
     if (Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType) == TRUE)
