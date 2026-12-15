@@ -1,8 +1,4 @@
-// Pokédex order tables in the pokeemerald data/pokemon hierarchy.
-// The alphabetical table deliberately preserves the Japanese ROM kana order;
-// weight and height use the same National Dex IDs as pokeemerald.
-
-
+// The Japanese list is sorted in kana order.
 const u16 gPokedexOrder_Alphabetical[] =
 {
     NATIONAL_DEX_OLD_UNOWN_B,

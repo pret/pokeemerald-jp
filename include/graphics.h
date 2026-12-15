@@ -3303,7 +3303,6 @@ extern const u32 gPokedexCryScreen_Tilemap[];
 extern const u32 gPokedexSizeScreen_Tilemap[];
 extern const u32 gPokedexScreenSelectBarMain_Tilemap[];
 extern const u32 gPokedexScreenSelectBarSubmenu_Tilemap[];
-extern const u16 gPokedexCaughtScreen_Pal[];
 extern const u32 gPokedexSearchMenu_Gfx[];
 extern const u32 gPokedexSearchMenuHoenn_Tilemap[];
 extern const u32 gPokedexSearchMenuNational_Tilemap[];
