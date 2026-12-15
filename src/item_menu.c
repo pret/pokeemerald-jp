@@ -1,7329 +1,72 @@
 #include "global.h"
 #include "item_menu.h"
+#include "battle.h"
+#include "battle_controllers.h"
+#include "battle_pyramid.h"
+#include "frontier_util.h"
+#include "battle_pyramid_bag.h"
 #include "berry_tag_screen.h"
 #include "bg.h"
+#include "data.h"
+#include "decompress.h"
 #include "event_data.h"
+#include "event_object_movement.h"
+#include "event_scripts.h"
+#include "field_player_avatar.h"
+#include "field_specials.h"
+#include "graphics.h"
+#include "gpu_regs.h"
+#include "international_string_util.h"
+#include "item.h"
+#include "item_menu_icons.h"
+#include "item_use.h"
 #include "lilycove_lady.h"
-#include "overworld.h"
 #include "list_menu.h"
+#include "link.h"
+#include "mail.h"
+#include "malloc.h"
+#include "map_name_popup.h"
 #include "menu.h"
-#include "menu_helpers.h"
+#include "money.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "player_pc.h"
+#include "pokemon.h"
+#include "pokemon_summary_screen.h"
+#include "scanline_effect.h"
+#include "script.h"
+#include "shop.h"
+#include "sound.h"
+#include "sprite.h"
 #include "strings.h"
+#include "string_util.h"
 #include "task.h"
-#include "text.h"
+#include "text_window.h"
+#include "menu_helpers.h"
 #include "window.h"
-#include "constants/characters.h"
+#include "apprentice.h"
+#include "battle_pike.h"
+#include "constants/items.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+
+#define TAG_POCKET_SCROLL_ARROW 110
+#define TAG_BAG_SCROLL_ARROW    111
+
+// The buffer for the bag item list needs to be large enough to hold the maximum
+// number of item slots that could fit in a single pocket, + 1 for Cancel.
+// This constant picks the max of the existing pocket sizes.
+// By default, the largest pocket is BAG_TMHM_COUNT at 64.
+#define MAX_POCKET_ITEMS  ((max(BAG_TMHM_COUNT,              \
+                            max(BAG_BERRIES_COUNT,           \
+                            max(BAG_ITEMS_COUNT,             \
+                            max(BAG_KEYITEMS_COUNT,          \
+                                BAG_POKEBALLS_COUNT))))) + 1)
+
+// Up to 8 item slots can be visible at a time
+#define MAX_ITEMS_SHOWN 8
 
-static void CB2_FavorLadyExitBagMenu(void);
-static void CB2_QuizLadyExitBagMenu(void);
-
-EWRAM_DATA struct BagMenu *gBagMenu = 0;
-EWRAM_DATA struct BagPosition gBagPosition = {0};
-static EWRAM_DATA struct ListBuffer1 *sListBuffer1 = 0;
-static EWRAM_DATA struct ListBuffer2 *sListBuffer2 = 0;
-EWRAM_DATA u16 gSpecialVar_ItemId = 0;
-static EWRAM_DATA struct TempWallyBag *sTempWallyBag = 0;
-
-__attribute__((naked)) void ResetBagScrollPositions()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081AA910\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memset\n\t"
-        "	adds r4, #0x12\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memset\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA910: .4byte gBagPosition\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_BagMenuFromStartMenu()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA924\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA924: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_BagMenuFromBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AA944\n\t"
-        "	ldr r2, _081AA940\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	b _081AA94C\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA940: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
-        "_081AA944:\n\t"
-        "	ldr r1, _081AA950\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GoToBattlePyramidBagMenu\n\t"
-        "_081AA94C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA950: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_ChooseBerry()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA964\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA964: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ChooseBerryForMachine(MainCallback exitCallback)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_GoToSellMenu()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA988\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA988: .4byte CB2_ExitSellMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_GoToItemDepositMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA99C\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA99C: .4byte CB2_PlayerPCExitBagMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ApprenticeOpenBagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA9BC\n\t"
-        "	movs r0, #9\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	ldr r0, _081AA9C0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _081AA9C4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA9BC: .4byte bag_menu_leave_maybe_3 + 1\n\t"
-        "_081AA9C0: .4byte gSpecialVar_0x8005\n\t"
-        "_081AA9C4: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void FavorLadyOpenBagMenu(void)
-{
-    GoToBagMenu(ITEMMENULOCATION_FAVOR_LADY, POCKETS_COUNT, CB2_FavorLadyExitBagMenu);
-    gSpecialVar_Result = FALSE;
-}
-
-void QuizLadyOpenBagMenu(void)
-{
-    GoToBagMenu(ITEMMENULOCATION_QUIZ_LADY, POCKETS_COUNT, CB2_QuizLadyExitBagMenu);
-    gSpecialVar_Result = FALSE;
-}
-
-__attribute__((naked)) void GoToBagMenu(u8 location, u8 pocket, MainCallback exitCallback)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldr r6, _081AAA2C\n\t"
-        "	ldr r0, _081AAA30\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AAA34\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _081AAAB2\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAA2C: .4byte gBagMenu\n\t"
-        "_081AAA30: .4byte 0x00000844\n\t"
-        "_081AAA34:\n\t"
-        "	ldr r0, _081AAAB8\n\t"
-        "	cmp r5, #0xc\n\t"
-        "	beq _081AAA3C\n\t"
-        "	strb r5, [r0, #4]\n\t"
-        "_081AAA3C:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081AAA42\n\t"
-        "	str r4, [r0]\n\t"
-        "_081AAA42:\n\t"
-        "	cmp r7, #4\n\t"
-        "	bhi _081AAA48\n\t"
-        "	strb r7, [r0, #5]\n\t"
-        "_081AAA48:\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	subs r0, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _081AAA68\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r0, _081AAABC\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_081AAA68:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _081AAAC0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081AAAC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081AAAC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081AAACC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0x81\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, _081AAAD0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_081AAAB2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAAB8: .4byte gBagPosition\n\t"
-        "_081AAABC: .4byte 0x0000081B\n\t"
-        "_081AAAC0: .4byte 0x0000081A\n\t"
-        "_081AAAC4: .4byte 0x0000081E\n\t"
-        "_081AAAC8: .4byte 0x0000081F\n\t"
-        "_081AAACC: .4byte 0x00000804\n\t"
-        "_081AAAD0: .4byte CB2_Bag + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void c2_bag_3(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl DoScheduledBgTilemapCopiesToVram\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void vblank_cb_bag_menu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_Bag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "_081AAB06:\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AAB2A\n\t"
-        "	bl SetupBagMenu\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AAB2A\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AAB06\n\t"
-        "_081AAB2A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetupBagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _081AAB50\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bls _081AAB46\n\t"
-        "	b _081AAD9C\n\t"
-        "_081AAB46:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081AAB54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAB50: .4byte gMain\n\t"
-        "_081AAB54: .4byte _081AAB58\n\t"
-        "_081AAB58:\n\t"
-        "	.4byte _081AABAC\n\t"
-        "	.4byte _081AABB6\n\t"
-        "	.4byte _081AABC8\n\t"
-        "	.4byte _081AABCE\n\t"
-        "	.4byte _081AABF0\n\t"
-        "	.4byte _081AABF6\n\t"
-        "	.4byte _081AABFE\n\t"
-        "	.4byte _081AAC1C\n\t"
-        "	.4byte _081AAC44\n\t"
-        "	.4byte _081AAC52\n\t"
-        "	.4byte _081AAC64\n\t"
-        "	.4byte _081AAC72\n\t"
-        "	.4byte _081AAC84\n\t"
-        "	.4byte _081AAC94\n\t"
-        "	.4byte _081AACC4\n\t"
-        "	.4byte _081AAD10\n\t"
-        "	.4byte _081AAD2C\n\t"
-        "	.4byte _081AAD32\n\t"
-        "	.4byte _081AAD48\n\t"
-        "	.4byte _081AAD4E\n\t"
-        "	.4byte _081AAD68\n\t"
-        "_081AABAC:\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	bl ClearScheduledBgCopiesToVram\n\t"
-        "	b _081AAD82\n\t"
-        "_081AABB6:\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r1, _081AABC4\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AABC4: .4byte gMain\n\t"
-        "_081AABC8:\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _081AAD82\n\t"
-        "_081AABCE:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	ldr r2, _081AABE8\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r1, _081AABEC\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AABE8: .4byte gPaletteFade\n\t"
-        "_081AABEC: .4byte gMain\n\t"
-        "_081AABF0:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	b _081AAD82\n\t"
-        "_081AABF6:\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	b _081AAD8A\n\t"
-        "_081AABFE:\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AAC0C\n\t"
-        "	bl ResetTasks\n\t"
-        "_081AAC0C:\n\t"
-        "	ldr r1, _081AAC18\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAC18: .4byte gMain\n\t"
-        "_081AAC1C:\n\t"
-        "	bl BagMenu_InitBGs\n\t"
-        "	ldr r0, _081AAC38\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AAC3C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _081AAC40\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAC38: .4byte gBagMenu\n\t"
-        "_081AAC3C: .4byte 0x00000834\n\t"
-        "_081AAC40: .4byte gMain\n\t"
-        "_081AAC44:\n\t"
-        "	bl LoadBagMenu_Graphics\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AAC50\n\t"
-        "	b _081AADB4\n\t"
-        "_081AAC50:\n\t"
-        "	b _081AAD82\n\t"
-        "_081AAC52:\n\t"
-        "	bl SetupBagMenu_Textboxes\n\t"
-        "	ldr r1, _081AAC60\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAC60: .4byte gMain\n\t"
-        "_081AAC64:\n\t"
-        "	bl sub_081AB818\n\t"
-        "	bl InitPocketListPositions\n\t"
-        "	bl sub_081AB88C\n\t"
-        "	b _081AAD82\n\t"
-        "_081AAC72:\n\t"
-        "	bl AllocateBagItemListBuffers\n\t"
-        "	ldr r1, _081AAC80\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAC80: .4byte gMain\n\t"
-        "_081AAC84:\n\t"
-        "	ldr r0, _081AAC90\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	b _081AAD82\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAC90: .4byte gBagPosition\n\t"
-        "_081AAC94:\n\t"
-        "	ldr r4, _081AACB8\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081AACBC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081AB4A0\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BagMenu_DrawPocketIndicatorSquare\n\t"
-        "	ldr r1, _081AACC0\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AACB8: .4byte gBagPosition\n\t"
-        "_081AACBC: .4byte gText_ItemsPocket\n\t"
-        "_081AACC0: .4byte gMain\n\t"
-        "_081AACC4:\n\t"
-        "	ldr r4, _081AAD04\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	bl sub_081AAF60\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r0, _081AAD08\n\t"
-        "	ldrb r2, [r4, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r4, #8\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	ldr r2, _081AAD0C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	strh r2, [r1, #0xe]\n\t"
-        "	strh r2, [r1, #0x18]\n\t"
-        "	b _081AAD82\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAD04: .4byte gBagPosition\n\t"
-        "_081AAD08: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081AAD0C: .4byte gTasks\n\t"
-        "_081AAD10:\n\t"
-        "	ldr r0, _081AAD24\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl AddBagVisualSprite\n\t"
-        "	ldr r1, _081AAD28\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAD24: .4byte gBagPosition\n\t"
-        "_081AAD28: .4byte gMain\n\t"
-        "_081AAD2C:\n\t"
-        "	bl CreateItemMenuSwapLine\n\t"
-        "	b _081AAD82\n\t"
-        "_081AAD32:\n\t"
-        "	bl bag_menu_add_pocket_scroll_arrow_indicators_maybe\n\t"
-        "	bl bag_menu_add_list_scroll_arrow_indicators_maybe\n\t"
-        "	ldr r1, _081AAD44\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAD44: .4byte gMain\n\t"
-        "_081AAD48:\n\t"
-        "	bl BagMenu_PrepareTMHMMoveWindow\n\t"
-        "	b _081AAD82\n\t"
-        "_081AAD4E:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r1, _081AAD64\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _081AAD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAD64: .4byte gMain\n\t"
-        "_081AAD68:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r2, _081AAD94\n\t"
-        "	ldrb r1, [r2, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "_081AAD82:\n\t"
-        "	ldr r1, _081AAD98\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_081AAD8A:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081AADB4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAD94: .4byte gPaletteFade\n\t"
-        "_081AAD98: .4byte gMain\n\t"
-        "_081AAD9C:\n\t"
-        "	ldr r0, _081AADAC\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _081AADB0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AADB6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AADAC: .4byte vblank_cb_bag_menu + 1\n\t"
-        "_081AADB0: .4byte c2_bag_3 + 1\n\t"
-        "_081AADB4:\n\t"
-        "	movs r0, #0\n\t"
-        "_081AADB6:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_InitBGs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ResetVramOamAndBgCntRegs\n\t"
-        "	ldr r4, _081AAE24\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl memset\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _081AAE28\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #4\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	bl ResetAllBgsCoordinates\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAE24: .4byte gBagMenu\n\t"
-        "_081AAE28: .4byte sBgTemplates_ItemMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadBagMenu_Graphics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _081AAE4C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AAE50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _081AAE42\n\t"
-        "	b _081AAF3C\n\t"
-        "_081AAE42:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081AAE54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAE4C: .4byte gBagMenu\n\t"
-        "_081AAE50: .4byte 0x00000834\n\t"
-        "_081AAE54: .4byte _081AAE58\n\t"
-        "_081AAE58:\n\t"
-        "	.4byte _081AAE6C\n\t"
-        "	.4byte _081AAE88\n\t"
-        "	.4byte _081AAEAC\n\t"
-        "	.4byte _081AAEE4\n\t"
-        "	.4byte _081AAF18\n\t"
-        "_081AAE6C:\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	ldr r1, _081AAE84\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	b _081AAF1E\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAE84: .4byte gBagScreen_Gfx\n\t"
-        "_081AAE88:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AAF54\n\t"
-        "	ldr r0, _081AAEA4\n\t"
-        "	ldr r4, _081AAEA8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #4\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _081AAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAEA4: .4byte gBagScreen_GfxTileMap\n\t"
-        "_081AAEA8: .4byte gBagMenu\n\t"
-        "_081AAEAC:\n\t"
-        "	bl IsWallysBag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AAED4\n\t"
-        "	ldr r0, _081AAECC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AAED4\n\t"
-        "	ldr r0, _081AAED0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	b _081AAF1E\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAECC: .4byte gSaveBlock2Ptr\n\t"
-        "_081AAED0: .4byte gBagScreenFemale_Pal\n\t"
-        "_081AAED4:\n\t"
-        "	ldr r0, _081AAEE0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	b _081AAF1E\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAEE0: .4byte gBagScreenMale_Pal\n\t"
-        "_081AAEE4:\n\t"
-        "	bl IsWallysBag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AAEFA\n\t"
-        "	ldr r0, _081AAF04\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AAF0C\n\t"
-        "_081AAEFA:\n\t"
-        "	ldr r0, _081AAF08\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	b _081AAF1E\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF04: .4byte gSaveBlock2Ptr\n\t"
-        "_081AAF08: .4byte gBagMaleSpriteSheet\n\t"
-        "_081AAF0C:\n\t"
-        "	ldr r0, _081AAF14\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	b _081AAF1E\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF14: .4byte gBagFemaleSpriteSheet\n\t"
-        "_081AAF18:\n\t"
-        "	ldr r0, _081AAF30\n\t"
-        "	bl LoadCompressedSpritePalette\n\t"
-        "_081AAF1E:\n\t"
-        "	ldr r0, _081AAF34\n\t"
-        "	ldr r1, [r0]\n\t"
-        "_081AAF22:\n\t"
-        "	ldr r0, _081AAF38\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081AAF54\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF30: .4byte gBagPaletteTable\n\t"
-        "_081AAF34: .4byte gBagMenu\n\t"
-        "_081AAF38: .4byte 0x00000834\n\t"
-        "_081AAF3C:\n\t"
-        "	bl LoadListMenuSwapLineGfx\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AAF50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AAF56\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF50: .4byte 0x00000834\n\t"
-        "_081AAF54:\n\t"
-        "	movs r0, #0\n\t"
-        "_081AAF56:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AAF60(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bne _081AAF74\n\t"
-        "	ldr r0, _081AAF70\n\t"
-        "	b _081AAF76\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF70: .4byte Task_WallyTutorialBagMenu + 1\n\t"
-        "_081AAF74:\n\t"
-        "	ldr r0, _081AAF84\n\t"
-        "_081AAF76:\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAF84: .4byte Task_BagMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AllocateBagItemListBuffers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081AAFA8\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r4, _081AAFAC\n\t"
-        "	movs r0, #0xc3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAFA8: .4byte sListBuffer1\n\t"
-        "_081AAFAC: .4byte sListBuffer2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadBagItemListBuffers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r7, #3\n\t"
-        "	ldr r0, _081AB050\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r0, _081AB054\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081AB058\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AB06C\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r3, _081AB05C\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _081AB026\n\t"
-        "	ldr r5, _081AB060\n\t"
-        "_081AAFE6:\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl BagMenu_GetItemName\n\t"
-        "	ldr r0, _081AB064\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r6, [r1, #4]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _081AB054\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _081AB05C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _081AAFE6\n\t"
-        "_081AB026:\n\t"
-        "	ldr r5, _081AB060\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081AB068\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _081AB064\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	b _081AB0BA\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB050: .4byte gBagPockets\n\t"
-        "_081AB054: .4byte gBagMenu\n\t"
-        "_081AB058: .4byte 0x0000081B\n\t"
-        "_081AB05C: .4byte 0x00000829\n\t"
-        "_081AB060: .4byte sListBuffer2\n\t"
-        "_081AB064: .4byte sListBuffer1\n\t"
-        "_081AB068: .4byte gText_CloseBag\n\t"
-        "_081AB06C:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r4, _081AB0F0\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _081AB0BA\n\t"
-        "	ldr r5, _081AB0F4\n\t"
-        "_081AB07C:\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl BagMenu_GetItemName\n\t"
-        "	ldr r0, _081AB0F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r6, [r1, #4]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _081AB0FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _081AB0F0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _081AB07C\n\t"
-        "_081AB0BA:\n\t"
-        "	ldr r2, _081AB100\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldr r0, _081AB104\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldr r0, _081AB0FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r4, _081AB0F0\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	ldr r0, _081AB0F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r5, _081AB108\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB0F0: .4byte 0x00000829\n\t"
-        "_081AB0F4: .4byte sListBuffer2\n\t"
-        "_081AB0F8: .4byte sListBuffer1\n\t"
-        "_081AB0FC: .4byte gBagMenu\n\t"
-        "_081AB100: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081AB104: .4byte sItemListMenu\n\t"
-        "_081AB108: .4byte 0x0000082E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_GetItemName(u8 *dest, u16 itemId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	ldr r0, _081AB12C\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081AB130\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _081AB190\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	b _081AB1AE\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB12C: .4byte gBagPosition\n\t"
-        "_081AB130:\n\t"
-        "	ldr r4, _081AB164\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemIdToBattleMoveId\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0xd\n\t"
-        "	ldr r0, _081AB168\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #0xa9\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bls _081AB178\n\t"
-        "	ldr r0, _081AB16C\n\t"
-        "	ldr r2, _081AB170\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _081AB174\n\t"
-        "	b _081AB1A8\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB164: .4byte gStringVar2\n\t"
-        "_081AB168: .4byte gMoveNames\n\t"
-        "_081AB16C: .4byte gStringVar1\n\t"
-        "_081AB170: .4byte 0xFFFFFEAE\n\t"
-        "_081AB174: .4byte gText_NumberItem_HM\n\t"
-        "_081AB178:\n\t"
-        "	ldr r0, _081AB188\n\t"
-        "	ldr r2, _081AB18C\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	b _081AB1A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB188: .4byte gStringVar1\n\t"
-        "_081AB18C: .4byte 0xFFFFFEE0\n\t"
-        "_081AB190:\n\t"
-        "	ldr r0, _081AB1B4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	subs r1, #0x84\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _081AB1B8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "_081AB1A6:\n\t"
-        "	ldr r1, _081AB1BC\n\t"
-        "_081AB1A8:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_081AB1AE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB1B4: .4byte gStringVar1\n\t"
-        "_081AB1B8: .4byte gStringVar2\n\t"
-        "_081AB1BC: .4byte gText_NumberItem_TMBerry\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_MoveCursorCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _081AB1D6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl ShakeBagSprite\n\t"
-        "_081AB1D6:\n\t"
-        "	ldr r4, _081AB228\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081AB22C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081AB27C\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1a\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	bl RemoveBagItemIconSprite\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _081AB238\n\t"
-        "	ldr r0, _081AB230\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r6, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl BagGetItemIdByPocketPosition\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081AB234\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1a\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	bl AddBagItemIconSprite\n\t"
-        "	b _081AB24A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB228: .4byte gBagMenu\n\t"
-        "_081AB22C: .4byte 0x0000081A\n\t"
-        "_081AB230: .4byte gBagPosition\n\t"
-        "_081AB234: .4byte 0x0000081B\n\t"
-        "_081AB238:\n\t"
-        "	ldr r0, _081AB284\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081AB288\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1a\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	bl AddBagItemIconSprite\n\t"
-        "_081AB24A:\n\t"
-        "	ldr r5, _081AB28C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r4, _081AB288\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsls r0, r3, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	movs r1, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r0, #0x31\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AB27C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BagMenu_PrintDescription\n\t"
-        "_081AB27C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB284: .4byte 0x0000FFFF\n\t"
-        "_081AB288: .4byte 0x0000081B\n\t"
-        "_081AB28C: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintItemQuantityPlusGFX(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081AB2B0\n\t"
-        "	b _081AB3FA\n\t"
-        "_081AB2B0:\n\t"
-        "	ldr r0, _081AB2D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AB2D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	beq _081AB2E0\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081AB2D8\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BagMenu_PrintCursor\n\t"
-        "	b _081AB2E0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB2D0: .4byte gBagMenu\n\t"
-        "_081AB2D4: .4byte 0x0000081A\n\t"
-        "_081AB2D8:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl BagMenu_PrintCursor\n\t"
-        "_081AB2E0:\n\t"
-        "	ldr r5, _081AB368\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BagGetItemIdByPocketPosition\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BagGetQuantityByPocketPosition\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r1, _081AB36C\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _081AB32E\n\t"
-        "	ldr r1, _081AB370\n\t"
-        "	subs r3, r7, #2\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r2, #8\n\t"
-        "	bl BlitBitmapToWindow\n\t"
-        "_081AB32E:\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _081AB380\n\t"
-        "	ldr r0, _081AB374\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081AB378\n\t"
-        "	ldr r1, _081AB37C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0x58\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	b _081AB3FA\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB368: .4byte gBagPosition\n\t"
-        "_081AB36C: .4byte 0xFFFFFEAD\n\t"
-        "_081AB370: .4byte sHmIcon_Gfx\n\t"
-        "_081AB374: .4byte gStringVar1\n\t"
-        "_081AB378: .4byte gStringVar4\n\t"
-        "_081AB37C: .4byte gText_xVar1\n\t"
-        "_081AB380:\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _081AB3D0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081AB3D0\n\t"
-        "	ldr r0, _081AB3C4\n\t"
-        "	mov r1, sb\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081AB3C8\n\t"
-        "	ldr r1, _081AB3CC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	str r7, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r5, [sp, #0x10]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0x60\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	b _081AB3FA\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB3C4: .4byte gStringVar1\n\t"
-        "_081AB3C8: .4byte gStringVar4\n\t"
-        "_081AB3CC: .4byte gText_xVar1\n\t"
-        "_081AB3D0:\n\t"
-        "	ldr r0, _081AB408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AB40C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AB3FA\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _081AB3FA\n\t"
-        "	ldr r1, _081AB410\n\t"
-        "	subs r3, r7, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl BlitBitmapToWindow\n\t"
-        "_081AB3FA:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB408: .4byte gSaveBlock1Ptr\n\t"
-        "_081AB40C: .4byte 0x00000496\n\t"
-        "_081AB410: .4byte sRegisteredSelect_Gfx\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrintDescription(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081AB444\n\t"
-        "	ldr r0, _081AB440\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl BagGetItemIdByPocketPosition\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetItemDescription\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _081AB460\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB440: .4byte gBagPosition\n\t"
-        "_081AB444:\n\t"
-        "	ldr r0, _081AB48C\n\t"
-        "	ldr r2, _081AB490\n\t"
-        "	ldr r1, _081AB494\n\t"
-        "	ldrb r1, [r1, #4]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _081AB498\n\t"
-        "	ldr r1, _081AB49C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_081AB460:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB48C: .4byte gStringVar1\n\t"
-        "_081AB490: .4byte gBagMenu_ReturnToStrings\n\t"
-        "_081AB494: .4byte gBagPosition\n\t"
-        "_081AB498: .4byte gStringVar4\n\t"
-        "_081AB49C: .4byte gText_ReturnToVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AB4A0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #9\n\t"
-        "	bl StringCopyN\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrintCursor_(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ListMenuGetYCoordForPrintingArrowCursor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BagMenu_PrintCursor\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrintCursor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _081AB544\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	b _081AB55A\n\t"
-        "_081AB544:\n\t"
-        "	ldr r2, _081AB564\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "_081AB55A:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB564: .4byte gText_SelectorArrow2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_add_pocket_scroll_arrow_indicators_maybe(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r5, _081AB5C0\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldr r1, _081AB5C4\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081AB5B6\n\t"
-        "	ldr r2, _081AB5C8\n\t"
-        "	ldrb r3, [r2, #5]\n\t"
-        "	ldr r6, _081AB5CC\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r6, #5\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #0x6e\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, #0x12\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xac\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _081AB5C4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081AB5B6:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB5C0: .4byte gBagMenu\n\t"
-        "_081AB5C4: .4byte 0x0000081E\n\t"
-        "_081AB5C8: .4byte gBagPosition\n\t"
-        "_081AB5CC: .4byte 0x00000829\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AB5D0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081AB5F8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _081AB5FC\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081AB5EE\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AB5FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081AB5EE:\n\t"
-        "	bl sub_081AB648\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB5F8: .4byte gBagMenu\n\t"
-        "_081AB5FC: .4byte 0x0000081E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_add_list_scroll_arrow_indicators_maybe(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081AB634\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, _081AB638\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AB62E\n\t"
-        "	ldr r1, _081AB63C\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081AB62E\n\t"
-        "	ldr r0, _081AB640\n\t"
-        "	ldr r1, _081AB644\n\t"
-        "	bl AddScrollIndicatorArrowPair\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081AB63C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081AB62E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB634: .4byte gBagMenu\n\t"
-        "_081AB638: .4byte 0x0000081B\n\t"
-        "_081AB63C: .4byte 0x0000081F\n\t"
-        "_081AB640: .4byte sBagScrollArrowsTemplate\n\t"
-        "_081AB644: .4byte gBagPosition + 6\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AB648(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081AB66C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _081AB670\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081AB666\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AB670\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081AB666:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB66C: .4byte gBagMenu\n\t"
-        "_081AB670: .4byte 0x0000081F\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void FreeBagItemListBuffers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081AB698\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, _081AB69C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, _081AB6A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB698: .4byte sListBuffer2\n\t"
-        "_081AB69C: .4byte sListBuffer1\n\t"
-        "_081AB6A0: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_FadeAndCloseBagMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _081AB6D4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081AB6D8\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB6D4: .4byte gTasks\n\t"
-        "_081AB6D8: .4byte TaskCloseBagMenu_2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TaskCloseBagMenu_2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AB720\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r0, _081AB724\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AB74C\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldr r4, _081AB728\n\t"
-        "	ldrb r2, [r4, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _081AB72C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AB730\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _081AB736\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB720: .4byte gTasks + 0x8\n\t"
-        "_081AB724: .4byte gPaletteFade\n\t"
-        "_081AB728: .4byte gBagPosition\n\t"
-        "_081AB72C: .4byte gBagMenu\n\t"
-        "_081AB730:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_081AB736:\n\t"
-        "	bl sub_081AB5D0\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl FreeBagItemListBuffers\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_081AB74C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdatePocketItemList(u8 pocketId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r5, #3\n\t"
-        "	ldr r0, _081AB770\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _081AB774\n\t"
-        "	cmp r5, #2\n\t"
-        "	blt _081AB774\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SortBerriesOrTMHMs\n\t"
-        "	b _081AB77A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB770: .4byte gBagPockets\n\t"
-        "_081AB774:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CompactItemsInBagPocket\n\t"
-        "_081AB77A:\n\t"
-        "	ldr r0, _081AB7F4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r6, _081AB7F8\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _081AB7BE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AB7BE\n\t"
-        "	adds r7, r3, #0\n\t"
-        "_081AB79A:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bhs _081AB7BE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AB79A\n\t"
-        "_081AB7BE:\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r1, _081AB7FC\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AB7DA\n\t"
-        "	ldr r0, _081AB7F8\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081AB7DA:\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r2, _081AB7F8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #8\n\t"
-        "	bls _081AB804\n\t"
-        "	ldr r3, _081AB800\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _081AB80C\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB7F4: .4byte gBagMenu\n\t"
-        "_081AB7F8: .4byte 0x00000829\n\t"
-        "_081AB7FC: .4byte 0x0000081B\n\t"
-        "_081AB800: .4byte 0x0000082E\n\t"
-        "_081AB804:\n\t"
-        "	ldr r3, _081AB814\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r2, [r0]\n\t"
-        "_081AB80C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB814: .4byte 0x0000082E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void sub_081AB818(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_081AB81C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdatePocketItemList\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _081AB81C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void UpdatePocketListPosition(u8 pocketId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	ldr r2, _081AB864\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	subs r2, #0xa\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081AB868\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r5, _081AB86C\n\t"
-        "	adds r2, r3, r5\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	subs r5, #5\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetCursorWithinListBounds\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB864: .4byte gBagPosition + 18\n\t"
-        "_081AB868: .4byte gBagMenu\n\t"
-        "_081AB86C: .4byte 0x0000082E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void InitPocketListPositions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_081AB874:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdatePocketListPosition\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _081AB874\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void sub_081AB88C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _081AB8CC\n\t"
-        "	adds r7, r6, #0\n\t"
-        "	subs r7, #0xa\n\t"
-        "_081AB898:\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r2, _081AB8D0\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r4, _081AB8D4\n\t"
-        "	adds r2, r3, r4\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	subs r4, #5\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	movs r4, #8\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetCursorScrollWithinListBounds\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #4\n\t"
-        "	bls _081AB898\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB8CC: .4byte gBagPosition + 18\n\t"
-        "_081AB8D0: .4byte gBagMenu\n\t"
-        "_081AB8D4: .4byte 0x0000082E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 GetItemListPosition(u8 pocketId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _081AB8F4\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x12\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB8F4: .4byte gBagPosition\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DisplayItemMessage(u8 taskId, u8 fontId, const u8 *str, TaskFunc callback)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AB964\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddItemMessageWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r4, #0x14]\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DisplayMessageAndContinueTask\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB964: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CloseItemMessage(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r5, r6, #2\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r0, _081AB9DC\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldr r7, _081AB9E0\n\t"
-        "	ldrb r4, [r7, #5]\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	movs r0, #0x12\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r8, r0\n\t"
-        "	add r8, r4\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	bl bag_menu_RemoveBagItem_message_window\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl UpdatePocketItemList\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl UpdatePocketListPosition\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081AB9E4\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AB9DC: .4byte gTasks + 0x8\n\t"
-        "_081AB9E0: .4byte gBagPosition\n\t"
-        "_081AB9E4: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintItemDepositAmount(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _081ABA00\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _081ABA04\n\t"
-        "	movs r6, #4\n\t"
-        "	movs r3, #3\n\t"
-        "	b _081ABA08\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABA00: .4byte gBagPosition\n\t"
-        "_081ABA04:\n\t"
-        "	movs r6, #8\n\t"
-        "	movs r3, #2\n\t"
-        "_081ABA08:\n\t"
-        "	ldr r0, _081ABA44\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081ABA48\n\t"
-        "	ldr r1, _081ABA4C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABA44: .4byte gStringVar1\n\t"
-        "_081ABA48: .4byte gStringVar4\n\t"
-        "_081ABA4C: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ABA50(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, _081ABA6C\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _081ABA70\n\t"
-        "	movs r5, #4\n\t"
-        "	movs r3, #3\n\t"
-        "	b _081ABA74\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABA6C: .4byte gBagPosition\n\t"
-        "_081ABA70:\n\t"
-        "	movs r5, #8\n\t"
-        "	movs r3, #2\n\t"
-        "_081ABA74:\n\t"
-        "	ldr r0, _081ABAA8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r2, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081ABAAC\n\t"
-        "	ldr r1, _081ABAB0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABAA8: .4byte gStringVar1\n\t"
-        "_081ABAAC: .4byte gStringVar4\n\t"
-        "_081ABAB0: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_BagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _081ABB34\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldr r5, _081ABB38\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	subs r1, #0xa\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r8, r0\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ABAF2\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABAF2:\n\t"
-        "	ldr r0, _081ABB3C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ABB00\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABB00:\n\t"
-        "	bl GetSwitchBagPocketDirection\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081ABB44\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081ABB4C\n\t"
-        "	ldr r0, _081ABB40\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ABB9C\n\t"
-        "	bl sub_081AC084\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081ABB30\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABB30:\n\t"
-        "	b _081ABB58\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABB34: .4byte gTasks + 0x8\n\t"
-        "_081ABB38: .4byte gBagPosition\n\t"
-        "_081ABB3C: .4byte gPaletteFade\n\t"
-        "_081ABB40: .4byte gMain\n\t"
-        "_081ABB44:\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	b _081ABB50\n\t"
-        "_081ABB4C:\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #1\n\t"
-        "_081ABB50:\n\t"
-        "	movs r2, #0\n\t"
-        "	bl SwitchBagPocket\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABB58:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _081ABB90\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081ABB94\n\t"
-        "	ldr r3, _081ABB98\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _081ABC3E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	mov r0, sb\n\t"
-        "	bl BagMenu_SwapItems\n\t"
-        "	b _081ABC3E\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABB90: .4byte gBagMenu\n\t"
-        "_081ABB94: .4byte gBagPosition\n\t"
-        "_081ABB98: .4byte 0x00000829\n\t"
-        "_081ABB9C:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081ABBBE\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081ABBF4\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABBBE:\n\t"
-        "	ldrb r0, [r5, #4]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _081ABBCC\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	b _081ABC3E\n\t"
-        "_081ABBCC:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081ABBE8\n\t"
-        "	mov r1, sl\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _081ABBEC\n\t"
-        "	subs r0, #8\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldr r1, _081ABBF0\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _081ABC3E\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABBE8: .4byte gSpecialVar_ItemId\n\t"
-        "_081ABBEC: .4byte gTasks + 0x8\n\t"
-        "_081ABBF0: .4byte Task_FadeAndCloseBagMenu + 1\n\t"
-        "_081ABBF4:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl sub_081AB5D0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	strh r4, [r6, #2]\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BagGetQuantityByPocketPosition\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BagGetItemIdByPocketPosition\n\t"
-        "	ldr r1, _081ABC50\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081ABC54\n\t"
-        "	ldrb r0, [r5, #4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081ABC3E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABC50: .4byte gSpecialVar_ItemId\n\t"
-        "_081ABC54: .4byte sContextMenuFuncs\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void set_callback3_to_bag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl bag_menu_add_pocket_scroll_arrow_indicators_maybe\n\t"
-        "	bl bag_menu_add_list_scroll_arrow_indicators_maybe\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #4\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _081ABC94\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081ABC98\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABC94: .4byte gTasks\n\t"
-        "_081ABC98: .4byte Task_BagMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetSwitchBagPocketDirection(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ABCD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081ABCD8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABCF6\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _081ABCDC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABCC8\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _081ABCE0\n\t"
-        "_081ABCC8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081ABCF8\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABCD4: .4byte gBagMenu\n\t"
-        "_081ABCD8: .4byte 0x0000081B\n\t"
-        "_081ABCDC: .4byte gMain\n\t"
-        "_081ABCE0:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABCEC\n\t"
-        "	cmp r2, #2\n\t"
-        "	bne _081ABCF6\n\t"
-        "_081ABCEC:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081ABCF8\n\t"
-        "_081ABCF6:\n\t"
-        "	movs r0, #0\n\t"
-        "_081ABCF8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ChangeBagPocketId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _081ABD14\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081ABD14\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081ABD2C\n\t"
-        "_081ABD14:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081ABD2A\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _081ABD2A\n\t"
-        "	movs r0, #4\n\t"
-        "	b _081ABD2C\n\t"
-        "_081ABD2A:\n\t"
-        "	adds r0, r3, r4\n\t"
-        "_081ABD2C:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SwitchBagPocket(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ABDFC\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1a]\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	strh r5, [r4, #0x16]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _081ABDB6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r3, _081ABE00\n\t"
-        "	ldrb r2, [r3, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r3, _081ABE04\n\t"
-        "	ldr r0, _081ABE08\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081ABE0C\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1a\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _081ABE10\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl sub_081AB5D0\n\t"
-        "_081ABDB6:\n\t"
-        "	ldr r6, _081ABE00\n\t"
-        "	ldrb r1, [r6, #5]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	bl ChangeBagPocketId\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _081ABE1C\n\t"
-        "	ldr r4, _081ABE14\n\t"
-        "	ldrb r0, [r6, #5]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r5, _081ABE18\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081AB4A0\n\t"
-        "	b _081ABE46\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABDFC: .4byte gTasks + 0x8\n\t"
-        "_081ABE00: .4byte gBagPosition\n\t"
-        "_081ABE04: .4byte gSprites\n\t"
-        "_081ABE08: .4byte gBagMenu\n\t"
-        "_081ABE0C: .4byte 0x0000081B\n\t"
-        "_081ABE10: .4byte 0x00000806\n\t"
-        "_081ABE14: .4byte gStringVar4\n\t"
-        "_081ABE18: .4byte gText_ItemsPocket\n\t"
-        "_081ABE1C:\n\t"
-        "	ldr r4, _081ABEAC\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r5, _081ABEB0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r6, #5]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl sub_081AB4A0\n\t"
-        "_081ABE46:\n\t"
-        "	ldr r0, _081ABEB4\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_DrawPocketIndicatorSquare\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BagMenu_DrawPocketIndicatorSquare\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0xe\n\t"
-        "	movs r3, #2\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetBagVisualPocketId\n\t"
-        "	movs r0, #1\n\t"
-        "	bl RemoveBagSprite\n\t"
-        "	mov r1, r8\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	bl AddSwitchPocketRotatingBallSprite\n\t"
-        "	ldr r1, _081ABEB8\n\t"
-        "	ldr r2, _081ABEBC\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABEAC: .4byte gStringVar4\n\t"
-        "_081ABEB0: .4byte gText_ItemsPocket\n\t"
-        "_081ABEB4: .4byte gBagPosition\n\t"
-        "_081ABEB8: .4byte sub_081ABEC0 + 1\n\t"
-        "_081ABEBC: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ABEC0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ABEF8\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABF38\n\t"
-        "	bl IsWallysBag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABF38\n\t"
-        "	bl GetSwitchBagPocketDirection\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081ABEFC\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081ABF18\n\t"
-        "	b _081ABF38\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABEF8: .4byte gTasks + 0x8\n\t"
-        "_081ABEFC:\n\t"
-        "	ldr r0, _081ABF14\n\t"
-        "	movs r1, #0x16\n\t"
-        "	ldrsb r1, [r6, r1]\n\t"
-        "	bl ChangeBagPocketId\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl SwitchTaskToFollowupFunc\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	b _081ABF2C\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABF14: .4byte gBagPosition + 5\n\t"
-        "_081ABF18:\n\t"
-        "	ldr r0, _081ABF34\n\t"
-        "	movs r1, #0x16\n\t"
-        "	ldrsb r1, [r6, r1]\n\t"
-        "	bl ChangeBagPocketId\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl SwitchTaskToFollowupFunc\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "_081ABF2C:\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SwitchBagPocket\n\t"
-        "	b _081ABFF2\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABF34: .4byte gBagPosition + 5\n\t"
-        "_081ABF38:\n\t"
-        "	movs r1, #0x1a\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ABF46\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081ABFA0\n\t"
-        "	b _081ABFF2\n\t"
-        "_081ABF46:\n\t"
-        "	ldrb r0, [r6, #0x18]\n\t"
-        "	bl bag_menu_leave_maybe\n\t"
-        "	ldrh r0, [r6, #0x18]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r6, #0x18]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ABF8A\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r0, [r6, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ABF78\n\t"
-        "	ldr r0, _081ABF74\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x11\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_081AB4A0\n\t"
-        "	b _081ABF8A\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABF74: .4byte gStringVar4\n\t"
-        "_081ABF78:\n\t"
-        "	ldr r0, _081ABF9C\n\t"
-        "	lsls r2, r1, #0x10\n\t"
-        "	asrs r2, r2, #0x11\n\t"
-        "	movs r1, #8\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_081AB4A0\n\t"
-        "_081ABF8A:\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _081ABFF2\n\t"
-        "	ldrh r0, [r6, #0x1a]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #0x1a]\n\t"
-        "	b _081ABFF2\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABF9C: .4byte gStringVar4\n\t"
-        "_081ABFA0:\n\t"
-        "	ldr r4, _081ABFF8\n\t"
-        "	movs r1, #0x16\n\t"
-        "	ldrsb r1, [r6, r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ChangeBagPocketId\n\t"
-        "	subs r5, r4, #5\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081ABFFC\n\t"
-        "	ldrb r2, [r5, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r4, #3\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	bl bag_menu_add_pocket_scroll_arrow_indicators_maybe\n\t"
-        "	bl bag_menu_add_list_scroll_arrow_indicators_maybe\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl SwitchTaskToFollowupFunc\n\t"
-        "_081ABFF2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ABFF8: .4byte gBagPosition + 5\n\t"
-        "_081ABFFC: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_leave_maybe(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x12\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_DrawPocketIndicatorSquare(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _081AC05C\n\t"
-        "	ldr r1, _081AC058\n\t"
-        "	adds r2, r0, #5\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r3, #3\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	b _081AC072\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC058: .4byte 0x00001017\n\t"
-        "_081AC05C:\n\t"
-        "	ldr r1, _081AC080\n\t"
-        "	adds r2, r0, #5\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r3, #3\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "_081AC072:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC080: .4byte 0x0000102B\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC084(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081AC0A0\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _081AC0A4\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _081AC0A4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC0A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC0A0: .4byte gBagPosition\n\t"
-        "_081AC0A4:\n\t"
-        "	movs r0, #0\n\t"
-        "_081AC0A6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_SwapItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AC164\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r6, r4, r0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ListMenuSetTemplateField\n\t"
-        "	ldr r3, _081AC168\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x12\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r1, [r6, #2]\n\t"
-        "	ldr r0, _081AC16C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081AC170\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r6, #2]\n\t"
-        "	bl BagGetItemIdByPocketPosition\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _081AC174\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081AC178\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _081AC17C\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	str r5, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	bl UpdateItemMenuSwapLinePos\n\t"
-        "	bl sub_081AB648\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	movs r2, #8\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	add sb, r2\n\t"
-        "	add r4, sb\n\t"
-        "	ldr r0, _081AC180\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC164: .4byte gTasks + 0x8\n\t"
-        "_081AC168: .4byte gBagPosition\n\t"
-        "_081AC16C: .4byte gBagMenu\n\t"
-        "_081AC170: .4byte 0x0000081A\n\t"
-        "_081AC174: .4byte gStringVar1\n\t"
-        "_081AC178: .4byte gStringVar4\n\t"
-        "_081AC17C: .4byte gText_MoveVar1Where\n\t"
-        "_081AC180: .4byte sub_081AC184 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC184(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AC1D0\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AC252\n\t"
-        "	ldr r0, _081AC1D4\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AC1DC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r3, _081AC1D8\n\t"
-        "	ldrb r2, [r3, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	b _081AC236\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC1D0: .4byte gTasks + 0x8\n\t"
-        "_081AC1D4: .4byte gMain\n\t"
-        "_081AC1D8: .4byte gBagPosition\n\t"
-        "_081AC1DC:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r5, _081AC220\n\t"
-        "	ldrb r2, [r5, #5]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #8\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetItemMenuSwapLineInvisibility\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl UpdateItemMenuSwapLinePos\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _081AC224\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	bne _081AC246\n\t"
-        "	b _081AC252\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC220: .4byte gBagPosition\n\t"
-        "_081AC224:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AC23E\n\t"
-        "_081AC236:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081AC25C\n\t"
-        "	b _081AC252\n\t"
-        "_081AC23E:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081AC354\n\t"
-        "	b _081AC252\n\t"
-        "_081AC246:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081AC25C\n\t"
-        "_081AC252:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC25C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _081AC2B0\n\t"
-        "	add r0, sl\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r5, _081AC2B4\n\t"
-        "	ldrb r6, [r5, #5]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x12\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r2, _081AC2B8\n\t"
-        "	adds r7, r1, r2\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r2, [r0, r1]\n\t"
-        "	cmp r2, r4\n\t"
-        "	beq _081AC2A6\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081AC2BC\n\t"
-        "_081AC2A6:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl sub_081AC354\n\t"
-        "	b _081AC32A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC2B0: .4byte gTasks + 0x8\n\t"
-        "_081AC2B4: .4byte gBagPosition\n\t"
-        "_081AC2B8: .4byte gBagPosition + 8\n\t"
-        "_081AC2BC:\n\t"
-        "	ldr r1, _081AC338\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl MoveItemSlotInList\n\t"
-        "	ldr r0, _081AC33C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081AC340\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	mov r2, sb\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bge _081AC2FC\n\t"
-        "	ldrb r1, [r5, #5]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _081AC344\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081AC2FC:\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081AC348\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetItemMenuSwapLineInvisibility\n\t"
-        "	bl bag_menu_add_list_scroll_arrow_indicators_maybe\n\t"
-        "	ldr r0, _081AC34C\n\t"
-        "	subs r0, #8\n\t"
-        "	add r0, sl\n\t"
-        "	ldr r1, _081AC350\n\t"
-        "	str r1, [r0]\n\t"
-        "_081AC32A:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC338: .4byte gBagPockets\n\t"
-        "_081AC33C: .4byte gBagMenu\n\t"
-        "_081AC340: .4byte 0x0000081A\n\t"
-        "_081AC344: .4byte gBagPosition + 8\n\t"
-        "_081AC348: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081AC34C: .4byte gTasks + 0x8\n\t"
-        "_081AC350: .4byte Task_BagMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC354(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r0, _081AC3F0\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r7, sb\n\t"
-        "	add r7, sl\n\t"
-        "	ldr r4, _081AC3F4\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _081AC3F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AC3FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r2, [r7, r0]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _081AC3B6\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, r8\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081AC3B6:\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081AC400\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r7]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetItemMenuSwapLineInvisibility\n\t"
-        "	bl bag_menu_add_list_scroll_arrow_indicators_maybe\n\t"
-        "	mov r0, sl\n\t"
-        "	subs r0, #8\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _081AC404\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC3F0: .4byte gTasks + 0x8\n\t"
-        "_081AC3F4: .4byte gBagPosition\n\t"
-        "_081AC3F8: .4byte gBagMenu\n\t"
-        "_081AC3FC: .4byte 0x0000081A\n\t"
-        "_081AC400: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081AC404: .4byte Task_BagMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC408(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r0, _081AC424\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _081AC418\n\t"
-        "	b _081AC5F0\n\t"
-        "_081AC418:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081AC428\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC424: .4byte gBagPosition\n\t"
-        "_081AC428: .4byte _081AC42C\n\t"
-        "_081AC42C:\n\t"
-        "	.4byte _081AC454\n\t"
-        "	.4byte _081AC5F0\n\t"
-        "	.4byte _081AC5F0\n\t"
-        "	.4byte _081AC5F0\n\t"
-        "	.4byte _081AC4AC\n\t"
-        "	.4byte _081AC5F0\n\t"
-        "	.4byte _081AC530\n\t"
-        "	.4byte _081AC590\n\t"
-        "	.4byte _081AC4D0\n\t"
-        "	.4byte _081AC454\n\t"
-        "_081AC454:\n\t"
-        "	ldr r0, _081AC478\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemBattleUsage\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AC488\n\t"
-        "	ldr r0, _081AC47C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC480\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC484\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC478: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC47C: .4byte gBagMenu\n\t"
-        "_081AC480: .4byte sContextMenuItems_BattleUse\n\t"
-        "_081AC484: .4byte 0x00000828\n\t"
-        "_081AC488:\n\t"
-        "	ldr r0, _081AC4A0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC4A4\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC4A8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC4A0: .4byte gBagMenu\n\t"
-        "_081AC4A4: .4byte sContextMenuItems_Cancel\n\t"
-        "_081AC4A8: .4byte 0x00000828\n\t"
-        "_081AC4AC:\n\t"
-        "	ldr r0, _081AC4C4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC4C8\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC4CC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC4C4: .4byte gBagMenu\n\t"
-        "_081AC4C8: .4byte sContextMenuItems_BerryBlenderCrush\n\t"
-        "_081AC4CC: .4byte 0x00000828\n\t"
-        "_081AC4D0:\n\t"
-        "	ldr r4, _081AC4FC\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AC50C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #0xaf\n\t"
-        "	beq _081AC50C\n\t"
-        "	ldr r0, _081AC500\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC504\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC508\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC4FC: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC500: .4byte gBagMenu\n\t"
-        "_081AC504: .4byte sContextMenuItems_Apprentice\n\t"
-        "_081AC508: .4byte 0x00000828\n\t"
-        "_081AC50C:\n\t"
-        "	ldr r0, _081AC524\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC528\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC52C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC524: .4byte gBagMenu\n\t"
-        "_081AC528: .4byte sContextMenuItems_Cancel\n\t"
-        "_081AC52C: .4byte 0x00000828\n\t"
-        "_081AC530:\n\t"
-        "	ldr r4, _081AC55C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AC56C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #0xaf\n\t"
-        "	beq _081AC56C\n\t"
-        "	ldr r0, _081AC560\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC564\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC568\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC55C: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC560: .4byte gBagMenu\n\t"
-        "_081AC564: .4byte sContextMenuItems_FavorLady\n\t"
-        "_081AC568: .4byte 0x00000828\n\t"
-        "_081AC56C:\n\t"
-        "	ldr r0, _081AC584\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC588\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC58C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC584: .4byte gBagMenu\n\t"
-        "_081AC588: .4byte sContextMenuItems_Cancel\n\t"
-        "_081AC58C: .4byte 0x00000828\n\t"
-        "_081AC590:\n\t"
-        "	ldr r4, _081AC5BC\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AC5CC\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #0xaf\n\t"
-        "	beq _081AC5CC\n\t"
-        "	ldr r0, _081AC5C0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC5C4\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC5C8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC5BC: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC5C0: .4byte gBagMenu\n\t"
-        "_081AC5C4: .4byte sContextMenuItems_QuizLady\n\t"
-        "_081AC5C8: .4byte 0x00000828\n\t"
-        "_081AC5CC:\n\t"
-        "	ldr r0, _081AC5E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC5E8\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC5EC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC5E4: .4byte gBagMenu\n\t"
-        "_081AC5E8: .4byte sContextMenuItems_Cancel\n\t"
-        "_081AC5EC: .4byte 0x00000828\n\t"
-        "_081AC5F0:\n\t"
-        "	bl MenuHelpers_IsLinkActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AC604\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AC668\n\t"
-        "_081AC604:\n\t"
-        "	ldr r0, _081AC630\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _081AC61A\n\t"
-        "	ldr r0, _081AC634\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl IsHoldingItemAllowed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AC644\n\t"
-        "_081AC61A:\n\t"
-        "	ldr r0, _081AC638\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC63C\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC640\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC630: .4byte gBagPosition\n\t"
-        "_081AC634: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC638: .4byte gBagMenu\n\t"
-        "_081AC63C: .4byte sContextMenuItems_Cancel\n\t"
-        "_081AC640: .4byte 0x00000828\n\t"
-        "_081AC644:\n\t"
-        "	ldr r0, _081AC65C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC660\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC664\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC65C: .4byte gBagMenu\n\t"
-        "_081AC660: .4byte sContextMenuItems_Give\n\t"
-        "_081AC664: .4byte 0x00000828\n\t"
-        "_081AC668:\n\t"
-        "	ldr r0, _081AC67C\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _081AC672\n\t"
-        "	b _081AC7D6\n\t"
-        "_081AC672:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081AC680\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC67C: .4byte gBagPosition\n\t"
-        "_081AC680: .4byte _081AC684\n\t"
-        "_081AC684:\n\t"
-        "	.4byte _081AC698\n\t"
-        "	.4byte _081AC778\n\t"
-        "	.4byte _081AC79C\n\t"
-        "	.4byte _081AC7C0\n\t"
-        "	.4byte _081AC6F0\n\t"
-        "_081AC698:\n\t"
-        "	ldr r4, _081AC6DC\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r3, _081AC6E0\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC6E4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _081AC6E8\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _081AC6EC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl ItemIsMail\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AC6CE\n\t"
-        "	b _081AC7D6\n\t"
-        "_081AC6CE:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AC6E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _081AC7D6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC6DC: .4byte gBagMenu\n\t"
-        "_081AC6E0: .4byte 0x00000824\n\t"
-        "_081AC6E4: .4byte 0x00000828\n\t"
-        "_081AC6E8: .4byte sContextMenuItems_ItemsPocket\n\t"
-        "_081AC6EC: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC6F0:\n\t"
-        "	ldr r4, _081AC754\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r5, _081AC758\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC75C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _081AC760\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _081AC764\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AC768\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _081AC76C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081AC730\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081AC770\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "_081AC730:\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _081AC774\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081AC73E\n\t"
-        "	adds r0, #0xd\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081AC7D6\n\t"
-        "_081AC73E:\n\t"
-        "	movs r0, #6\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AC7D6\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #7\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _081AC7D6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC754: .4byte gBagMenu\n\t"
-        "_081AC758: .4byte 0x00000824\n\t"
-        "_081AC75C: .4byte 0x00000828\n\t"
-        "_081AC760: .4byte sContextMenuItems_KeyItemsPocket\n\t"
-        "_081AC764: .4byte gSaveBlock1Ptr\n\t"
-        "_081AC768: .4byte 0x00000496\n\t"
-        "_081AC76C: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC770: .4byte 0x00000825\n\t"
-        "_081AC774: .4byte SPECIAL_ShowBerryBlenderRecordWindow\n\t"
-        "_081AC778:\n\t"
-        "	ldr r0, _081AC790\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC794\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC798\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC790: .4byte gBagMenu\n\t"
-        "_081AC794: .4byte sContextMenuItems_BallsPocket\n\t"
-        "_081AC798: .4byte 0x00000828\n\t"
-        "_081AC79C:\n\t"
-        "	ldr r0, _081AC7B4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC7B8\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC7BC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _081AC7D4\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC7B4: .4byte gBagMenu\n\t"
-        "_081AC7B8: .4byte sContextMenuItems_TmHmPocket\n\t"
-        "_081AC7BC: .4byte 0x00000828\n\t"
-        "_081AC7C0:\n\t"
-        "	ldr r0, _081AC800\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _081AC804\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _081AC808\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #6\n\t"
-        "_081AC7D4:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081AC7D6:\n\t"
-        "	ldr r0, _081AC80C\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081AC814\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldr r0, _081AC810\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl PrintTMHMMoveData\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #4\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	b _081AC84A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC800: .4byte gBagMenu\n\t"
-        "_081AC804: .4byte sContextMenuItems_BerriesPocket\n\t"
-        "_081AC808: .4byte 0x00000828\n\t"
-        "_081AC80C: .4byte gBagPosition\n\t"
-        "_081AC810: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC814:\n\t"
-        "	ldr r0, _081AC85C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081AC860\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081AC864\n\t"
-        "	ldr r1, _081AC868\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "_081AC84A:\n\t"
-        "	ldr r0, _081AC86C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AC870\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AC874\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081AC87A\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC85C: .4byte gSpecialVar_ItemId\n\t"
-        "_081AC860: .4byte gStringVar1\n\t"
-        "_081AC864: .4byte gStringVar4\n\t"
-        "_081AC868: .4byte gText_Var1IsSelected\n\t"
-        "_081AC86C: .4byte gBagMenu\n\t"
-        "_081AC870: .4byte 0x00000828\n\t"
-        "_081AC874:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081AC888\n\t"
-        "	movs r0, #1\n\t"
-        "_081AC87A:\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_081AC8BC\n\t"
-        "	b _081AC8B2\n\t"
-        "_081AC888:\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081AC8A0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #2\n\t"
-        "	bl sub_081AC938\n\t"
-        "	b _081AC8B2\n\t"
-        "_081AC8A0:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #3\n\t"
-        "	bl sub_081AC938\n\t"
-        "_081AC8B2:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC8BC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r6, _081AC92C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r5, _081AC930\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _081AC934\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTexts\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC92C: .4byte gBagMenu\n\t"
-        "_081AC930: .4byte 0x00000828\n\t"
-        "_081AC934: .4byte sItemMenuActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AC938(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0x30\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	ldr r0, _081AC9A0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _081AC9A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionGrid\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuGridDefaultCursorHeight\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC9A0: .4byte sItemMenuActions\n\t"
-        "_081AC9A4: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void unknown_item_menu_type(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_081AC408\n\t"
-        "	ldr r0, _081AC9D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AC9D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _081AC9E0\n\t"
-        "	ldr r0, _081AC9D8\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081AC9DC\n\t"
-        "	b _081AC9EC\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC9D0: .4byte gBagMenu\n\t"
-        "_081AC9D4: .4byte 0x00000828\n\t"
-        "_081AC9D8: .4byte gTasks\n\t"
-        "_081AC9DC: .4byte Task_HandleInBattleItemMenuInput + 1\n\t"
-        "_081AC9E0:\n\t"
-        "	ldr r0, _081AC9F4\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081AC9F8\n\t"
-        "_081AC9EC:\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AC9F4: .4byte gTasks\n\t"
-        "_081AC9F8: .4byte Task_HandleOutOfBattleItemMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleInBattleItemMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081ACA62\n\t"
-        "	bl Menu_ProcessInputNoWrap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081ACA62\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081ACA3C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081ACA38\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081ACA62\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACA38: .4byte sItemMenuActions\n\t"
-        "_081ACA3C:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _081ACA68\n\t"
-        "	ldr r0, _081ACA6C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x82\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081ACA62:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACA68: .4byte sItemMenuActions\n\t"
-        "_081ACA6C: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_HandleOutOfBattleItemMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	bl MenuHelpers_ShouldWaitForLinkRecv\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACA84\n\t"
-        "	b _081ACBE8\n\t"
-        "_081ACA84:\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r5, _081ACAC8\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACACC\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _081ACAA2\n\t"
-        "	b _081ACBE8\n\t"
-        "_081ACAA2:\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_081ACBF4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ACAB4\n\t"
-        "	b _081ACBE8\n\t"
-        "_081ACAB4:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081ACBE8\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACAC8: .4byte gMain\n\t"
-        "_081ACACC:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACB14\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	ldr r0, _081ACB0C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081ACB10\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _081ACAEA\n\t"
-        "	b _081ACBE8\n\t"
-        "_081ACAEA:\n\t"
-        "	adds r0, r1, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_081ACBF4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBE8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081ACBE8\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACB0C: .4byte gBagMenu\n\t"
-        "_081ACB10: .4byte 0x00000828\n\t"
-        "_081ACB14:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ACB28\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACB50\n\t"
-        "_081ACB28:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBE8\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_081ACBF4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBE8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081ACB8A\n\t"
-        "_081ACB50:\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ACB66\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081ACB92\n\t"
-        "_081ACB66:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ACBE8\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_081ACBF4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBE8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_081ACB8A:\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ChangeMenuGridCursorPosition\n\t"
-        "	b _081ACBE8\n\t"
-        "_081ACB92:\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBD0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r2, _081ACBC8\n\t"
-        "	ldr r0, _081ACBCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r3, #0x82\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081ACBE8\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACBC8: .4byte sItemMenuActions\n\t"
-        "_081ACBCC: .4byte gBagMenu\n\t"
-        "_081ACBD0:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACBE8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081ACBF0\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081ACBE8:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACBF0: .4byte sItemMenuActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ACBF4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	blt _081ACC28\n\t"
-        "	ldr r0, _081ACC20\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _081ACC24\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _081ACC28\n\t"
-        "	movs r3, #0x82\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	beq _081ACC28\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081ACC2A\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACC20: .4byte gBagMenu\n\t"
-        "_081ACC24: .4byte 0x00000828\n\t"
-        "_081ACC28:\n\t"
-        "	movs r0, #0\n\t"
-        "_081ACC2A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_RemoveSomeWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ACC48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081ACC4C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACC50\n\t"
-        "	movs r0, #0\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	b _081ACC6E\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACC48: .4byte gBagMenu\n\t"
-        "_081ACC4C: .4byte 0x00000828\n\t"
-        "_081ACC50:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081ACC5C\n\t"
-        "	movs r0, #1\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	b _081ACC6E\n\t"
-        "_081ACC5C:\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081ACC68\n\t"
-        "	movs r0, #2\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	b _081ACC6E\n\t"
-        "_081ACC68:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "_081ACC6E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemMenu_UseOutOfBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r5, _081ACCAC\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemFieldFunc\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACCE6\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ACCB0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACCB0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BagMenu_PrintThereIsNoPokemon\n\t"
-        "	b _081ACCE6\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACCAC: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACCB0:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _081ACCD8\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _081ACCE0\n\t"
-        "	ldr r0, _081ACCDC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemFieldFunc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081ACCE6\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACCD8: .4byte gBagPosition\n\t"
-        "_081ACCDC: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACCE0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemUseOutOfBattle_Berry\n\t"
-        "_081ACCE6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemMenu_Toss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r6, r0, #3\n\t"
-        "	ldr r7, _081ACD18\n\t"
-        "	adds r4, r6, r7\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACD1C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BagMenu_TossItems\n\t"
-        "	b _081ACD62\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACD18: .4byte gTasks + 0x8\n\t"
-        "_081ACD1C:\n\t"
-        "	ldr r0, _081ACD6C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081ACD70\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081ACD74\n\t"
-        "	ldr r1, _081ACD78\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	movs r0, #7\n\t"
-        "	bl PrintItemDepositAmount\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _081ACD7C\n\t"
-        "	str r1, [r0]\n\t"
-        "_081ACD62:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACD6C: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACD70: .4byte gStringVar1\n\t"
-        "_081ACD74: .4byte gStringVar4\n\t"
-        "_081ACD78: .4byte gText_TossHowManyVar1s\n\t"
-        "_081ACD7C: .4byte Task_ChooseHowManyToToss + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_TossItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081ACDEC\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _081ACDF0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081ACDF4\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081ACDF8\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081ACDFC\n\t"
-        "	ldr r1, _081ACE00\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	ldr r2, _081ACE04\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl BagMenu_YesNo\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACDEC: .4byte gTasks + 0x8\n\t"
-        "_081ACDF0: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACDF4: .4byte gStringVar1\n\t"
-        "_081ACDF8: .4byte gStringVar2\n\t"
-        "_081ACDFC: .4byte gStringVar4\n\t"
-        "_081ACE00: .4byte gText_ConfirmTossItems\n\t"
-        "_081ACE04: .4byte sYesNoTossFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_CancelToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081ACE38\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl BagMenu_PrintDescription\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACE38: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ChooseHowManyToToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ACE74\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081ACE80\n\t"
-        "	ldr r0, _081ACE78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081ACE7C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl sub_081ABA50\n\t"
-        "	b _081ACEBE\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACE74: .4byte gTasks + 0x8\n\t"
-        "_081ACE78: .4byte gBagMenu\n\t"
-        "_081ACE7C: .4byte 0x00000817\n\t"
-        "_081ACE80:\n\t"
-        "	ldr r0, _081ACEA0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACEA4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #7\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BagMenu_TossItems\n\t"
-        "	b _081ACEBE\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACEA0: .4byte gMain\n\t"
-        "_081ACEA4:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACEBE\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #7\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BagMenu_CancelToss\n\t"
-        "_081ACEBE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_ConfirmToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r5, _081ACF2C\n\t"
-        "	adds r6, r4, r5\n\t"
-        "	ldr r0, _081ACF30\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081ACF34\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081ACF38\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r6, _081ACF3C\n\t"
-        "	ldr r1, _081ACF40\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	subs r5, #8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, _081ACF44\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACF2C: .4byte gTasks + 0x8\n\t"
-        "_081ACF30: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACF34: .4byte gStringVar1\n\t"
-        "_081ACF38: .4byte gStringVar2\n\t"
-        "_081ACF3C: .4byte gStringVar4\n\t"
-        "_081ACF40: .4byte gText_ThrewAwayVar2Var1s\n\t"
-        "_081ACF44: .4byte Task_ActuallyToss + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ActuallyToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ACFD0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r4, _081ACFD4\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r0, _081ACFD8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ACFC6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081ACFDC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r5, #0x10]\n\t"
-        "	bl RemoveBagItem\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	bl UpdatePocketItemList\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	bl UpdatePocketListPosition\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081ACFE0\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "_081ACFC6:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ACFD0: .4byte gTasks + 0x8\n\t"
-        "_081ACFD4: .4byte gBagPosition\n\t"
-        "_081ACFD8: .4byte gMain\n\t"
-        "_081ACFDC: .4byte gSpecialVar_ItemId\n\t"
-        "_081ACFE0: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemMenu_Register(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AD01C\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r0, _081AD020\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x12\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r0, _081AD024\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081AD028\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r0, _081AD02C\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081AD030\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081AD032\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD01C: .4byte gTasks + 0x8\n\t"
-        "_081AD020: .4byte gBagPosition\n\t"
-        "_081AD024: .4byte gSaveBlock1Ptr\n\t"
-        "_081AD028: .4byte 0x00000496\n\t"
-        "_081AD02C: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD030:\n\t"
-        "	strh r2, [r1]\n\t"
-        "_081AD032:\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _081AD068\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081AD06C\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r7]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemMenu_Cancel\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD068: .4byte gBagPosition\n\t"
-        "_081AD06C: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemMenu_Give(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	ldr r5, _081AD098\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl IsWritingMailAllowed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD0A4\n\t"
-        "	ldr r2, _081AD09C\n\t"
-        "	ldr r3, _081AD0A0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	b _081AD0E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD098: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD09C: .4byte gText_CantWriteMail\n\t"
-        "_081AD0A0: .4byte sub_081AD148 + 1\n\t"
-        "_081AD0A4:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD0DC\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD0C2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BagMenu_PrintThereIsNoPokemon\n\t"
-        "	b _081AD0E2\n\t"
-        "_081AD0C2:\n\t"
-        "	ldr r0, _081AD0D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081AD0D8\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	b _081AD0E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD0D4: .4byte gBagMenu\n\t"
-        "_081AD0D8: .4byte CB2_ChooseMonToGiveItem + 1\n\t"
-        "_081AD0DC:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BagMenu_PrintItemCantBeHeld\n\t"
-        "_081AD0E2:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrintThereIsNoPokemon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081AD0FC\n\t"
-        "	ldr r3, _081AD100\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD0FC: .4byte gText_NoPokemon\n\t"
-        "_081AD100: .4byte sub_081AD148 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrintItemCantBeHeld(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081AD134\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081AD138\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r5, _081AD13C\n\t"
-        "	ldr r1, _081AD140\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD144\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD134: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD138: .4byte gStringVar1\n\t"
-        "_081AD13C: .4byte gStringVar4\n\t"
-        "_081AD140: .4byte gText_Var1CantBeHeld\n\t"
-        "_081AD144: .4byte sub_081AD148 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD148(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _081AD16C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD166\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CloseItemMessage\n\t"
-        "_081AD166:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD16C: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static void ItemMenu_CheckTag(u8 taskId)
-{
-    gBagMenu->newScreenCallback = DoBerryTagScreen;
-    Task_FadeAndCloseBagMenu(taskId);
-}
-
-__attribute__((naked)) void ItemMenu_Cancel(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AD1D0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	bl BagMenu_PrintDescription\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD1D0: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemMenu_UseInBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _081AD200\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemBattleFunc\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD1F8\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemBattleFunc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081AD1F8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD200: .4byte gSpecialVar_ItemId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_ReturnToBagMenuPocket(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #5\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void item_menu_type_2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _081AD238\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl IsWritingMailAllowed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD244\n\t"
-        "	ldr r2, _081AD23C\n\t"
-        "	ldr r3, _081AD240\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	b _081AD2A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD238: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD23C: .4byte gText_CantWriteMail\n\t"
-        "_081AD240: .4byte sub_081AD148 + 1\n\t"
-        "_081AD244:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl IsHoldingItemAllowed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD280\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r1, _081AD270\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081AD274\n\t"
-        "	ldr r1, _081AD278\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD27C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	b _081AD2A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD270: .4byte gStringVar1\n\t"
-        "_081AD274: .4byte gStringVar4\n\t"
-        "_081AD278: .4byte gText_Var1CantBeHeldHere\n\t"
-        "_081AD27C: .4byte sub_081AD148 + 1\n\t"
-        "_081AD280:\n\t"
-        "	ldr r0, _081AD29C\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _081AD2A0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD2A0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	b _081AD2A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD29C: .4byte gBagPosition\n\t"
-        "_081AD2A0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BagMenu_PrintItemCantBeHeld\n\t"
-        "_081AD2A6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void item_menu_type_b(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r5, _081AD2D0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl ItemIsMail\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD2DC\n\t"
-        "	ldr r2, _081AD2D4\n\t"
-        "	ldr r3, _081AD2D8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	b _081AD312\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD2D0: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD2D4: .4byte gText_CantWriteMail\n\t"
-        "_081AD2D8: .4byte sub_081AD148 + 1\n\t"
-        "_081AD2DC:\n\t"
-        "	ldr r0, _081AD300\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _081AD30C\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD30C\n\t"
-        "	ldr r0, _081AD304\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081AD308\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _081AD312\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD300: .4byte gBagPosition\n\t"
-        "_081AD304: .4byte gTasks\n\t"
-        "_081AD308: .4byte Task_FadeAndCloseBagMenu + 1\n\t"
-        "_081AD30C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BagMenu_PrintItemCantBeHeld\n\t"
-        "_081AD312:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 UseRegisteredKeyItemOnField()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081AD344\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD344\n\t"
-        "	bl InBattlePike\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _081AD344\n\t"
-        "	bl InMultiPartnerRoom\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD348\n\t"
-        "_081AD344:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081AD3CA\n\t"
-        "_081AD348:\n\t"
-        "	bl HideMapNamePopUpWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r4, _081AD3AC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _081AD3B0\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD3C2\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CheckBagHasItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _081AD3BC\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl FreezeObjectEvents\n\t"
-        "	bl PlayerFreeze\n\t"
-        "	bl StopPlayerAvatar\n\t"
-        "	ldr r2, _081AD3B4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemFieldFunc\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081AD3B8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r6, [r1, #0xe]\n\t"
-        "	b _081AD3C8\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD3AC: .4byte gSaveBlock1Ptr\n\t"
-        "_081AD3B0: .4byte 0x00000496\n\t"
-        "_081AD3B4: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD3B8: .4byte gTasks\n\t"
-        "_081AD3BC:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r7, [r0]\n\t"
-        "_081AD3C2:\n\t"
-        "	ldr r0, _081AD3D0\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "_081AD3C8:\n\t"
-        "	movs r0, #1\n\t"
-        "_081AD3CA:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD3D0: .4byte EventScript_SelectWithoutRegisteredItem\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DisplaySellItemAskString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AD414\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r6, _081AD418\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AD42C\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	ldr r1, _081AD41C\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081AD420\n\t"
-        "	ldr r1, _081AD424\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD428\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	b _081AD462\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD414: .4byte gTasks + 0x8\n\t"
-        "_081AD418: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD41C: .4byte gStringVar2\n\t"
-        "_081AD420: .4byte gStringVar4\n\t"
-        "_081AD424: .4byte gText_CantBuyKeyItem\n\t"
-        "_081AD428: .4byte CloseItemMessage + 1\n\t"
-        "_081AD42C:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD444\n\t"
-        "	bl bag_menu_AddMoney_window\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081AD478\n\t"
-        "	b _081AD462\n\t"
-        "_081AD444:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	ldr r1, _081AD468\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081AD46C\n\t"
-        "	ldr r1, _081AD470\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD474\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "_081AD462:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD468: .4byte gStringVar2\n\t"
-        "_081AD46C: .4byte gStringVar4\n\t"
-        "_081AD470: .4byte gText_HowManyToSell\n\t"
-        "_081AD474: .4byte sub_081AD528 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD478(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AD4C4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r6, _081AD4C8\n\t"
-        "	ldr r0, _081AD4CC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081AD4D0\n\t"
-        "	ldr r1, _081AD4D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD4D8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD4C4: .4byte gTasks + 0x8\n\t"
-        "_081AD4C8: .4byte gStringVar1\n\t"
-        "_081AD4CC: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD4D0: .4byte gStringVar4\n\t"
-        "_081AD4D4: .4byte gText_ICanPayVar1\n\t"
-        "_081AD4D8: .4byte sub_081AD4DC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD4DC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081AD4F0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl BagMenu_YesNo\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD4F0: .4byte sYesNoSellItemFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_CancelSell(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AD524\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl bag_menu_remove_money_window\n\t"
-        "	movs r0, #4\n\t"
-        "	bl bag_menu_RemoveBagItem_message_window\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD524: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD528(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r5, _081AD570\n\t"
-        "	adds r6, r4, r5\n\t"
-        "	movs r0, #8\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_081ABA50\n\t"
-        "	ldr r0, _081AD574\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	bl bag_menu_leave_maybe_2\n\t"
-        "	bl bag_menu_AddMoney_window\n\t"
-        "	subs r5, #8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, _081AD578\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD570: .4byte gTasks + 0x8\n\t"
-        "_081AD574: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD578: .4byte sub_081AD5A8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_leave_maybe_2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r0, _081AD5A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AD5A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #2\n\t"
-        "	bl PrintMoneyAmount\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD5A0: .4byte gBagMenu\n\t"
-        "_081AD5A4: .4byte 0x00000818\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD5A8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AD5F8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD608\n\t"
-        "	ldr r0, _081AD5FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AD600\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	bl sub_081ABA50\n\t"
-        "	ldr r0, _081AD604\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	bl bag_menu_leave_maybe_2\n\t"
-        "	b _081AD658\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD5F8: .4byte gTasks + 0x8\n\t"
-        "_081AD5FC: .4byte gBagMenu\n\t"
-        "_081AD600: .4byte 0x00000818\n\t"
-        "_081AD604: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD608:\n\t"
-        "	ldr r0, _081AD628\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD62C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #8\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_081AD478\n\t"
-        "	b _081AD658\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD628: .4byte gMain\n\t"
-        "_081AD62C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD658\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	bl bag_menu_remove_money_window\n\t"
-        "	movs r0, #8\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	movs r0, #4\n\t"
-        "	bl bag_menu_RemoveBagItem_message_window\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "_081AD658:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_ConfirmSell(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _081AD6C0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r6, _081AD6C4\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	ldr r1, _081AD6C8\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081AD6CC\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081AD6D0\n\t"
-        "	ldr r1, _081AD6D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r3, _081AD6D8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DisplayItemMessage\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD6C0: .4byte gTasks + 0x8\n\t"
-        "_081AD6C4: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD6C8: .4byte gStringVar2\n\t"
-        "_081AD6CC: .4byte gStringVar1\n\t"
-        "_081AD6D0: .4byte gStringVar4\n\t"
-        "_081AD6D4: .4byte gText_TurnedOverVar1ForVar2\n\t"
-        "_081AD6D8: .4byte sub_081AD6DC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD6DC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r6, r0, #2\n\t"
-        "	adds r6, r6, r0\n\t"
-        "	lsls r6, r6, #3\n\t"
-        "	ldr r0, _081AD7B4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r7, _081AD7B8\n\t"
-        "	ldrb r5, [r7, #5]\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	mov sb, r1\n\t"
-        "	add sb, r5\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	movs r0, #0x5f\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r2, _081AD7BC\n\t"
-        "	mov r8, r2\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	mov r3, sl\n\t"
-        "	ldrh r1, [r3, #0x10]\n\t"
-        "	bl RemoveBagItem\n\t"
-        "	ldr r0, _081AD7C0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	mov r3, sl\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r3, r2]\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AddMoney\n\t"
-        "	mov r3, sl\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl UpdatePocketItemList\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl UpdatePocketListPosition\n\t"
-        "	ldrb r0, [r7, #5]\n\t"
-        "	bl LoadBagItemListBuffers\n\t"
-        "	ldr r0, _081AD7C4\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r3, sl\n\t"
-        "	strh r0, [r3]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	ldr r0, _081AD7C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AD7CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	ldr r2, _081AD7C0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r3, #0x92\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	bl GetMoney\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl PrintMoneyAmountInMoneyBox\n\t"
-        "	ldr r0, _081AD7B4\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r6, r6, r0\n\t"
-        "	ldr r0, _081AD7D0\n\t"
-        "	str r0, [r6]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD7B4: .4byte gTasks + 0x8\n\t"
-        "_081AD7B8: .4byte gBagPosition\n\t"
-        "_081AD7BC: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD7C0: .4byte gSaveBlock1Ptr\n\t"
-        "_081AD7C4: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081AD7C8: .4byte gBagMenu\n\t"
-        "_081AD7CC: .4byte 0x00000819\n\t"
-        "_081AD7D0: .4byte unknown_ItemMenu_Show + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void unknown_ItemMenu_Show(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _081AD7FC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD7F6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl bag_menu_remove_money_window\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CloseItemMessage\n\t"
-        "_081AD7F6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD7FC: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DisplayDepositItemAskString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r5, r0, #3\n\t"
-        "	ldr r6, _081AD828\n\t"
-        "	adds r1, r5, r6\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x10]\n\t"
-        "	movs r3, #4\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD82C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_081AD928\n\t"
-        "	b _081AD872\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD828: .4byte gTasks + 0x8\n\t"
-        "_081AD82C:\n\t"
-        "	ldr r0, _081AD87C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081AD880\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r4, _081AD884\n\t"
-        "	ldr r1, _081AD888\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	movs r0, #7\n\t"
-        "	bl PrintItemDepositAmount\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _081AD88C\n\t"
-        "	str r1, [r0]\n\t"
-        "_081AD872:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD87C: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD880: .4byte gStringVar1\n\t"
-        "_081AD884: .4byte gStringVar4\n\t"
-        "_081AD888: .4byte gText_DepositHowManyVar1\n\t"
-        "_081AD88C: .4byte sub_081AD890 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD890(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081AD8C8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD8D4\n\t"
-        "	ldr r0, _081AD8CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081AD8D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	bl sub_081ABA50\n\t"
-        "	b _081AD922\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD8C8: .4byte gTasks + 0x8\n\t"
-        "_081AD8CC: .4byte gBagMenu\n\t"
-        "_081AD8D0: .4byte 0x00000817\n\t"
-        "_081AD8D4:\n\t"
-        "	ldr r0, _081AD8F4\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD8F8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #7\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_081AD928\n\t"
-        "	b _081AD922\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD8F4: .4byte gMain\n\t"
-        "_081AD8F8:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081AD922\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	bl BagMenu_PrintDescription\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	movs r0, #7\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "_081AD922:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081AD928(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r6, r1, #3\n\t"
-        "	ldr r0, _081AD96C\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r7, r6, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r4, _081AD970\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _081AD978\n\t"
-        "	ldr r2, _081AD974\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	b _081AD9EE\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD96C: .4byte gTasks + 0x8\n\t"
-        "_081AD970: .4byte gSpecialVar_ItemId\n\t"
-        "_081AD974: .4byte gText_CantStoreImportantItems\n\t"
-        "_081AD978:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrh r1, [r7, #0x10]\n\t"
-        "	bl AddPCItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081AD9E0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r1, _081AD9CC\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _081AD9D0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r7, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081AD9D4\n\t"
-        "	ldr r1, _081AD9D8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	str r5, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _081AD9DC\n\t"
-        "	b _081ADA00\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD9CC: .4byte gStringVar1\n\t"
-        "_081AD9D0: .4byte gStringVar2\n\t"
-        "_081AD9D4: .4byte gStringVar4\n\t"
-        "_081AD9D8: .4byte gText_DepositedVar2Var1s\n\t"
-        "_081AD9DC: .4byte Task_ActuallyToss + 1\n\t"
-        "_081AD9E0:\n\t"
-        "	ldr r2, _081ADA10\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	str r5, [sp, #0x10]\n\t"
-        "_081AD9EE:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _081ADA14\n\t"
-        "_081ADA00:\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADA10: .4byte gText_NoRoomForItems\n\t"
-        "_081ADA14: .4byte sub_081ADA18 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ADA18(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ADA58\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _081ADA5C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081ADA50\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	bl BagMenu_PrintDescription\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl set_callback3_to_bag\n\t"
-        "_081ADA50:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADA58: .4byte gTasks + 0x8\n\t"
-        "_081ADA5C: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IsWallysBag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ADA70\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	beq _081ADA74\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081ADA76\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADA70: .4byte gBagPosition\n\t"
-        "_081ADA74:\n\t"
-        "	movs r0, #1\n\t"
-        "_081ADA76:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrepareBagForWallyTutorial(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _081ADB00\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r5, _081ADB04\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xac\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x78\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xca\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _081ADB08\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	adds r0, #0xce\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	adds r5, #8\n\t"
-        "_081ADABA:\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r3, r6, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, #0xc2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #4\n\t"
-        "	bls _081ADABA\n\t"
-        "	ldr r4, _081ADB04\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xac\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl ClearItemSlots\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r2, #0xca\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0x10\n\t"
-        "	bl ClearItemSlots\n\t"
-        "	bl ResetBagScrollPositions\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADB00: .4byte sTempWallyBag\n\t"
-        "_081ADB04: .4byte gSaveBlock1Ptr\n\t"
-        "_081ADB08: .4byte gBagPosition\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RestoreBagAfterWallyTutorial(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _081ADB70\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xac\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, _081ADB74\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0x78\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xca\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x78\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r1, _081ADB78\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xce\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #8\n\t"
-        "_081ADB46:\n\t"
-        "	lsls r2, r5, #1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r1, #0xc2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	bls _081ADB46\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	bl Free\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADB70: .4byte gSaveBlock1Ptr\n\t"
-        "_081ADB74: .4byte sTempWallyBag\n\t"
-        "_081ADB78: .4byte gBagPosition\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DoWallyTutorialBagMenu()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl PrepareBagForWallyTutorial\n\t"
-        "	movs r0, #0xd\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	ldr r2, _081ADBA0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADBA0: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_WallyTutorialBagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081ADBD4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _081ADBD8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081ADC3E\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #0xcc\n\t"
-        "	beq _081ADBF8\n\t"
-        "	cmp r1, #0xcc\n\t"
-        "	bgt _081ADBDC\n\t"
-        "	cmp r1, #0x66\n\t"
-        "	beq _081ADBE6\n\t"
-        "	b _081ADC38\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADBD4: .4byte gTasks + 0x8\n\t"
-        "_081ADBD8: .4byte gPaletteFade\n\t"
-        "_081ADBDC:\n\t"
-        "	movs r0, #0x99\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081ADC18\n\t"
-        "	b _081ADC38\n\t"
-        "_081ADBE6:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl SwitchBagPocket\n\t"
-        "	b _081ADC38\n\t"
-        "_081ADBF8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BagMenu_PrintCursor_\n\t"
-        "	ldr r1, _081ADC14\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081AC408\n\t"
-        "	b _081ADC38\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADC14: .4byte gSpecialVar_ItemId\n\t"
-        "_081ADC18:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	bl RestoreBagAfterWallyTutorial\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	b _081ADC3E\n\t"
-        "_081ADC38:\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "_081ADC3E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ADC44(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _081ADC6C\n\t"
-        "	ldr r0, _081ADC70\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _081ADC74\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADC6C: .4byte gSpecialVar_0x8005\n\t"
-        "_081ADC70: .4byte gSpecialVar_ItemId\n\t"
-        "_081ADC74: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_leave_maybe_3(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ADC8C\n\t"
-        "	ldr r1, _081ADC90\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _081ADC94\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADC8C: .4byte gFieldCallback\n\t"
-        "_081ADC90: .4byte Apprentice_ScriptContext_Enable + 1\n\t"
-        "_081ADC94: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void unknown_ItemMenu_Give2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081ADCC0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl RemoveBagItem\n\t"
-        "	ldr r1, _081ADCC4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADCC0: .4byte gSpecialVar_ItemId\n\t"
-        "_081ADCC4: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static void CB2_FavorLadyExitBagMenu(void)
-{
-    gFieldCallback = FieldCallback_FavorLadyEnableScriptContexts;
-    SetMainCallback2(CB2_ReturnToField);
-}
-
-__attribute__((naked)) void unknown_ItemMenu_Confirm2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _081ADD08\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl BagMenu_RemoveSomeWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADD08: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static void CB2_QuizLadyExitBagMenu(void)
-{
-    gFieldCallback = FieldCallback_QuizLadyEnableScriptContexts;
-    SetMainCallback2(CB2_ReturnToField);
-}
-
-__attribute__((naked)) void SetupBagMenu_Textboxes(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081ADD8C\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	bl LoadMessageBoxGfx\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ListMenuLoadStdPalAt\n\t"
-        "	ldr r0, _081ADD90\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r4, #0\n\t"
-        "_081ADD60:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _081ADD60\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADD8C: .4byte sDefaultBagWindows\n\t"
-        "_081ADD90: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_Print(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	mov sb, r3\n\t"
-        "	ldr r3, [sp, #0x30]\n\t"
-        "	ldr r4, [sp, #0x34]\n\t"
-        "	ldr r6, [sp, #0x38]\n\t"
-        "	ldr r5, [sp, #0x3c]\n\t"
-        "	mov r8, r5\n\t"
-        "	ldr r5, [sp, #0x40]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r7, sb\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "	lsrs r7, r7, #0x18\n\t"
-        "	mov sb, r7\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r5, _081ADDF8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	mov r2, sb\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADDF8: .4byte sFontColorTable\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081ADDFC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081ADE10\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x81\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADE10: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_AddWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _081ADE54\n\t"
-        "	movs r3, #0x81\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081ADE4A\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	ldr r1, _081ADE58\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "_081ADE4A:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADE54: .4byte gBagMenu\n\t"
-        "_081ADE58: .4byte sContextMenuWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_RemoveWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081ADE98\n\t"
-        "	movs r2, #0x81\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081ADE90\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081ADE90:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADE98: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddItemMessageWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _081ADEC8\n\t"
-        "	movs r3, #0x81\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081ADEC0\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	ldr r1, _081ADECC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081ADEC0:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADEC8: .4byte gBagMenu\n\t"
-        "_081ADECC: .4byte sContextMenuWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_RemoveBagItem_message_window(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081ADF0C\n\t"
-        "	movs r2, #0x81\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081ADF04\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081ADF04:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADF0C: .4byte gBagMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_YesNo(u8 taskId, u8 windowType, const struct YesNoFuncTable *funcTable)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x15\n\t"
-        "	ldr r3, _081ADF3C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r3, #2\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r3, #1\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	movs r3, #0xe\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateYesNoMenuWithCallbacks\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADF3C: .4byte sContextMenuWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_AddMoney_window(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #9\n\t"
-        "	bl BagMenu_AddWindow\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081ADF78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetMoney\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl PrintMoneyAmountInMoneyBoxWithBorder\n\t"
-        "	movs r0, #0x13\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl AddMoneyLabelObject\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADF78: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void bag_menu_remove_money_window(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #9\n\t"
-        "	bl BagMenu_RemoveWindow\n\t"
-        "	bl RemoveMoneyLabelObject\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BagMenu_PrepareTMHMMoveWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x13\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x14\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xc\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x15\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x18\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x16\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x24\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintTMHMMoveData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _081AE02C\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_081ADFF2:\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	ldr r2, _081AE028\n\t"
-        "	movs r3, #4\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _081ADFF2\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _081AE118\n\t"
-        "	.align 2, 0\n\t"
-        "_081AE028: .4byte gText_ThreeDashes\n\t"
-        "_081AE02C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemIdToBattleMoveId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	ldr r1, _081AE05C\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _081AE064\n\t"
-        "	ldr r2, _081AE060\n\t"
-        "	b _081AE074\n\t"
-        "	.align 2, 0\n\t"
-        "_081AE05C: .4byte gBattleMoves\n\t"
-        "_081AE060: .4byte gText_ThreeDashes\n\t"
-        "_081AE064:\n\t"
-        "	ldr r4, _081AE0A4\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_081AE074:\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	ldr r2, _081AE0A8\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081AE0B0\n\t"
-        "	ldr r2, _081AE0AC\n\t"
-        "	b _081AE0C0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AE0A4: .4byte gStringVar1\n\t"
-        "_081AE0A8: .4byte gBattleMoves\n\t"
-        "_081AE0AC: .4byte gText_ThreeDashes\n\t"
-        "_081AE0B0:\n\t"
-        "	ldr r4, _081AE128\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_081AE0C0:\n\t"
-        "	movs r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	mov sb, r0\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	ldr r5, _081AE128\n\t"
-        "	ldr r1, _081AE12C\n\t"
-        "	adds r0, r6, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	movs r0, #0x24\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl BagMenu_Print\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_081AE118:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AE128: .4byte gStringVar1\n\t"
-        "_081AE12C: .4byte gBattleMoves\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-// JP retains the native callback declarations and data layout.
 enum {
     SWITCH_POCKET_NONE,
     SWITCH_POCKET_LEFT,
@@ -7357,14 +100,115 @@ enum {
     WIN_MESSAGE, // Identical to ITEMWIN_MESSAGE. Unused?
 };
 
-enum {
-    COLORID_NORMAL,
-    COLORID_POCKET_NAME,
-    COLORID_GRAY_CURSOR,
-    COLORID_UNUSED,
-    COLORID_TMHM_INFO,
-    COLORID_NONE = 0xFF
+// Item list ID for toSwapPos to indicate an item is not currently being swapped
+#define NOT_SWAPPING 0xFF
+
+struct ListBuffer1 {
+    struct ListMenuItem subBuffers[MAX_POCKET_ITEMS];
 };
+
+struct ListBuffer2 {
+    u8 name[MAX_POCKET_ITEMS][24];
+};
+
+struct TempWallyBag {
+    struct ItemSlot bagPocket_Items[BAG_ITEMS_COUNT];
+    struct ItemSlot bagPocket_PokeBalls[BAG_POKEBALLS_COUNT];
+    u16 cursorPosition[POCKETS_COUNT];
+    u16 scrollPosition[POCKETS_COUNT];
+    u16 unused;
+    u16 pocket;
+};
+
+static void CB2_Bag(void);
+static bool8 SetupBagMenu(void);
+static void BagMenu_InitBGs(void);
+static bool8 LoadBagMenu_Graphics(void);
+static void LoadBagMenuTextWindows(void);
+static void AllocateBagItemListBuffers(void);
+static void LoadBagItemListBuffers(u8);
+static void CopyPocketNameToWindow(const u8 *, u8);
+static void DrawPocketIndicatorSquare(u8, bool8);
+static void CreatePocketScrollArrowPair(void);
+static void CreatePocketSwitchArrowPair(void);
+static void DestroyPocketSwitchArrowPair(void);
+static void PrepareTMHMMoveWindow(void);
+static bool8 IsWallysBag(void);
+static void Task_WallyTutorialBagMenu(u8);
+static void Task_BagMenu_HandleInput(u8);
+static void GetItemNameFromPocket(u8 *, u16);
+static void PrintItemDescription(int);
+static void BagMenu_PrintCursorAtPos(u8, u8);
+static void BagMenu_Print(u8, u8, const u8 *, u8, u8, u8, u8, u8, u8);
+static void Task_CloseBagMenu(u8);
+static u8 AddItemMessageWindow(u8);
+static void RemoveItemMessageWindow(u8);
+static void ReturnToItemList(u8);
+static void PrintItemQuantity(u8, s16);
+static void PrintItemSoldAmount(int);
+static u8 BagMenu_AddWindow(u8);
+static u8 GetSwitchBagPocketDirection(void);
+static void SwitchBagPocket(u8, s16, bool16);
+static bool8 CanSwapItems(void);
+static void StartItemSwap(u8 taskId);
+static void Task_SwitchBagPocket(u8);
+static void Task_HandleSwappingItemsInput(u8);
+static void DoItemSwap(u8);
+static void CancelItemSwap(u8);
+static void PrintTMHMMoveData(u16);
+static void PrintContextMenuItems(u8);
+static void PrintContextMenuItemGrid(u8, u8, u8);
+static void Task_ItemContext_SingleRow(u8);
+static void Task_ItemContext_MultipleRows(u8);
+static bool8 IsValidContextMenuPos(s8);
+static void BagMenu_RemoveWindow(u8);
+static void PrintThereIsNoPokemon(u8);
+static void Task_ChooseHowManyToToss(u8);
+static void AskTossItems(u8);
+static void Task_RemoveItemFromBag(u8);
+static void ItemMenu_Cancel(u8);
+static void HandleErrorMessage(u8);
+static void PrintItemCantBeHeld(u8);
+static void DisplayCurrentMoneyWindow(void);
+static void DisplaySellItemPriceAndConfirm(u8);
+static void InitSellHowManyInput(u8);
+static void AskSellItems(u8);
+static void RemoveMoneyWindow(void);
+static void Task_ChooseHowManyToSell(u8);
+static void SellItem(u8);
+static void WaitAfterItemSell(u8);
+static void TryDepositItem(u8);
+static void Task_ChooseHowManyToDeposit(u8 taskId);
+static void WaitDepositErrorMessage(u8);
+static void CB2_ApprenticeExitBagMenu(void);
+static void CB2_FavorLadyExitBagMenu(void);
+static void CB2_QuizLadyExitBagMenu(void);
+static void UpdatePocketItemLists(void);
+static void InitPocketListPositions(void);
+static void InitPocketScrollPositions(void);
+static u8 CreateBagInputHandlerTask(u8);
+static void DrawItemListBgRow(u8);
+static void BagMenu_MoveCursorCallback(s32, bool8, struct ListMenu *);
+static void BagMenu_ItemPrintCallback(u8, u32, u8);
+static void ItemMenu_UseOutOfBattle(u8);
+static void ItemMenu_Toss(u8);
+static void ItemMenu_Register(u8);
+static void ItemMenu_Give(u8);
+static void ItemMenu_Cancel(u8);
+static void ItemMenu_UseInBattle(u8);
+static void ItemMenu_CheckTag(u8);
+static void ItemMenu_Show(u8);
+static void ItemMenu_GiveFavorLady(u8);
+static void ItemMenu_ConfirmQuizLady(u8);
+static void Task_ItemContext_Normal(u8);
+static void Task_ItemContext_GiveToParty(u8);
+static void Task_ItemContext_Sell(u8);
+static void Task_ItemContext_Deposit(u8);
+static void Task_ItemContext_GiveToPC(u8);
+static void ConfirmToss(u8);
+static void CancelToss(u8);
+static void ConfirmSell(u8);
+static void CancelSell(u8);
 
 static const struct BgTemplate sBgTemplates_ItemMenu[] =
 {
@@ -7400,8 +244,8 @@ static const struct BgTemplate sBgTemplates_ItemMenu[] =
 static const struct ListMenuTemplate sItemListMenu =
 {
     .items = NULL,
-    .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))BagMenu_MoveCursorCallback,
-    .itemPrintFunc = (void (*)(u8, u32, u8))PrintItemQuantityPlusGFX,
+    .moveCursorFunc = BagMenu_MoveCursorCallback,
+    .itemPrintFunc = BagMenu_ItemPrintCallback,
     .totalItems = 0,
     .maxShowed = 0,
     .windowId = WIN_ITEM_LIST,
@@ -7420,23 +264,25 @@ static const struct ListMenuTemplate sItemListMenu =
 };
 
 static const struct MenuAction sItemMenuActions[] = {
-    [ACTION_USE]               = {gMenuText_Use,      {(TaskFunc)ItemMenu_UseOutOfBattle}},
-    [ACTION_TOSS]              = {gMenuText_Toss,     {(TaskFunc)ItemMenu_Toss}},
-    [ACTION_REGISTER]          = {gMenuText_Register, {(TaskFunc)ItemMenu_Register}},
-    [ACTION_GIVE]              = {gMenuText_Give,     {(TaskFunc)ItemMenu_Give}},
-    [ACTION_CANCEL]            = {gText_Cancel2,      {(TaskFunc)ItemMenu_Cancel}},
-    [ACTION_BATTLE_USE]        = {gMenuText_Use,      {(TaskFunc)ItemMenu_UseInBattle}},
-    [ACTION_CHECK]             = {gMenuText_Check,    {(TaskFunc)ItemMenu_UseOutOfBattle}},
-    [ACTION_WALK]              = {gMenuText_Walk,     {(TaskFunc)ItemMenu_UseOutOfBattle}},
-    [ACTION_DESELECT]          = {gMenuText_Deselect, {(TaskFunc)ItemMenu_Register}},
+    [ACTION_USE]               = {gMenuText_Use,      {ItemMenu_UseOutOfBattle}},
+    [ACTION_TOSS]              = {gMenuText_Toss,     {ItemMenu_Toss}},
+    [ACTION_REGISTER]          = {gMenuText_Register, {ItemMenu_Register}},
+    [ACTION_GIVE]              = {gMenuText_Give,     {ItemMenu_Give}},
+    [ACTION_CANCEL]            = {gText_Cancel2,      {ItemMenu_Cancel}},
+    [ACTION_BATTLE_USE]        = {gMenuText_Use,      {ItemMenu_UseInBattle}},
+    [ACTION_CHECK]             = {gMenuText_Check,    {ItemMenu_UseOutOfBattle}},
+    [ACTION_WALK]              = {gMenuText_Walk,     {ItemMenu_UseOutOfBattle}},
+    [ACTION_DESELECT]          = {gMenuText_Deselect, {ItemMenu_Register}},
     [ACTION_CHECK_TAG]         = {gMenuText_CheckTag, {ItemMenu_CheckTag}},
     [ACTION_CONFIRM]           = {gMenuText_Confirm,  {Task_FadeAndCloseBagMenu}},
-    [ACTION_SHOW]              = {gMenuText_Show,     {(TaskFunc)sub_081ADC44}},
-    [ACTION_GIVE_FAVOR_LADY]   = {gMenuText_Give2,    {(TaskFunc)unknown_ItemMenu_Give2}},
-    [ACTION_CONFIRM_QUIZ_LADY] = {gMenuText_Confirm,  {(TaskFunc)unknown_ItemMenu_Confirm2}},
+    [ACTION_SHOW]              = {gMenuText_Show,     {ItemMenu_Show}},
+    [ACTION_GIVE_FAVOR_LADY]   = {gMenuText_Give2,    {ItemMenu_GiveFavorLady}},
+    [ACTION_CONFIRM_QUIZ_LADY] = {gMenuText_Confirm,  {ItemMenu_ConfirmQuizLady}},
     [ACTION_DUMMY]             = {gText_EmptyString2, {NULL}}
 };
 
+// these are all 2D arrays with a width of 2 but are represented as 1D arrays
+// ACTION_DUMMY is used to represent blank spaces
 static const u8 sContextMenuItems_ItemsPocket[] = {
     ACTION_USE,         ACTION_GIVE,
     ACTION_TOSS,        ACTION_CANCEL
@@ -7493,23 +339,23 @@ static const u8 sContextMenuItems_QuizLady[] = {
 };
 
 static const TaskFunc sContextMenuFuncs[] = {
-    [ITEMMENULOCATION_FIELD] =                  (TaskFunc)unknown_item_menu_type,
-    [ITEMMENULOCATION_BATTLE] =                 (TaskFunc)unknown_item_menu_type,
-    [ITEMMENULOCATION_PARTY] =                  (TaskFunc)item_menu_type_2,
-    [ITEMMENULOCATION_SHOP] =                   (TaskFunc)DisplaySellItemAskString,
+    [ITEMMENULOCATION_FIELD] =                  Task_ItemContext_Normal,
+    [ITEMMENULOCATION_BATTLE] =                 Task_ItemContext_Normal,
+    [ITEMMENULOCATION_PARTY] =                  Task_ItemContext_GiveToParty,
+    [ITEMMENULOCATION_SHOP] =                   Task_ItemContext_Sell,
     [ITEMMENULOCATION_BERRY_TREE] =             Task_FadeAndCloseBagMenu,
-    [ITEMMENULOCATION_BERRY_BLENDER_CRUSH] =    (TaskFunc)unknown_item_menu_type,
-    [ITEMMENULOCATION_ITEMPC] =                 (TaskFunc)DisplayDepositItemAskString,
-    [ITEMMENULOCATION_FAVOR_LADY] =             (TaskFunc)unknown_item_menu_type,
-    [ITEMMENULOCATION_QUIZ_LADY] =              (TaskFunc)unknown_item_menu_type,
-    [ITEMMENULOCATION_APPRENTICE] =             (TaskFunc)unknown_item_menu_type,
+    [ITEMMENULOCATION_BERRY_BLENDER_CRUSH] =    Task_ItemContext_Normal,
+    [ITEMMENULOCATION_ITEMPC] =                 Task_ItemContext_Deposit,
+    [ITEMMENULOCATION_FAVOR_LADY] =             Task_ItemContext_Normal,
+    [ITEMMENULOCATION_QUIZ_LADY] =              Task_ItemContext_Normal,
+    [ITEMMENULOCATION_APPRENTICE] =             Task_ItemContext_Normal,
     [ITEMMENULOCATION_WALLY] =                  NULL,
-    [ITEMMENULOCATION_PCBOX] =                  (TaskFunc)item_menu_type_b
+    [ITEMMENULOCATION_PCBOX] =                  Task_ItemContext_GiveToPC
 };
 
-static const struct YesNoFuncTable sYesNoTossFunctions = {(TaskFunc)BagMenu_ConfirmToss, (TaskFunc)BagMenu_CancelToss};
+static const struct YesNoFuncTable sYesNoTossFunctions = {ConfirmToss, CancelToss};
 
-static const struct YesNoFuncTable sYesNoSellItemFunctions = {(TaskFunc)BagMenu_ConfirmSell, (TaskFunc)BagMenu_CancelSell};
+static const struct YesNoFuncTable sYesNoSellItemFunctions = {ConfirmSell, CancelSell};
 
 static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate = {
     .firstArrowType = SCROLL_ARROW_LEFT,
@@ -7520,8 +366,8 @@ static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate = {
     .secondY = 16,
     .fullyUpThreshold = -1,
     .fullyDownThreshold = -1,
-    .tileTag = 0x6F,
-    .palTag = 0x6F,
+    .tileTag = TAG_BAG_SCROLL_ARROW,
+    .palTag = TAG_BAG_SCROLL_ARROW,
     .palNum = 0,
 };
 
@@ -7529,6 +375,14 @@ static const u8 sRegisteredSelect_Gfx[] = INCGFX_U8("graphics/bag/select_button.
 
 static const u8 sHmIcon_Gfx[] = INCGFX_U8("graphics/bag/hm_icon.png", ".4bpp");
 
+enum {
+    COLORID_NORMAL,
+    COLORID_POCKET_NAME,
+    COLORID_GRAY_CURSOR,
+    COLORID_UNUSED,
+    COLORID_TMHM_INFO,
+    COLORID_NONE = 0xFF
+};
 static const u8 sFontColorTable[][3] = {
                             // bgColor, textColor, shadowColor
     [COLORID_NORMAL]      = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_LIGHT_GRAY},
@@ -7690,3 +544,2051 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .baseBlock = 523,
     },
 };
+
+EWRAM_DATA struct BagMenu *gBagMenu = 0;
+EWRAM_DATA struct BagPosition gBagPosition = {0};
+static EWRAM_DATA struct ListBuffer1 *sListBuffer1 = 0;
+static EWRAM_DATA struct ListBuffer2 *sListBuffer2 = 0;
+EWRAM_DATA u16 gSpecialVar_ItemId = 0;
+static EWRAM_DATA struct TempWallyBag *sTempWallyBag = 0;
+
+void ResetBagScrollPositions(void)
+{
+    gBagPosition.pocket = ITEMS_POCKET;
+    memset(gBagPosition.cursorPosition, 0, sizeof(gBagPosition.cursorPosition));
+    memset(gBagPosition.scrollPosition, 0, sizeof(gBagPosition.scrollPosition));
+}
+
+void CB2_BagMenuFromStartMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_FIELD, POCKETS_COUNT, CB2_ReturnToFieldWithOpenMenu);
+}
+
+void CB2_BagMenuFromBattle(void)
+{
+    if (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE)
+        GoToBagMenu(ITEMMENULOCATION_BATTLE, POCKETS_COUNT, CB2_SetUpReshowBattleScreenAfterMenu2);
+    else
+        GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_BATTLE, CB2_SetUpReshowBattleScreenAfterMenu2);
+}
+
+// Choosing berry to plant
+void CB2_ChooseBerry(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_BERRY_TREE, BERRIES_POCKET, CB2_ReturnToFieldContinueScript);
+}
+
+// Choosing berry for Berry Blender or Berry Crush
+void ChooseBerryForMachine(MainCallback exitCallback)
+{
+    GoToBagMenu(ITEMMENULOCATION_BERRY_BLENDER_CRUSH, BERRIES_POCKET, exitCallback);
+}
+
+void CB2_GoToSellMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_SHOP, POCKETS_COUNT, CB2_ExitSellMenu);
+}
+
+void CB2_GoToItemDepositMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_ITEMPC, POCKETS_COUNT, CB2_PlayerPCExitBagMenu);
+}
+
+void ApprenticeOpenBagMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_APPRENTICE, POCKETS_COUNT, CB2_ApprenticeExitBagMenu);
+    gSpecialVar_0x8005 = ITEM_NONE;
+    gSpecialVar_Result = FALSE;
+}
+
+void FavorLadyOpenBagMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_FAVOR_LADY, POCKETS_COUNT, CB2_FavorLadyExitBagMenu);
+    gSpecialVar_Result = FALSE;
+}
+
+void QuizLadyOpenBagMenu(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_QUIZ_LADY, POCKETS_COUNT, CB2_QuizLadyExitBagMenu);
+    gSpecialVar_Result = FALSE;
+}
+
+void GoToBagMenu(u8 location, u8 pocket, MainCallback exitCallback)
+{
+    gBagMenu = AllocZeroed(sizeof(*gBagMenu));
+    if (gBagMenu == NULL)
+    {
+        // Alloc failed, exit
+        SetMainCallback2(exitCallback);
+    }
+    else
+    {
+        if (location != ITEMMENULOCATION_LAST)
+            gBagPosition.location = location;
+        if (exitCallback)
+            gBagPosition.exitCallback = exitCallback;
+        if (pocket < POCKETS_COUNT)
+            gBagPosition.pocket = pocket;
+        if (gBagPosition.location == ITEMMENULOCATION_BERRY_TREE ||
+            gBagPosition.location == ITEMMENULOCATION_BERRY_BLENDER_CRUSH)
+            gBagMenu->pocketSwitchDisabled = TRUE;
+        gBagMenu->newScreenCallback = NULL;
+        gBagMenu->toSwapPos = NOT_SWAPPING;
+        gBagMenu->pocketScrollArrowsTask = TASK_NONE;
+        gBagMenu->pocketSwitchArrowsTask = TASK_NONE;
+        memset(gBagMenu->spriteIds, SPRITE_NONE, sizeof(gBagMenu->spriteIds));
+        memset(gBagMenu->windowIds, WINDOW_NONE, sizeof(gBagMenu->windowIds));
+        SetMainCallback2(CB2_Bag);
+    }
+}
+
+void CB2_BagMenuRun(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
+    UpdatePaletteFade();
+}
+
+void VBlankCB_BagMenuRun(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+}
+
+#define tListTaskId        data[0]
+#define tListPosition      data[1]
+#define tQuantity          data[2]
+#define tNeverRead         data[3]
+#define tItemCount         data[8]
+#define tMsgWindowId       data[10]
+#define tPocketSwitchDir   data[11]
+#define tPocketSwitchTimer data[12]
+#define tPocketSwitchState data[13]
+
+static void CB2_Bag(void)
+{
+    while(MenuHelpers_ShouldWaitForLinkRecv() != TRUE && SetupBagMenu() != TRUE && MenuHelpers_IsLinkActive() != TRUE)
+        {};
+}
+
+static bool8 SetupBagMenu(void)
+{
+    u8 taskId;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankHBlankCallbacksToNull();
+        ClearScheduledBgCopiesToVram();
+        gMain.state++;
+        break;
+    case 1:
+        ScanlineEffect_Stop();
+        gMain.state++;
+        break;
+    case 2:
+        FreeAllSpritePalettes();
+        gMain.state++;
+        break;
+    case 3:
+        ResetPaletteFade();
+        gPaletteFade.bufferTransferDisabled = TRUE;
+        gMain.state++;
+        break;
+    case 4:
+        ResetSpriteData();
+        gMain.state++;
+        break;
+    case 5:
+        gMain.state++;
+        break;
+    case 6:
+        if (!MenuHelpers_IsLinkActive())
+            ResetTasks();
+        gMain.state++;
+        break;
+    case 7:
+        BagMenu_InitBGs();
+        gBagMenu->graphicsLoadState = 0;
+        gMain.state++;
+        break;
+    case 8:
+        if (!LoadBagMenu_Graphics())
+            break;
+        gMain.state++;
+        break;
+    case 9:
+        LoadBagMenuTextWindows();
+        gMain.state++;
+        break;
+    case 10:
+        UpdatePocketItemLists();
+        InitPocketListPositions();
+        InitPocketScrollPositions();
+        gMain.state++;
+        break;
+    case 11:
+        AllocateBagItemListBuffers();
+        gMain.state++;
+        break;
+    case 12:
+        LoadBagItemListBuffers(gBagPosition.pocket);
+        gMain.state++;
+        break;
+    case 13:
+        CopyPocketNameToWindow(gPocketNamesStringsTable[gBagPosition.pocket], 0);
+        DrawPocketIndicatorSquare(gBagPosition.pocket, TRUE);
+        gMain.state++;
+        break;
+    case 14:
+        taskId = CreateBagInputHandlerTask(gBagPosition.location);
+        gTasks[taskId].tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gBagPosition.scrollPosition[gBagPosition.pocket], gBagPosition.cursorPosition[gBagPosition.pocket]);
+        gTasks[taskId].tNeverRead = 0;
+        gTasks[taskId].tItemCount = 0;
+        gMain.state++;
+        break;
+    case 15:
+        AddBagVisualSprite(gBagPosition.pocket);
+        gMain.state++;
+        break;
+    case 16:
+        CreateItemMenuSwapLine();
+        gMain.state++;
+        break;
+    case 17:
+        CreatePocketScrollArrowPair();
+        CreatePocketSwitchArrowPair();
+        gMain.state++;
+        break;
+    case 18:
+        PrepareTMHMMoveWindow();
+        gMain.state++;
+        break;
+    case 19:
+        BlendPalettes(PALETTES_ALL, 16, 0);
+        gMain.state++;
+        break;
+    case 20:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        gPaletteFade.bufferTransferDisabled = FALSE;
+        gMain.state++;
+        break;
+    default:
+        SetVBlankCallback(VBlankCB_BagMenuRun);
+        SetMainCallback2(CB2_BagMenuRun);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void BagMenu_InitBGs(void)
+{
+    ResetVramOamAndBgCntRegs();
+    memset(gBagMenu->tilemapBuffer, 0, sizeof(gBagMenu->tilemapBuffer));
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sBgTemplates_ItemMenu, ARRAY_COUNT(sBgTemplates_ItemMenu));
+    SetBgTilemapBuffer(2, gBagMenu->tilemapBuffer);
+    ResetAllBgsCoordinates();
+    ScheduleBgCopyTilemapToVram(2);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+}
+
+static bool8 LoadBagMenu_Graphics(void)
+{
+    switch (gBagMenu->graphicsLoadState)
+    {
+    case 0:
+        ResetTempTileDataBuffers();
+        DecompressAndCopyTileDataToVram(2, gBagScreen_Gfx, 0, 0, 0);
+        gBagMenu->graphicsLoadState++;
+        break;
+    case 1:
+        if (FreeTempTileDataBuffersIfPossible() != TRUE)
+        {
+            LZDecompressWram(gBagScreen_GfxTileMap, gBagMenu->tilemapBuffer);
+            gBagMenu->graphicsLoadState++;
+        }
+        break;
+    case 2:
+        if (!IsWallysBag() && gSaveBlock2Ptr->playerGender != MALE)
+            LoadCompressedPalette(gBagScreenFemale_Pal, BG_PLTT_ID(0), 2 * PLTT_SIZE_4BPP);
+        else
+            LoadCompressedPalette(gBagScreenMale_Pal, BG_PLTT_ID(0), 2 * PLTT_SIZE_4BPP);
+        gBagMenu->graphicsLoadState++;
+        break;
+    case 3:
+        if (IsWallysBag() == TRUE || gSaveBlock2Ptr->playerGender == MALE)
+            LoadCompressedSpriteSheet(&gBagMaleSpriteSheet);
+        else
+            LoadCompressedSpriteSheet(&gBagFemaleSpriteSheet);
+        gBagMenu->graphicsLoadState++;
+        break;
+    case 4:
+        LoadCompressedSpritePalette(&gBagPaletteTable);
+        gBagMenu->graphicsLoadState++;
+        break;
+    default:
+        LoadListMenuSwapLineGfx();
+        gBagMenu->graphicsLoadState = 0;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static u8 CreateBagInputHandlerTask(u8 location)
+{
+    u8 taskId;
+    if (location == ITEMMENULOCATION_WALLY)
+        taskId = CreateTask(Task_WallyTutorialBagMenu, 0);
+    else
+        taskId = CreateTask(Task_BagMenu_HandleInput, 0);
+    return taskId;
+}
+
+static void AllocateBagItemListBuffers(void)
+{
+    sListBuffer1 = Alloc(sizeof(*sListBuffer1));
+    sListBuffer2 = Alloc(sizeof(*sListBuffer2));
+}
+
+static void LoadBagItemListBuffers(u8 pocketId)
+{
+    u16 i;
+    struct BagPocket *pocket = &gBagPockets[pocketId];
+    struct ListMenuItem *subBuffer;
+
+    if (!gBagMenu->hideCloseBagText)
+    {
+        for (i = 0; i < gBagMenu->numItemStacks[pocketId] - 1; i++)
+        {
+            GetItemNameFromPocket(sListBuffer2->name[i], pocket->itemSlots[i].itemId);
+            subBuffer = sListBuffer1->subBuffers;
+            subBuffer[i].name = sListBuffer2->name[i];
+            subBuffer[i].id = i;
+        }
+        StringCopy(sListBuffer2->name[i], gText_CloseBag);
+        subBuffer = sListBuffer1->subBuffers;
+        subBuffer[i].name = sListBuffer2->name[i];
+        subBuffer[i].id = LIST_CANCEL;
+    }
+    else
+    {
+        for (i = 0; i < gBagMenu->numItemStacks[pocketId]; i++)
+        {
+            GetItemNameFromPocket(sListBuffer2->name[i], pocket->itemSlots[i].itemId);
+            subBuffer = sListBuffer1->subBuffers;
+            subBuffer[i].name = sListBuffer2->name[i];
+            subBuffer[i].id = i;
+        }
+    }
+    gMultiuseListMenuTemplate = sItemListMenu;
+    gMultiuseListMenuTemplate.totalItems = gBagMenu->numItemStacks[pocketId];
+    gMultiuseListMenuTemplate.items = sListBuffer1->subBuffers;
+    gMultiuseListMenuTemplate.maxShowed = gBagMenu->numShownItems[pocketId];
+}
+
+static void GetItemNameFromPocket(u8 *dest, u16 itemId)
+{
+    switch (gBagPosition.pocket)
+    {
+    case TMHM_POCKET:
+        StringCopy(gStringVar2, gMoveNames[ItemIdToBattleMoveId(itemId)]);
+        if (itemId >= ITEM_HM01)
+        {
+            // Get HM number
+            ConvertIntToDecimalStringN(gStringVar1, itemId - ITEM_HM01 + 1, STR_CONV_MODE_LEADING_ZEROS, 1);
+            StringExpandPlaceholders(dest, gText_NumberItem_HM);
+        }
+        else
+        {
+            // Get TM number
+            ConvertIntToDecimalStringN(gStringVar1, itemId - ITEM_TM01 + 1, STR_CONV_MODE_LEADING_ZEROS, 2);
+            StringExpandPlaceholders(dest, gText_NumberItem_TMBerry);
+        }
+        break;
+    case BERRIES_POCKET:
+        ConvertIntToDecimalStringN(gStringVar1, itemId - FIRST_BERRY_INDEX + 1, STR_CONV_MODE_LEADING_ZEROS, 2);
+        CopyItemName(itemId, gStringVar2);
+        StringExpandPlaceholders(dest, gText_NumberItem_TMBerry);
+        break;
+    default:
+        CopyItemName(itemId, dest);
+        break;
+    }
+}
+
+static void BagMenu_MoveCursorCallback(s32 itemIndex, bool8 onInit, struct ListMenu *list)
+{
+    if (onInit != TRUE)
+    {
+        PlaySE(SE_SELECT);
+        ShakeBagSprite();
+    }
+    if (gBagMenu->toSwapPos == NOT_SWAPPING)
+    {
+        RemoveBagItemIconSprite(gBagMenu->itemIconSlot ^ 1);
+        if (itemIndex != LIST_CANCEL)
+           AddBagItemIconSprite(BagGetItemIdByPocketPosition(gBagPosition.pocket + 1, itemIndex), gBagMenu->itemIconSlot);
+        else
+           AddBagItemIconSprite(ITEM_LIST_END, gBagMenu->itemIconSlot);
+        gBagMenu->itemIconSlot ^= 1;
+        if (!gBagMenu->inhibitItemDescriptionPrint)
+            PrintItemDescription(itemIndex);
+    }
+}
+
+static void BagMenu_ItemPrintCallback(u8 windowId, u32 itemIndex, u8 y)
+{
+    u16 itemId;
+    u16 itemQuantity;
+
+    if (itemIndex != LIST_CANCEL)
+    {
+        if (gBagMenu->toSwapPos != NOT_SWAPPING)
+        {
+            // Swapping items, draw cursor at original item's location
+            if (gBagMenu->toSwapPos == (u8)itemIndex)
+                BagMenu_PrintCursorAtPos(y, COLORID_GRAY_CURSOR);
+            else
+                BagMenu_PrintCursorAtPos(y, COLORID_NONE);
+        }
+
+        itemId = BagGetItemIdByPocketPosition(gBagPosition.pocket + 1, itemIndex);
+        itemQuantity = BagGetQuantityByPocketPosition(gBagPosition.pocket + 1, itemIndex);
+
+        // Draw HM icon
+        if (itemId >= ITEM_HM01 && itemId <= ITEM_HM08)
+            BlitBitmapToWindow(windowId, sHmIcon_Gfx, 8, y - 2, 16, 16);
+
+        if (gBagPosition.pocket == BERRIES_POCKET)
+        {
+            // Print berry quantity
+            ConvertIntToDecimalStringN(gStringVar1, itemQuantity, STR_CONV_MODE_RIGHT_ALIGN, BERRY_CAPACITY_DIGITS);
+            StringExpandPlaceholders(gStringVar4, gText_xVar1);
+            BagMenu_Print(windowId, FONT_NORMAL, gStringVar4, 88, y, 0, 0, TEXT_SKIP_DRAW, COLORID_NORMAL);
+        }
+        else if (gBagPosition.pocket != KEYITEMS_POCKET && GetItemImportance(itemId) == FALSE)
+        {
+            // Print item quantity
+            ConvertIntToDecimalStringN(gStringVar1, itemQuantity, STR_CONV_MODE_RIGHT_ALIGN, BAG_ITEM_CAPACITY_DIGITS);
+            StringExpandPlaceholders(gStringVar4, gText_xVar1);
+            BagMenu_Print(windowId, FONT_NORMAL, gStringVar4, 96, y, 0, 0, TEXT_SKIP_DRAW, COLORID_NORMAL);
+        }
+        else
+        {
+            // Print registered icon
+            if (gSaveBlock1Ptr->registeredItem != ITEM_NONE && gSaveBlock1Ptr->registeredItem == itemId)
+                BlitBitmapToWindow(windowId, sRegisteredSelect_Gfx, 96, y - 1, 24, 16);
+        }
+    }
+}
+
+static void PrintItemDescription(int itemIndex)
+{
+    const u8 *str;
+    if (itemIndex != LIST_CANCEL)
+    {
+        str = GetItemDescription(BagGetItemIdByPocketPosition(gBagPosition.pocket + 1, itemIndex));
+    }
+    else
+    {
+        // Print 'Cancel' description
+        StringCopy(gStringVar1, gBagMenu_ReturnToStrings[gBagPosition.location]);
+        StringExpandPlaceholders(gStringVar4, gText_ReturnToVar1);
+        str = gStringVar4;
+    }
+    FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+    BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, str, 0, 2, 0, 0, 0, COLORID_NORMAL);
+}
+
+static void CopyPocketNameToWindow(const u8 *pocketName, u8 offset)
+{
+    u8 text[9];
+
+    StringCopyN(text, pocketName + offset, sizeof(text));
+    text[sizeof(text) - 1] = EOS;
+    FillWindowPixelBuffer(WIN_POCKET_NAME, PIXEL_FILL(0));
+    BagMenu_Print(WIN_POCKET_NAME, FONT_NORMAL, text, 0, 2, 0, 0, 0, COLORID_POCKET_NAME);
+}
+
+static void BagMenu_PrintCursor(u8 listTaskId, u8 colorIndex)
+{
+    BagMenu_PrintCursorAtPos(ListMenuGetYCoordForPrintingArrowCursor(listTaskId), colorIndex);
+}
+
+static void BagMenu_PrintCursorAtPos(u8 y, u8 colorIndex)
+{
+    if (colorIndex == COLORID_NONE)
+        FillWindowPixelRect(WIN_ITEM_LIST, PIXEL_FILL(0), 0, y, GetMenuCursorDimensionByFont(FONT_NORMAL, 0), GetMenuCursorDimensionByFont(FONT_NORMAL, 1));
+    else
+        BagMenu_Print(WIN_ITEM_LIST, FONT_NORMAL, gText_SelectorArrow2, 0, y, 0, 0, 0, colorIndex);
+
+}
+
+static void CreatePocketScrollArrowPair(void)
+{
+    if (gBagMenu->pocketScrollArrowsTask == TASK_NONE)
+        gBagMenu->pocketScrollArrowsTask = AddScrollIndicatorArrowPairParameterized(
+            SCROLL_ARROW_UP,
+            172,
+            12,
+            148,
+            gBagMenu->numItemStacks[gBagPosition.pocket] - gBagMenu->numShownItems[gBagPosition.pocket],
+            TAG_POCKET_SCROLL_ARROW,
+            TAG_POCKET_SCROLL_ARROW,
+            &gBagPosition.scrollPosition[gBagPosition.pocket]);
+}
+
+void BagDestroyPocketScrollArrowPair(void)
+{
+    if (gBagMenu->pocketScrollArrowsTask != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(gBagMenu->pocketScrollArrowsTask);
+        gBagMenu->pocketScrollArrowsTask = TASK_NONE;
+    }
+    DestroyPocketSwitchArrowPair();
+}
+
+static void CreatePocketSwitchArrowPair(void)
+{
+    if (gBagMenu->pocketSwitchDisabled != TRUE && gBagMenu->pocketSwitchArrowsTask == TASK_NONE)
+        gBagMenu->pocketSwitchArrowsTask = AddScrollIndicatorArrowPair(&sBagScrollArrowsTemplate, &gBagPosition.pocketSwitchArrowPos);
+}
+
+static void DestroyPocketSwitchArrowPair(void)
+{
+    if (gBagMenu->pocketSwitchArrowsTask != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(gBagMenu->pocketSwitchArrowsTask);
+        gBagMenu->pocketSwitchArrowsTask = TASK_NONE;
+    }
+}
+
+static void FreeBagMenu(void)
+{
+    Free(sListBuffer2);
+    Free(sListBuffer1);
+    FreeAllWindowBuffers();
+    Free(gBagMenu);
+}
+
+void Task_FadeAndCloseBagMenu(u8 taskId)
+{
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    gTasks[taskId].func = Task_CloseBagMenu;
+}
+
+static void Task_CloseBagMenu(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (!gPaletteFade.active)
+    {
+        DestroyListMenuTask(tListTaskId, &gBagPosition.scrollPosition[gBagPosition.pocket], &gBagPosition.cursorPosition[gBagPosition.pocket]);
+
+        // If ready for a new screen (e.g. party menu for giving an item) go to that screen
+        // Otherwise exit the bag and use callback set up when the bag was first opened
+        if (gBagMenu->newScreenCallback != NULL)
+            SetMainCallback2(gBagMenu->newScreenCallback);
+        else
+            SetMainCallback2(gBagPosition.exitCallback);
+
+        BagDestroyPocketScrollArrowPair();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        FreeBagMenu();
+        DestroyTask(taskId);
+    }
+}
+
+void UpdatePocketItemList(u8 pocketId)
+{
+    u16 i;
+    struct BagPocket *pocket = &gBagPockets[pocketId];
+    switch (pocketId)
+    {
+    case TMHM_POCKET:
+    case BERRIES_POCKET:
+        SortBerriesOrTMHMs(pocket);
+        break;
+    default:
+        CompactItemsInBagPocket(pocket);
+        break;
+    }
+
+    gBagMenu->numItemStacks[pocketId] = 0;
+
+    for (i = 0; i < pocket->capacity && pocket->itemSlots[i].itemId; i++)
+        gBagMenu->numItemStacks[pocketId]++;
+
+    if (!gBagMenu->hideCloseBagText)
+        gBagMenu->numItemStacks[pocketId]++;
+
+    if (gBagMenu->numItemStacks[pocketId] > MAX_ITEMS_SHOWN)
+        gBagMenu->numShownItems[pocketId] = MAX_ITEMS_SHOWN;
+    else
+        gBagMenu->numShownItems[pocketId] = gBagMenu->numItemStacks[pocketId];
+}
+
+static void UpdatePocketItemLists(void)
+{
+    u8 i;
+    for (i = 0; i < POCKETS_COUNT; i++)
+        UpdatePocketItemList(i);
+}
+
+void UpdatePocketListPosition(u8 pocketId)
+{
+    SetCursorWithinListBounds(&gBagPosition.scrollPosition[pocketId], &gBagPosition.cursorPosition[pocketId], gBagMenu->numShownItems[pocketId], gBagMenu->numItemStacks[pocketId]);
+}
+
+static void InitPocketListPositions(void)
+{
+    u8 i;
+    for (i = 0; i < POCKETS_COUNT; i++)
+        UpdatePocketListPosition(i);
+}
+
+static void InitPocketScrollPositions(void)
+{
+    u8 i;
+    for (i = 0; i < POCKETS_COUNT; i++)
+        SetCursorScrollWithinListBounds(&gBagPosition.scrollPosition[i], &gBagPosition.cursorPosition[i], gBagMenu->numShownItems[i], gBagMenu->numItemStacks[i], MAX_ITEMS_SHOWN);
+}
+
+u8 GetItemListPosition(u8 pocketId)
+{
+    return gBagPosition.scrollPosition[pocketId] + gBagPosition.cursorPosition[pocketId];
+}
+
+void DisplayItemMessage(u8 taskId, u8 fontId, const u8 *str, TaskFunc callback)
+{
+    s16 *data = gTasks[taskId].data;
+
+    tMsgWindowId = AddItemMessageWindow(ITEMWIN_MESSAGE);
+    FillWindowPixelBuffer(tMsgWindowId, PIXEL_FILL(1));
+    DisplayMessageAndContinueTask(taskId, tMsgWindowId, 10, 13, fontId, GetPlayerTextSpeedDelay(), str, callback);
+    ScheduleBgCopyTilemapToVram(1);
+}
+
+void CloseItemMessage(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+    RemoveItemMessageWindow(ITEMWIN_MESSAGE);
+    DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+    UpdatePocketItemList(gBagPosition.pocket);
+    UpdatePocketListPosition(gBagPosition.pocket);
+    LoadBagItemListBuffers(gBagPosition.pocket);
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+    ScheduleBgCopyTilemapToVram(0);
+    ReturnToItemList(taskId);
+}
+
+static void AddItemQuantityWindow(u8 windowType)
+{
+    u16 x;
+    u8 numDigits;
+
+    if (gBagPosition.pocket == BERRIES_POCKET)
+    {
+        x = 4;
+        numDigits = BERRY_CAPACITY_DIGITS;
+    }
+    else
+    {
+        x = 8;
+        numDigits = BAG_ITEM_CAPACITY_DIGITS;
+    }
+    ConvertIntToDecimalStringN(gStringVar1, 1, STR_CONV_MODE_LEADING_ZEROS, numDigits);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    AddTextPrinterParameterized(BagMenu_AddWindow(windowType), FONT_NORMAL, gStringVar4, x, 2, 0, NULL);
+}
+
+static void PrintItemQuantity(u8 windowId, s16 quantity)
+{
+    u16 x;
+    u8 numDigits;
+
+    if (gBagPosition.pocket == BERRIES_POCKET)
+    {
+        x = 4;
+        numDigits = BERRY_CAPACITY_DIGITS;
+    }
+    else
+    {
+        x = 8;
+        numDigits = BAG_ITEM_CAPACITY_DIGITS;
+    }
+    ConvertIntToDecimalStringN(gStringVar1, quantity, STR_CONV_MODE_LEADING_ZEROS, numDigits);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, x, 2, 0, NULL);
+}
+
+static void Task_BagMenu_HandleInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+    s32 listPosition;
+
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE && !gPaletteFade.active)
+    {
+        switch (GetSwitchBagPocketDirection())
+        {
+        case SWITCH_POCKET_LEFT:
+            SwitchBagPocket(taskId, MENU_CURSOR_DELTA_LEFT, FALSE);
+            return;
+        case SWITCH_POCKET_RIGHT:
+            SwitchBagPocket(taskId, MENU_CURSOR_DELTA_RIGHT, FALSE);
+            return;
+        default:
+            if (JOY_NEW(SELECT_BUTTON))
+            {
+                if (CanSwapItems() == TRUE)
+                {
+                    ListMenuGetScrollAndRow(tListTaskId, scrollPos, cursorPos);
+                    if ((*scrollPos + *cursorPos) != gBagMenu->numItemStacks[gBagPosition.pocket] - 1)
+                    {
+                        PlaySE(SE_SELECT);
+                        StartItemSwap(taskId);
+                    }
+                }
+                return;
+            }
+            break;
+        }
+
+        listPosition = ListMenu_ProcessInput(tListTaskId);
+        ListMenuGetScrollAndRow(tListTaskId, scrollPos, cursorPos);
+        switch (listPosition)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            if (gBagPosition.location == ITEMMENULOCATION_BERRY_BLENDER_CRUSH)
+            {
+                PlaySE(SE_FAILURE);
+                break;
+            }
+            PlaySE(SE_SELECT);
+            gSpecialVar_ItemId = ITEM_NONE;
+            gTasks[taskId].func = Task_FadeAndCloseBagMenu;
+            break;
+        default: // A_BUTTON
+            PlaySE(SE_SELECT);
+            BagDestroyPocketScrollArrowPair();
+            BagMenu_PrintCursor(tListTaskId, COLORID_GRAY_CURSOR);
+            tListPosition = listPosition;
+            tQuantity = BagGetQuantityByPocketPosition(gBagPosition.pocket + 1, listPosition);
+            gSpecialVar_ItemId = BagGetItemIdByPocketPosition(gBagPosition.pocket + 1, listPosition);
+            sContextMenuFuncs[gBagPosition.location](taskId);
+            break;
+        }
+    }
+}
+
+static void ReturnToItemList(u8 taskId)
+{
+    CreatePocketScrollArrowPair();
+    CreatePocketSwitchArrowPair();
+    ClearWindowTilemap(WIN_TMHM_INFO_ICONS);
+    ClearWindowTilemap(WIN_TMHM_INFO);
+    PutWindowTilemap(WIN_DESCRIPTION);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = Task_BagMenu_HandleInput;
+}
+
+static u8 GetSwitchBagPocketDirection(void)
+{
+    u8 LRKeys;
+    if (gBagMenu->pocketSwitchDisabled)
+        return SWITCH_POCKET_NONE;
+    LRKeys = GetLRKeysPressed();
+    if (JOY_NEW(DPAD_LEFT) || LRKeys == MENU_L_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        return SWITCH_POCKET_LEFT;
+    }
+    if (JOY_NEW(DPAD_RIGHT) || LRKeys == MENU_R_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        return SWITCH_POCKET_RIGHT;
+    }
+    return SWITCH_POCKET_NONE;
+}
+
+static void ChangeBagPocketId(u8 *bagPocketId, s8 deltaBagPocketId)
+{
+    if (deltaBagPocketId == MENU_CURSOR_DELTA_RIGHT && *bagPocketId == POCKETS_COUNT - 1)
+        *bagPocketId = 0;
+    else if (deltaBagPocketId == MENU_CURSOR_DELTA_LEFT && *bagPocketId == 0)
+        *bagPocketId = POCKETS_COUNT - 1;
+    else
+        *bagPocketId += deltaBagPocketId;
+}
+
+static void SwitchBagPocket(u8 taskId, s16 deltaBagPocketId, bool16 skipEraseList)
+{
+    s16 *data = gTasks[taskId].data;
+    u8 newPocket;
+
+    tPocketSwitchState = 0;
+    tPocketSwitchTimer = 0;
+    tPocketSwitchDir = deltaBagPocketId;
+    if (!skipEraseList)
+    {
+        ClearWindowTilemap(WIN_ITEM_LIST);
+        ClearWindowTilemap(WIN_DESCRIPTION);
+        DestroyListMenuTask(tListTaskId, &gBagPosition.scrollPosition[gBagPosition.pocket], &gBagPosition.cursorPosition[gBagPosition.pocket]);
+        ScheduleBgCopyTilemapToVram(0);
+        gSprites[gBagMenu->spriteIds[ITEMMENUSPRITE_ITEM + (gBagMenu->itemIconSlot ^ 1)]].invisible = TRUE;
+        BagDestroyPocketScrollArrowPair();
+    }
+    newPocket = gBagPosition.pocket;
+    ChangeBagPocketId(&newPocket, deltaBagPocketId);
+    if (deltaBagPocketId == MENU_CURSOR_DELTA_RIGHT)
+    {
+        StringCopy(gStringVar4, gPocketNamesStringsTable[gBagPosition.pocket]);
+        StringAppend(gStringVar4, gPocketNamesStringsTable[newPocket]);
+        CopyPocketNameToWindow(gStringVar4, 0);
+    }
+    else
+    {
+        StringCopy(gStringVar4, gPocketNamesStringsTable[newPocket]);
+        StringAppend(gStringVar4, gPocketNamesStringsTable[gBagPosition.pocket]);
+        CopyPocketNameToWindow(gStringVar4, 8);
+    }
+    DrawPocketIndicatorSquare(gBagPosition.pocket, FALSE);
+    DrawPocketIndicatorSquare(newPocket, TRUE);
+    FillBgTilemapBufferRect_Palette0(2, 11, 14, 2, 15, 16);
+    ScheduleBgCopyTilemapToVram(2);
+    SetBagVisualPocketId(newPocket, TRUE);
+    RemoveBagSprite(ITEMMENUSPRITE_BALL);
+    AddSwitchPocketRotatingBallSprite(deltaBagPocketId);
+    SetTaskFuncWithFollowupFunc(taskId, Task_SwitchBagPocket, gTasks[taskId].func);
+}
+
+static void Task_SwitchBagPocket(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (!MenuHelpers_IsLinkActive() && !IsWallysBag())
+    {
+        switch (GetSwitchBagPocketDirection())
+        {
+        case SWITCH_POCKET_LEFT:
+            ChangeBagPocketId(&gBagPosition.pocket, tPocketSwitchDir);
+            SwitchTaskToFollowupFunc(taskId);
+            SwitchBagPocket(taskId, MENU_CURSOR_DELTA_LEFT, TRUE);
+            return;
+        case SWITCH_POCKET_RIGHT:
+            ChangeBagPocketId(&gBagPosition.pocket, tPocketSwitchDir);
+            SwitchTaskToFollowupFunc(taskId);
+            SwitchBagPocket(taskId, MENU_CURSOR_DELTA_RIGHT, TRUE);
+            return;
+        }
+    }
+    switch (tPocketSwitchState)
+    {
+    case 0:
+        DrawItemListBgRow(tPocketSwitchTimer);
+        if (!(++tPocketSwitchTimer & 1))
+        {
+            if (tPocketSwitchDir == MENU_CURSOR_DELTA_RIGHT)
+                CopyPocketNameToWindow(gStringVar4, (u8)(tPocketSwitchTimer >> 1));
+            else
+                CopyPocketNameToWindow(gStringVar4, (u8)(8 - (tPocketSwitchTimer >> 1)));
+        }
+        if (tPocketSwitchTimer == 16)
+            tPocketSwitchState++;
+        break;
+    case 1:
+        ChangeBagPocketId(&gBagPosition.pocket, tPocketSwitchDir);
+        LoadBagItemListBuffers(gBagPosition.pocket);
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gBagPosition.scrollPosition[gBagPosition.pocket], gBagPosition.cursorPosition[gBagPosition.pocket]);
+        PutWindowTilemap(WIN_DESCRIPTION);
+        PutWindowTilemap(WIN_POCKET_NAME);
+        ScheduleBgCopyTilemapToVram(0);
+        CreatePocketScrollArrowPair();
+        CreatePocketSwitchArrowPair();
+        SwitchTaskToFollowupFunc(taskId);
+    }
+}
+
+// The background of the item list is a lighter color than the surrounding menu
+// When the pocket is switched this lighter background is redrawn row by row
+static void DrawItemListBgRow(u8 y)
+{
+    FillBgTilemapBufferRect_Palette0(2, 17, 14, y + 2, 15, 1);
+    ScheduleBgCopyTilemapToVram(2);
+}
+
+static void DrawPocketIndicatorSquare(u8 x, bool8 isCurrentPocket)
+{
+    if (!isCurrentPocket)
+        FillBgTilemapBufferRect_Palette0(2, 0x1017, x + 5, 3, 1, 1);
+    else
+        FillBgTilemapBufferRect_Palette0(2, 0x102B, x + 5, 3, 1, 1);
+    ScheduleBgCopyTilemapToVram(2);
+}
+
+static bool8 CanSwapItems(void)
+{
+    // Swaps can only be done from the field or in battle (as opposed to while selling items, for example)
+    if (gBagPosition.location == ITEMMENULOCATION_FIELD
+     || gBagPosition.location == ITEMMENULOCATION_BATTLE)
+    {
+        // TMHMs and berries are numbered, and so may not be swapped
+        if (gBagPosition.pocket != TMHM_POCKET
+         && gBagPosition.pocket != BERRIES_POCKET)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void StartItemSwap(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    ListMenuSetTemplateField(tListTaskId, LISTFIELD_CURSORKIND, CURSOR_INVISIBLE);
+    tListPosition = gBagPosition.scrollPosition[gBagPosition.pocket] + gBagPosition.cursorPosition[gBagPosition.pocket];
+    gBagMenu->toSwapPos = tListPosition;
+    CopyItemName(BagGetItemIdByPocketPosition(gBagPosition.pocket + 1, tListPosition), gStringVar1);
+    StringExpandPlaceholders(gStringVar4, gText_MoveVar1Where);
+    FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+    BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+    UpdateItemMenuSwapLinePos(tListPosition);
+    DestroyPocketSwitchArrowPair();
+    BagMenu_PrintCursor(tListTaskId, COLORID_GRAY_CURSOR);
+    gTasks[taskId].func = Task_HandleSwappingItemsInput;
+}
+
+static void Task_HandleSwappingItemsInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        if (JOY_NEW(SELECT_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            ListMenuGetScrollAndRow(tListTaskId, &gBagPosition.scrollPosition[gBagPosition.pocket], &gBagPosition.cursorPosition[gBagPosition.pocket]);
+            DoItemSwap(taskId);
+        }
+        else
+        {
+            s32 input = ListMenu_ProcessInput(tListTaskId);
+            ListMenuGetScrollAndRow(tListTaskId, &gBagPosition.scrollPosition[gBagPosition.pocket], &gBagPosition.cursorPosition[gBagPosition.pocket]);
+            SetItemMenuSwapLineInvisibility(FALSE);
+            UpdateItemMenuSwapLinePos(gBagPosition.cursorPosition[gBagPosition.pocket]);
+            switch (input)
+            {
+            case LIST_NOTHING_CHOSEN:
+                break;
+            case LIST_CANCEL:
+                PlaySE(SE_SELECT);
+                if (JOY_NEW(A_BUTTON))
+                    DoItemSwap(taskId);
+                else
+                    CancelItemSwap(taskId);
+                break;
+            default:
+                PlaySE(SE_SELECT);
+                DoItemSwap(taskId);
+                break;
+            }
+        }
+    }
+}
+
+static void DoItemSwap(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+    u16 realPos = (*scrollPos + *cursorPos);
+
+    if (tListPosition == realPos || tListPosition == realPos - 1)
+    {
+        // Position is the same as the original, cancel
+        CancelItemSwap(taskId);
+    }
+    else
+    {
+        MoveItemSlotInList(gBagPockets[gBagPosition.pocket].itemSlots, tListPosition, realPos);
+        gBagMenu->toSwapPos = NOT_SWAPPING;
+        DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+        if (tListPosition < realPos)
+            gBagPosition.cursorPosition[gBagPosition.pocket]--;
+        LoadBagItemListBuffers(gBagPosition.pocket);
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+        SetItemMenuSwapLineInvisibility(TRUE);
+        CreatePocketSwitchArrowPair();
+        gTasks[taskId].func = Task_BagMenu_HandleInput;
+    }
+}
+
+static void CancelItemSwap(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+
+    gBagMenu->toSwapPos = NOT_SWAPPING;
+    DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+    if (tListPosition < *scrollPos + *cursorPos)
+        gBagPosition.cursorPosition[gBagPosition.pocket]--;
+    LoadBagItemListBuffers(gBagPosition.pocket);
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+    SetItemMenuSwapLineInvisibility(TRUE);
+    CreatePocketSwitchArrowPair();
+    gTasks[taskId].func = Task_BagMenu_HandleInput;
+}
+
+static void OpenContextMenu(u8 taskId)
+{
+    switch (gBagPosition.location)
+    {
+    case ITEMMENULOCATION_BATTLE:
+    case ITEMMENULOCATION_WALLY:
+        if (GetItemBattleUsage(gSpecialVar_ItemId) != ITEM_B_USE_NONE)
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_BattleUse;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_BattleUse);
+        }
+        else
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_Cancel;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Cancel);
+        }
+        break;
+    case ITEMMENULOCATION_BERRY_BLENDER_CRUSH:
+        gBagMenu->contextMenuItemsPtr = sContextMenuItems_BerryBlenderCrush;
+        gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_BerryBlenderCrush);
+        break;
+    case ITEMMENULOCATION_APPRENTICE:
+        if (!GetItemImportance(gSpecialVar_ItemId) && gSpecialVar_ItemId != ITEM_ENIGMA_BERRY)
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_Apprentice;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Apprentice);
+        }
+        else
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_Cancel;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Cancel);
+        }
+        break;
+    case ITEMMENULOCATION_FAVOR_LADY:
+        if (!GetItemImportance(gSpecialVar_ItemId) && gSpecialVar_ItemId != ITEM_ENIGMA_BERRY)
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_FavorLady;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_FavorLady);
+        }
+        else
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_Cancel;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Cancel);
+        }
+        break;
+    case ITEMMENULOCATION_QUIZ_LADY:
+        if (!GetItemImportance(gSpecialVar_ItemId) && gSpecialVar_ItemId != ITEM_ENIGMA_BERRY)
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_QuizLady;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_QuizLady);
+        }
+        else
+        {
+            gBagMenu->contextMenuItemsPtr = sContextMenuItems_Cancel;
+            gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Cancel);
+        }
+        break;
+    case ITEMMENULOCATION_PARTY:
+    case ITEMMENULOCATION_SHOP:
+    case ITEMMENULOCATION_BERRY_TREE:
+    case ITEMMENULOCATION_ITEMPC:
+    default:
+        if (MenuHelpers_IsLinkActive() == TRUE || InUnionRoom() == TRUE)
+        {
+            if (gBagPosition.pocket == KEYITEMS_POCKET || !IsHoldingItemAllowed(gSpecialVar_ItemId))
+            {
+                gBagMenu->contextMenuItemsPtr = sContextMenuItems_Cancel;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Cancel);
+            }
+            else
+            {
+                gBagMenu->contextMenuItemsPtr = sContextMenuItems_Give;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_Give);
+            }
+        }
+        else
+        {
+            switch (gBagPosition.pocket)
+            {
+            case ITEMS_POCKET:
+                gBagMenu->contextMenuItemsPtr = gBagMenu->contextMenuItemsBuffer;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_ItemsPocket);
+                memcpy(&gBagMenu->contextMenuItemsBuffer, &sContextMenuItems_ItemsPocket, sizeof(sContextMenuItems_ItemsPocket));
+                if (ItemIsMail(gSpecialVar_ItemId) == TRUE)
+                    gBagMenu->contextMenuItemsBuffer[0] = ACTION_CHECK;
+                break;
+            case KEYITEMS_POCKET:
+                gBagMenu->contextMenuItemsPtr = gBagMenu->contextMenuItemsBuffer;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_KeyItemsPocket);
+                memcpy(&gBagMenu->contextMenuItemsBuffer, &sContextMenuItems_KeyItemsPocket, sizeof(sContextMenuItems_KeyItemsPocket));
+                if (gSaveBlock1Ptr->registeredItem == gSpecialVar_ItemId)
+                    gBagMenu->contextMenuItemsBuffer[1] = ACTION_DESELECT;
+                if (gSpecialVar_ItemId == ITEM_MACH_BIKE || gSpecialVar_ItemId == ITEM_ACRO_BIKE)
+                {
+                    if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE | PLAYER_AVATAR_FLAG_ACRO_BIKE))
+                        gBagMenu->contextMenuItemsBuffer[0] = ACTION_WALK;
+                }
+                break;
+            case BALLS_POCKET:
+                gBagMenu->contextMenuItemsPtr = sContextMenuItems_BallsPocket;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_BallsPocket);
+                break;
+            case TMHM_POCKET:
+                gBagMenu->contextMenuItemsPtr = sContextMenuItems_TmHmPocket;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_TmHmPocket);
+                break;
+            case BERRIES_POCKET:
+                gBagMenu->contextMenuItemsPtr = sContextMenuItems_BerriesPocket;
+                gBagMenu->contextMenuNumItems = ARRAY_COUNT(sContextMenuItems_BerriesPocket);
+                break;
+            }
+        }
+    }
+    if (gBagPosition.pocket == TMHM_POCKET)
+    {
+        ClearWindowTilemap(WIN_DESCRIPTION);
+        PrintTMHMMoveData(gSpecialVar_ItemId);
+        PutWindowTilemap(WIN_TMHM_INFO_ICONS);
+        PutWindowTilemap(WIN_TMHM_INFO);
+        ScheduleBgCopyTilemapToVram(0);
+    }
+    else
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        StringExpandPlaceholders(gStringVar4, gText_Var1IsSelected);
+        FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+    }
+    if (gBagMenu->contextMenuNumItems == 1)
+        PrintContextMenuItems(BagMenu_AddWindow(ITEMWIN_1x1));
+    else if (gBagMenu->contextMenuNumItems == 2)
+        PrintContextMenuItems(BagMenu_AddWindow(ITEMWIN_1x2));
+    else if (gBagMenu->contextMenuNumItems == 4)
+        PrintContextMenuItemGrid(BagMenu_AddWindow(ITEMWIN_2x2), 2, 2);
+    else
+        PrintContextMenuItemGrid(BagMenu_AddWindow(ITEMWIN_2x3), 2, 3);
+}
+
+static void PrintContextMenuItems(u8 windowId)
+{
+    PrintMenuActionTexts(windowId, FONT_NORMAL, 8, 2, 0, 16, gBagMenu->contextMenuNumItems, sItemMenuActions, gBagMenu->contextMenuItemsPtr);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_HEIGHT), gBagMenu->contextMenuNumItems, 0);
+}
+
+static void PrintContextMenuItemGrid(u8 windowId, u8 columns, u8 rows)
+{
+    PrintMenuActionGrid(windowId, FONT_NORMAL, 8, 2, 48, columns, rows, sItemMenuActions, gBagMenu->contextMenuItemsPtr);
+    InitMenuGridDefaultCursorHeight(windowId, FONT_NORMAL, 0, 2, 48, columns, rows, 0);
+}
+
+static void Task_ItemContext_Normal(u8 taskId)
+{
+    OpenContextMenu(taskId);
+
+    // Context menu width is never greater than 2 columns, so if
+    // there are more than 2 items then there are multiple rows
+    if (gBagMenu->contextMenuNumItems <= 2)
+        gTasks[taskId].func = Task_ItemContext_SingleRow;
+    else
+        gTasks[taskId].func = Task_ItemContext_MultipleRows;
+}
+
+static void Task_ItemContext_SingleRow(u8 taskId)
+{
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        s8 selection = Menu_ProcessInputNoWrap();
+        switch (selection)
+        {
+        case MENU_NOTHING_CHOSEN:
+            break;
+        case MENU_B_PRESSED:
+            PlaySE(SE_SELECT);
+            sItemMenuActions[ACTION_CANCEL].func.void_u8(taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            sItemMenuActions[gBagMenu->contextMenuItemsPtr[selection]].func.void_u8(taskId);
+            break;
+        }
+    }
+}
+
+static void Task_ItemContext_MultipleRows(u8 taskId)
+{
+    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE)
+    {
+        s8 cursorPos = Menu_GetCursorPos();
+        if (JOY_NEW(DPAD_UP))
+        {
+            if (cursorPos > 0 && IsValidContextMenuPos(cursorPos - 2))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_UP);
+            }
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            if (cursorPos < (gBagMenu->contextMenuNumItems - 2) && IsValidContextMenuPos(cursorPos + 2))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_DOWN);
+            }
+        }
+        else if (JOY_NEW(DPAD_LEFT) || GetLRKeysPressed() == MENU_L_PRESSED)
+        {
+            if ((cursorPos & 1) && IsValidContextMenuPos(cursorPos - 1))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_LEFT, MENU_CURSOR_DELTA_NONE);
+            }
+        }
+        else if (JOY_NEW(DPAD_RIGHT) || GetLRKeysPressed() == MENU_R_PRESSED)
+        {
+            if (!(cursorPos & 1) && IsValidContextMenuPos(cursorPos + 1))
+            {
+                PlaySE(SE_SELECT);
+                ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_RIGHT, MENU_CURSOR_DELTA_NONE);
+            }
+        }
+        else if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            sItemMenuActions[gBagMenu->contextMenuItemsPtr[cursorPos]].func.void_u8(taskId);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            sItemMenuActions[ACTION_CANCEL].func.void_u8(taskId);
+        }
+    }
+}
+
+static bool8 IsValidContextMenuPos(s8 cursorPos)
+{
+    if (cursorPos < 0)
+        return FALSE;
+    if (cursorPos > gBagMenu->contextMenuNumItems)
+        return FALSE;
+    if (gBagMenu->contextMenuItemsPtr[cursorPos] == ACTION_DUMMY)
+        return FALSE;
+    return TRUE;
+}
+
+static void RemoveContextWindow(void)
+{
+    if (gBagMenu->contextMenuNumItems == 1)
+        BagMenu_RemoveWindow(ITEMWIN_1x1);
+    else if (gBagMenu->contextMenuNumItems == 2)
+        BagMenu_RemoveWindow(ITEMWIN_1x2);
+    else if (gBagMenu->contextMenuNumItems == 4)
+        BagMenu_RemoveWindow(ITEMWIN_2x2);
+    else
+        BagMenu_RemoveWindow(ITEMWIN_2x3);
+}
+
+static void ItemMenu_UseOutOfBattle(u8 taskId)
+{
+    if (GetItemFieldFunc(gSpecialVar_ItemId))
+    {
+        RemoveContextWindow();
+        if (CalculatePlayerPartyCount() == 0 && GetItemType(gSpecialVar_ItemId) == ITEM_USE_PARTY_MENU)
+        {
+            PrintThereIsNoPokemon(taskId);
+        }
+        else
+        {
+            FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+            ScheduleBgCopyTilemapToVram(0);
+            if (gBagPosition.pocket != BERRIES_POCKET)
+                GetItemFieldFunc(gSpecialVar_ItemId)(taskId);
+            else
+                ItemUseOutOfBattle_Berry(taskId);
+        }
+    }
+}
+
+static void ItemMenu_Toss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    RemoveContextWindow();
+    tItemCount = 1;
+    if (tQuantity == 1)
+    {
+        AskTossItems(taskId);
+    }
+    else
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        StringExpandPlaceholders(gStringVar4, gText_TossHowManyVar1s);
+        FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+        AddItemQuantityWindow(ITEMWIN_QUANTITY);
+        gTasks[taskId].func = Task_ChooseHowManyToToss;
+    }
+}
+
+static void AskTossItems(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    ConvertIntToDecimalStringN(gStringVar2, tItemCount, STR_CONV_MODE_LEFT_ALIGN, MAX_ITEM_DIGITS);
+    StringExpandPlaceholders(gStringVar4, gText_ConfirmTossItems);
+    FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+    BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+    BagMenu_YesNo(taskId, ITEMWIN_YESNO_LOW, &sYesNoTossFunctions);
+}
+
+static void CancelToss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    PrintItemDescription(tListPosition);
+    BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+    ReturnToItemList(taskId);
+}
+
+static void Task_ChooseHowManyToToss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (AdjustQuantityAccordingToDPadInput(&tItemCount, tQuantity) == TRUE)
+    {
+        PrintItemQuantity(gBagMenu->windowIds[ITEMWIN_QUANTITY], tItemCount);
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
+        AskTossItems(taskId);
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
+        CancelToss(taskId);
+    }
+}
+
+static void ConfirmToss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    ConvertIntToDecimalStringN(gStringVar2, tItemCount, STR_CONV_MODE_LEFT_ALIGN, MAX_ITEM_DIGITS);
+    StringExpandPlaceholders(gStringVar4, gText_ThrewAwayVar2Var1s);
+    FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+    BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+    gTasks[taskId].func = Task_RemoveItemFromBag;
+}
+
+// Remove selected item(s) from the bag and update list
+// For when items are tossed or deposited
+static void Task_RemoveItemFromBag(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        RemoveBagItem(gSpecialVar_ItemId, tItemCount);
+        DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+        UpdatePocketItemList(gBagPosition.pocket);
+        UpdatePocketListPosition(gBagPosition.pocket);
+        LoadBagItemListBuffers(gBagPosition.pocket);
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+        ScheduleBgCopyTilemapToVram(0);
+        ReturnToItemList(taskId);
+    }
+}
+
+static void ItemMenu_Register(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+
+    if (gSaveBlock1Ptr->registeredItem == gSpecialVar_ItemId)
+        gSaveBlock1Ptr->registeredItem = ITEM_NONE;
+    else
+        gSaveBlock1Ptr->registeredItem = gSpecialVar_ItemId;
+    DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+    LoadBagItemListBuffers(gBagPosition.pocket);
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+    ScheduleBgCopyTilemapToVram(0);
+    ItemMenu_Cancel(taskId);
+}
+
+static void ItemMenu_Give(u8 taskId)
+{
+    RemoveContextWindow();
+    if (!IsWritingMailAllowed(gSpecialVar_ItemId))
+    {
+        DisplayItemMessage(taskId, FONT_NORMAL, gText_CantWriteMail, HandleErrorMessage);
+    }
+    else if (!GetItemImportance(gSpecialVar_ItemId))
+    {
+        if (CalculatePlayerPartyCount() == 0)
+        {
+            PrintThereIsNoPokemon(taskId);
+        }
+        else
+        {
+            gBagMenu->newScreenCallback = CB2_ChooseMonToGiveItem;
+            Task_FadeAndCloseBagMenu(taskId);
+        }
+    }
+    else
+    {
+        PrintItemCantBeHeld(taskId);
+    }
+}
+
+static void PrintThereIsNoPokemon(u8 taskId)
+{
+    DisplayItemMessage(taskId, FONT_NORMAL, gText_NoPokemon, HandleErrorMessage);
+}
+
+static void PrintItemCantBeHeld(u8 taskId)
+{
+    CopyItemName(gSpecialVar_ItemId, gStringVar1);
+    StringExpandPlaceholders(gStringVar4, gText_Var1CantBeHeld);
+    DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, HandleErrorMessage);
+}
+
+static void HandleErrorMessage(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        CloseItemMessage(taskId);
+    }
+}
+
+static void ItemMenu_CheckTag(u8 taskId)
+{
+    gBagMenu->newScreenCallback = DoBerryTagScreen;
+    Task_FadeAndCloseBagMenu(taskId);
+}
+
+static void ItemMenu_Cancel(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    RemoveContextWindow();
+    PrintItemDescription(tListPosition);
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
+    BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+    ReturnToItemList(taskId);
+}
+
+static void ItemMenu_UseInBattle(u8 taskId)
+{
+    if (GetItemBattleFunc(gSpecialVar_ItemId))
+    {
+        RemoveContextWindow();
+        GetItemBattleFunc(gSpecialVar_ItemId)(taskId);
+    }
+}
+
+void CB2_ReturnToBagMenuPocket(void)
+{
+    GoToBagMenu(ITEMMENULOCATION_LAST, POCKETS_COUNT, NULL);
+}
+
+static void Task_ItemContext_GiveToParty(u8 taskId)
+{
+    if (!IsWritingMailAllowed(gSpecialVar_ItemId))
+    {
+        DisplayItemMessage(taskId, FONT_NORMAL, gText_CantWriteMail, HandleErrorMessage);
+    }
+    else if (!IsHoldingItemAllowed(gSpecialVar_ItemId))
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        StringExpandPlaceholders(gStringVar4, gText_Var1CantBeHeldHere);
+        DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, HandleErrorMessage);
+    }
+    else if (gBagPosition.pocket != KEYITEMS_POCKET && !GetItemImportance(gSpecialVar_ItemId))
+    {
+        Task_FadeAndCloseBagMenu(taskId);
+    }
+    else
+    {
+        PrintItemCantBeHeld(taskId);
+    }
+}
+
+// Selected item to give to a Pokémon in PC storage
+static void Task_ItemContext_GiveToPC(u8 taskId)
+{
+    if (ItemIsMail(gSpecialVar_ItemId) == TRUE)
+        DisplayItemMessage(taskId, FONT_NORMAL, gText_CantWriteMail, HandleErrorMessage);
+    else if (gBagPosition.pocket != KEYITEMS_POCKET && !GetItemImportance(gSpecialVar_ItemId))
+        gTasks[taskId].func = Task_FadeAndCloseBagMenu;
+    else
+        PrintItemCantBeHeld(taskId);
+}
+
+#define tUsingRegisteredKeyItem data[3] // See usage in item_use.c
+
+bool8 UseRegisteredKeyItemOnField(void)
+{
+    u8 taskId;
+
+    if (InUnionRoom() == TRUE || CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE || InBattlePike() || InMultiPartnerRoom() == TRUE)
+        return FALSE;
+    HideMapNamePopUpWindow();
+    ChangeBgY(0, 0, BG_COORD_SET);
+    if (gSaveBlock1Ptr->registeredItem != ITEM_NONE)
+    {
+        if (CheckBagHasItem(gSaveBlock1Ptr->registeredItem, 1) == TRUE)
+        {
+            LockPlayerFieldControls();
+            FreezeObjectEvents();
+            PlayerFreeze();
+            StopPlayerAvatar();
+            gSpecialVar_ItemId = gSaveBlock1Ptr->registeredItem;
+            taskId = CreateTask(GetItemFieldFunc(gSaveBlock1Ptr->registeredItem), 8);
+            gTasks[taskId].tUsingRegisteredKeyItem = TRUE;
+            return TRUE;
+        }
+        else
+        {
+            gSaveBlock1Ptr->registeredItem = ITEM_NONE;
+        }
+    }
+    ScriptContext_SetupScript(EventScript_SelectWithoutRegisteredItem);
+    return TRUE;
+}
+
+#undef tUsingRegisteredKeyItem
+
+static void Task_ItemContext_Sell(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (GetItemPrice(gSpecialVar_ItemId) == 0)
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar2);
+        StringExpandPlaceholders(gStringVar4, gText_CantBuyKeyItem);
+        DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, CloseItemMessage);
+    }
+    else
+    {
+        tItemCount = 1;
+        if (tQuantity == 1)
+        {
+            DisplayCurrentMoneyWindow();
+            DisplaySellItemPriceAndConfirm(taskId);
+        }
+        else
+        {
+            CopyItemName(gSpecialVar_ItemId, gStringVar2);
+            StringExpandPlaceholders(gStringVar4, gText_HowManyToSell);
+            DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, InitSellHowManyInput);
+        }
+    }
+}
+
+static void DisplaySellItemPriceAndConfirm(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    ConvertIntToDecimalStringN(gStringVar1, (GetItemPrice(gSpecialVar_ItemId) / 2) * tItemCount, STR_CONV_MODE_LEFT_ALIGN, 6);
+    StringExpandPlaceholders(gStringVar4, gText_ICanPayVar1);
+    DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, AskSellItems);
+}
+
+static void AskSellItems(u8 taskId)
+{
+    BagMenu_YesNo(taskId, ITEMWIN_YESNO_HIGH, &sYesNoSellItemFunctions);
+}
+
+static void CancelSell(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    RemoveMoneyWindow();
+    RemoveItemMessageWindow(ITEMWIN_MESSAGE);
+    BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+    ReturnToItemList(taskId);
+}
+
+static void InitSellHowManyInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u8 windowId = BagMenu_AddWindow(ITEMWIN_QUANTITY_WIDE);
+
+    PrintItemQuantity(windowId, 1);
+    PrintItemSoldAmount((GetItemPrice(gSpecialVar_ItemId) / 2) * tItemCount);
+    DisplayCurrentMoneyWindow();
+    gTasks[taskId].func = Task_ChooseHowManyToSell;
+}
+
+static void PrintItemSoldAmount(int moneyEarned)
+{
+    PrintMoneyAmount(gBagMenu->windowIds[ITEMWIN_QUANTITY_WIDE], 40, 2, moneyEarned, 0);
+}
+
+static void Task_ChooseHowManyToSell(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (AdjustQuantityAccordingToDPadInput(&tItemCount, tQuantity) == TRUE)
+    {
+        PrintItemQuantity(gBagMenu->windowIds[ITEMWIN_QUANTITY_WIDE], tItemCount);
+        PrintItemSoldAmount((GetItemPrice(gSpecialVar_ItemId) / 2) * tItemCount);
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY_WIDE);
+        DisplaySellItemPriceAndConfirm(taskId);
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+        RemoveMoneyWindow();
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY_WIDE);
+        RemoveItemMessageWindow(ITEMWIN_MESSAGE);
+        ReturnToItemList(taskId);
+    }
+}
+
+static void ConfirmSell(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    CopyItemName(gSpecialVar_ItemId, gStringVar2);
+    ConvertIntToDecimalStringN(gStringVar1, (GetItemPrice(gSpecialVar_ItemId) / 2) * tItemCount, STR_CONV_MODE_LEFT_ALIGN, 6);
+    StringExpandPlaceholders(gStringVar4, gText_TurnedOverVar1ForVar2);
+    DisplayItemMessage(taskId, FONT_NORMAL, gStringVar4, SellItem);
+}
+
+static void SellItem(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 *scrollPos = &gBagPosition.scrollPosition[gBagPosition.pocket];
+    u16 *cursorPos = &gBagPosition.cursorPosition[gBagPosition.pocket];
+
+    PlaySE(SE_SHOP);
+    RemoveBagItem(gSpecialVar_ItemId, tItemCount);
+    AddMoney(&gSaveBlock1Ptr->money, (GetItemPrice(gSpecialVar_ItemId) / 2) * tItemCount);
+    DestroyListMenuTask(tListTaskId, scrollPos, cursorPos);
+    UpdatePocketItemList(gBagPosition.pocket);
+    UpdatePocketListPosition(gBagPosition.pocket);
+    LoadBagItemListBuffers(gBagPosition.pocket);
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, *scrollPos, *cursorPos);
+    BagMenu_PrintCursor(tListTaskId, COLORID_GRAY_CURSOR);
+    PrintMoneyAmountInMoneyBox(gBagMenu->windowIds[ITEMWIN_MONEY], GetMoney(&gSaveBlock1Ptr->money), 0);
+    gTasks[taskId].func = WaitAfterItemSell;
+}
+
+static void WaitAfterItemSell(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        RemoveMoneyWindow();
+        CloseItemMessage(taskId);
+    }
+}
+
+static void Task_ItemContext_Deposit(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    tItemCount = 1;
+    if (tQuantity == 1)
+    {
+        TryDepositItem(taskId);
+    }
+    else
+    {
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        StringExpandPlaceholders(gStringVar4, gText_DepositHowManyVar1);
+        FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+        AddItemQuantityWindow(ITEMWIN_QUANTITY);
+        gTasks[taskId].func = Task_ChooseHowManyToDeposit;
+    }
+}
+
+static void Task_ChooseHowManyToDeposit(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (AdjustQuantityAccordingToDPadInput(&tItemCount, tQuantity) == TRUE)
+    {
+        PrintItemQuantity(gBagMenu->windowIds[ITEMWIN_QUANTITY], tItemCount);
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
+        TryDepositItem(taskId);
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        PrintItemDescription(tListPosition);
+        BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+        BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
+        ReturnToItemList(taskId);
+    }
+}
+
+static void TryDepositItem(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    FillWindowPixelBuffer(WIN_DESCRIPTION, PIXEL_FILL(0));
+    if (GetItemImportance(gSpecialVar_ItemId))
+    {
+        // Can't deposit important items
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gText_CantStoreImportantItems, 0, 2, 0, 0, 0, COLORID_NORMAL);
+        gTasks[taskId].func = WaitDepositErrorMessage;
+    }
+    else if (AddPCItem(gSpecialVar_ItemId, tItemCount) == TRUE)
+    {
+        // Successfully deposited
+        CopyItemName(gSpecialVar_ItemId, gStringVar1);
+        ConvertIntToDecimalStringN(gStringVar2, tItemCount, STR_CONV_MODE_LEFT_ALIGN, MAX_ITEM_DIGITS);
+        StringExpandPlaceholders(gStringVar4, gText_DepositedVar2Var1s);
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gStringVar4, 0, 2, 0, 0, 0, COLORID_NORMAL);
+        gTasks[taskId].func = Task_RemoveItemFromBag;
+    }
+    else
+    {
+        // No room to deposit
+        BagMenu_Print(WIN_DESCRIPTION, FONT_NORMAL, gText_NoRoomForItems, 0, 2, 0, 0, 0, COLORID_NORMAL);
+        gTasks[taskId].func = WaitDepositErrorMessage;
+    }
+}
+
+static void WaitDepositErrorMessage(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        PrintItemDescription(tListPosition);
+        BagMenu_PrintCursor(tListTaskId, COLORID_NORMAL);
+        ReturnToItemList(taskId);
+    }
+}
+
+static bool8 IsWallysBag(void)
+{
+    if (gBagPosition.location == ITEMMENULOCATION_WALLY)
+        return TRUE;
+    return FALSE;
+}
+
+static void PrepareBagForWallyTutorial(void)
+{
+    u32 i;
+
+    sTempWallyBag = AllocZeroed(sizeof(*sTempWallyBag));
+    memcpy(sTempWallyBag->bagPocket_Items, gSaveBlock1Ptr->bagPocket_Items, sizeof(gSaveBlock1Ptr->bagPocket_Items));
+    memcpy(sTempWallyBag->bagPocket_PokeBalls, gSaveBlock1Ptr->bagPocket_PokeBalls, sizeof(gSaveBlock1Ptr->bagPocket_PokeBalls));
+    sTempWallyBag->pocket = gBagPosition.pocket;
+    for (i = 0; i < POCKETS_COUNT; i++)
+    {
+        sTempWallyBag->cursorPosition[i] = gBagPosition.cursorPosition[i];
+        sTempWallyBag->scrollPosition[i] = gBagPosition.scrollPosition[i];
+    }
+    ClearItemSlots(gSaveBlock1Ptr->bagPocket_Items, BAG_ITEMS_COUNT);
+    ClearItemSlots(gSaveBlock1Ptr->bagPocket_PokeBalls, BAG_POKEBALLS_COUNT);
+    ResetBagScrollPositions();
+}
+
+static void RestoreBagAfterWallyTutorial(void)
+{
+    u32 i;
+
+    memcpy(gSaveBlock1Ptr->bagPocket_Items, sTempWallyBag->bagPocket_Items, sizeof(sTempWallyBag->bagPocket_Items));
+    memcpy(gSaveBlock1Ptr->bagPocket_PokeBalls, sTempWallyBag->bagPocket_PokeBalls, sizeof(sTempWallyBag->bagPocket_PokeBalls));
+    gBagPosition.pocket = sTempWallyBag->pocket;
+    for (i = 0; i < POCKETS_COUNT; i++)
+    {
+        gBagPosition.cursorPosition[i] = sTempWallyBag->cursorPosition[i];
+        gBagPosition.scrollPosition[i] = sTempWallyBag->scrollPosition[i];
+    }
+    Free(sTempWallyBag);
+}
+
+void DoWallyTutorialBagMenu(void)
+{
+    PrepareBagForWallyTutorial();
+    AddBagItem(ITEM_POTION, 1);
+    AddBagItem(ITEM_POKE_BALL, 1);
+    GoToBagMenu(ITEMMENULOCATION_WALLY, ITEMS_POCKET, CB2_SetUpReshowBattleScreenAfterMenu2);
+}
+
+#define tTimer data[8]
+#define WALLY_BAG_DELAY 102 // The number of frames between each action Wally takes in the bag
+
+static void Task_WallyTutorialBagMenu(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    if (!gPaletteFade.active)
+    {
+        switch (tTimer)
+        {
+        case WALLY_BAG_DELAY * 1:
+            PlaySE(SE_SELECT);
+            SwitchBagPocket(taskId, MENU_CURSOR_DELTA_RIGHT, FALSE);
+            tTimer++;
+            break;
+        case WALLY_BAG_DELAY * 2:
+            PlaySE(SE_SELECT);
+            BagMenu_PrintCursor(tListTaskId, COLORID_GRAY_CURSOR);
+            gSpecialVar_ItemId = ITEM_POKE_BALL;
+            OpenContextMenu(taskId);
+            tTimer++;
+            break;
+        case WALLY_BAG_DELAY * 3:
+            PlaySE(SE_SELECT);
+            RemoveContextWindow();
+            DestroyListMenuTask(tListTaskId, 0, 0);
+            RestoreBagAfterWallyTutorial();
+            Task_FadeAndCloseBagMenu(taskId);
+            break;
+        default:
+            tTimer++;
+            break;
+        }
+    }
+}
+
+#undef tTimer
+
+// This action is used to show the Apprentice an item when
+// they ask what item they should make their Pokémon hold
+static void ItemMenu_Show(u8 taskId)
+{
+    gSpecialVar_0x8005 = gSpecialVar_ItemId;
+    gSpecialVar_Result = TRUE;
+    RemoveContextWindow();
+    Task_FadeAndCloseBagMenu(taskId);
+}
+
+static void CB2_ApprenticeExitBagMenu(void)
+{
+    gFieldCallback = Apprentice_ScriptContext_Enable;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void ItemMenu_GiveFavorLady(u8 taskId)
+{
+    RemoveBagItem(gSpecialVar_ItemId, 1);
+    gSpecialVar_Result = TRUE;
+    RemoveContextWindow();
+    Task_FadeAndCloseBagMenu(taskId);
+}
+
+static void CB2_FavorLadyExitBagMenu(void)
+{
+    gFieldCallback = FieldCallback_FavorLadyEnableScriptContexts;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+// This action is used to confirm which item to use as
+// a prize for a custom quiz with the Lilycove Quiz Lady
+static void ItemMenu_ConfirmQuizLady(u8 taskId)
+{
+    gSpecialVar_Result = TRUE;
+    RemoveContextWindow();
+    Task_FadeAndCloseBagMenu(taskId);
+}
+
+static void CB2_QuizLadyExitBagMenu(void)
+{
+    gFieldCallback = FieldCallback_QuizLadyEnableScriptContexts;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void LoadBagMenuTextWindows(void)
+{
+    u8 i;
+
+    InitWindows(sDefaultBagWindows);
+    DeactivateAllTextPrinters();
+    LoadUserWindowBorderGfx(0, 1, BG_PLTT_ID(14));
+    LoadMessageBoxGfx(0, 10, BG_PLTT_ID(13));
+    ListMenuLoadStdPalAt(BG_PLTT_ID(12), 1);
+    LoadPalette(&gStandardMenuPalette, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+    for (i = 0; i <= WIN_POCKET_NAME; i++)
+    {
+        FillWindowPixelBuffer(i, PIXEL_FILL(0));
+        PutWindowTilemap(i);
+    }
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
+}
+
+static void BagMenu_Print(u8 windowId, u8 fontId, const u8 *str, u8 left, u8 top, u8 letterSpacing, u8 lineSpacing, u8 speed, u8 colorIndex)
+{
+    AddTextPrinterParameterized4(windowId, fontId, left, top, letterSpacing, lineSpacing, sFontColorTable[colorIndex], speed, str);
+}
+
+static u8 UNUSED BagMenu_GetWindowId(u8 windowType)
+{
+    return gBagMenu->windowIds[windowType];
+}
+
+static u8 BagMenu_AddWindow(u8 windowType)
+{
+    u8 *windowId = &gBagMenu->windowIds[windowType];
+    if (*windowId == WINDOW_NONE)
+    {
+        *windowId = AddWindow(&sContextMenuWindowTemplates[windowType]);
+        DrawStdFrameWithCustomTileAndPalette(*windowId, FALSE, 1, 14);
+        ScheduleBgCopyTilemapToVram(1);
+    }
+    return *windowId;
+}
+
+static void BagMenu_RemoveWindow(u8 windowType)
+{
+    u8 *windowId = &gBagMenu->windowIds[windowType];
+    if (*windowId != WINDOW_NONE)
+    {
+        ClearStdWindowAndFrameToTransparent(*windowId, FALSE);
+        ClearWindowTilemap(*windowId);
+        RemoveWindow(*windowId);
+        ScheduleBgCopyTilemapToVram(1);
+        *windowId = WINDOW_NONE;
+    }
+}
+
+static u8 AddItemMessageWindow(u8 windowType)
+{
+    u8 *windowId = &gBagMenu->windowIds[windowType];
+    if (*windowId == WINDOW_NONE)
+        *windowId = AddWindow(&sContextMenuWindowTemplates[windowType]);
+    return *windowId;
+}
+
+static void RemoveItemMessageWindow(u8 windowType)
+{
+    u8 *windowId = &gBagMenu->windowIds[windowType];
+    if (*windowId != WINDOW_NONE)
+    {
+        ClearDialogWindowAndFrameToTransparent(*windowId, FALSE);
+        // This ClearWindowTilemap call is redundant, since ClearDialogWindowAndFrameToTransparent already calls it.
+        ClearWindowTilemap(*windowId);
+        RemoveWindow(*windowId);
+        ScheduleBgCopyTilemapToVram(1);
+        *windowId = WINDOW_NONE;
+    }
+}
+
+void BagMenu_YesNo(u8 taskId, u8 windowType, const struct YesNoFuncTable *funcTable)
+{
+    CreateYesNoMenuWithCallbacks(taskId, &sContextMenuWindowTemplates[windowType], 1, 0, 2, 1, 14, funcTable);
+}
+
+static void DisplayCurrentMoneyWindow(void)
+{
+    u8 windowId = BagMenu_AddWindow(ITEMWIN_MONEY);
+    PrintMoneyAmountInMoneyBoxWithBorder(windowId, 1, 14, GetMoney(&gSaveBlock1Ptr->money));
+    AddMoneyLabelObject(19, 11);
+}
+
+static void RemoveMoneyWindow(void)
+{
+    BagMenu_RemoveWindow(ITEMWIN_MONEY);
+    RemoveMoneyLabelObject();
+}
+
+static void PrepareTMHMMoveWindow(void)
+{
+    FillWindowPixelBuffer(WIN_TMHM_INFO_ICONS, PIXEL_FILL(0));
+    BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_TYPE, 0, 0);
+    BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_POWER, 0, 12);
+    BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_ACCURACY, 0, 24);
+    BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_PP, 0, 36);
+    CopyWindowToVram(WIN_TMHM_INFO_ICONS, COPYWIN_GFX);
+}
+
+static void PrintTMHMMoveData(u16 itemId)
+{
+    u8 i;
+    u16 move;
+    const u8 *text;
+
+    FillWindowPixelBuffer(WIN_TMHM_INFO, PIXEL_FILL(0));
+    if (itemId == ITEM_NONE)
+    {
+        for (i = 0; i < 4; i++)
+            BagMenu_Print(WIN_TMHM_INFO, FONT_NORMAL, gText_ThreeDashes, 4, i * 12, 0, 0, TEXT_SKIP_DRAW, COLORID_TMHM_INFO);
+        CopyWindowToVram(WIN_TMHM_INFO, COPYWIN_GFX);
+    }
+    else
+    {
+        move = ItemIdToBattleMoveId(itemId);
+        BlitMenuInfoIcon(WIN_TMHM_INFO, gBattleMoves[move].type + 1, 0, 0);
+
+        // Print TMHM power
+        if (gBattleMoves[move].power <= 1)
+        {
+            text = gText_ThreeDashes;
+        }
+        else
+        {
+            ConvertIntToDecimalStringN(gStringVar1, gBattleMoves[move].power, STR_CONV_MODE_RIGHT_ALIGN, 3);
+            text = gStringVar1;
+        }
+        BagMenu_Print(WIN_TMHM_INFO, FONT_NORMAL, text, 4, 12, 0, 0, TEXT_SKIP_DRAW, COLORID_TMHM_INFO);
+
+        // Print TMHM accuracy
+        if (gBattleMoves[move].accuracy == 0)
+        {
+            text = gText_ThreeDashes;
+        }
+        else
+        {
+            ConvertIntToDecimalStringN(gStringVar1, gBattleMoves[move].accuracy, STR_CONV_MODE_RIGHT_ALIGN, 3);
+            text = gStringVar1;
+        }
+        BagMenu_Print(WIN_TMHM_INFO, FONT_NORMAL, text, 4, 24, 0, 0, TEXT_SKIP_DRAW, COLORID_TMHM_INFO);
+
+        // Print TMHM pp
+        ConvertIntToDecimalStringN(gStringVar1, gBattleMoves[move].pp, STR_CONV_MODE_RIGHT_ALIGN, 3);
+        BagMenu_Print(WIN_TMHM_INFO, FONT_NORMAL, gStringVar1, 4, 36, 0, 0, TEXT_SKIP_DRAW, COLORID_TMHM_INFO);
+
+        CopyWindowToVram(WIN_TMHM_INFO, COPYWIN_GFX);
+    }
+}

@@ -473,6 +473,7 @@
 #define ITEM_USE_BAG_MENU    4 // No exit callback, stays in bag menu
 
 // Item battle usage IDs (only checked to see if nonzero)
+#define ITEM_B_USE_NONE     0
 #define ITEM_B_USE_MEDICINE 1
 #define ITEM_B_USE_OTHER    2
 

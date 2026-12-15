@@ -431,11 +431,6 @@ extern const u8 gText_TheBattle[];
 extern const u8 gText_ThePokemonList[];
 extern const u8 gText_TheShop[];
 extern const u8 gText_ThePC[];
-extern const u8 gText_ItemsPocket[];
-extern const u8 gText_PokeBallsPocket[];
-extern const u8 gText_TMHMPocket[];
-extern const u8 gText_BerriesPocket[];
-extern const u8 gText_KeyItemsPocket[];
 extern const u8 gText_SelectorArrow2[];
 extern const u8 gText_MoveVar1Where[];
 extern const u8 gText_Var1IsSelected[];
@@ -455,7 +450,7 @@ extern const u8 gText_CantStoreImportantItems[];
 extern const u8 gText_DepositedVar2Var1s[];
 extern const u8 gText_NoRoomForItems[];
 extern const u8 gText_ThreeDashes[];
-extern const u8 *const gPocketNamesStringsTable[];
+extern const u8 gPocketNamesStringsTable[][9];
 
 // party menu text
 extern const u8 gText_PkmnHPRestoredByVar2[];

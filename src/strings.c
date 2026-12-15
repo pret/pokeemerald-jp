@@ -486,11 +486,14 @@ const u8 *const gPyramidBagMenu_ReturnToStrings[] =
 };
 
 const u8 gText_ReturnToVar1[] = _("{B_COPY_VAR_1}へ\nもどります");
-const u8 gText_ItemsPocket[] = _("　ど　う　ぐ　　");
-const u8 gText_PokeBallsPocket[] = _("モンスターボール");
-const u8 gText_TMHMPocket[] = _("　わざマシン　　");
-const u8 gText_BerriesPocket[] = _("　き　の　み　　");
-const u8 gText_KeyItemsPocket[] = _("たいせつなもの　");
+const u8 gPocketNamesStringsTable[][9] =
+{
+    _("　ど　う　ぐ　　"),
+    _("モンスターボール"),
+    _("　わざマシン　　"),
+    _("　き　の　み　　"),
+    _("たいせつなもの　"),
+};
 const u8 gText_NumberItem_TMBerry[] = _("{NO}{STR_VAR_1}{STR_VAR_2}");
 const u8 gText_NumberItem_HM[] = _("　　{STR_VAR_1}{STR_VAR_2}");
 const u8 gText_SizeSlash[] = _("おおきさ");
