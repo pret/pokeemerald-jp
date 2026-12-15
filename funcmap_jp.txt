@@ -15819,14 +15819,14 @@ src/agb_flash.c
 0828fde4 SwitchFlashBank SwitchFlashBank
 0828fe08 ReadFlashId ReadFlashId
 0828fea4 FlashTimerIntr FlashTimerIntr
-0828fecc agb_flash.s SetFlashTimerIntr
+0828fecc SetFlashTimerIntr SetFlashTimerIntr
 0828ff08 StartFlashTimer StartFlashTimer
 0828ffb0 StopFlashTimer StopFlashTimer
-0828fff4 agb_flash.s ReadFlash1
-0828fff8 agb_flash.s SetReadFlash1
-08290038 agb_flash.s ReadFlash_Core
+0828fff4 ReadFlash1 ReadFlash1
+0828fff8 SetReadFlash1 SetReadFlash1
+08290038 ReadFlash_Core ReadFlash_Core
 0829005c ReadFlash ReadFlash
-082900f8 agb_flash.s VerifyFlashSector_Core
+082900f8 VerifyFlashSector_Core VerifyFlashSector_Core
 08290128 VerifyFlashSector VerifyFlashSector
 082901c0 VerifyFlashSectorNBytes VerifyFlashSectorNBytes
 08290258 ProgramFlashSectorAndVerify ProgramFlashSectorAndVerify
@@ -15837,8 +15837,8 @@ src/agb_flash_1m.c
 src/agb_flash_mx.c
 08290424 EraseFlashChip_MX EraseFlashChip_MX
 08290498 EraseFlashSector_MX EraseFlashSector_MX
-08290568 agb_flash.s ProgramFlashByte_MX
-082905fc ProgramByte
+08290568 ProgramFlashByte_MX ProgramFlashByte_MX
+082905fc ProgramByte ProgramByte
 08290634 ProgramFlashSector_MX ProgramFlashSector_MX
 src/siirtc.c
 082906d8 SiiRtcUnprotect SiiRtcUnprotect
@@ -15907,18 +15907,16 @@ src/librfu_stwi.c
 08291a24 STWI_restart_Command STWI_restart_Command
 08291aa4 STWI_reset_ClockCounter STWI_reset_ClockCounter
 src/librfu_intr.c
-08291adc librfu_intr.s IntrSIO32
-08291b0c librfu_intr.s sub_08291b0c
-0829209c librfu_intr.s sub_0829209c
-08291b40 librfu_intr.s sio32intr_clock_master
-08291dd0 librfu_intr.s sio32intr_clock_slave
-082921dc librfu_intr.s handshake_wait
-08292244 librfu_intr.s STWI_set_timer_in_RAM
-08292354 librfu_intr.s STWI_stop_timer_in_RAM
-082923a4 librfu_intr.s STWI_init_slave
-08292430 sub_08292430 Callback_Dummy_M
-08292434 sub_08292434 Callback_Dummy_S
-08292438 sub_08292438 Callback_Dummy_ID
+08291adc IntrSIO32 IntrSIO32
+08291b40 sio32intr_clock_master sio32intr_clock_master
+08291dd0 sio32intr_clock_slave sio32intr_clock_slave
+082921dc handshake_wait handshake_wait
+08292244 STWI_set_timer_in_RAM STWI_set_timer_in_RAM
+08292354 STWI_stop_timer_in_RAM STWI_stop_timer_in_RAM
+082923a4 STWI_init_slave STWI_init_slave
+08292430 Callback_Dummy_M Callback_Dummy_M
+08292434 Callback_Dummy_S Callback_Dummy_S
+08292438 Callback_Dummy_ID Callback_Dummy_ID
 src/librfu_rfu.c
 0829243c rfu_initializeAPI rfu_initializeAPI
 08292564 rfu_STC_clearAPIVariables rfu_STC_clearAPIVariables
@@ -15934,8 +15932,7 @@ src/librfu_rfu.c
 08292770 rfu_waitREQComplete rfu_waitREQComplete
 08292784 rfu_REQ_RFUStatus rfu_REQ_RFUStatus
 08292798 rfu_getRFUStatus rfu_getRFUStatus
-082927d4 librfu_rfu.s sub_082927d4
-082927e4 sub_082927e4 sub_82E425C
+082927d4 rfu_MBOOT_CHILD_inheritanceLinkStatus rfu_MBOOT_CHILD_inheritanceLinkStatus
 0829284c rfu_REQ_stopMode rfu_REQ_stopMode
 082928f4 rfu_CB_stopMode rfu_CB_stopMode
 08292920 rfu_REQBN_softReset_and_checkID rfu_REQBN_softReset_and_checkID
@@ -15954,7 +15951,7 @@ src/librfu_rfu.c
 08292d8c rfu_REQ_startSearchParent rfu_REQ_startSearchParent
 08292da0 rfu_CB_startSearchParent rfu_CB_startSearchParent
 08292dc4 rfu_REQ_pollSearchParent rfu_REQ_pollSearchParent
-08292dd8 sub_08292dd8 rfu_CB_pollSearchParent
+08292dd8 rfu_CB_pollSearchParent rfu_CB_pollSearchParent
 08292dfc rfu_REQ_endSearchParent rfu_REQ_endSearchParent
 08292e10 rfu_STC_readParentCandidateList rfu_STC_readParentCandidateList
 08292f20 rfu_REQ_startConnectParent rfu_REQ_startConnectParent
@@ -15970,10 +15967,9 @@ src/librfu_rfu.c
 08293824 rfu_REQ_CHILD_startConnectRecovery rfu_REQ_CHILD_startConnectRecovery
 08293880 rfu_REQ_CHILD_pollConnectRecovery rfu_REQ_CHILD_pollConnectRecovery
 08293894 rfu_CB_CHILD_pollConnectRecovery rfu_CB_CHILD_pollConnectRecovery
-08293938 librfu_rfu.s rfu_CHILD_getConnectRecoveryStatus
+08293938 rfu_CHILD_getConnectRecoveryStatus rfu_CHILD_getConnectRecoveryStatus
 08293968 rfu_REQ_CHILD_endConnectRecovery rfu_REQ_CHILD_endConnectRecovery
-0829397c librfu_rfu.s sub_0829397c
-08293992 librfu_rfu.s sub_08293992
+0829397c rfu_STC_fastCopy rfu_STC_fastCopy
 082939ac rfu_REQ_changeMasterSlave rfu_REQ_changeMasterSlave
 082939d8 rfu_getMasterSlave rfu_getMasterSlave
 08293a10 rfu_clearAllSlot rfu_clearAllSlot
@@ -15986,13 +15982,13 @@ src/librfu_rfu.c
 08293dd4 rfu_STC_setSendData_org rfu_STC_setSendData_org
 08293fdc rfu_changeSendTarget rfu_changeSendTarget
 08294144 rfu_NI_stopReceivingData rfu_NI_stopReceivingData
-082941bc librfu_rfu.s rfu_UNI_changeAndReadySendData
+082941bc rfu_UNI_changeAndReadySendData rfu_UNI_changeAndReadySendData
 08294250 rfu_UNI_readySendData rfu_UNI_readySendData
 0829427c rfu_UNI_clearRecvNewDataFlag rfu_UNI_clearRecvNewDataFlag
 0829429c rfu_REQ_sendData rfu_REQ_sendData
 082943e0 rfu_CB_sendData rfu_CB_sendData
 08294478 rfu_CB_sendData2 rfu_CB_sendData2
-08294488 sub_08294488 rfu_CB_sendData3
+08294488 rfu_CB_sendData3 rfu_CB_sendData3
 082944b0 rfu_constructSendLLFrame rfu_constructSendLLFrame
 082945e8 rfu_STC_NI_constructLLSF rfu_STC_NI_constructLLSF
 082947a8 rfu_STC_UNI_constructLLSF rfu_STC_UNI_constructLLSF
@@ -16012,8 +16008,7 @@ src/librfu_sio32id.c
 082952f4 AgbRFU_checkID AgbRFU_checkID
 082953a8 Sio32IDInit Sio32IDInit
 0829541c Sio32IDMain Sio32IDMain
-08295510 librfu.s sub_08295510
-0829552a librfu.s sub_0829552a
+08295510 Sio32IDIntr Sio32IDIntr
 src/libisagbprn.c
 08295600 libisagbprn.s AGBPrintInit
 08295688 libisagbprn.s AGBPutcInternal

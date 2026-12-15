@@ -218,7 +218,7 @@ __attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, I
         "_08292550: .4byte gRfuFixed\n\t"
         "_08292554: .4byte gRfuSlotStatusNI\n\t"
         "_08292558: .4byte gRfuSlotStatusUNI\n\t"
-        "_0829255C: .4byte sub_0829397C + 1\n\t"
+        "_0829255C: .4byte rfu_STC_fastCopy\n\t"
         "_08292560: .4byte 0x0000FFFF\n\t"
         ".syntax divided\n\t"
     );
@@ -631,7 +631,7 @@ __attribute__((naked)) u16 rfu_getRFUStatus(u8 *rfuState)
 }
 
 // RFU multiboot name and checksum use the fixed IWRAM handoff offsets.
-__attribute__((naked)) void sub_082927D4(void)
+__attribute__((naked)) u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1516,12 +1516,12 @@ __attribute__((naked)) void rfu_REQ_pollSearchParent()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08292DD4: .4byte sub_08292DD8 + 1\n\t"
+        "_08292DD4: .4byte rfu_CB_pollSearchParent\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08292DD8(void)
+__attribute__((naked)) void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3136,7 +3136,7 @@ __attribute__((naked)) void rfu_REQ_CHILD_endConnectRecovery()
     );
 }
 
-__attribute__((naked)) void sub_0829397C(void)
+__attribute__((naked)) void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 size)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4531,7 +4531,7 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
         "	b _082943D6\n\t"
         "	.align 2, 0\n\t"
         "_0829432C: .4byte gRfuFixed\n\t"
-        "_08294330: .4byte sub_08294488\n\t"
+        "_08294330: .4byte rfu_CB_sendData3\n\t"
         "_08294334:\n\t"
         "	ldr r0, [r4]\n\t"
         "	adds r0, #0x68\n\t"
@@ -4712,7 +4712,7 @@ __attribute__((naked)) void rfu_CB_sendData2(void)
     );
 }
 
-__attribute__((naked)) void sub_08294488(void)
+__attribute__((naked)) void rfu_CB_sendData3(u8 reqCommand, u16 reqResult)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
