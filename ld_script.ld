@@ -409,6 +409,7 @@ SECTIONS {
         *libc.a:fflush.o(.text);
         *libc.a:findfp.o(.text);
         *libc.a:freer.o(.text);
+        *libc.a:mtrim.o(.text);
         *libc.a:fvwrite.o(.text);
         *libc.a:fwalk.o(.text);
         *libc.a:locale.o(.text);
@@ -1213,6 +1214,7 @@ SECTIONS {
         *libc.a:fflush.o(.rodata);
         *libc.a:findfp.o(.rodata);
         *libc.a:freer.o(.rodata);
+        *libc.a:mtrim.o(.rodata);
         *libc.a:fvwrite.o(.rodata);
         *libc.a:fwalk.o(.rodata);
         *libc.a:locale.o(.rodata);
