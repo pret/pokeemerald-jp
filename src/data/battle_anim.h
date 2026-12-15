@@ -1,4 +1,3 @@
-
 const struct OamData gOamData_AffineOff_ObjNormal_8x8 =
 {
     .y = 0,
@@ -12,6 +11,7 @@ const struct OamData gOamData_AffineOff_ObjNormal_8x8 =
     .priority = 2,
     .paletteNum = 0,
 };
+
 
 const struct OamData gOamData_AffineOff_ObjNormal_16x16 =
 {
@@ -1007,8 +1007,6 @@ const struct OamData gOamData_AffineDouble_ObjBlend_32x64 =
     .paletteNum = 0,
 };
 
-
-
 const struct CompressedSpriteSheet gBattleAnimPicTable[] =
 {
     {gBattleAnimSpriteGfx_Bone, 0x0200, ANIM_TAG_BONE},
@@ -1594,7 +1592,6 @@ const struct CompressedSpritePalette gBattleAnimPaletteTable[] =
     {gBattleAnimSpritePal_WhipHit, ANIM_TAG_WHIP_HIT},
     {gBattleAnimSpritePal_BlueRing2, ANIM_TAG_BLUE_RING_2},
 };
-
 
 const struct BattleAnimBackground gBattleAnimBackgroundTable[] =
 {

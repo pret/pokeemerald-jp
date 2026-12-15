@@ -1,26 +1,49 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
+#include "bg.h"
 #include "contest.h"
 #include "data.h"
+#include "decompress.h"
+#include "dma3.h"
+#include "gpu_regs.h"
 #include "malloc.h"
-#include "pokemon.h"
+#include "palette.h"
+#include "pokemon_icon.h"
 #include "sprite.h"
+#include "task.h"
+#include "trig.h"
 #include "util.h"
-#include <stdint.h>
+#include "constants/battle_anim.h"
 
-#define IS_DOUBLE_BATTLE() ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) != 0)
+#define IS_DOUBLE_BATTLE() ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
 
+extern const struct OamData gOamData_AffineNormal_ObjNormal_64x64;
+
+static void AnimTranslateLinear_WithFollowup_SetCornerVecX(struct Sprite *sprite);
+static void AnimFastTranslateLinearWaitEnd(struct Sprite *sprite);
+static void AnimThrowProjectile_Step(struct Sprite *sprite);
+static void AnimBattlerTrace(struct Sprite *sprite);
+static void AnimWeatherBallUp_Step(struct Sprite *sprite);
+static u16 GetBattlerYDeltaFromSpriteId(u8 spriteId);
+static void AnimTask_BlendPalInAndOutSetup(struct Task *task);
+static void AnimTask_AlphaFadeIn_Step(u8 taskId);
+static void AnimTask_AttackerPunchWithTrace_Step(u8 taskId);
+static void AnimTask_BlendMonInAndOut_Step(u8 taskId);
+static bool8 ShouldRotScaleSpeciesBeFlipped(void);
+static void CreateBattlerTrace(struct Task *task, u8 taskId);
+
+EWRAM_DATA static union AffineAnimCmd *sAnimTaskAffineAnim = NULL;
 
 static const struct UCoords8 sBattlerCoords[][MAX_BATTLERS_COUNT] =
 {
-    {
+    { // Single battle
         { 72, 80 },
         { 176, 40 },
         { 48, 40 },
         { 112, 80 },
     },
-    {
+    { // Double battle
         { 32, 80 },
         { 200, 40 },
         { 90, 88 },
@@ -28,6 +51,7 @@ static const struct UCoords8 sBattlerCoords[][MAX_BATTLERS_COUNT] =
     },
 };
 
+// One entry for each of the four Castform forms.
 const struct MonCoords gCastformFrontSpriteCoords[NUM_CASTFORM_FORMS] =
 {
     [CASTFORM_NORMAL] = { .size = MON_COORDS_SIZE(32, 32), .y_offset = 17 },
@@ -44,6 +68,7 @@ static const u8 sCastformElevations[NUM_CASTFORM_FORMS] =
     [CASTFORM_ICE]    = 13,
 };
 
+// Y position of the backsprite for each of the four Castform forms.
 static const u8 sCastformBackSpriteYCoords[NUM_CASTFORM_FORMS] =
 {
     [CASTFORM_NORMAL] = 0,
@@ -52,6 +77,7 @@ static const u8 sCastformBackSpriteYCoords[NUM_CASTFORM_FORMS] =
     [CASTFORM_ICE]    = 0,
 };
 
+// Placeholders for Pokémon sprites to be created for a move animation effect (e.g. Role Play / Snatch)
 #define TAG_MOVE_EFFECT_MON_1 55125
 #define TAG_MOVE_EFFECT_MON_2 55126
 
@@ -74,127 +100,14 @@ static const struct SpriteTemplate sSpriteTemplates_MoveEffectMons[] =
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
         .callback = SpriteCallbackDummy,
-    },
+    }
 };
 
 static const struct SpriteSheet sSpriteSheets_MoveEffectMons[] =
 {
-    { gMiscBlank_Gfx, MON_PIC_SIZE, TAG_MOVE_EFFECT_MON_1 },
-    { gMiscBlank_Gfx, MON_PIC_SIZE, TAG_MOVE_EFFECT_MON_2 },
+    { gMiscBlank_Gfx, MON_PIC_SIZE, TAG_MOVE_EFFECT_MON_1, },
+    { gMiscBlank_Gfx, MON_PIC_SIZE, TAG_MOVE_EFFECT_MON_2, },
 };
-
-#undef TAG_MOVE_EFFECT_MON_2
-#undef TAG_MOVE_EFFECT_MON_1
-
-extern struct MonSpritesGfx *gMonSpritesGfxPtr;
-extern const union AffineAnimCmd *const gAffineAnims_BattleSpriteContest[];
-
-void TranslateSpriteInCircle(struct Sprite *sprite);
-void TranslateSpriteInGrowingCircle(struct Sprite *sprite);
-void TranslateSpriteInEllipse(struct Sprite *sprite);
-void WaitAnimForDuration(struct Sprite *sprite);
-void ConvertPosDataToTranslateLinearData(struct Sprite *sprite);
-void TranslateSpriteLinear(struct Sprite *sprite);
-void TranslateSpriteLinearFixedPoint(struct Sprite *sprite);
-void TranslateSpriteLinearById(struct Sprite *sprite);
-void TranslateSpriteLinearByIdFixedPoint(struct Sprite *sprite);
-void TranslateSpriteLinearAndFlicker(struct Sprite *sprite);
-void DestroySpriteAndMatrix(struct Sprite *sprite);
-void RunStoredCallbackWhenAffineAnimEnds(struct Sprite *sprite);
-void RunStoredCallbackWhenAnimEnds(struct Sprite *sprite);
-void DestroyAnimSpriteAndDisableBlend(struct Sprite *sprite);
-void DestroyAnimVisualTaskAndDisableBlend(u8 taskId);
-void SetSpriteCoordsToAnimAttackerCoords(struct Sprite *sprite);
-void SetAnimSpriteInitialXOffset(struct Sprite *sprite, s16 xOffset);
-void InitAnimArcTranslation(struct Sprite *sprite);
-bool8 TranslateAnimHorizontalArc(struct Sprite *sprite);
-bool8 TranslateAnimVerticalArc(struct Sprite *sprite);
-void SetSpritePrimaryCoordsFromSecondaryCoords(struct Sprite *sprite);
-void InitSpritePosToAnimTarget(struct Sprite *sprite, bool8 respectMonPicOffsets);
-void InitSpritePosToAnimAttacker(struct Sprite *sprite, bool8 respectMonPicOffsets);
-u8 GetBattlerSide(u8 battler);
-u8 GetBattlerPosition(u8 battler);
-u8 GetBattlerAtPosition(u8 position);
-bool8 IsBattlerSpritePresent(u8 battler);
-bool8 IsDoubleBattle(void);
-void GetBattleAnimBg1Data(struct BattleAnimBgData *out);
-void GetBattleAnimBgData(struct BattleAnimBgData *out, u32 bgId);
-void GetBgDataForTransform(struct BattleAnimBgData *out, u8 battler);
-void ClearBattleAnimBg(u32 bgId);
-void AnimLoadCompressedBgGfx(u32 bgId, const u32 *src, u32 tilesOffset);
-void AnimLoadCompressedBgTilemap(u32 bgId, const void *src);
-void AnimLoadCompressedBgTilemapHandleContest(struct BattleAnimBgData *data, const void *src, bool32 largeScreen);
-u8 GetBattleBgPaletteNum(void);
-void UpdateAnimBg3ScreenSize(bool8 largeScreenSize);
-void InitSpriteDataForLinearTranslation(struct Sprite *sprite);
-void InitAnimLinearTranslation(struct Sprite *sprite);
-void StartAnimLinearTranslation(struct Sprite *sprite);
-void InitAndRunAnimFastLinearTranslation(struct Sprite *sprite);
-bool8 AnimTranslateLinear(struct Sprite *sprite);
-void InitAnimLinearTranslationWithSpeed(struct Sprite *sprite);
-void InitAnimLinearTranslationWithSpeedAndPos(struct Sprite *sprite);
-void InitAnimFastLinearTranslationWithSpeed(struct Sprite *sprite);
-void InitAnimFastLinearTranslationWithSpeedAndPos(struct Sprite *sprite);
-bool8 AnimFastTranslateLinear(struct Sprite *sprite);
-void SetSpriteRotScale(u8 spriteId, s16 xScale, s16 yScale, u16 rotation);
-void PrepareBattlerSpriteForRotScale(u8 spriteId, u8 objMode);
-void ResetSpriteRotScale(u8 spriteId);
-void SetBattlerSpriteYOffsetFromRotation(u8 spriteId);
-void TrySetSpriteRotScale(struct Sprite *sprite, bool8 recalcCenterVector, s16 xScale, s16 yScale, u16 rotation);
-void ResetSpriteRotScale_PreserveAffine(struct Sprite *sprite);
-u16 ArcTan2Neg(s16 x, s16 y);
-void SetGrayscaleOrOriginalPalette(u16 paletteNum, bool8 restoreOriginalColor);
-u32 GetBattlePalettesMask(bool8 battleBackground, bool8 attacker, bool8 target, bool8 attackerPartner, bool8 targetPartner, bool8 anim1, bool8 anim2);
-u32 GetBattleMonSpritePalettesMask(u8 playerLeft, u8 playerRight, u8 opponentLeft, u8 opponentRight);
-void AnimTranslateLinear_WithFollowup(struct Sprite *sprite);
-static void AnimTranslateLinear_WithFollowup_SetCornerVecX(struct Sprite *sprite);
-static void InitAnimFastLinearTranslation(struct Sprite *sprite);
-static void AnimFastTranslateLinearWaitEnd(struct Sprite *sprite);
-static bool8 ShouldRotScaleSpeciesBeFlipped(void);
-static EWRAM_DATA union AffineAnimCmd *sAnimTaskAffineAnim = NULL;
-u8 GetSpritePalIdxByBattler(u8 battler);
-void AnimSpriteOnMonPos(struct Sprite *sprite);
-void TranslateAnimSpriteToTargetMonLocation(struct Sprite *sprite);
-void AnimThrowProjectile(struct Sprite *sprite);
-void AnimTravelDiagonally(struct Sprite *sprite);
-s16 CloneBattlerSpriteWithBlend(u8 animBattler);
-void DestroySpriteWithActiveSheet(struct Sprite *sprite);
-void AnimTask_AlphaFadeIn(u8 taskId);
-void AnimTask_BlendMonInAndOut(u8 task);
-void AnimTask_BlendPalInAndOutByTag(u8 task);
-void PrepareAffineAnimInTaskData(struct Task *task, u8 spriteId, const union AffineAnimCmd *affineAnimCmds);
-bool8 RunAffineAnimFromTaskData(struct Task *task);
-void SetBattlerSpriteYOffsetFromYScale(u8 spriteId);
-void SetBattlerSpriteYOffsetFromOtherYScale(u8 spriteId, u8 otherSpriteId);
-void StorePointerInVars(s16 *lo, s16 *hi, const void *ptr);
-void *LoadPointerFromVars(s16 lo, s16 hi);
-void PrepareEruptAnimTaskData(struct Task *task, u8 spriteId, s16 xScaleStart, s16 yScaleStart, s16 xScaleEnd, s16 yScaleEnd, u16 duration);
-u8 UpdateEruptAnimTask(struct Task *task);
-void AnimTask_GetFrustrationPowerLevel(u8 taskId);
-void InitPrioritiesForVisibleBattlers(void);
-u8 GetBattlerSpriteSubpriority(u8 battler);
-u8 GetBattlerSpriteBGPriority(u8 battler);
-u8 GetBattlerSpriteBGPriorityRank(u8 battler);
-static void AnimThrowProjectile_Step(struct Sprite *sprite);
-static void AnimTask_AlphaFadeIn_Step(u8 taskId);
-static void AnimTask_BlendPalInAndOutSetup(struct Task *task);
-static void AnimTask_BlendMonInAndOut_Step(u8 taskId);
-static u16 GetBattlerYDeltaFromSpriteId(u8 spriteId);
-u8 CreateAdditionalMonSpriteForMoveAnim(u16 species, bool8 isBackpic, u8 id, s16 x, s16 y, u8 subpriority, u32 personality, u32 trainerId, u32 battler, bool32 ignoreDeoxysForm);
-void DestroySpriteAndFreeResources_(struct Sprite *sprite);
-s16 GetBattlerSpriteCoordAttr(u8 battler, u8 attr);
-void SetAverageBattlerPositions(u8 battler, bool8 respectMonPicOffsets, s16 *x, s16 *y);
-void AnimTranslateLinearAndFlicker_Flipped(struct Sprite *sprite);
-void AnimTranslateLinearAndFlicker(struct Sprite *sprite);
-void AnimSpinningSparkle(struct Sprite *sprite);
-static void AnimTask_AttackerPunchWithTrace_Step(u8 taskId);
-static void CreateBattlerTrace(struct Task *task, u8 taskId);
-static void AnimBattlerTrace(struct Sprite *sprite);
-void AnimWeatherBallUp(struct Sprite *sprite);
-static void AnimWeatherBallUp_Step(struct Sprite *sprite);
-void AnimWeatherBallDown(struct Sprite *sprite);
-
-
 
 u8 GetBattlerSpriteCoord(u8 battler, u8 coordType)
 {
@@ -202,8 +115,11 @@ u8 GetBattlerSpriteCoord(u8 battler, u8 coordType)
     u16 species;
     struct BattleSpriteInfo *spriteInfo;
 
-    if (IsContest() && coordType == BATTLER_COORD_Y_PIC_OFFSET && battler == 3)
-        coordType = BATTLER_COORD_Y;
+    if (IsContest())
+    {
+        if (coordType == BATTLER_COORD_Y_PIC_OFFSET && battler == 3)
+            coordType = BATTLER_COORD_Y;
+    }
 
     switch (coordType)
     {
@@ -516,6 +432,20 @@ void SetCallbackToStoredInData6(struct Sprite *sprite)
 #define sCircleSpeed  data[2]
 #define sDuration     data[3]
 
+// TranslateSpriteInGrowingCircle
+#define sAmplitudeSpeed  data[4]
+#define sAmplitudeChange data[5]
+
+// TranslateSpriteInEllipse
+#define sAmplitudeX sAmplitude
+#define sAmplitudeY data[4]
+
+// TranslateSpriteInLissajousCurve
+#define sCirclePosX   sCirclePos
+#define sCircleSpeedX sCircleSpeed
+#define sCirclePosY   data[4]
+#define sCircleSpeedY data[5]
+
 void TranslateSpriteInCircle(struct Sprite *sprite)
 {
     if (sprite->sDuration)
@@ -535,16 +465,12 @@ void TranslateSpriteInCircle(struct Sprite *sprite)
     }
 }
 
-// TranslateSpriteInGrowingCircle
-#define sAmplitudeSpeed  data[4]
-#define sAmplitudeChange data[5]
-
 void TranslateSpriteInGrowingCircle(struct Sprite *sprite)
 {
     if (sprite->sDuration)
     {
-        sprite->x2 = Sin(sprite->sCirclePos, (s16)((sprite->sAmplitudeChange >> 8) + (u16)sprite->sAmplitude));
-        sprite->y2 = Cos(sprite->sCirclePos, (s16)((sprite->sAmplitudeChange >> 8) + (u16)sprite->sAmplitude));
+        sprite->x2 = Sin(sprite->sCirclePos, (sprite->sAmplitudeChange >> 8) + sprite->sAmplitude);
+        sprite->y2 = Cos(sprite->sCirclePos, (sprite->sAmplitudeChange >> 8) + sprite->sAmplitude);
         sprite->sCirclePos += sprite->sCircleSpeed;
         sprite->sAmplitudeChange += sprite->sAmplitudeSpeed;
         if (sprite->sCirclePos >= 0x100)
@@ -558,12 +484,6 @@ void TranslateSpriteInGrowingCircle(struct Sprite *sprite)
         SetCallbackToStoredInData6(sprite);
     }
 }
-
-// TranslateSpriteInLissajousCurve
-#define sCirclePosX   sCirclePos
-#define sCircleSpeedX sCircleSpeed
-#define sCirclePosY   data[4]
-#define sCircleSpeedY data[5]
 
 // Exact shape depends on arguments. Can move in a figure-8-like pattern, or circular, etc.
 static void UNUSED TranslateSpriteInLissajousCurve(struct Sprite *sprite)
@@ -592,10 +512,6 @@ static void UNUSED TranslateSpriteInLissajousCurve(struct Sprite *sprite)
         SetCallbackToStoredInData6(sprite);
     }
 }
-
-// TranslateSpriteInEllipse
-#define sAmplitudeX sAmplitude
-#define sAmplitudeY data[4]
 
 void TranslateSpriteInEllipse(struct Sprite *sprite)
 {
@@ -783,10 +699,6 @@ void TranslateSpriteLinearAndFlicker(struct Sprite *sprite)
     }
 }
 
-#undef sMoveSteps
-#undef sSpeedX
-#undef sSpeedY
-
 void DestroySpriteAndMatrix(struct Sprite *sprite)
 {
     FreeSpriteOamMatrix(sprite);
@@ -846,6 +758,8 @@ void SetSpriteCoordsToAnimAttackerCoords(struct Sprite *sprite)
     sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
 }
 
+// Sets the initial x offset of the anim sprite depending on the horizontal orientation
+// of the two involved mons.
 void SetAnimSpriteInitialXOffset(struct Sprite *sprite, s16 xOffset)
 {
     u16 attackerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);
@@ -877,36 +791,23 @@ void InitAnimArcTranslation(struct Sprite *sprite)
     sprite->data[7] = 0;
 }
 
-// Match JP's zero-extended coordinate load. The final s16 store keeps
-// the low halfword of the wide sum, including negative sine offsets.
 bool8 TranslateAnimHorizontalArc(struct Sprite *sprite)
 {
-    s32 offset;
-
     if (AnimTranslateLinear(sprite))
         return TRUE;
-
     sprite->data[7] += sprite->data[6];
-    offset = Sin((u8)(sprite->data[7] >> 8), sprite->data[5]);
-    offset += (u16)sprite->y2;
-    sprite->y2 = offset;
+    sprite->y2 += Sin((u8)(sprite->data[7] >> 8), sprite->data[5]);
     return FALSE;
 }
 
 bool8 TranslateAnimVerticalArc(struct Sprite *sprite)
 {
-    s32 offset;
-
     if (AnimTranslateLinear(sprite))
         return TRUE;
-
     sprite->data[7] += sprite->data[6];
-    offset = Sin((u8)(sprite->data[7] >> 8), sprite->data[5]);
-    offset += (u16)sprite->x2;
-    sprite->x2 = offset;
+    sprite->x2 += Sin((u8)(sprite->data[7] >> 8), sprite->data[5]);
     return FALSE;
 }
-
 
 void SetSpritePrimaryCoordsFromSecondaryCoords(struct Sprite *sprite)
 {
@@ -1095,23 +996,21 @@ void ClearBattleAnimBg(u32 bgId)
 
 void AnimLoadCompressedBgGfx(u32 bgId, const u32 *src, u32 tilesOffset)
 {
-    u32 tmp = 0;
-    CpuSet(&tmp, gBattleAnimBgTileBuffer, 0x05000800);
-    // JP decompresses to VRAM instead of Wram.
+    CpuFill32(0, gBattleAnimBgTileBuffer, 0x2000);
     LZDecompressWram(src, gBattleAnimBgTileBuffer);
-    LoadBgTiles((u8)bgId, gBattleAnimBgTileBuffer, 0x2000, (u16)tilesOffset);
+    LoadBgTiles(bgId, gBattleAnimBgTileBuffer, 0x2000, tilesOffset);
 }
 
 static void InitAnimBgTilemapBuffer(u32 bgId, const void *src)
 {
-    FillBgTilemapBufferRect((u8)bgId, 0, 0, 0, 32, 64, 17);
-    CopyToBgTilemapBuffer((u8)bgId, src, 0, 0);
+    FillBgTilemapBufferRect(bgId, 0, 0, 0, 32, 64, 17);
+    CopyToBgTilemapBuffer(bgId, src, 0, 0);
 }
 
 void AnimLoadCompressedBgTilemap(u32 bgId, const void *src)
 {
     InitAnimBgTilemapBuffer(bgId, src);
-    CopyBgTilemapBufferToVram((u8)bgId);
+    CopyBgTilemapBufferToVram(bgId);
 }
 
 void AnimLoadCompressedBgTilemapHandleContest(struct BattleAnimBgData *data, const void *src, bool32 largeScreen)
@@ -1377,7 +1276,7 @@ void SetSpriteRotScale(u8 spriteId, s16 xScale, s16 yScale, u16 rotation)
     gOamMatrices[i].d = matrix.d;
 }
 
-// PokÃ©mon in Contests (except Unown) should be flipped.
+// Pokémon in Contests (except Unown) should be flipped.
 static bool8 ShouldRotScaleSpeciesBeFlipped(void)
 {
     if (IsContest())
@@ -1472,7 +1371,6 @@ u16 ArcTan2Neg(s16 x, s16 y)
     return -var;
 }
 
-// JP spelling "Greyscale" is kept (US: SetGrayscaleOrOriginalPalette).
 void SetGrayscaleOrOriginalPalette(u16 paletteNum, bool8 restoreOriginalColor)
 {
     int i;
@@ -1667,7 +1565,6 @@ void TranslateAnimSpriteToTargetMonLocation(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, coordType) + gBattleAnimArgs[3];
-    // JP calls StartAnimLinearTranslation (0x080A67B4), which is US InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -1722,7 +1619,6 @@ void AnimTravelDiagonally(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(battler, coordType) + gBattleAnimArgs[3];
-    // JP calls StartAnimLinearTranslation (0x080A67B4), which is US InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -1778,7 +1674,7 @@ void AnimTask_AlphaFadeIn(u8 taskId)
     gTasks[taskId].data[6] = v1;
     gTasks[taskId].data[7] = gBattleAnimArgs[2];
     gTasks[taskId].data[8] = gBattleAnimArgs[3];
-    SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gBattleAnimArgs[0], gBattleAnimArgs[1]));
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(gBattleAnimArgs[0], gBattleAnimArgs[1]));
     gTasks[taskId].func = AnimTask_AlphaFadeIn_Step;
 }
 
@@ -1799,7 +1695,7 @@ static void AnimTask_AlphaFadeIn_Step(u8 taskId)
             if (task->data[4] != task->data[8])
                 task->data[4] += task->data[6];
         }
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(task->data[3], task->data[4]));
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(task->data[3], task->data[4]));
         if (task->data[3] == task->data[7] && task->data[4] == task->data[8])
         {
             DestroyAnimVisualTask(taskId);
@@ -1849,14 +1745,14 @@ static void AnimTask_BlendMonInAndOut_Step(u8 taskId)
         if (!task->data[6])
         {
             task->data[2]++;
-            BlendPalette((u16)task->data[0], 15, (u8)task->data[2], (u16)task->data[1]);
+            BlendPalette(task->data[0], 15, task->data[2], task->data[1]);
             if (task->data[2] == task->data[3])
                 task->data[6] = 1;
         }
         else
         {
             task->data[2]--;
-            BlendPalette((u16)task->data[0], 15, (u8)task->data[2], (u16)task->data[1]);
+            BlendPalette(task->data[0], 15, task->data[2], task->data[1]);
             if (!task->data[2])
             {
                 if (--task->data[7])
@@ -2189,7 +2085,7 @@ u8 GetBattlerSpriteBGPriorityRank(u8 battler)
     return 1;
 }
 
-// Create PokÃ©mon sprite to be used for a move animation effect (e.g. Role Play / Snatch)
+// Create Pokémon sprite to be used for a move animation effect (e.g. Role Play / Snatch)
 u8 CreateAdditionalMonSpriteForMoveAnim(u16 species, bool8 isBackpic, u8 id, s16 x, s16 y, u8 subpriority, u32 personality, u32 trainerId, u32 battler, bool32 ignoreDeoxysForm)
 {
     u8 spriteId;
@@ -2534,7 +2430,7 @@ void AnimTask_AttackerPunchWithTrace(u8 taskId)
         task->tPriority = 3;
 
     CpuCopy32(&gPlttBufferUnfaded[src], &gPlttBufferFaded[dest], PLTT_SIZE_4BPP);
-    BlendPalette((u16)dest, 16, (u8)gBattleAnimArgs[1], (u16)gBattleAnimArgs[0]);
+    BlendPalette(dest, 16, gBattleAnimArgs[1], gBattleAnimArgs[0]);
     task->func = AnimTask_AttackerPunchWithTrace_Step;
 }
 
@@ -2653,7 +2549,6 @@ void AnimWeatherBallDown(struct Sprite *sprite)
         sprite->x += x;
         sprite->y = gBattleAnimArgs[5] - 80;
     }
-    // JP calls StartAnimLinearTranslation (0x080A67B4), which is US InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
