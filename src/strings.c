@@ -1943,7 +1943,7 @@ const u8 gText_Marco[] = _("コウジ");
 const u8 gText_TrainerCardName[] = _("なまえ");
 const u8 gText_TrainerCardIDNo[] = _("IDNo,");
 const u8 gText_TrainerCardMoney[] = _("おこづかい");
-const u8 gText_PokeDollar[] = _("¥"); // Unused
+const u8 gText_PokeDollar[] = _("¥");
 const u8 gText_TrainerCardPokedex[] = _("ポケモンずかん");
 const u8 gText_EmptyString6[] = _("ひき"); // JP Trainer Card caught-Pokémon suffix.
 const u8 gText_Colon2[] = _(":");
@@ -1970,7 +1970,7 @@ const u8 gText_BattlePtsWon[] = _("かちとった　バトルポイント");
 const u8 gText_NumBP[] = _("{STR_VAR_1}{COLOR 2}{SHADOW 3}BP");
 
 // Japanese Trainer Cards combine this header with its two column labels.
-const u8 gJPText_BattleTowerWinsStraightHeader[] = _("バトルタワー　　かち　　　　　　かちぬき");
+const u8 gText_BattleTowerWinsStraightHeader[] = _("バトルタワー　　かち　　　　　　かちぬき");
 
 const u8 gText_WinsStraight[] = _("{STR_VAR_1}　　　　　　{STR_VAR_2}");
 const u8 gText_BattleTower[] = _("バトルタワー");

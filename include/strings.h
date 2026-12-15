@@ -2554,6 +2554,7 @@ extern const u8 gText_WaitingTrainerFinishReading[];
 extern const u8 gText_TrainerCardName[];
 extern const u8 gText_TrainerCardIDNo[];
 extern const u8 gText_TrainerCardMoney[];
+extern const u8 gText_PokeDollar[];
 extern const u8 gText_PokedollarVar1[];
 extern const u8 gText_EmptyString6[];
 extern const u8 gText_TrainerCardPokedex[];
@@ -2570,6 +2571,7 @@ extern const u8 gText_PokeblocksWithFriends[];
 extern const u8 gText_WonContestsWFriends[];
 extern const u8 gText_WinsStraight[];
 extern const u8 gText_NumBP[];
+extern const u8 gText_BattleTowerWinsStraightHeader[];
 extern const u8 gText_BattleTower[];
 extern const u8 gText_BattlePtsWon[];
 

@@ -1,23 +1,170 @@
 #include "global.h"
-#include "trainer_card.h"
-#include "bg.h"
-#include "window.h"
+#include "scanline_effect.h"
+#include "palette.h"
 #include "task.h"
+#include "main.h"
+#include "window.h"
+#include "malloc.h"
+#include "link.h"
+#include "bg.h"
+#include "sound.h"
+#include "frontier_pass.h"
+#include "overworld.h"
+#include "menu.h"
 #include "text.h"
-#include "graphics.h"
+#include "event_data.h"
+#include "easy_chat.h"
+#include "money.h"
 #include "strings.h"
+#include "string_util.h"
+#include "trainer_card.h"
+#include "gpu_regs.h"
+#include "international_string_util.h"
+#include "pokedex.h"
+#include "pokemon_icon.h"
+#include "graphics.h"
+#include "pokemon_icon.h"
+#include "trainer_pokemon_sprites.h"
+#include "contest_util.h"
+#include "constants/songs.h"
+#include "constants/game_stat.h"
+#include "constants/battle_frontier.h"
+#include "constants/rgb.h"
 #include "constants/trainers.h"
-#include "constants/characters.h"
+#include "constants/union_room.h"
 
+enum {
+    WIN_MSG,
+    WIN_CARD_TEXT,
+    WIN_TRAINER_PIC,
+};
+
+struct TrainerCardData
+{
+    u8 mainState;
+    u8 printState;
+    u8 gfxLoadState;
+    u8 bgPalLoadState;
+    u8 flipDrawState;
+    bool8 isLink;
+    u8 timeColonBlinkTimer;
+    bool8 timeColonInvisible;
+    bool8 onBack;
+    bool8 allowDMACopy;
+    bool8 hasPokedex;
+    bool8 hasHofResult;
+    bool8 hasLinkResults;
+    bool8 hasBattleTowerWins;
+    bool8 unused_E;
+    bool8 unused_F;
+    bool8 hasTrades;
+    u8 badgeCount[NUM_BADGES];
+    u8 easyChatProfile[TRAINER_CARD_PROFILE_LENGTH][8];
+    u8 textPlayersCard[70];
+    u8 textHofTime[70];
+    u8 textLinkBattleType[140];
+    u8 textLinkBattleWins[70];
+    u8 textLinkBattleLosses[140];
+    u8 textNumTrades[140];
+    u8 textBerryCrushPts[140];
+    u8 textUnionRoomStats[70];
+    u8 textNumLinkPokeblocks[70];
+    u8 textNumLinkContests[70];
+    u8 textBattleFacilityStat[70];
+    u16 monIconPal[16 * PARTY_SIZE];
+    s8 flipBlendY;
+    bool8 timeColonNeedDraw;
+    u8 cardType;
+    bool8 isHoenn;
+    u16 blendColor;
+    MainCallback callback2;
+    struct TrainerCard trainerCard;
+    u16 frontTilemap[600];
+    u16 backTilemap[600];
+    u16 bgTilemap[600];
+    u8 badgeTiles[0x80 * NUM_BADGES];
+    u8 stickerTiles[0x200];
+    u8 cardTiles[0x2300];
+    u16 cardTilemapBuffer[0x1000];
+    u16 bgTilemapBuffer[0x1000];
+    u16 cardTop;
+};
+
+// EWRAM
 EWRAM_DATA struct TrainerCard gTrainerCards[4] = {0};
 EWRAM_DATA static struct TrainerCardData *sData = NULL;
 
+//this file's functions
+static void VblankCb_TrainerCard(void);
+static void HblankCb_TrainerCard(void);
+static void BlinkTimeColon(void);
+static void CB2_TrainerCard(void);
+static void CloseTrainerCard(u8 task);
+static bool8 PrintAllOnCardFront(void);
+static void DrawTrainerCardWindow(u8);
+static void CreateTrainerCardTrainerPic(void);
+static void DrawCardScreenBackground(u16 *);
+static void DrawCardFrontOrBack(u16 *);
+static void DrawStarsAndBadgesOnCard(void);
+static void PrintTimeOnCard(void);
+static void FlipTrainerCard(void);
+static bool8 IsCardFlipTaskActive(void);
+static bool8 LoadCardGfx(void);
+static void CB2_InitTrainerCard(void);
+static u32 GetCappedGameStat(u8 statId, u32 maxValue);
+static bool8 HasAllFrontierSymbols(void);
+static u8 GetRubyTrainerStars(struct TrainerCard *);
+static u16 GetCaughtMonsCount(void);
+static void SetPlayerCardData(struct TrainerCard *, u8);
+static void TrainerCard_GenerateCardForPlayer(struct TrainerCard *);
+static u8 VersionToCardType(u8);
+static void SetDataFromTrainerCard(void);
+static void InitGpuRegs(void);
+static void ResetGpuRegs(void);
+static void InitBgsAndWindows(void);
+static void SetTrainerCardCb2(void);
+static void SetUpTrainerCardTask(void);
+static void InitTrainerCardData(void);
+static u8 GetSetCardType(void);
+static void PrintNameOnCardFront(void);
+static void PrintIdOnCard(void);
+static void PrintMoneyOnCard(void);
+static void PrintPokedexOnCard(void);
+static void PrintProfilePhraseOnCard(void);
+static bool8 PrintAllOnCardBack(void);
+static void PrintNameOnCardBack(void);
+static void PrintHofDebutTimeOnCard(void);
+static void PrintLinkBattleResultsOnCard(void);
+static void PrintTradesStringOnCard(void);
+static void PrintBerryCrushStringOnCard(void);
+static void PrintPokeblockStringOnCard(void);
+static void PrintUnionStringOnCard(void);
+static void PrintContestStringOnCard(void);
+static void PrintPokemonIconsOnCard(void);
+static void PrintBattleFacilityStringOnCard(void);
+static void PrintStickersOnCard(void);
+static void BufferTextsVarsForCardPage2(void);
+static void BufferNameForCardBack(void);
+static void BufferHofDebutTime(void);
+static void BufferLinkBattleResults(void);
+static void BufferNumTrades(void);
+static void BufferBerryCrushPoints(void);
+static void BufferUnionRoomStats(void);
+static void BufferLinkPokeblocksNum(void);
+static void BufferLinkContestNum(void);
+static void BufferBattleFacilityStats(void);
+static void LoadStickerGfx(void);
+static u8 SetCardBgsAndPals(void);
+static void DrawCardBackStats(void);
+static void Task_DoCardFlipTask(u8);
 static bool8 Task_BeginCardFlip(struct Task *task);
 static bool8 Task_AnimateCardFlipDown(struct Task *task);
 static bool8 Task_DrawFlippedCardSide(struct Task *task);
 static bool8 Task_SetCardFlipped(struct Task *task);
 static bool8 Task_AnimateCardFlipUp(struct Task *task);
 static bool8 Task_EndCardFlip(struct Task *task);
+static void UpdateCardFlipRegs(u16);
+static void LoadMonIconGfx(void);
 
 const u32 gHoennTrainerCard_Gfx[] = INCGFX_U32("graphics/trainer_card/tiles.png", ".4bpp.lz");
 const u32 gKantoTrainerCard_Gfx[] = INCGFX_U32("graphics/trainer_card/frlg/tiles.png", ".4bpp.lz");
@@ -34,94 +181,155 @@ static const u16 sUnused_Pal[] = INCGFX_U16("graphics/trainer_card/unused.pal", 
 const u16 gHoennTrainerCardGreen_Pal[] = INCGFX_U16("graphics/trainer_card/green.pal", ".gbapal");
 const u16 gKantoTrainerCardBlue_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/blue.pal", ".gbapal");
 static const u16 sHoennTrainerCardBronze_Pal[] = INCGFX_U16("graphics/trainer_card/bronze.pal", ".gbapal");
-
 static const u16 sKantoTrainerCardGreen_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/green.pal", ".gbapal");
-
 static const u16 sHoennTrainerCardCopper_Pal[] = INCGFX_U16("graphics/trainer_card/copper.pal", ".gbapal");
-
 static const u16 sKantoTrainerCardBronze_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/bronze.pal", ".gbapal");
-
 static const u16 sHoennTrainerCardSilver_Pal[] = INCGFX_U16("graphics/trainer_card/silver.pal", ".gbapal");
-
 static const u16 sKantoTrainerCardSilver_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/silver.pal", ".gbapal");
-
 static const u16 sHoennTrainerCardGold_Pal[] = INCGFX_U16("graphics/trainer_card/gold.pal", ".gbapal");
-
 static const u16 sKantoTrainerCardGold_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/gold.pal", ".gbapal");
-
 static const u16 sHoennTrainerCardFemaleBg_Pal[] = INCGFX_U16("graphics/trainer_card/female_bg.pal", ".gbapal");
-
 static const u16 sKantoTrainerCardFemaleBg_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/female_bg.pal", ".gbapal");
-
 static const u16 sHoennTrainerCardBadges_Pal[] = INCGFX_U16("graphics/trainer_card/badges.png", ".gbapal");
-
 static const u16 sKantoTrainerCardBadges_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/badges.png", ".gbapal");
-
 static const u16 sTrainerCardStar_Pal[] = INCGFX_U16("graphics/trainer_card/star.pal", ".gbapal");
-
 static const u16 sTrainerCardSticker1_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/stickers1.pal", ".gbapal");
-
 static const u16 sTrainerCardSticker2_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/stickers2.pal", ".gbapal");
-
 static const u16 sTrainerCardSticker3_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/stickers3.pal", ".gbapal");
-
 static const u16 sTrainerCardSticker4_Pal[] = INCGFX_U16("graphics/trainer_card/frlg/stickers4.pal", ".gbapal");
-
 static const u32 sHoennTrainerCardBadges_Gfx[] = INCGFX_U32("graphics/trainer_card/badges.png", ".4bpp.lz");
-
 static const u32 sKantoTrainerCardBadges_Gfx[] = INCGFX_U32("graphics/trainer_card/frlg/badges.png", ".4bpp.lz");
 
-static const struct BgTemplate sTrainerCardBgTemplates[4] = {
-    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 27, .screenSize = 2, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 2, .mapBaseIndex = 29, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 0, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 192 },
+static const struct BgTemplate sTrainerCardBgTemplates[4] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 27,
+        .screenSize = 2,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 192
+    },
 };
 
-static const struct WindowTemplate sTrainerCardWindowTemplates[4] = {
-    { .bg = 1, .tilemapLeft = 4, .tilemapTop = 15, .width = 22, .height = 4, .paletteNum = 15, .baseBlock = 577 },
-    { .bg = 1, .tilemapLeft = 1, .tilemapTop = 1, .width = 27, .height = 18, .paletteNum = 15, .baseBlock = 1 },
-    { .bg = 3, .tilemapLeft = 19, .tilemapTop = 5, .width = 9, .height = 10, .paletteNum = 8, .baseBlock = 336 },
-    DUMMY_WIN_TEMPLATE,
+static const struct WindowTemplate sTrainerCardWindowTemplates[] =
+{
+    [WIN_MSG] = {
+        .bg = 1,
+        .tilemapLeft = 4,
+        .tilemapTop = 15,
+        .width = 22,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x241,
+    },
+    [WIN_CARD_TEXT] = {
+        .bg = 1,
+        .tilemapLeft = 1,
+        .tilemapTop = 1,
+        .width = 27,
+        .height = 18,
+        .paletteNum = 15,
+        .baseBlock = 0x1,
+    },
+    [WIN_TRAINER_PIC] = {
+        .bg = 3,
+        .tilemapLeft = 19,
+        .tilemapTop = 5,
+        .width = 9,
+        .height = 10,
+        .paletteNum = 8,
+        .baseBlock = 0x150,
+    },
+    DUMMY_WIN_TEMPLATE
 };
 
-static const u16 *const sHoennTrainerCardPals[] = {
-    gHoennTrainerCardGreen_Pal,
-    sHoennTrainerCardBronze_Pal,
-    sHoennTrainerCardCopper_Pal,
-    sHoennTrainerCardSilver_Pal,
-    sHoennTrainerCardGold_Pal,
+static const u16 *const sHoennTrainerCardPals[] =
+{
+    gHoennTrainerCardGreen_Pal,  // Default (0 stars)
+    sHoennTrainerCardBronze_Pal, // 1 star
+    sHoennTrainerCardCopper_Pal, // 2 stars
+    sHoennTrainerCardSilver_Pal, // 3 stars
+    sHoennTrainerCardGold_Pal,   // 4 stars
 };
 
-static const u16 *const sKantoTrainerCardPals[] = {
-    gKantoTrainerCardBlue_Pal,
-    sKantoTrainerCardGreen_Pal,
-    sKantoTrainerCardBronze_Pal,
-    sKantoTrainerCardSilver_Pal,
-    sKantoTrainerCardGold_Pal,
+static const u16 *const sKantoTrainerCardPals[] =
+{
+    gKantoTrainerCardBlue_Pal,   // Default (0 stars)
+    sKantoTrainerCardGreen_Pal,  // 1 star
+    sKantoTrainerCardBronze_Pal, // 2 stars
+    sKantoTrainerCardSilver_Pal, // 3 stars
+    sKantoTrainerCardGold_Pal,   // 4 stars
 };
-
 static const u8 sTrainerCardTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
-
 static const u8 sTrainerCardStatColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED};
-
 static const u8 sTimeColonInvisibleTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_TRANSPARENT, TEXT_COLOR_TRANSPARENT};
-
 static const u8 sTrainerCardFonts[] = {FONT_SMALL, FONT_NORMAL};
 
 // JP keeps this table word-aligned after its two-font table.
-static const u8 ALIGNED(4) sTrainerPicOffset[2][GENDER_COUNT][2] = {
-    {{13, 4}, {13, 4}},
-    {{1, 0}, {1, 0}},
+static const u8 ALIGNED(4) sTrainerPicOffset[2][GENDER_COUNT][2] =
+{
+    // Kanto
+    {
+        [MALE]   = {13, 4},
+        [FEMALE] = {13, 4}
+    },
+    // Hoenn
+    {
+        [MALE]   = {1, 0},
+        [FEMALE] = {1, 0}
+    },
 };
 
-static const u8 sTrainerPicFacilityClass[][GENDER_COUNT] = {
-    {FACILITY_CLASS_RED, FACILITY_CLASS_LEAF},
-    {FACILITY_CLASS_RS_BRENDAN, FACILITY_CLASS_RS_MAY},
-    {FACILITY_CLASS_BRENDAN, FACILITY_CLASS_MAY},
+static const u8 sTrainerPicFacilityClass[][GENDER_COUNT] =
+{
+    [CARD_TYPE_FRLG] =
+    {
+        [MALE]   = FACILITY_CLASS_RED,
+        [FEMALE] = FACILITY_CLASS_LEAF
+    },
+    [CARD_TYPE_RS] =
+    {
+        [MALE]   = FACILITY_CLASS_RS_BRENDAN,
+        [FEMALE] = FACILITY_CLASS_RS_MAY
+    },
+    [CARD_TYPE_EMERALD] =
+    {
+        [MALE]   = FACILITY_CLASS_BRENDAN,
+        [FEMALE] = FACILITY_CLASS_MAY
+    }
 };
 
-static bool8 (*const sTrainerCardFlipTasks[])(struct Task *) = {
+static bool8 (*const sTrainerCardFlipTasks[])(struct Task *) =
+{
     Task_BeginCardFlip,
     Task_AnimateCardFlipDown,
     Task_DrawFlippedCardSide,
@@ -129,2791 +337,822 @@ static bool8 (*const sTrainerCardFlipTasks[])(struct Task *) = {
     Task_AnimateCardFlipUp,
     Task_EndCardFlip,
 };
-
 static const u8 sNameXOffsets[] = {60, 45};
-
 static const u8 sNameYOffsets[] = {30, 34};
 
 static const u8 *const sTimeColonTextColors[] = {sTrainerCardTextColors, sTimeColonInvisibleTextColors};
-
 static const u8 sTimeHoursXOffsets[] = {96, 70};
-
 static const u8 sTimeColonXOffsets[] = {120, 94};
-
 static const u8 sTimeMinutesXOffsets[] = {128, 102};
-
 static const u8 sTimeYOffsets[] = {88, 90};
-
 static const u8 sProfileYOffsetsLine1[] = {115, 105};
-
 static const u8 sProfileYOffsetsLine2[] = {130, 120};
 
 static const u8 sText_HofTime[] = _("{STR_VAR_1}:{STR_VAR_2}:{STR_VAR_3}");
-
-static const u8 sTrainerCardStatLabelColors[] = {0x0A, 0x10, 0x00};
+static const u8 sStatLabelXOffsets[] = {10, 16};
 
 static const u8 *const sLinkBattleTexts[] = {gText_LinkBattles, gText_LinkCableBattles, gText_LinkBattles};
 
-static const u8 sTrainerCardIconPaletteSlots[] = {5, 6, 7, 8, 9, 10};
-
-static const u8 sTrainerCardIconXOffsets[] = {0, 4, 8, 12, 16, 20};
-
-static const u8 sTrainerCardStickerPaletteSlots[] = {11, 12, 13, 14};
-
-static const u8 sTrainerCardStarYOffsets[] = {7, 7, 0, 0};
-
-__attribute__((naked)) void VblankCb_TrainerCard(void)
+static void VblankCb_TrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl sub_080C41FC\n\t"
-        "	ldr r0, _080C1CF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1CEC\n\t"
-        "	ldr r1, _080C1CF4\n\t"
-        "	ldr r0, _080C1CF8\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	ldr r0, _080C1CFC\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "_080C1CEC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1CF0: .4byte sData\n\t"
-        "_080C1CF4: .4byte 0x040000D4\n\t"
-        "_080C1CF8: .4byte gScanlineEffectRegBuffers\n\t"
-        "_080C1CFC: .4byte 0x800000A0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    BlinkTimeColon();
+    if (sData->allowDMACopy)
+        DmaCopy16(3, &gScanlineEffectRegBuffers[0], &gScanlineEffectRegBuffers[1], 0x140);
 }
 
-__attribute__((naked)) void HblankCb_TrainerCard(void)
+static void HblankCb_TrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C1D2C\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r1, _080C1D30\n\t"
-        "	ldr r0, _080C1D34\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _080C1D38\n\t"
-        "	strh r1, [r0]\n\t"
-        "	strh r3, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1D2C: .4byte 0x04000208\n\t"
-        "_080C1D30: .4byte gScanlineEffectRegBuffers\n\t"
-        "_080C1D34: .4byte 0x04000006\n\t"
-        "_080C1D38: .4byte 0x04000012\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 backup;
+    u16 bgVOffset;
+
+    backup = REG_IME;
+    REG_IME = 0;
+    bgVOffset = gScanlineEffectRegBuffers[1][REG_VCOUNT & 0xFF];
+    REG_BG0VOFS = bgVOffset;
+    REG_IME = backup;
 }
 
-__attribute__((naked)) void CB2_TrainerCard(void)
+static void CB2_TrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void CloseTrainerCard(void)
+static void CloseTrainerCard(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _080C1D84\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080C1D88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1D84: .4byte sData\n\t"
-        "_080C1D88: .4byte 0x0000051C\n\t"
-        ".syntax divided\n\t"
-    );
+    SetMainCallback2(sData->callback2);
+    FreeAllWindowBuffers();
+    FREE_AND_SET_NULL(sData);
+    DestroyTask(taskId);
 }
 
-__attribute__((naked)) void sub_080C1D8C(void)
+#define STATE_HANDLE_INPUT_FRONT  10
+#define STATE_HANDLE_INPUT_BACK   11
+#define STATE_WAIT_FLIP_TO_BACK   12
+#define STATE_WAIT_FLIP_TO_FRONT  13
+#define STATE_CLOSE_CARD          14
+#define STATE_WAIT_LINK_PARTNER   15
+#define STATE_CLOSE_CARD_LINK     16
+
+static void Task_TrainerCard(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080C1DAC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bls _080C1DA2\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1DA2:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C1DB0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1DAC: .4byte sData\n\t"
-        "_080C1DB0: .4byte _080C1DB4\n\t"
-        "_080C1DB4:\n\t"
-        "	.4byte _080C1DF8\n\t"
-        "	.4byte _080C1E0E\n\t"
-        "	.4byte _080C1E1C\n\t"
-        "	.4byte _080C1E24\n\t"
-        "	.4byte _080C1E38\n\t"
-        "	.4byte _080C1E4C\n\t"
-        "	.4byte _080C1E60\n\t"
-        "	.4byte _080C1E66\n\t"
-        "	.4byte _080C1EC8\n\t"
-        "	.4byte _080C1EF4\n\t"
-        "	.4byte _080C1F10\n\t"
-        "	.4byte _080C1FC8\n\t"
-        "	.4byte _080C1F9C\n\t"
-        "	.4byte _080C20D6\n\t"
-        "	.4byte _080C20C4\n\t"
-        "	.4byte _080C2058\n\t"
-        "	.4byte _080C2094\n\t"
-        "_080C1DF8:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1E04\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1E04:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	b _080C1F00\n\t"
-        "_080C1E0E:\n\t"
-        "	bl PrintAllOnCardPage1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C1E1A\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1E1A:\n\t"
-        "	b _080C1F00\n\t"
-        "_080C1E1C:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	b _080C1F00\n\t"
-        "_080C1E24:\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	bl sub_080C48F4\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	b _080C1F00\n\t"
-        "_080C1E38:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C1E48\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl sub_080C3E84\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _080C1F04\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1E48: .4byte 0x00000EE4\n\t"
-        "_080C1E4C:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080C1E5C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl sub_080C3EF4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _080C1F04\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1E5C: .4byte 0x00000584\n\t"
-        "_080C1E60:\n\t"
-        "	bl TrainerCard_PrintStarsAndBadgesOnCard\n\t"
-        "	b _080C1F00\n\t"
-        "_080C1E66:\n\t"
-        "	ldr r0, _080C1EB8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C1E82\n\t"
-        "	ldr r0, _080C1EBC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C1E82\n\t"
-        "	bl LoadWirelessStatusIndicatorSpriteGfx\n\t"
-        "	movs r0, #0xe6\n\t"
-        "	movs r1, #0x96\n\t"
-        "	bl CreateWirelessStatusIndicatorSprite\n\t"
-        "_080C1E82:\n\t"
-        "	movs r6, #1\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	ldr r4, _080C1EC0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r5, #0xa3\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080C1EC4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _080C1F04\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1EB8: .4byte gWirelessCommType\n\t"
-        "_080C1EBC: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C1EC0: .4byte sData\n\t"
-        "_080C1EC4: .4byte 0x080C1CBD\n\t"
-        "_080C1EC8:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1ED4\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1ED4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1EE0\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1EE0:\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C1EF0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1EF0: .4byte sData\n\t"
-        "_080C1EF4:\n\t"
-        "	bl IsSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1F00\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1F00:\n\t"
-        "	ldr r0, _080C1F0C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "_080C1F04:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1F0C: .4byte sData\n\t"
-        "_080C1F10:\n\t"
-        "	ldr r0, _080C1F58\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080C1F36\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C1F5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1F36\n\t"
-        "	bl PrintMoneyOnCard\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080C1F5C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r5, [r0]\n\t"
-        "_080C1F36:\n\t"
-        "	ldr r0, _080C1F60\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1F68\n\t"
-        "	bl sub_080C424C\n\t"
-        "	movs r0, #0xf9\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C1F64\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1F58: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C1F5C: .4byte 0x00000515\n\t"
-        "_080C1F60: .4byte gMain\n\t"
-        "_080C1F64: .4byte sData\n\t"
-        "_080C1F68:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C1F72\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1F72:\n\t"
-        "	ldr r0, _080C1F94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1F8C\n\t"
-        "	ldr r4, _080C1F98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1F8C\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C2040\n\t"
-        "_080C1F8C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r4, _080C1F98\n\t"
-        "	b _080C20A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1F94: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C1F98: .4byte sData\n\t"
-        "_080C1F9C:\n\t"
-        "	bl sub_080C4274\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C1FA8\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1FA8:\n\t"
-        "	bl Overworld_IsRecvQueueAtMax\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C1FB2\n\t"
-        "	b _080C20F6\n\t"
-        "_080C1FB2:\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C1FC4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1FC4: .4byte sData\n\t"
-        "_080C1FC8:\n\t"
-        "	ldr r0, _080C1FFC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2020\n\t"
-        "	ldr r0, _080C2000\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2008\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1FEC\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C2040\n\t"
-        "_080C1FEC:\n\t"
-        "	ldr r0, _080C2000\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2008\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r4, _080C2004\n\t"
-        "	b _080C20A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1FFC: .4byte gMain\n\t"
-        "_080C2000: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C2004: .4byte sData\n\t"
-        "_080C2008:\n\t"
-        "	bl sub_080C424C\n\t"
-        "	ldr r0, _080C201C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0xf9\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C201C: .4byte sData\n\t"
-        "_080C2020:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C20F6\n\t"
-        "	ldr r0, _080C2048\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C204C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C204C\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C204C\n\t"
-        "_080C2040:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2048: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C204C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r4, _080C2054\n\t"
-        "	b _080C20A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2054: .4byte sData\n\t"
-        "_080C2058:\n\t"
-        "	bl SetCloseLinkCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	ldr r2, _080C208C\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _080C2090\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C208C: .4byte gText_WaitingTrainerFinishReading\n\t"
-        "_080C2090: .4byte sData\n\t"
-        "_080C2094:\n\t"
-        "	ldr r0, _080C20C0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C20F6\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080C20A0:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0xa3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C20F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C20C0: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C20C4:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C20F6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CloseTrainerCard\n\t"
-        "	b _080C20F6\n\t"
-        "_080C20D6:\n\t"
-        "	bl sub_080C4274\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C20F6\n\t"
-        "	bl Overworld_IsRecvQueueAtMax\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C20F6\n\t"
-        "	ldr r0, _080C2100\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	bl PlaySE\n\t"
-        "_080C20F6:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2100: .4byte sData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->mainState)
+    {
+    // Draw card initially
+    case 0:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            FillWindowPixelBuffer(WIN_CARD_TEXT, PIXEL_FILL(0));
+            sData->mainState++;
+        }
+        break;
+    case 1:
+        if (PrintAllOnCardFront())
+            sData->mainState++;
+        break;
+    case 2:
+        DrawTrainerCardWindow(WIN_CARD_TEXT);
+        sData->mainState++;
+        break;
+    case 3:
+        FillWindowPixelBuffer(WIN_TRAINER_PIC, PIXEL_FILL(0));
+        CreateTrainerCardTrainerPic();
+        DrawTrainerCardWindow(WIN_TRAINER_PIC);
+        sData->mainState++;
+        break;
+    case 4:
+        DrawCardScreenBackground(sData->bgTilemap);
+        sData->mainState++;
+        break;
+    case 5:
+        DrawCardFrontOrBack(sData->frontTilemap);
+        sData->mainState++;
+        break;
+    case 6:
+        DrawStarsAndBadgesOnCard();
+        sData->mainState++;
+        break;
+    // Fade in
+    case 7:
+        if (gWirelessCommType == 1 && gReceivedRemoteLinkPlayers == TRUE)
+        {
+            LoadWirelessStatusIndicatorSpriteGfx();
+            CreateWirelessStatusIndicatorSprite(DISPLAY_WIDTH - 10, DISPLAY_HEIGHT - 10);
+        }
+        BlendPalettes(PALETTES_ALL, 16, sData->blendColor);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, sData->blendColor);
+        SetVBlankCallback(VblankCb_TrainerCard);
+        sData->mainState++;
+        break;
+    case 8:
+        if (!UpdatePaletteFade() && !IsDma3ManagerBusyWithBgCopy())
+        {
+            PlaySE(SE_RG_CARD_OPEN);
+            sData->mainState = STATE_HANDLE_INPUT_FRONT;
+        }
+        break;
+    case 9:
+        if (!IsSEPlaying())
+            sData->mainState++;
+        break;
+    case STATE_HANDLE_INPUT_FRONT:
+        // Blink the : in play time
+        if (!gReceivedRemoteLinkPlayers && sData->timeColonNeedDraw)
+        {
+            PrintTimeOnCard();
+            DrawTrainerCardWindow(WIN_CARD_TEXT);
+            sData->timeColonNeedDraw = FALSE;
+        }
+        if (JOY_NEW(A_BUTTON))
+        {
+            FlipTrainerCard();
+            PlaySE(SE_RG_CARD_FLIP);
+            sData->mainState = STATE_WAIT_FLIP_TO_BACK;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            if (gReceivedRemoteLinkPlayers && sData->isLink && InUnionRoom() == TRUE)
+            {
+                sData->mainState = STATE_WAIT_LINK_PARTNER;
+            }
+            else
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, sData->blendColor);
+                sData->mainState = STATE_CLOSE_CARD;
+            }
+        }
+        break;
+    case STATE_WAIT_FLIP_TO_BACK:
+        if (IsCardFlipTaskActive() && Overworld_IsRecvQueueAtMax() != TRUE)
+        {
+            PlaySE(SE_RG_CARD_OPEN);
+            sData->mainState = STATE_HANDLE_INPUT_BACK;
+        }
+        break;
+    case STATE_HANDLE_INPUT_BACK:
+        if (JOY_NEW(B_BUTTON))
+        {
+            if (gReceivedRemoteLinkPlayers && sData->isLink && InUnionRoom() == TRUE)
+            {
+                sData->mainState = STATE_WAIT_LINK_PARTNER;
+            }
+            else if (gReceivedRemoteLinkPlayers)
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, sData->blendColor);
+                sData->mainState = STATE_CLOSE_CARD;
+            }
+            else
+            {
+                FlipTrainerCard();
+                sData->mainState = STATE_WAIT_FLIP_TO_FRONT;
+                PlaySE(SE_RG_CARD_FLIP);
+            }
+        }
+        else if (JOY_NEW(A_BUTTON))
+        {
+           if (gReceivedRemoteLinkPlayers && sData->isLink && InUnionRoom() == TRUE)
+           {
+               sData->mainState = STATE_WAIT_LINK_PARTNER;
+           }
+           else
+           {
+               BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, sData->blendColor);
+               sData->mainState = STATE_CLOSE_CARD;
+           }
+        }
+        break;
+    case STATE_WAIT_LINK_PARTNER:
+        SetCloseLinkCallback();
+        DrawDialogueFrame(WIN_MSG, TRUE);
+        AddTextPrinterParameterized(WIN_MSG, FONT_NORMAL, gText_WaitingTrainerFinishReading, 0, 2, 255, 0);
+        CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
+        sData->mainState = STATE_CLOSE_CARD_LINK;
+        break;
+    case STATE_CLOSE_CARD_LINK:
+        if (!gReceivedRemoteLinkPlayers)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, sData->blendColor);
+            sData->mainState = STATE_CLOSE_CARD;
+        }
+        break;
+    case STATE_CLOSE_CARD:
+        if (!UpdatePaletteFade())
+            CloseTrainerCard(taskId);
+        break;
+    case STATE_WAIT_FLIP_TO_FRONT:
+        if (IsCardFlipTaskActive() && Overworld_IsRecvQueueAtMax() != TRUE)
+        {
+            sData->mainState = STATE_HANDLE_INPUT_FRONT;
+            PlaySE(SE_RG_CARD_OPEN);
+        }
+        break;
+   }
 }
 
-__attribute__((naked)) void LoadCardGfx(void)
+static bool8 LoadCardGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C211C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080C2112\n\t"
-        "	b _080C2298\n\t"
-        "_080C2112:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C2120\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C211C: .4byte sData\n\t"
-        "_080C2120: .4byte _080C2124\n\t"
-        "_080C2124:\n\t"
-        "	.4byte _080C213C\n\t"
-        "	.4byte _080C2170\n\t"
-        "	.4byte _080C21A4\n\t"
-        "	.4byte _080C2204\n\t"
-        "	.4byte _080C2238\n\t"
-        "	.4byte _080C226C\n\t"
-        "_080C213C:\n\t"
-        "	ldr r0, _080C2150\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C2154\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2160\n\t"
-        "	ldr r0, _080C2158\n\t"
-        "	ldr r2, _080C215C\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2150: .4byte sData\n\t"
-        "_080C2154: .4byte 0x00000516\n\t"
-        "_080C2158: .4byte gHoennTrainerCardBg_Tilemap\n\t"
-        "_080C215C: .4byte 0x00000EE4\n\t"
-        "_080C2160:\n\t"
-        "	ldr r0, _080C2168\n\t"
-        "	ldr r2, _080C216C\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2168: .4byte gKantoTrainerCardBg_Tilemap\n\t"
-        "_080C216C: .4byte 0x00000EE4\n\t"
-        "_080C2170:\n\t"
-        "	ldr r0, _080C2184\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C2188\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2194\n\t"
-        "	ldr r0, _080C218C\n\t"
-        "	ldr r2, _080C2190\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2184: .4byte sData\n\t"
-        "_080C2188: .4byte 0x00000516\n\t"
-        "_080C218C: .4byte gHoennTrainerCardBack_Tilemap\n\t"
-        "_080C2190: .4byte 0x00000A34\n\t"
-        "_080C2194:\n\t"
-        "	ldr r0, _080C219C\n\t"
-        "	ldr r2, _080C21A0\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C219C: .4byte gKantoTrainerCardBack_Tilemap\n\t"
-        "_080C21A0: .4byte 0x00000A34\n\t"
-        "_080C21A4:\n\t"
-        "	ldr r0, _080C21C0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C21DC\n\t"
-        "	ldr r2, _080C21C4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C21CC\n\t"
-        "	ldr r0, _080C21C8\n\t"
-        "	adds r2, #0x6e\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C21C0: .4byte sData\n\t"
-        "_080C21C4: .4byte 0x00000516\n\t"
-        "_080C21C8: .4byte gHoennTrainerCardFront_Tilemap\n\t"
-        "_080C21CC:\n\t"
-        "	ldr r0, _080C21D4\n\t"
-        "	ldr r2, _080C21D8\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C21D4: .4byte gKantoTrainerCardFront_Tilemap\n\t"
-        "_080C21D8: .4byte 0x00000584\n\t"
-        "_080C21DC:\n\t"
-        "	ldr r2, _080C21EC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C21F4\n\t"
-        "	ldr r0, _080C21F0\n\t"
-        "	adds r2, #0x6e\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C21EC: .4byte 0x00000516\n\t"
-        "_080C21F0: .4byte gHoennTrainerCardFrontLink_Tilemap\n\t"
-        "_080C21F4:\n\t"
-        "	ldr r0, _080C21FC\n\t"
-        "	ldr r2, _080C2200\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C21FC: .4byte gKantoTrainerCardFrontLink_Tilemap\n\t"
-        "_080C2200: .4byte 0x00000584\n\t"
-        "_080C2204:\n\t"
-        "	ldr r0, _080C2218\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C221C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2228\n\t"
-        "	ldr r0, _080C2220\n\t"
-        "	ldr r2, _080C2224\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2218: .4byte sData\n\t"
-        "_080C221C: .4byte 0x00000516\n\t"
-        "_080C2220: .4byte sHoennTrainerCardBadges_Gfx\n\t"
-        "_080C2224: .4byte 0x00001394\n\t"
-        "_080C2228:\n\t"
-        "	ldr r0, _080C2230\n\t"
-        "	ldr r2, _080C2234\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2230: .4byte sKantoTrainerCardBadges_Gfx\n\t"
-        "_080C2234: .4byte 0x00001394\n\t"
-        "_080C2238:\n\t"
-        "	ldr r0, _080C224C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C2250\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C225C\n\t"
-        "	ldr r0, _080C2254\n\t"
-        "	ldr r2, _080C2258\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C224C: .4byte sData\n\t"
-        "_080C2250: .4byte 0x00000516\n\t"
-        "_080C2254: .4byte gHoennTrainerCard_Gfx\n\t"
-        "_080C2258: .4byte 0x00001994\n\t"
-        "_080C225C:\n\t"
-        "	ldr r0, _080C2264\n\t"
-        "	ldr r2, _080C2268\n\t"
-        "	b _080C227E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2264: .4byte gKantoTrainerCard_Gfx\n\t"
-        "_080C2268: .4byte 0x00001994\n\t"
-        "_080C226C:\n\t"
-        "	ldr r0, _080C2288\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C228C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C22A0\n\t"
-        "	ldr r0, _080C2290\n\t"
-        "	ldr r2, _080C2294\n\t"
-        "_080C227E:\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl LZ77UnCompWram\n\t"
-        "	b _080C22A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2288: .4byte sData\n\t"
-        "_080C228C: .4byte 0x00000516\n\t"
-        "_080C2290: .4byte sTrainerCardStickers_Gfx\n\t"
-        "_080C2294: .4byte 0x00001794\n\t"
-        "_080C2298:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C22AC\n\t"
-        "_080C22A0:\n\t"
-        "	ldr r0, _080C22B0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	movs r0, #0\n\t"
-        "_080C22AC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C22B0: .4byte sData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->gfxLoadState)
+    {
+    case 0:
+        if (sData->cardType != CARD_TYPE_FRLG)
+            LZ77UnCompWram(gHoennTrainerCardBg_Tilemap, sData->bgTilemap);
+        else
+            LZ77UnCompWram(gKantoTrainerCardBg_Tilemap, sData->bgTilemap);
+        break;
+    case 1:
+        if (sData->cardType != CARD_TYPE_FRLG)
+            LZ77UnCompWram(gHoennTrainerCardBack_Tilemap, sData->backTilemap);
+        else
+            LZ77UnCompWram(gKantoTrainerCardBack_Tilemap, sData->backTilemap);
+        break;
+    case 2:
+        if (!sData->isLink)
+        {
+            if (sData->cardType != CARD_TYPE_FRLG)
+                LZ77UnCompWram(gHoennTrainerCardFront_Tilemap, sData->frontTilemap);
+            else
+                LZ77UnCompWram(gKantoTrainerCardFront_Tilemap, sData->frontTilemap);
+        }
+        else
+        {
+            if (sData->cardType != CARD_TYPE_FRLG)
+                LZ77UnCompWram(gHoennTrainerCardFrontLink_Tilemap, sData->frontTilemap);
+            else
+                LZ77UnCompWram(gKantoTrainerCardFrontLink_Tilemap, sData->frontTilemap);
+        }
+        break;
+    case 3:
+        if (sData->cardType != CARD_TYPE_FRLG)
+            LZ77UnCompWram(sHoennTrainerCardBadges_Gfx, sData->badgeTiles);
+        else
+            LZ77UnCompWram(sKantoTrainerCardBadges_Gfx, sData->badgeTiles);
+        break;
+    case 4:
+        if (sData->cardType != CARD_TYPE_FRLG)
+            LZ77UnCompWram(gHoennTrainerCard_Gfx, sData->cardTiles);
+        else
+            LZ77UnCompWram(gKantoTrainerCard_Gfx, sData->cardTiles);
+        break;
+    case 5:
+        if (sData->cardType == CARD_TYPE_FRLG)
+            LZ77UnCompWram(sTrainerCardStickers_Gfx, sData->stickerTiles);
+        break;
+    default:
+        sData->gfxLoadState = 0;
+        return TRUE;
+    }
+    sData->gfxLoadState++;
+    return FALSE;
 }
 
-__attribute__((naked)) void CB2_InitTrainerCard(void)
+static void CB2_InitTrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r1, _080C22D4\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _080C22CA\n\t"
-        "	b _080C2408\n\t"
-        "_080C22CA:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C22D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C22D4: .4byte gMain\n\t"
-        "_080C22D8: .4byte _080C22DC\n\t"
-        "_080C22DC:\n\t"
-        "	.4byte _080C2308\n\t"
-        "	.4byte _080C2320\n\t"
-        "	.4byte _080C2348\n\t"
-        "	.4byte _080C2380\n\t"
-        "	.4byte _080C239A\n\t"
-        "	.4byte _080C23A4\n\t"
-        "	.4byte _080C23B8\n\t"
-        "	.4byte _080C23BE\n\t"
-        "	.4byte _080C23D0\n\t"
-        "	.4byte _080C23D6\n\t"
-        "	.4byte _080C23E8\n\t"
-        "_080C2308:\n\t"
-        "	bl ResetGpuRegs\n\t"
-        "	bl sub_080C2A44\n\t"
-        "	ldr r1, _080C231C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C231C: .4byte gMain\n\t"
-        "_080C2320:\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _080C2340\n\t"
-        "	mov r2, sp\n\t"
-        "	str r2, [r0]\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	ldr r1, _080C2344\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2340: .4byte 0x040000D4\n\t"
-        "_080C2344: .4byte 0x85000100\n\t"
-        "_080C2348:\n\t"
-        "	ldr r0, _080C2374\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xa3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C236C\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	add r1, sp, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080C2378\n\t"
-        "	str r1, [r0]\n\t"
-        "	str r2, [r0, #4]\n\t"
-        "	ldr r1, _080C237C\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "_080C236C:\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2374: .4byte sData\n\t"
-        "_080C2378: .4byte 0x040000D4\n\t"
-        "_080C237C: .4byte 0x81000200\n\t"
-        "_080C2380:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	ldr r1, _080C23A0\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C239A:\n\t"
-        "	bl InitBgsAndWindows\n\t"
-        "	b _080C23F4\n\t"
-        "	.align 2, 0\n\t"
-        "_080C23A0: .4byte gMain\n\t"
-        "_080C23A4:\n\t"
-        "	bl sub_080C3B0C\n\t"
-        "	ldr r1, _080C23B4\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C23B4: .4byte gMain\n\t"
-        "_080C23B8:\n\t"
-        "	bl LoadCardGfx\n\t"
-        "	b _080C23EC\n\t"
-        "_080C23BE:\n\t"
-        "	bl sub_080C3C6C\n\t"
-        "	ldr r1, _080C23CC\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C23CC: .4byte gMain\n\t"
-        "_080C23D0:\n\t"
-        "	bl HandleGpuRegs\n\t"
-        "	b _080C23F4\n\t"
-        "_080C23D6:\n\t"
-        "	bl PrintAllVariableNumsOnCardPage2\n\t"
-        "	ldr r1, _080C23E4\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080C23FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C23E4: .4byte gMain\n\t"
-        "_080C23E8:\n\t"
-        "	bl SetCardBgsAndPals\n\t"
-        "_080C23EC:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C240C\n\t"
-        "_080C23F4:\n\t"
-        "	ldr r1, _080C2404\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080C23FC:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C240C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2404: .4byte gMain\n\t"
-        "_080C2408:\n\t"
-        "	bl SetTrainerCardCb2\n\t"
-        "_080C240C:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case 0:
+        ResetGpuRegs();
+        SetUpTrainerCardTask();
+        gMain.state++;
+        break;
+    case 1:
+        DmaClear32(3, (void *)OAM, OAM_SIZE);
+        gMain.state++;
+        break;
+    case 2:
+        if (!sData->blendColor)
+            DmaClear16(3, (void *)PLTT, PLTT_SIZE);
+        gMain.state++;
+        break;
+    case 3:
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        ResetPaletteFade();
+        gMain.state++;
+    case 4:
+        InitBgsAndWindows();
+        gMain.state++;
+        break;
+    case 5:
+        LoadMonIconGfx();
+        gMain.state++;
+        break;
+    case 6:
+        if (LoadCardGfx() == TRUE)
+            gMain.state++;
+        break;
+    case 7:
+        LoadStickerGfx();
+        gMain.state++;
+        break;
+    case 8:
+        InitGpuRegs();
+        gMain.state++;
+        break;
+    case 9:
+        BufferTextsVarsForCardPage2();
+        gMain.state++;
+        break;
+    case 10:
+        if (SetCardBgsAndPals() == TRUE)
+            gMain.state++;
+        break;
+    default:
+        SetTrainerCardCb2();
+        break;
+    }
 }
 
-__attribute__((naked)) void GetCappedGameStat(void)
+static u32 GetCappedGameStat(u8 statId, u32 maxValue)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetGameStat\n\t"
-        "	cmp r0, r4\n\t"
-        "	bls _080C2426\n\t"
-        "	adds r0, r4, #0\n\t"
-        "_080C2426:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 statValue = GetGameStat(statId);
+
+    return min(maxValue, statValue);
 }
 
-__attribute__((naked)) void HasAllFrontierSymbols(void)
+static bool8 HasAllFrontierSymbols(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "_080C2430:\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	ldr r1, _080C2454\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C244E\n\t"
-        "	ldr r1, _080C2458\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C245C\n\t"
-        "_080C244E:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C2468\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2454: .4byte 0x000008C4\n\t"
-        "_080C2458: .4byte 0x000008C5\n\t"
-        "_080C245C:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080C2430\n\t"
-        "	movs r0, #1\n\t"
-        "_080C2468:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+    {
+        if (!FlagGet(FLAG_SYS_TOWER_SILVER + 2 * i) || !FlagGet(FLAG_SYS_TOWER_GOLD + 2 * i))
+            return FALSE;
+    }
+    return TRUE;
 }
 
-__attribute__((naked)) u32 CountPlayerTrainerStars()
+u32 CountPlayerTrainerStars(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl GetGameStat\n\t"
-        "	rsbs r1, r0, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsrs r4, r1, #0x1f\n\t"
-        "	bl HasAllHoennMons\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C248A\n\t"
-        "	adds r4, #1\n\t"
-        "_080C248A:\n\t"
-        "	bl CountPlayerMuseumPaintings\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080C249C\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_080C249C:\n\t"
-        "	bl HasAllFrontierSymbols\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C24AC\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_080C24AC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 stars = 0;
+
+    if (GetGameStat(GAME_STAT_ENTERED_HOF))
+        stars++;
+    if (HasAllHoennMons())
+        stars++;
+    if (CountPlayerMuseumPaintings() >= CONTEST_CATEGORIES_COUNT)
+        stars++;
+    if (HasAllFrontierSymbols())
+        stars++;
+
+    return stars;
 }
 
-__attribute__((naked)) void GetRubyTrainerStars(void)
+static u8 GetRubyTrainerStars(struct TrainerCard *trainerCard)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C24C6\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C24C8\n\t"
-        "_080C24C6:\n\t"
-        "	movs r2, #1\n\t"
-        "_080C24C8:\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C24D4\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080C24D4:\n\t"
-        "	ldrh r0, [r1, #0x1a]\n\t"
-        "	cmp r0, #0x31\n\t"
-        "	bls _080C24E0\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080C24E0:\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C24EC\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080C24EC:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 stars = 0;
+
+    if (trainerCard->hofDebutHours || trainerCard->hofDebutMinutes || trainerCard->hofDebutSeconds)
+        stars++;
+    if (trainerCard->caughtAllHoenn)
+        stars++;
+    if (trainerCard->battleTowerStraightWins > 49)
+        stars++;
+    if (trainerCard->hasAllPaintings)
+        stars++;
+
+    return stars;
 }
 
-__attribute__((naked)) void SetPlayerCardData(void)
+static void SetPlayerCardData(struct TrainerCard *trainerCard, u8 cardType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r6, _080C25D4\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrh r0, [r1, #0xe]\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	strh r0, [r5, #0x12]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetGameStat\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl GetGameStat\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2526\n\t"
-        "	movs r4, #0\n\t"
-        "_080C2526:\n\t"
-        "	lsrs r0, r4, #0x10\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	lsrs r1, r4, #8\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r1, r2\n\t"
-        "	strh r1, [r5, #8]\n\t"
-        "	ands r4, r2\n\t"
-        "	strh r4, [r5, #0xa]\n\t"
-        "	ldr r1, _080C25D8\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _080C2544\n\t"
-        "	strh r1, [r5, #6]\n\t"
-        "	movs r0, #0x3b\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	strh r0, [r5, #0xa]\n\t"
-        "_080C2544:\n\t"
-        "	ldr r0, _080C25DC\n\t"
-        "	bl FlagGet\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	bl HasAllHoennMons\n\t"
-        "	strb r0, [r5, #3]\n\t"
-        "	bl GetCaughtMonsCount\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r0, #0xb]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	ldr r4, _080C25E0\n\t"
-        "	movs r0, #0x17\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCappedGameStat\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCappedGameStat\n\t"
-        "	strh r0, [r5, #0x16]\n\t"
-        "	ldr r1, _080C25E4\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl GetCappedGameStat\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	ldr r4, _080C25E8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetMoney\n\t"
-        "	str r0, [r5, #0x24]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	adds r7, #0x30\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	adds r6, #0x28\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C25EC\n\t"
-        "	adds r3, r0, r1\n\t"
-        "_080C25A4:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r6, r0\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080C25A4\n\t"
-        "	ldr r0, _080C25D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C2634\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080C25F0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C25FC\n\t"
-        "	b _080C2644\n\t"
-        "	.align 2, 0\n\t"
-        "_080C25D4: .4byte gSaveBlock2Ptr\n\t"
-        "_080C25D8: .4byte 0x000003E7\n\t"
-        "_080C25DC: .4byte 0x00000861\n\t"
-        "_080C25E0: .4byte 0x0000270F\n\t"
-        "_080C25E4: .4byte 0x0000FFFF\n\t"
-        "_080C25E8: .4byte gSaveBlock1Ptr\n\t"
-        "_080C25EC: .4byte 0x00002BB0\n\t"
-        "_080C25F0:\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _080C2644\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x18]\n\t"
-        "	strh r0, [r5, #0x1a]\n\t"
-        "_080C25FC:\n\t"
-        "	ldr r1, _080C262C\n\t"
-        "	movs r0, #0x23\n\t"
-        "	bl GetCappedGameStat\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	ldr r1, _080C2630\n\t"
-        "	movs r0, #0x22\n\t"
-        "	bl GetCappedGameStat\n\t"
-        "	strh r0, [r5, #0x1e]\n\t"
-        "	bl CountPlayerMuseumPaintings\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080C2620\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5, #4]\n\t"
-        "_080C2620:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetRubyTrainerStars\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	b _080C2644\n\t"
-        "	.align 2, 0\n\t"
-        "_080C262C: .4byte 0x000003E7\n\t"
-        "_080C2630: .4byte 0x0000FFFF\n\t"
-        "_080C2634:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x18]\n\t"
-        "	strh r0, [r5, #0x1a]\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	strh r0, [r5, #0x1e]\n\t"
-        "	strb r1, [r5, #4]\n\t"
-        "	strb r1, [r5, #1]\n\t"
-        "_080C2644:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 playTime;
+    u8 i;
+
+    trainerCard->gender = gSaveBlock2Ptr->playerGender;
+    trainerCard->playTimeHours = gSaveBlock2Ptr->playTimeHours;
+    trainerCard->playTimeMinutes = gSaveBlock2Ptr->playTimeMinutes;
+
+    playTime = GetGameStat(GAME_STAT_FIRST_HOF_PLAY_TIME);
+    if (!GetGameStat(GAME_STAT_ENTERED_HOF))
+        playTime = 0;
+
+    trainerCard->hofDebutHours = playTime >> 16;
+    trainerCard->hofDebutMinutes = (playTime >> 8) & 0xFF;
+    trainerCard->hofDebutSeconds = playTime & 0xFF;
+    if ((playTime >> 16) > 999)
+    {
+        trainerCard->hofDebutHours = 999;
+        trainerCard->hofDebutMinutes = 59;
+        trainerCard->hofDebutSeconds = 59;
+    }
+
+    trainerCard->hasPokedex = FlagGet(FLAG_SYS_POKEDEX_GET);
+    trainerCard->caughtAllHoenn = HasAllHoennMons();
+    trainerCard->caughtMonsCount = GetCaughtMonsCount();
+
+    trainerCard->trainerId = (gSaveBlock2Ptr->playerTrainerId[1] << 8) | gSaveBlock2Ptr->playerTrainerId[0];
+
+    trainerCard->linkBattleWins = GetCappedGameStat(GAME_STAT_LINK_BATTLE_WINS, 9999);
+    trainerCard->linkBattleLosses = GetCappedGameStat(GAME_STAT_LINK_BATTLE_LOSSES, 9999);
+
+    trainerCard->pokemonTrades = GetCappedGameStat(GAME_STAT_POKEMON_TRADES, 0xFFFF);
+
+    trainerCard->money = GetMoney(&gSaveBlock1Ptr->money);
+
+    for (i = 0; i < TRAINER_CARD_PROFILE_LENGTH; i++)
+        trainerCard->easyChatProfile[i] = gSaveBlock1Ptr->easyChatProfile[i];
+
+    StringCopy(trainerCard->playerName, gSaveBlock2Ptr->playerName);
+
+    switch (cardType)
+    {
+    case CARD_TYPE_EMERALD:
+        trainerCard->battleTowerWins = 0;
+        trainerCard->battleTowerStraightWins = 0;
+    // Seems like GF got CARD_TYPE_FRLG and CARD_TYPE_RS wrong.
+    case CARD_TYPE_FRLG:
+        trainerCard->contestsWithFriends = GetCappedGameStat(GAME_STAT_WON_LINK_CONTEST, 999);
+        trainerCard->pokeblocksWithFriends = GetCappedGameStat(GAME_STAT_POKEBLOCKS_WITH_FRIENDS, 0xFFFF);
+        if (CountPlayerMuseumPaintings() >= CONTEST_CATEGORIES_COUNT)
+            trainerCard->hasAllPaintings = TRUE;
+        trainerCard->stars = GetRubyTrainerStars(trainerCard);
+        break;
+    case CARD_TYPE_RS:
+        trainerCard->battleTowerWins = 0;
+        trainerCard->battleTowerStraightWins = 0;
+        trainerCard->contestsWithFriends = 0;
+        trainerCard->pokeblocksWithFriends = 0;
+        trainerCard->hasAllPaintings = 0;
+        trainerCard->stars = 0;
+        break;
+    }
 }
 
-__attribute__((naked)) void TrainerCard_GenerateCardForPlayer(struct TrainerCard *trainerCard)
+static void TrainerCard_GenerateCardForPlayer(struct TrainerCard *trainerCard)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memset\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x38\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetPlayerCardData\n\t"
-        "	bl HasAllFrontierSymbols\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x60\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080C26A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080C26AC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x62\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2696\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "_080C2696:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C26B4\n\t"
-        "	ldr r2, _080C26B0\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, #8\n\t"
-        "	b _080C26BC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C26A8: .4byte gSaveBlock2Ptr\n\t"
-        "_080C26AC: .4byte 0x00000EBA\n\t"
-        "_080C26B0: .4byte gUnionRoomFacilityClasses\n\t"
-        "_080C26B4:\n\t"
-        "	ldr r2, _080C26D0\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "_080C26BC:\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x4f\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C26D0: .4byte gUnionRoomFacilityClasses\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(trainerCard, 0, sizeof(struct TrainerCard));
+    trainerCard->version = GAME_VERSION;
+    SetPlayerCardData(trainerCard, CARD_TYPE_EMERALD);
+    trainerCard->hasAllFrontierSymbols = HasAllFrontierSymbols();
+    trainerCard->frontierBP = gSaveBlock2Ptr->frontier.cardBattlePoints;
+    if (trainerCard->hasAllFrontierSymbols)
+        trainerCard->stars++;
+
+    if (trainerCard->gender == FEMALE)
+        trainerCard->unionRoomClass = gUnionRoomFacilityClasses[(trainerCard->trainerId % NUM_UNION_ROOM_CLASSES) + NUM_UNION_ROOM_CLASSES];
+    else
+        trainerCard->unionRoomClass = gUnionRoomFacilityClasses[trainerCard->trainerId % NUM_UNION_ROOM_CLASSES];
 }
 
-__attribute__((naked)) void TrainerCard_GenerateCardForLinkPlayer(struct TrainerCard *trainerCard)
+void TrainerCard_GenerateCardForLinkPlayer(struct TrainerCard *trainerCard)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl memset\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x38\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetPlayerCardData\n\t"
-        "	bl HasAllFrontierSymbols\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	ldr r1, _080C2724\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _080C2728\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strh r1, [r4, #0x3c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2710\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "_080C2710:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C2730\n\t"
-        "	ldr r2, _080C272C\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, #8\n\t"
-        "	b _080C2738\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2724: .4byte gSaveBlock2Ptr\n\t"
-        "_080C2728: .4byte 0x00000EBA\n\t"
-        "_080C272C: .4byte gUnionRoomFacilityClasses\n\t"
-        "_080C2730:\n\t"
-        "	ldr r2, _080C274C\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "_080C2738:\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x4f\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C274C: .4byte gUnionRoomFacilityClasses\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(trainerCard, 0, 0x60);
+    trainerCard->version = GAME_VERSION;
+    SetPlayerCardData(trainerCard, CARD_TYPE_EMERALD);
+    trainerCard->linkHasAllFrontierSymbols = HasAllFrontierSymbols();
+    *((u16 *)&trainerCard->linkPoints.frontier) = gSaveBlock2Ptr->frontier.cardBattlePoints;
+    if (trainerCard->linkHasAllFrontierSymbols)
+        trainerCard->stars++;
+
+    if (trainerCard->gender == FEMALE)
+        trainerCard->unionRoomClass = gUnionRoomFacilityClasses[(trainerCard->trainerId % NUM_UNION_ROOM_CLASSES) + NUM_UNION_ROOM_CLASSES];
+    else
+        trainerCard->unionRoomClass = gUnionRoomFacilityClasses[trainerCard->trainerId % NUM_UNION_ROOM_CLASSES];
 }
 
-__attribute__((naked)) void CopyTrainerCardData(struct TrainerCard *dst, struct TrainerCard *src, u8 gameVersion)
+void CopyTrainerCardData(struct TrainerCard *dst, struct TrainerCard *src, u8 gameVersion)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r4, r2, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memset\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VersionToCardType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C2792\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080C2780\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2786\n\t"
-        "	b _080C27BA\n\t"
-        "_080C2780:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C279E\n\t"
-        "	b _080C27BA\n\t"
-        "_080C2786:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl memcpy\n\t"
-        "	b _080C27BA\n\t"
-        "_080C2792:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	b _080C27BA\n\t"
-        "_080C279E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl memcpy\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r5, #0x3c]\n\t"
-        "	ldrh r1, [r6, #0x3a]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x60\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r1, [r6, #0x3c]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080C27BA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(dst, 0, sizeof(struct TrainerCard));
+    dst->version = gameVersion;
+
+    switch (VersionToCardType(gameVersion))
+    {
+    case CARD_TYPE_FRLG:
+        memcpy(dst, src, 0x60);
+        break;
+    case CARD_TYPE_RS:
+        memcpy(dst, src, 0x38);
+        break;
+    case CARD_TYPE_EMERALD:
+        memcpy(dst, src, 0x60);
+        dst->linkPoints.frontier = 0;
+        dst->hasAllFrontierSymbols = src->linkHasAllFrontierSymbols;
+        dst->frontierBP = *((u16 *)&src->linkPoints.frontier);
+        break;
+    }
 }
 
-__attribute__((naked)) void SetDataFromTrainerCard(void)
+static void SetDataFromTrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080C288C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #0xa]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xb]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xc]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xd]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xe]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xf]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0x10]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x11\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C2890\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C27FE\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "_080C27FE:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _080C2894\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2816\n\t"
-        "	movs r2, #0xa5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C281C\n\t"
-        "_080C2816:\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "_080C281C:\n\t"
-        "	ldr r2, _080C288C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _080C2898\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2830\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "_080C2830:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r3, #0xa8\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2844\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "_080C2844:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r2, #0xa7\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2858\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "_080C2858:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _080C289C\n\t"
-        "_080C285C:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2878\n\t"
-        "	ldr r0, _080C288C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x11\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C2878:\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080C28A0\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _080C285C\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C288C: .4byte sData\n\t"
-        "_080C2890: .4byte 0x00000522\n\t"
-        "_080C2894: .4byte 0x00000526\n\t"
-        "_080C2898: .4byte 0x00000534\n\t"
-        "_080C289C: .4byte 0x00000867\n\t"
-        "_080C28A0: .4byte 0x0000086E\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u32 badgeFlag;
+
+    sData->hasPokedex = FALSE;
+    sData->hasHofResult = FALSE;
+    sData->hasLinkResults = FALSE;
+    sData->hasBattleTowerWins = FALSE;
+    sData->unused_E = FALSE;
+    sData->unused_F = FALSE;
+    sData->hasTrades = FALSE;
+    memset(sData->badgeCount, 0, sizeof(sData->badgeCount));
+    if (sData->trainerCard.hasPokedex)
+        sData->hasPokedex++;
+
+    if (sData->trainerCard.hofDebutHours
+     || sData->trainerCard.hofDebutMinutes
+     || sData->trainerCard.hofDebutSeconds)
+        sData->hasHofResult++;
+
+    if (sData->trainerCard.linkBattleWins || sData->trainerCard.linkBattleLosses)
+        sData->hasLinkResults++;
+    if (sData->trainerCard.pokemonTrades)
+        sData->hasTrades++;
+    if (sData->trainerCard.battleTowerWins || sData->trainerCard.battleTowerStraightWins)
+        sData->hasBattleTowerWins++;
+
+    for (i = 0, badgeFlag = FLAG_BADGE01_GET; badgeFlag < FLAG_BADGE01_GET + NUM_BADGES; badgeFlag++, i++)
+    {
+        if (FlagGet(badgeFlag))
+            sData->badgeCount[i]++;
+    }
 }
 
-__attribute__((naked)) void HandleGpuRegs(void)
+static void InitGpuRegs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080C2908\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C290C\n\t"
-        "	movs r0, #0xc7\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	b _080C2912\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2908: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C290C:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl EnableInterrupts\n\t"
-        "_080C2912:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    ShowBg(3);
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG0 | BLDCNT_EFFECT_DARKEN);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_BG3 | WINOUT_WIN01_OBJ);
+    SetGpuReg(REG_OFFSET_WIN0V, DISPLAY_HEIGHT);
+    SetGpuReg(REG_OFFSET_WIN0H, DISPLAY_WIDTH);
+    if (gReceivedRemoteLinkPlayers)
+        EnableInterrupts(INTR_FLAG_VBLANK | INTR_FLAG_HBLANK | INTR_FLAG_VCOUNT | INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
+    else
+        EnableInterrupts(INTR_FLAG_VBLANK | INTR_FLAG_HBLANK);
 }
 
-__attribute__((naked)) void sub_080C2918(void)
+static void UpdateCardFlipRegs(u16 cardTop)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r0, #0x28\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _080C2932\n\t"
-        "	movs r2, #0\n\t"
-        "_080C2932:\n\t"
-        "	ldr r4, _080C2970\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2974\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x54\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2978\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r1, r2, #8\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2970: .4byte sData\n\t"
-        "_080C2974: .4byte 0x00000514\n\t"
-        "_080C2978: .4byte 0x00007C94\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 blendY = (cardTop + 40) / 10;
+
+    if (blendY <= 4)
+        blendY = 0;
+    sData->flipBlendY = blendY;
+    SetGpuReg(REG_OFFSET_BLDY, sData->flipBlendY);
+    SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(sData->cardTop, DISPLAY_HEIGHT - sData->cardTop));
 }
 
-__attribute__((naked)) void ResetGpuRegs(void)
+static void ResetGpuRegs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    SetGpuReg(REG_OFFSET_BG0CNT, 0);
+    SetGpuReg(REG_OFFSET_BG1CNT, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, 0);
+    SetGpuReg(REG_OFFSET_BG3CNT, 0);
 }
 
-__attribute__((naked)) void InitBgsAndWindows(void)
+static void InitBgsAndWindows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080C2A2C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r0, _080C2A30\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2A2C: .4byte sTrainerCardBgTemplates\n\t"
-        "_080C2A30: .4byte sTrainerCardWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sTrainerCardBgTemplates, ARRAY_COUNT(sTrainerCardBgTemplates));
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
+    InitWindows(sTrainerCardWindowTemplates);
+    DeactivateAllTextPrinters();
+    LoadMessageBoxAndBorderGfx();
 }
 
-__attribute__((naked)) void SetTrainerCardCb2(void)
+static void SetTrainerCardCb2(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C2A40\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2A40: .4byte CB2_TrainerCard + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetMainCallback2(CB2_TrainerCard);
 }
 
-__attribute__((naked)) void sub_080C2A44(void)
+static void SetUpTrainerCardTask(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r0, _080C2A64\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	bl sub_080C47EC\n\t"
-        "	bl SetDataFromTrainerCard\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2A64: .4byte sub_080C1D8C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetTasks();
+    ScanlineEffect_Stop();
+    CreateTask(Task_TrainerCard, 0);
+    InitTrainerCardData();
+    SetDataFromTrainerCard();
 }
 
-__attribute__((naked)) void PrintAllOnCardPage1(void)
+static bool8 PrintAllOnCardFront(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C2A80\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _080C2AC4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C2A84\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2A80: .4byte sData\n\t"
-        "_080C2A84: .4byte _080C2A88\n\t"
-        "_080C2A88:\n\t"
-        "	.4byte _080C2AA0\n\t"
-        "	.4byte _080C2AA6\n\t"
-        "	.4byte _080C2AAC\n\t"
-        "	.4byte _080C2AB2\n\t"
-        "	.4byte _080C2AB8\n\t"
-        "	.4byte _080C2ABE\n\t"
-        "_080C2AA0:\n\t"
-        "	bl sub_080C2BA4\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2AA6:\n\t"
-        "	bl PrintNameOnCard\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2AAC:\n\t"
-        "	bl PrintProfilePhraseOnCard\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2AB2:\n\t"
-        "	bl PrintPokedexOnCard\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2AB8:\n\t"
-        "	bl PrintMoneyOnCard\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2ABE:\n\t"
-        "	bl PrintString\n\t"
-        "	b _080C2ACC\n\t"
-        "_080C2AC4:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C2AD8\n\t"
-        "_080C2ACC:\n\t"
-        "	ldr r0, _080C2ADC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #0\n\t"
-        "_080C2AD8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2ADC: .4byte sData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->printState)
+    {
+    case 0:
+        PrintNameOnCardFront();
+        break;
+    case 1:
+        PrintIdOnCard();
+        break;
+    case 2:
+        PrintMoneyOnCard();
+        break;
+    case 3:
+        PrintPokedexOnCard();
+        break;
+    case 4:
+        PrintTimeOnCard();
+        break;
+    case 5:
+        PrintProfilePhraseOnCard();
+        break;
+    default:
+        sData->printState = 0;
+        return TRUE;
+    }
+    sData->printState++;
+    return FALSE;
 }
 
-__attribute__((naked)) void PrintStringsOnCardPage2(void)
+static bool8 PrintAllOnCardBack(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C2AF8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _080C2B5C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C2AFC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2AF8: .4byte sData\n\t"
-        "_080C2AFC: .4byte _080C2B00\n\t"
-        "_080C2B00:\n\t"
-        "	.4byte _080C2B20\n\t"
-        "	.4byte _080C2B26\n\t"
-        "	.4byte _080C2B2C\n\t"
-        "	.4byte _080C2B32\n\t"
-        "	.4byte _080C2B38\n\t"
-        "	.4byte _080C2B42\n\t"
-        "	.4byte _080C2B4C\n\t"
-        "	.4byte _080C2B56\n\t"
-        "_080C2B20:\n\t"
-        "	bl sub_080C323C\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B26:\n\t"
-        "	bl PrintWinsLossesStringOnCard\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B2C:\n\t"
-        "	bl PrintIdOnCard\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B32:\n\t"
-        "	bl PrintBattleFacilityStringOnCard\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B38:\n\t"
-        "	bl PrintBerryCrushStringOnCard\n\t"
-        "	bl PrintContestStringOnCard\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B42:\n\t"
-        "	bl PrintUnionStringOnCard\n\t"
-        "	bl PrintPokeblockStringOnCard\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B4C:\n\t"
-        "	bl TrainerCard_PrintPokemonIconsOnCard\n\t"
-        "	bl sub_080C395C\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B56:\n\t"
-        "	bl PrintNameOnCard2\n\t"
-        "	b _080C2B64\n\t"
-        "_080C2B5C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C2B70\n\t"
-        "_080C2B64:\n\t"
-        "	ldr r0, _080C2B74\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #0\n\t"
-        "_080C2B70:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2B74: .4byte sData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->printState)
+    {
+    case 0:
+        PrintNameOnCardBack();
+        break;
+    case 1:
+        PrintHofDebutTimeOnCard();
+        break;
+    case 2:
+        PrintLinkBattleResultsOnCard();
+        break;
+    case 3:
+        PrintTradesStringOnCard();
+        break;
+    case 4:
+        PrintBerryCrushStringOnCard();
+        PrintPokeblockStringOnCard();
+        break;
+    case 5:
+        PrintUnionStringOnCard();
+        PrintContestStringOnCard();
+        break;
+    case 6:
+        PrintPokemonIconsOnCard();
+        PrintBattleFacilityStringOnCard();
+        break;
+    case 7:
+        PrintStickersOnCard();
+        break;
+    default:
+        sData->printState = 0;
+        return TRUE;
+    }
+    sData->printState++;
+    return FALSE;
 }
 
-__attribute__((naked)) void PrintAllVariableNumsOnCardPage2(void)
+static void BufferTextsVarsForCardPage2(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_080C31FC\n\t"
-        "	bl PrintHofTimeOnCard\n\t"
-        "	bl PrintLinkResultsNumsOnCard\n\t"
-        "	bl PrintTradesNumOnCard\n\t"
-        "	bl PrintUnionNumOnCard\n\t"
-        "	bl PrintBerryCrushNumOnCard\n\t"
-        "	bl PrintPokeblocksNumOnCard\n\t"
-        "	bl PrintContestNumOnCard\n\t"
-        "	bl PrintBattleFacilityNumsOnCard\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    BufferNameForCardBack();
+    BufferHofDebutTime();
+    BufferLinkBattleResults();
+    BufferNumTrades();
+    BufferBerryCrushPoints();
+    BufferUnionRoomStats();
+    BufferLinkPokeblocksNum();
+    BufferLinkContestNum();
+    BufferBattleFacilityStats();
 }
 
-__attribute__((naked)) void sub_080C2BA4(void)
+static void PrintNameOnCardFront(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _080C2BD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C2BD8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2BE8\n\t"
-        "	ldr r0, _080C2BDC\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C2BE0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C2BE4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0x1e\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C2C04\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2BD4: .4byte sData\n\t"
-        "_080C2BD8: .4byte 0x00000516\n\t"
-        "_080C2BDC: .4byte sTrainerCardFonts\n\t"
-        "_080C2BE0: .4byte sTrainerCardTextColors\n\t"
-        "_080C2BE4: .4byte gText_TrainerCardName\n\t"
-        "_080C2BE8:\n\t"
-        "	ldr r0, _080C2C40\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C2C44\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C2C48\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0x22\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C2C04:\n\t"
-        "	ldr r0, _080C2C40\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r2, _080C2C4C\n\t"
-        "	ldr r0, _080C2C50\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r3, _080C2C54\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	ldr r3, _080C2C58\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C2C44\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xaa\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2C40: .4byte sTrainerCardFonts\n\t"
-        "_080C2C44: .4byte sTrainerCardTextColors\n\t"
-        "_080C2C48: .4byte gText_TrainerCardName\n\t"
-        "_080C2C4C: .4byte sNameXOffsets\n\t"
-        "_080C2C50: .4byte sData\n\t"
-        "_080C2C54: .4byte 0x00000517\n\t"
-        "_080C2C58: .4byte sNameYOffsets\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG)
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 30, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardName);
+    else
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 34, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardName);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sNameXOffsets[sData->isHoenn], sNameYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->trainerCard.playerName);
 }
 
-__attribute__((naked)) void PrintNameOnCard(void)
+static void PrintIdOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r4, _080C2CB4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2CB8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2CBC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2CCC\n\t"
-        "	ldr r0, _080C2CC0\n\t"
-        "	ldrb r6, [r0, #1]\n\t"
-        "	ldr r5, _080C2CC4\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2CC8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x82\n\t"
-        "	movs r3, #0xb\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0xa6\n\t"
-        "	movs r3, #0xb\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C2CFE\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2CB4: .4byte sData\n\t"
-        "_080C2CB8: .4byte 0x0000052E\n\t"
-        "_080C2CBC: .4byte 0x00000516\n\t"
-        "_080C2CC0: .4byte sTrainerCardFonts\n\t"
-        "_080C2CC4: .4byte sTrainerCardTextColors\n\t"
-        "_080C2CC8: .4byte gText_TrainerCardIDNo\n\t"
-        "_080C2CCC:\n\t"
-        "	ldr r0, _080C2D08\n\t"
-        "	ldrb r6, [r0, #1]\n\t"
-        "	ldr r5, _080C2D0C\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2D10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x73\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x99\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C2CFE:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2D08: .4byte sTrainerCardFonts\n\t"
-        "_080C2D0C: .4byte sTrainerCardTextColors\n\t"
-        "_080C2D10: .4byte gText_TrainerCardIDNo\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 buffer[8];
+
+    ConvertIntToDecimalStringN(buffer, sData->trainerCard.trainerId, STR_CONV_MODE_LEADING_ZEROS, 5);
+    if (sData->cardType == CARD_TYPE_FRLG)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 130, 11, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardIDNo);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 166, 11, sTrainerCardTextColors, TEXT_SKIP_DRAW, buffer);
+    }
+    else
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 115, 10, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardIDNo);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 153, 10, sTrainerCardTextColors, TEXT_SKIP_DRAW, buffer);
+    }
 }
 
-__attribute__((naked)) void PrintProfilePhraseOnCard(void)
+static void PrintMoneyOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r7, _080C2D94\n\t"
-        "	ldr r4, _080C2D98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2D9C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2DA0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2DB4\n\t"
-        "	ldr r6, _080C2DA4\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldr r5, _080C2DA8\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2DAC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0x38\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	movs r1, #0x78\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r6, [r6]\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r3, #0x38\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2DB0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x8a\n\t"
-        "	movs r3, #0x38\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C2E08\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2D94: .4byte gStringVar4\n\t"
-        "_080C2D98: .4byte sData\n\t"
-        "_080C2D9C: .4byte 0x00000544\n\t"
-        "_080C2DA0: .4byte 0x00000517\n\t"
-        "_080C2DA4: .4byte sTrainerCardFonts\n\t"
-        "_080C2DA8: .4byte sTrainerCardTextColors\n\t"
-        "_080C2DAC: .4byte gText_TrainerCardMoney\n\t"
-        "_080C2DB0: .4byte gText_PokeDollar\n\t"
-        "_080C2DB4:\n\t"
-        "	ldr r6, _080C2E10\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldr r5, _080C2E14\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2E18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0x3a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	movs r2, #0x6c\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r6, [r6]\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r3, #0x3a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2E1C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x6e\n\t"
-        "	movs r3, #0x3a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C2E08:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2E10: .4byte sTrainerCardFonts\n\t"
-        "_080C2E14: .4byte sTrainerCardTextColors\n\t"
-        "_080C2E18: .4byte gText_TrainerCardMoney\n\t"
-        "_080C2E1C: .4byte gText_PokeDollar\n\t"
-        ".syntax divided\n\t"
-    );
+    ConvertIntToDecimalStringN(gStringVar4, sData->trainerCard.money, STR_CONV_MODE_LEFT_ALIGN, 6);
+    if (!sData->isHoenn)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 56, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardMoney);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 136 - StringLength(gStringVar4) * 8, 56, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 138, 56, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_PokeDollar);
+    }
+    else
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 58, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardMoney);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 108 - StringLength(gStringVar4) * 8, 58, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 110, 58, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_PokeDollar);
+    }
 }
 
-__attribute__((naked)) void GetCaughtMonsCount(void)
+static u16 GetCaughtMonsCount(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2E32\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "	b _080C2E38\n\t"
-        "_080C2E32:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "_080C2E38:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsNationalPokedexEnabled())
+        return GetNationalPokedexCount(FLAG_GET_CAUGHT);
+    else
+        return GetHoennPokedexCount(FLAG_GET_CAUGHT);
 }
 
-__attribute__((naked)) void PrintPokedexOnCard(void)
+static void PrintPokedexOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _080C2ECC\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C2F44\n\t"
-        "	ldr r7, _080C2ED0\n\t"
-        "	ldr r4, _080C2ED4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2ED8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C2EDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C2EF0\n\t"
-        "	ldr r6, _080C2EE0\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldr r5, _080C2EE4\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2EE8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	movs r1, #0x78\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r6, [r6]\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2EEC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x8a\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C2F44\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2ECC: .4byte 0x00000861\n\t"
-        "_080C2ED0: .4byte gStringVar4\n\t"
-        "_080C2ED4: .4byte sData\n\t"
-        "_080C2ED8: .4byte 0x0000052C\n\t"
-        "_080C2EDC: .4byte 0x00000517\n\t"
-        "_080C2EE0: .4byte sTrainerCardFonts\n\t"
-        "_080C2EE4: .4byte sTrainerCardTextColors\n\t"
-        "_080C2EE8: .4byte gText_TrainerCardPokedex\n\t"
-        "_080C2EEC: .4byte gText_EmptyString6\n\t"
-        "_080C2EF0:\n\t"
-        "	ldr r6, _080C2F4C\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldr r5, _080C2F50\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2F54\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0x4a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	movs r2, #0x6c\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r6, [r6]\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r3, #0x4a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C2F58\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x6e\n\t"
-        "	movs r3, #0x4a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C2F44:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2F4C: .4byte sTrainerCardFonts\n\t"
-        "_080C2F50: .4byte sTrainerCardTextColors\n\t"
-        "_080C2F54: .4byte gText_TrainerCardPokedex\n\t"
-        "_080C2F58: .4byte gText_EmptyString6\n\t"
-        ".syntax divided\n\t"
-    );
+    if (FlagGet(FLAG_SYS_POKEDEX_GET))
+    {
+        ConvertIntToDecimalStringN(gStringVar4, sData->trainerCard.caughtMonsCount, STR_CONV_MODE_LEFT_ALIGN, 3);
+        if (!sData->isHoenn)
+        {
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardPokedex);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 136 - StringLength(gStringVar4) * 8, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 138, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_EmptyString6);
+        }
+        else
+        {
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardPokedex);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 108 - StringLength(gStringVar4) * 8, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 110, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_EmptyString6);
+        }
+    }
 }
 
-__attribute__((naked)) void PrintMoneyOnCard(void)
+static void PrintTimeOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _080C2F84\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080C2F88\n\t"
-        "	movs r1, #0xa6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r5, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	b _080C2F90\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2F84: .4byte sData\n\t"
-        "_080C2F88:\n\t"
-        "	ldr r0, _080C2FF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r5, [r0, #0xe]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "_080C2F90:\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _080C2FF4\n\t"
-        "	cmp r5, r0\n\t"
-        "	bls _080C2F9A\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_080C2F9A:\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #0x3b\n\t"
-        "	bls _080C2FA4\n\t"
-        "	movs r0, #0x3b\n\t"
-        "	mov sl, r0\n\t"
-        "_080C2FA4:\n\t"
-        "	ldr r1, _080C2FF8\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r4, _080C2FFC\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r1, _080C3000\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	movs r0, #0x32\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C3010\n\t"
-        "	ldr r0, _080C3004\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C3008\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C300C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0x58\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C302C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C2FF0: .4byte gSaveBlock2Ptr\n\t"
-        "_080C2FF4: .4byte 0x000003E7\n\t"
-        "_080C2FF8: .4byte sTimeHoursXOffsets\n\t"
-        "_080C2FFC: .4byte 0x00000517\n\t"
-        "_080C3000: .4byte sTimeYOffsets\n\t"
-        "_080C3004: .4byte sTrainerCardFonts\n\t"
-        "_080C3008: .4byte sTrainerCardTextColors\n\t"
-        "_080C300C: .4byte gText_TrainerCardTime\n\t"
-        "_080C3010:\n\t"
-        "	ldr r0, _080C30DC\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldr r0, _080C30E0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C30E4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0x5a\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C302C:\n\t"
-        "	ldr r0, _080C30E8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080C30DC\n\t"
-        "	ldrb r7, [r0]\n\t"
-        "	ldr r1, _080C30EC\n\t"
-        "	ldr r2, _080C30F0\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, _080C30F4\n\t"
-        "	mov r8, r2\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r6, _080C30F8\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C30E0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r1, _080C30E8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r1, _080C30FC\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r1, _080C3100\n\t"
-        "	ldrb r0, [r4, #7]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, _080C3104\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, _080C30E8\n\t"
-        "	mov r1, sl\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _080C3108\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C30E0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r1, _080C30E8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C30DC: .4byte sTrainerCardFonts\n\t"
-        "_080C30E0: .4byte sTrainerCardTextColors\n\t"
-        "_080C30E4: .4byte gText_TrainerCardTime\n\t"
-        "_080C30E8: .4byte gStringVar4\n\t"
-        "_080C30EC: .4byte sTimeHoursXOffsets\n\t"
-        "_080C30F0: .4byte sData\n\t"
-        "_080C30F4: .4byte 0x00000517\n\t"
-        "_080C30F8: .4byte sTimeYOffsets\n\t"
-        "_080C30FC: .4byte sTimeColonXOffsets\n\t"
-        "_080C3100: .4byte sTimeColonTextColors\n\t"
-        "_080C3104: .4byte gText_Colon2\n\t"
-        "_080C3108: .4byte sTimeMinutesXOffsets\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 hours;
+    u16 minutes;
+
+    if (sData->isLink)
+    {
+        hours = sData->trainerCard.playTimeHours;
+        minutes = sData->trainerCard.playTimeMinutes;
+    }
+    else
+    {
+        hours = gSaveBlock2Ptr->playTimeHours;
+        minutes = gSaveBlock2Ptr->playTimeMinutes;
+    }
+
+    if (hours > 999)
+        hours = 999;
+    if (minutes > 59)
+        minutes = 59;
+
+    FillWindowPixelRect(WIN_CARD_TEXT, PIXEL_FILL(0), sTimeHoursXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], 50, 12);
+    if (!sData->isHoenn)
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 88, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardTime);
+    else
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 90, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardTime);
+
+    ConvertIntToDecimalStringN(gStringVar4, hours, STR_CONV_MODE_RIGHT_ALIGN, 3);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeHoursXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeColonXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTimeColonTextColors[sData->timeColonInvisible], TEXT_SKIP_DRAW, gText_Colon2);
+    ConvertIntToDecimalStringN(gStringVar4, minutes, STR_CONV_MODE_LEADING_ZEROS, 2);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeMinutesXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
 }
 
-__attribute__((naked)) void PrintString(void)
+static void PrintProfilePhraseOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r7, _080C31E8\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C31DC\n\t"
-        "	ldr r0, _080C31EC\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r4, _080C31F0\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C31F4\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x19\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x19\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	muls r2, r6, r2\n\t"
-        "	adds r2, #0xa\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C31F4\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	adds r1, #0x21\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, _080C31F8\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C31F4\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	adds r1, #0x29\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0x29\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	muls r2, r6, r2\n\t"
-        "	adds r2, #0xa\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C31F4\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	adds r1, #0x31\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C31DC:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C31E8: .4byte sData\n\t"
-        "_080C31EC: .4byte sProfileYOffsetsLine1\n\t"
-        "_080C31F0: .4byte 0x00000517\n\t"
-        "_080C31F4: .4byte sTrainerCardTextColors\n\t"
-        "_080C31F8: .4byte sProfileYOffsetsLine2\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 width = GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH);
+
+    if (sData->isLink)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, sProfileYOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[0]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[0]) + 1) * width, sProfileYOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[1]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, sProfileYOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[2]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[2]) + 1) * width, sProfileYOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[3]);
+    }
 }
 
-__attribute__((naked)) void sub_080C31FC(void)
+static void BufferNameForCardBack(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C3230\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x39\n\t"
-        "	movs r2, #0xaa\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r1, _080C3234\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3228\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x39\n\t"
-        "	ldr r1, _080C3238\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl StringAppendN\n\t"
-        "_080C3228:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3230: .4byte sData\n\t"
-        "_080C3234: .4byte 0x00000516\n\t"
-        "_080C3238: .4byte gText_Var1sTrainerCard\n\t"
-        ".syntax divided\n\t"
-    );
+    StringCopy(sData->textPlayersCard, sData->trainerCard.playerName);
+    if (sData->cardType != CARD_TYPE_FRLG)
+    {
+        StringAppendN(sData->textPlayersCard, gText_Var1sTrainerCard, 10);
+    }
 }
 
-__attribute__((naked)) void sub_080C323C(void)
+__attribute__((naked)) static void PrintNameOnCardBack(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2981,3050 +1220,729 @@ __attribute__((naked)) void sub_080C323C(void)
     );
 }
 
-__attribute__((naked)) void PrintHofTimeOnCard(void)
+static void BufferHofDebutTime(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C3314\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C330C\n\t"
-        "	ldr r0, _080C3318\n\t"
-        "	ldr r2, _080C331C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080C3320\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0xa5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080C3324\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C3328\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	ldr r1, _080C332C\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_080C330C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3314: .4byte sData\n\t"
-        "_080C3318: .4byte gStringVar1\n\t"
-        "_080C331C: .4byte 0x00000526\n\t"
-        "_080C3320: .4byte gStringVar2\n\t"
-        "_080C3324: .4byte gStringVar3\n\t"
-        "_080C3328: .4byte 0x0000052A\n\t"
-        "_080C332C: .4byte sText_HofTime\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasHofResult)
+    {
+        ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.hofDebutHours, STR_CONV_MODE_RIGHT_ALIGN, 3);
+        ConvertIntToDecimalStringN(gStringVar2, sData->trainerCard.hofDebutMinutes, STR_CONV_MODE_LEADING_ZEROS, 2);
+        ConvertIntToDecimalStringN(gStringVar3, sData->trainerCard.hofDebutSeconds, STR_CONV_MODE_LEADING_ZEROS, 2);
+        StringExpandPlaceholders(sData->textHofTime, sText_HofTime);
+    }
 }
 
-__attribute__((naked)) void PrintWinsLossesStringOnCard(void)
+static void PrintHofDebutTimeOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C3384\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldrb r0, [r3, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C337C\n\t"
-        "	ldr r5, _080C3388\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C338C\n\t"
-        "	ldr r4, _080C3390\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C3394\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C3398\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x23\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C339C\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x7f\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x91\n\t"
-        "	movs r3, #0x23\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C337C:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3384: .4byte sData\n\t"
-        "_080C3388: .4byte sTrainerCardFonts\n\t"
-        "_080C338C: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C3390: .4byte 0x00000517\n\t"
-        "_080C3394: .4byte sTrainerCardTextColors\n\t"
-        "_080C3398: .4byte gText_HallOfFameDebut\n\t"
-        "_080C339C: .4byte sTrainerCardStatColors\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasHofResult)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 35, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_HallOfFameDebut);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 145, 35, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textHofTime);
+    }
 }
 
-__attribute__((naked)) void PrintLinkResultsNumsOnCard(void)
+static void BufferLinkBattleResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C33F0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C33EA\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xc5\n\t"
-        "	ldr r2, _080C33F4\n\t"
-        "	ldr r3, _080C33F8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C33FC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _080C3400\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C3404\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _080C3408\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080C33EA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C33F0: .4byte sData\n\t"
-        "_080C33F4: .4byte sLinkBattleTexts\n\t"
-        "_080C33F8: .4byte 0x00000516\n\t"
-        "_080C33FC: .4byte SPECIAL_TryHideBattleTowerReporter\n\t"
-        "_080C3400: .4byte 0x00000534\n\t"
-        "_080C3404: .4byte SPECIAL_ShowMapNamePopup\n\t"
-        "_080C3408: .4byte 0x00000536\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasLinkResults)
+    {
+        StringCopy(sData->textLinkBattleType, sLinkBattleTexts[sData->cardType]);
+        ConvertIntToDecimalStringN(sData->textLinkBattleWins, sData->trainerCard.linkBattleWins, STR_CONV_MODE_LEFT_ALIGN, 4);
+        ConvertIntToDecimalStringN(sData->textLinkBattleLosses, sData->trainerCard.linkBattleLosses, STR_CONV_MODE_LEFT_ALIGN, 4);
+    }
 }
 
-__attribute__((naked)) void PrintIdOnCard(void)
+static void PrintLinkBattleResultsOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r7, _080C3494\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	ldrb r0, [r3, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C348A\n\t"
-        "	ldr r5, _080C3498\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C349C\n\t"
-        "	ldr r4, _080C34A0\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r6, _080C34A4\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xc5\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x33\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r5, [r5]\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C34A8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x6e\n\t"
-        "	movs r3, #0x33\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r6, _080C34AC\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080C34B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x82\n\t"
-        "	movs r3, #0x33\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r4, _080C34B4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0xb9\n\t"
-        "	movs r3, #0x33\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C348A:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3494: .4byte sData\n\t"
-        "_080C3498: .4byte sTrainerCardFonts\n\t"
-        "_080C349C: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C34A0: .4byte 0x00000517\n\t"
-        "_080C34A4: .4byte sTrainerCardTextColors\n\t"
-        "_080C34A8: .4byte gText_WinsLosses\n\t"
-        "_080C34AC: .4byte sTrainerCardStatColors\n\t"
-        "_080C34B0: .4byte SPECIAL_TryHideBattleTowerReporter\n\t"
-        "_080C34B4: .4byte SPECIAL_ShowMapNamePopup\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasLinkResults)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 51, sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->textLinkBattleType);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 110, 51, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_WinsLosses);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 130, 51, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textLinkBattleWins);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 185, 51, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textLinkBattleLosses);
+    }
 }
 
-__attribute__((naked)) void PrintTradesNumOnCard(void)
+static void BufferNumTrades(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C34DC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C34D8\n\t"
-        "	ldr r2, _080C34E0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080C34D8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C34DC: .4byte sData\n\t"
-        "_080C34E0: .4byte 0x00000223\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasTrades)
+        ConvertIntToDecimalStringN(sData->textNumTrades, sData->trainerCard.pokemonTrades, STR_CONV_MODE_RIGHT_ALIGN, 5);
 }
 
-__attribute__((naked)) void PrintBattleFacilityStringOnCard(void)
+static void PrintTradesStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r7, _080C353C\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	ldrb r0, [r3, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3574\n\t"
-        "	ldr r6, _080C3540\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldr r2, _080C3544\n\t"
-        "	ldr r4, _080C3548\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C354C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, _080C3550\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x43\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C355C\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r0, _080C3554\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r3, _080C3558\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	movs r3, #0x43\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C3574\n\t"
-        "	.align 2, 0\n\t"
-        "_080C353C: .4byte sData\n\t"
-        "_080C3540: .4byte sTrainerCardFonts\n\t"
-        "_080C3544: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C3548: .4byte 0x00000517\n\t"
-        "_080C354C: .4byte sTrainerCardTextColors\n\t"
-        "_080C3550: .4byte gText_PokemonTrades\n\t"
-        "_080C3554: .4byte sTrainerCardStatColors\n\t"
-        "_080C3558: .4byte 0x00000223\n\t"
-        "_080C355C:\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r0, _080C357C\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r3, _080C3580\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	movs r3, #0x43\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C3574:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C357C: .4byte sTrainerCardStatColors\n\t"
-        "_080C3580: .4byte 0x00000223\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->hasTrades)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 67, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_PokemonTrades);
+        if (sData->isHoenn)
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 168, 67, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textNumTrades);
+        else
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 160, 67, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textNumTrades);
+    }
 }
 
-__attribute__((naked)) void PrintUnionNumOnCard(void)
+static void BufferBerryCrushPoints(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C35B0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080C35B4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C35AA\n\t"
-        "	ldr r3, _080C35B8\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080C35AA\n\t"
-        "	ldr r3, _080C35BC\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080C35AA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C35B0: .4byte sData\n\t"
-        "_080C35B4: .4byte 0x00000516\n\t"
-        "_080C35B8: .4byte 0x0000055C\n\t"
-        "_080C35BC: .4byte 0x000002AF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG && sData->trainerCard.linkPoints.berryCrush)
+        ConvertIntToDecimalStringN(sData->textBerryCrushPts, sData->trainerCard.linkPoints.berryCrush, STR_CONV_MODE_RIGHT_ALIGN, 5);
 }
 
-__attribute__((naked)) void PrintBerryCrushStringOnCard(void)
+static void PrintBerryCrushStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C3624\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, _080C3628\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C361C\n\t"
-        "	ldr r2, _080C362C\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C361C\n\t"
-        "	ldr r5, _080C3630\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C3634\n\t"
-        "	ldr r4, _080C3638\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C363C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C3640\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x63\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C3644\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _080C3648\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x72\n\t"
-        "	movs r3, #0x63\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C361C:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3624: .4byte sData\n\t"
-        "_080C3628: .4byte 0x00000516\n\t"
-        "_080C362C: .4byte 0x0000055C\n\t"
-        "_080C3630: .4byte sTrainerCardFonts\n\t"
-        "_080C3634: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C3638: .4byte 0x00000517\n\t"
-        "_080C363C: .4byte sTrainerCardTextColors\n\t"
-        "_080C3640: .4byte gText_BerryCrush\n\t"
-        "_080C3644: .4byte sTrainerCardStatColors\n\t"
-        "_080C3648: .4byte 0x000002AF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG && sData->trainerCard.linkPoints.berryCrush)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 99, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_BerryCrush);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 114, 99, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textBerryCrushPts);
+    }
 }
 
-__attribute__((naked)) void PrintBerryCrushNumOnCard(void)
+static void BufferUnionRoomStats(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C3678\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080C367C\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C3674\n\t"
-        "	movs r3, #0xac\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080C3674\n\t"
-        "	ldr r3, _080C3680\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080C3674:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3678: .4byte sData\n\t"
-        "_080C367C: .4byte 0x00000516\n\t"
-        "_080C3680: .4byte 0x0000033B\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG && sData->trainerCard.unionRoomNum)
+        ConvertIntToDecimalStringN(sData->textUnionRoomStats, sData->trainerCard.unionRoomNum, STR_CONV_MODE_RIGHT_ALIGN, 5);
 }
 
-__attribute__((naked)) void PrintUnionStringOnCard(void)
+static void PrintUnionStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C36EC\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, _080C36F0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C36E2\n\t"
-        "	movs r2, #0xac\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C36E2\n\t"
-        "	ldr r5, _080C36F4\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C36F8\n\t"
-        "	ldr r4, _080C36FC\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C3700\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C3704\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x53\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C3708\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _080C370C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	movs r3, #0x53\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C36E2:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C36EC: .4byte sData\n\t"
-        "_080C36F0: .4byte 0x00000516\n\t"
-        "_080C36F4: .4byte sTrainerCardFonts\n\t"
-        "_080C36F8: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C36FC: .4byte 0x00000517\n\t"
-        "_080C3700: .4byte sTrainerCardTextColors\n\t"
-        "_080C3704: .4byte gText_UnionTradesAndBattles\n\t"
-        "_080C3708: .4byte sTrainerCardStatColors\n\t"
-        "_080C370C: .4byte 0x0000033B\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG && sData->trainerCard.unionRoomNum)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 83, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_UnionTradesAndBattles);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 160, 83, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textUnionRoomStats);
+    }
 }
 
-__attribute__((naked)) void PrintPokeblocksNumOnCard(void)
+static void BufferLinkPokeblocksNum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C3748\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C374C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3742\n\t"
-        "	ldr r0, _080C3750\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3742\n\t"
-        "	ldr r0, _080C3754\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C3758\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C375C\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_080C3742:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3748: .4byte sData\n\t"
-        "_080C374C: .4byte 0x00000516\n\t"
-        "_080C3750: .4byte 0x0000053E\n\t"
-        "_080C3754: .4byte gStringVar1\n\t"
-        "_080C3758: .4byte 0x00000381\n\t"
-        "_080C375C: .4byte gText_NumPokeblocks\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.pokeblocksWithFriends)
+    {
+        ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.pokeblocksWithFriends, STR_CONV_MODE_RIGHT_ALIGN, 5);
+        StringExpandPlaceholders(sData->textNumLinkPokeblocks, gText_NumPokeblocks);
+    }
 }
 
-__attribute__((naked)) void PrintContestStringOnCard(void)
+static void PrintPokeblockStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C37C4\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, _080C37C8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C37BC\n\t"
-        "	ldr r2, _080C37CC\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C37BC\n\t"
-        "	ldr r5, _080C37D0\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C37D4\n\t"
-        "	ldr r4, _080C37D8\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C37DC\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C37E0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x53\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C37E4\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _080C37E8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	movs r3, #0x53\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C37BC:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C37C4: .4byte sData\n\t"
-        "_080C37C8: .4byte 0x00000516\n\t"
-        "_080C37CC: .4byte 0x0000053E\n\t"
-        "_080C37D0: .4byte sTrainerCardFonts\n\t"
-        "_080C37D4: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C37D8: .4byte 0x00000517\n\t"
-        "_080C37DC: .4byte sTrainerCardTextColors\n\t"
-        "_080C37E0: .4byte gText_PokeblocksWithFriends\n\t"
-        "_080C37E4: .4byte sTrainerCardStatColors\n\t"
-        "_080C37E8: .4byte 0x00000381\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.pokeblocksWithFriends)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 83, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_PokeblocksWithFriends);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 168, 83, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textNumLinkPokeblocks);
+    }
 }
 
-__attribute__((naked)) void PrintContestNumOnCard(void)
+static void BufferLinkContestNum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C3818\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C381C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3814\n\t"
-        "	ldr r3, _080C3820\n\t"
-        "	adds r2, r1, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3814\n\t"
-        "	ldr r3, _080C3824\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080C3814:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3818: .4byte sData\n\t"
-        "_080C381C: .4byte 0x00000516\n\t"
-        "_080C3820: .4byte 0x0000053C\n\t"
-        "_080C3824: .4byte 0x000003C7\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.contestsWithFriends)
+        ConvertIntToDecimalStringN(sData->textNumLinkContests, sData->trainerCard.contestsWithFriends, STR_CONV_MODE_RIGHT_ALIGN, 5);
 }
 
-__attribute__((naked)) void PrintPokeblockStringOnCard(void)
+static void PrintContestStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C388C\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, _080C3890\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3884\n\t"
-        "	ldr r2, _080C3894\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3884\n\t"
-        "	ldr r5, _080C3898\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C389C\n\t"
-        "	ldr r4, _080C38A0\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C38A4\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C38A8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x63\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C38AC\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _080C38B0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	movs r3, #0x63\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C3884:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C388C: .4byte sData\n\t"
-        "_080C3890: .4byte 0x00000516\n\t"
-        "_080C3894: .4byte 0x0000053C\n\t"
-        "_080C3898: .4byte sTrainerCardFonts\n\t"
-        "_080C389C: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C38A0: .4byte 0x00000517\n\t"
-        "_080C38A4: .4byte sTrainerCardTextColors\n\t"
-        "_080C38A8: .4byte gText_WonContestsWFriends\n\t"
-        "_080C38AC: .4byte sTrainerCardStatColors\n\t"
-        "_080C38B0: .4byte 0x000003C7\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType != CARD_TYPE_FRLG && sData->trainerCard.contestsWithFriends)
+    {
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 99, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_WonContestsWFriends);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 168, 99, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textNumLinkContests);
+    }
 }
 
-__attribute__((naked)) void PrintBattleFacilityNumsOnCard(void)
+static void BufferBattleFacilityStats(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C38D0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C38D4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C38D8\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080C3946\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C3924\n\t"
-        "	b _080C3946\n\t"
-        "	.align 2, 0\n\t"
-        "_080C38D0: .4byte sData\n\t"
-        "_080C38D4: .4byte 0x00000516\n\t"
-        "_080C38D8:\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3946\n\t"
-        "	ldr r0, _080C3910\n\t"
-        "	movs r2, #0xa7\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080C3914\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080C3918\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C391C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C3920\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _080C3946\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3910: .4byte gStringVar1\n\t"
-        "_080C3914: .4byte gStringVar2\n\t"
-        "_080C3918: .4byte 0x0000053A\n\t"
-        "_080C391C: .4byte 0x0000040D\n\t"
-        "_080C3920: .4byte gText_WinsStraight\n\t"
-        "_080C3924:\n\t"
-        "	ldr r2, _080C394C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3946\n\t"
-        "	ldr r0, _080C3950\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C3954\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C3958\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_080C3946:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C394C: .4byte 0x00000582\n\t"
-        "_080C3950: .4byte gStringVar1\n\t"
-        "_080C3954: .4byte 0x0000040D\n\t"
-        "_080C3958: .4byte gText_NumBP\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->cardType)
+    {
+    case CARD_TYPE_RS:
+        if (sData->hasBattleTowerWins)
+        {
+            ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.battleTowerWins, STR_CONV_MODE_RIGHT_ALIGN, 4);
+            ConvertIntToDecimalStringN(gStringVar2, sData->trainerCard.battleTowerStraightWins, STR_CONV_MODE_RIGHT_ALIGN, 4);
+            StringExpandPlaceholders(sData->textBattleFacilityStat, gText_WinsStraight);
+        }
+        break;
+    case CARD_TYPE_EMERALD:
+        if (sData->trainerCard.frontierBP)
+        {
+            ConvertIntToDecimalStringN(gStringVar1, sData->trainerCard.frontierBP, STR_CONV_MODE_RIGHT_ALIGN, 5);
+            StringExpandPlaceholders(sData->textBattleFacilityStat, gText_NumBP);
+        }
+        break;
+    case CARD_TYPE_FRLG:
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080C395C(void)
+static void PrintBattleFacilityStringOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r7, _080C397C\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	ldr r1, _080C3980\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C3984\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080C3A42\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C39F8\n\t"
-        "	b _080C3A42\n\t"
-        "	.align 2, 0\n\t"
-        "_080C397C: .4byte sData\n\t"
-        "_080C3980: .4byte 0x00000516\n\t"
-        "_080C3984:\n\t"
-        "	ldrb r0, [r3, #0xd]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3A42\n\t"
-        "	ldr r5, _080C39DC\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C39E0\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r4, _080C39E4\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C39E8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r6, #1\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r0, _080C39EC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x73\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	adds r4, r3, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r2, #0x50\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _080C39F0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r4, _080C39F4\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x73\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C3A42\n\t"
-        "	.align 2, 0\n\t"
-        "_080C39DC: .4byte sTrainerCardFonts\n\t"
-        "_080C39E0: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C39E4: .4byte 0x00000517\n\t"
-        "_080C39E8: .4byte sTrainerCardTextColors\n\t"
-        "_080C39EC: .4byte gJPText_BattleTowerWinsStraightHeader\n\t"
-        "_080C39F0: .4byte sTrainerCardStatColors\n\t"
-        "_080C39F4: .4byte 0x0000040D\n\t"
-        "_080C39F8:\n\t"
-        "	ldr r1, _080C3A50\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3A42\n\t"
-        "	ldr r5, _080C3A54\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	ldr r2, _080C3A58\n\t"
-        "	ldr r4, _080C3A5C\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080C3A60\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080C3A64\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x73\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r0, _080C3A68\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, _080C3A6C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	movs r3, #0x73\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C3A42:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3A50: .4byte 0x00000582\n\t"
-        "_080C3A54: .4byte sTrainerCardFonts\n\t"
-        "_080C3A58: .4byte sTrainerCardStatLabelColors\n\t"
-        "_080C3A5C: .4byte 0x00000517\n\t"
-        "_080C3A60: .4byte sTrainerCardTextColors\n\t"
-        "_080C3A64: .4byte gText_BattlePtsWon\n\t"
-        "_080C3A68: .4byte sTrainerCardStatColors\n\t"
-        "_080C3A6C: .4byte 0x0000040D\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->cardType)
+    {
+    case CARD_TYPE_RS:
+        if (sData->hasBattleTowerWins)
+        {
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 115, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_BattleTowerWinsStraightHeader);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sStatLabelXOffsets[sData->isHoenn] + 80, 115, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textBattleFacilityStat);
+        }
+        break;
+    case CARD_TYPE_EMERALD:
+        if (sData->trainerCard.frontierBP)
+        {
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sStatLabelXOffsets[sData->isHoenn], 115, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_BattlePtsWon);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 160, 115, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textBattleFacilityStat);
+        }
+        break;
+    case CARD_TYPE_FRLG:
+        break;
+    }
 }
 
-__attribute__((naked)) void TrainerCard_PrintPokemonIconsOnCard(void)
+static void PrintPokemonIconsOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	ldr r1, _080C3AF8\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	movs r2, #6\n\t"
-        "	bl memcpy\n\t"
-        "	add r4, sp, #0x18\n\t"
-        "	ldr r1, _080C3AFC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #6\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _080C3B00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C3B04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C3AEE\n\t"
-        "	movs r4, #0\n\t"
-        "_080C3A9C:\n\t"
-        "	ldr r0, _080C3B00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r2, _080C3B08\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3AE4\n\t"
-        "	bl GetMonIconPaletteIndexFromSpecies\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r4, #0x14\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r2, r5, r4\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r2, #3\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r3, #4\n\t"
-        "	str r3, [sp]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	add r0, sp\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl WriteSequenceToBgTilemapBuffer\n\t"
-        "_080C3AE4:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _080C3A9C\n\t"
-        "_080C3AEE:\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3AF8: .4byte sTrainerCardIconPaletteSlots\n\t"
-        "_080C3AFC: .4byte sTrainerCardIconXOffsets\n\t"
-        "_080C3B00: .4byte sData\n\t"
-        "_080C3B04: .4byte 0x00000516\n\t"
-        "_080C3B08: .4byte 0x00000574\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 paletteSlots[PARTY_SIZE] = {5, 6, 7, 8, 9, 10};
+    u8 xOffsets[PARTY_SIZE] = {0, 4, 8, 12, 16, 20};
+
+    if (sData->cardType == CARD_TYPE_FRLG)
+    {
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            if (sData->trainerCard.monSpecies[i])
+            {
+                u8 monSpecies = GetMonIconPaletteIndexFromSpecies(sData->trainerCard.monSpecies[i]);
+                WriteSequenceToBgTilemapBuffer(3, 16 * i + 224, xOffsets[i] + 3, 15, 4, 4, paletteSlots[monSpecies], 1);
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080C3B0C(void)
+static void LoadMonIconGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _080C3B3C\n\t"
-        "	ldr r4, _080C3B40\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _080C3B44\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r1, _080C3B48\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C3B4C\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080C3B84\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C3B64\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080C3B7C\n\t"
-        "	b _080C3B84\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3B3C: .4byte gMonIconPalettes\n\t"
-        "_080C3B40: .4byte sData\n\t"
-        "_080C3B44: .4byte 0x00000454\n\t"
-        "_080C3B48: .4byte 0x0000056E\n\t"
-        "_080C3B4C:\n\t"
-        "	ldr r2, _080C3B60\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl TintPalette_CustomTone\n\t"
-        "	b _080C3B84\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3B60: .4byte 0x00000454\n\t"
-        "_080C3B64:\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	movs r2, #0xfa\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	movs r3, #0xa5\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	movs r1, #0x9b\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0x60\n\t"
-        "	bl TintPalette_CustomTone\n\t"
-        "	b _080C3B84\n\t"
-        "_080C3B7C:\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	movs r1, #0x60\n\t"
-        "	bl TintPalette_SepiaTone\n\t"
-        "_080C3B84:\n\t"
-        "	ldr r0, _080C3BD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C3BDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r4, #0\n\t"
-        "_080C3B96:\n\t"
-        "	ldr r0, _080C3BD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r2, _080C3BE0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3BC4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMonIconTiles\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r3, r4, #0x14\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0xe\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	bl LoadBgTiles\n\t"
-        "_080C3BC4:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _080C3B96\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3BD8: .4byte sData\n\t"
-        "_080C3BDC: .4byte 0x00000454\n\t"
-        "_080C3BE0: .4byte 0x00000574\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    CpuSet(gMonIconPalettes, sData->monIconPal, 0x60);
+    switch (sData->trainerCard.monIconTint)
+    {
+    case MON_ICON_TINT_NORMAL:
+        break;
+    case MON_ICON_TINT_BLACK:
+        TintPalette_CustomTone(sData->monIconPal, 96, 0, 0, 0);
+        break;
+    case MON_ICON_TINT_PINK:
+        TintPalette_CustomTone(sData->monIconPal, 96, 500, 330, 310);
+        break;
+    case MON_ICON_TINT_SEPIA:
+        TintPalette_SepiaTone(sData->monIconPal, 96);
+        break;
+    }
+    LoadPalette(sData->monIconPal, BG_PLTT_ID(5), 6 * PLTT_SIZE_4BPP);
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (sData->trainerCard.monSpecies[i])
+            LoadBgTiles(3, GetMonIconTiles(sData->trainerCard.monSpecies[i], 0), 512, 16 * i + 32);
+    }
 }
 
-__attribute__((naked)) void PrintNameOnCard2(void)
+static void PrintStickersOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r1, _080C3C60\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _080C3C64\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080C3C68\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C3C58\n\t"
-        "	adds r2, #0x56\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C3C58\n\t"
-        "	movs r4, #0\n\t"
-        "_080C3C0C:\n\t"
-        "	ldr r0, _080C3C64\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xae\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080C3C4E\n\t"
-        "	lsls r1, r4, #0x12\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x11\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	adds r2, #2\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	add r0, sp\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl WriteSequenceToBgTilemapBuffer\n\t"
-        "_080C3C4E:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080C3C0C\n\t"
-        "_080C3C58:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3C60: .4byte sTrainerCardStickerPaletteSlots\n\t"
-        "_080C3C64: .4byte sData\n\t"
-        "_080C3C68: .4byte 0x00000516\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 paletteSlots[4] = {11, 12, 13, 14};
+
+    if (sData->cardType == CARD_TYPE_FRLG && sData->trainerCard.shouldDrawStickers == TRUE)
+    {
+        for (i = 0; i < TRAINER_CARD_STICKER_TYPES; i++)
+        {
+            u8 sticker = sData->trainerCard.stickers[i];
+            if (sData->trainerCard.stickers[i])
+                WriteSequenceToBgTilemapBuffer(3, i * 4 + 320, i * 3 + 2, 2, 2, 2, paletteSlots[sticker - 1], 1);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080C3C6C(void)
+static void LoadStickerGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C3CB0\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3CB4\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3CB8\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3CBC\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3CC0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080C3CC4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0x80\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3CB0: .4byte sTrainerCardSticker1_Pal\n\t"
-        "_080C3CB4: .4byte sTrainerCardSticker2_Pal\n\t"
-        "_080C3CB8: .4byte sTrainerCardSticker3_Pal\n\t"
-        "_080C3CBC: .4byte sTrainerCardSticker4_Pal\n\t"
-        "_080C3CC0: .4byte sData\n\t"
-        "_080C3CC4: .4byte 0x00001794\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadPalette(sTrainerCardSticker1_Pal, BG_PLTT_ID(11), PLTT_SIZE_4BPP);
+    LoadPalette(sTrainerCardSticker2_Pal, BG_PLTT_ID(12), PLTT_SIZE_4BPP);
+    LoadPalette(sTrainerCardSticker3_Pal, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
+    LoadPalette(sTrainerCardSticker4_Pal, BG_PLTT_ID(14), PLTT_SIZE_4BPP);
+    LoadBgTiles(3, sData->stickerTiles, 1024, 128);
 }
 
-__attribute__((naked)) void PrintHofDebutStringOnCard(void)
+static void DrawTrainerCardWindow(u8 windowId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    PutWindowTilemap(windowId);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void SetCardBgsAndPals(void)
+static u8 SetCardBgsAndPals(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080C3D00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080C3CF4\n\t"
-        "	b _080C3E66\n\t"
-        "_080C3CF4:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C3D04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3D00: .4byte sData\n\t"
-        "_080C3D04: .4byte _080C3D08\n\t"
-        "_080C3D08:\n\t"
-        "	.4byte _080C3D1C\n\t"
-        "	.4byte _080C3D34\n\t"
-        "	.4byte _080C3D54\n\t"
-        "	.4byte _080C3E0C\n\t"
-        "	.4byte _080C3E34\n\t"
-        "_080C3D1C:\n\t"
-        "	ldr r0, _080C3D2C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080C3D30\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080C3D42\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3D2C: .4byte sData\n\t"
-        "_080C3D30: .4byte 0x00001394\n\t"
-        "_080C3D34:\n\t"
-        "	ldr r0, _080C3D4C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _080C3D50\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	movs r0, #0\n\t"
-        "_080C3D42:\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	b _080C3E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3D4C: .4byte sData\n\t"
-        "_080C3D50: .4byte 0x00001994\n\t"
-        "_080C3D54:\n\t"
-        "	ldr r4, _080C3D9C\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, _080C3DA0\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3DB4\n\t"
-        "	ldr r1, _080C3DA4\n\t"
-        "	ldr r3, _080C3DA8\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3DAC\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3DEC\n\t"
-        "	ldr r0, _080C3DB0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _080C3DEC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3D9C: .4byte sData\n\t"
-        "_080C3DA0: .4byte 0x00000516\n\t"
-        "_080C3DA4: .4byte sHoennTrainerCardPals\n\t"
-        "_080C3DA8: .4byte 0x00000521\n\t"
-        "_080C3DAC: .4byte sHoennTrainerCardBadges_Pal\n\t"
-        "_080C3DB0: .4byte sHoennTrainerCardFemaleBg_Pal\n\t"
-        "_080C3DB4:\n\t"
-        "	ldr r1, _080C3DF8\n\t"
-        "	ldr r3, _080C3DFC\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x60\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C3E00\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xa4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C3DEC\n\t"
-        "	ldr r0, _080C3E04\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "_080C3DEC:\n\t"
-        "	ldr r0, _080C3E08\n\t"
-        "	movs r1, #0x40\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _080C3E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3DF8: .4byte sKantoTrainerCardPals\n\t"
-        "_080C3DFC: .4byte 0x00000521\n\t"
-        "_080C3E00: .4byte sKantoTrainerCardBadges_Pal\n\t"
-        "_080C3E04: .4byte sKantoTrainerCardFemaleBg_Pal\n\t"
-        "_080C3E08: .4byte sTrainerCardStar_Pal\n\t"
-        "_080C3E0C:\n\t"
-        "	ldr r4, _080C3E28\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _080C3E2C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080C3E30\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	b _080C3E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3E28: .4byte sData\n\t"
-        "_080C3E2C: .4byte 0x00003C94\n\t"
-        "_080C3E30: .4byte 0x00005C94\n\t"
-        "_080C3E34:\n\t"
-        "	movs r4, #0x20\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "_080C3E66:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C3E76\n\t"
-        "_080C3E6A:\n\t"
-        "	ldr r0, _080C3E80\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	movs r0, #0\n\t"
-        "_080C3E76:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3E80: .4byte sData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sData->bgPalLoadState)
+    {
+    case 0:
+        LoadBgTiles(3, sData->badgeTiles, ARRAY_COUNT(sData->badgeTiles), 0);
+        break;
+    case 1:
+        LoadBgTiles(0, sData->cardTiles, 0x1800, 0);
+        break;
+    case 2:
+        if (sData->cardType != CARD_TYPE_FRLG)
+        {
+            LoadPalette(sHoennTrainerCardPals[sData->trainerCard.stars], BG_PLTT_ID(0), 3 * PLTT_SIZE_4BPP);
+            LoadPalette(sHoennTrainerCardBadges_Pal, BG_PLTT_ID(3), PLTT_SIZE_4BPP);
+            if (sData->trainerCard.gender != MALE)
+                LoadPalette(sHoennTrainerCardFemaleBg_Pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
+        }
+        else
+        {
+            LoadPalette(sKantoTrainerCardPals[sData->trainerCard.stars], BG_PLTT_ID(0), 3 * PLTT_SIZE_4BPP);
+            LoadPalette(sKantoTrainerCardBadges_Pal, BG_PLTT_ID(3), PLTT_SIZE_4BPP);
+            if (sData->trainerCard.gender != MALE)
+                LoadPalette(sKantoTrainerCardFemaleBg_Pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
+        }
+        LoadPalette(sTrainerCardStar_Pal, BG_PLTT_ID(4), PLTT_SIZE_4BPP);
+        break;
+    case 3:
+        SetBgTilemapBuffer(0, sData->cardTilemapBuffer);
+        SetBgTilemapBuffer(2, sData->bgTilemapBuffer);
+        break;
+    case 4:
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 32, 32);
+        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, 32, 32);
+        FillBgTilemapBufferRect_Palette0(3, 0, 0, 0, 32, 32);
+    default:
+        return 1;
+    }
+    sData->bgPalLoadState++;
+    return 0;
 }
 
-__attribute__((naked)) void sub_080C3E84(void)
+static void DrawCardScreenBackground(u16 *ptr)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	ldr r0, _080C3EBC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C3EC0\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "_080C3E92:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r5, r1, #0x10\n\t"
-        "	asrs r1, r5, #0x10\n\t"
-        "	lsls r3, r1, #5\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r4, r0, #1\n\t"
-        "_080C3EA0:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bgt _080C3EC4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	b _080C3ECC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3EBC: .4byte sData\n\t"
-        "_080C3EC0: .4byte 0x00005C94\n\t"
-        "_080C3EC4:\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "_080C3ECC:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1f\n\t"
-        "	ble _080C3EA0\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080C3E92\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 i, j;
+    u16 *dst = sData->bgTilemapBuffer;
+
+    for (i = 0; i < 20; i++)
+    {
+        for (j = 0; j < 32; j++)
+        {
+            if (j < 30)
+                dst[32 * i + j] = ptr[30 * i + j];
+            else
+                dst[32 * i + j] = ptr[0];
+        }
+    }
+    CopyBgTilemapBufferToVram(2);
 }
 
-__attribute__((naked)) void sub_080C3EF4(void)
+static void DrawCardFrontOrBack(u16 *ptr)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	ldr r0, _080C3F2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C3F30\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "_080C3F02:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r5, r1, #0x10\n\t"
-        "	asrs r1, r5, #0x10\n\t"
-        "	lsls r3, r1, #5\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r4, r0, #1\n\t"
-        "_080C3F10:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bgt _080C3F34\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	b _080C3F3C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C3F2C: .4byte sData\n\t"
-        "_080C3F30: .4byte 0x00003C94\n\t"
-        "_080C3F34:\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "_080C3F3C:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1f\n\t"
-        "	ble _080C3F10\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080C3F02\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 i, j;
+    u16 *dst = sData->cardTilemapBuffer;
+
+    for (i = 0; i < 20; i++)
+    {
+        for (j = 0; j < 32; j++)
+        {
+            if (j < 30)
+                dst[32 * i + j] = ptr[30 * i + j];
+            else
+                dst[32 * i + j] = ptr[0];
+        }
+    }
+    CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void TrainerCard_PrintStarsAndBadgesOnCard(void)
+static void DrawStarsAndBadgesOnCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r2, #3\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r2, _080C4070\n\t"
-        "	ldr r4, _080C4074\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _080C4078\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080C407C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8f\n\t"
-        "	movs r2, #0xf\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C4058\n\t"
-        "	movs r2, #4\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r6, #1\n\t"
-        "_080C3FB2:\n\t"
-        "	ldr r0, _080C4074\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r7, r0, #0x10\n\t"
-        "	adds r1, #0x11\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4034\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r5, r3, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r4, #1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r3, sl\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x11\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C4034:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #0xa\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sb, r1\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #7\n\t"
-        "	ble _080C3FB2\n\t"
-        "_080C4058:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4070: .4byte sTrainerCardStarYOffsets\n\t"
-        "_080C4074: .4byte sData\n\t"
-        "_080C4078: .4byte 0x00000517\n\t"
-        "_080C407C: .4byte 0x00000521\n\t"
-        ".syntax divided\n\t"
-    );
+    static const u8 yOffsets[] = {7, 7};
+
+    s16 i, x;
+    u16 tileNum = 192;
+    u8 palNum = 3;
+
+    FillBgTilemapBufferRect(3, 143, 15, yOffsets[sData->isHoenn], sData->trainerCard.stars, 1, 4);
+    if (!sData->isLink)
+    {
+        x = 4;
+        for (i = 0; i < NUM_BADGES; i++, tileNum += 2, x += 3)
+        {
+            if (sData->badgeCount[i])
+            {
+                FillBgTilemapBufferRect(3, tileNum, x, 15, 1, 1, palNum);
+                FillBgTilemapBufferRect(3, tileNum + 1, x + 1, 15, 1, 1, palNum);
+                FillBgTilemapBufferRect(3, tileNum + 16, x, 16, 1, 1, palNum);
+                FillBgTilemapBufferRect(3, tileNum + 17, x + 1, 16, 1, 1, palNum);
+            }
+        }
+    }
+    CopyBgTilemapBufferToVram(3);
 }
 
-__attribute__((naked)) void sub_080C4080(void)
+static void DrawCardBackStats(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r6, _080C4128\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _080C412C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C4134\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C40BE\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #9\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C40BE:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080C4130\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C40F0\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C40F0:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r2, #0xac\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C41EA\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xb\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xc\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	b _080C41EA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4128: .4byte sData\n\t"
-        "_080C412C: .4byte 0x00000516\n\t"
-        "_080C4130: .4byte 0x0000055C\n\t"
-        "_080C4134:\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4162\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #9\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C4162:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080C41F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4196\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C4196:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C41EA\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8d\n\t"
-        "	movs r2, #0x11\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9d\n\t"
-        "	movs r2, #0x11\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0x9c\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C41EA:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C41F8: .4byte 0x0000053C\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData->cardType == CARD_TYPE_FRLG)
+    {
+        if (sData->hasTrades)
+        {
+            FillBgTilemapBufferRect(3, 141, 27, 9, 1, 1, 1);
+            FillBgTilemapBufferRect(3, 157, 27, 10, 1, 1, 1);
+        }
+        if (sData->trainerCard.linkPoints.berryCrush)
+        {
+            FillBgTilemapBufferRect(3, 141, 21, 13, 1, 1, 1);
+            FillBgTilemapBufferRect(3, 157, 21, 14, 1, 1, 1);
+        }
+        if (sData->trainerCard.unionRoomNum)
+        {
+            FillBgTilemapBufferRect(3, 141, 27, 11, 1, 1, 1);
+            FillBgTilemapBufferRect(3, 157, 27, 12, 1, 1, 1);
+        }
+    }
+    else
+    {
+        if (sData->hasTrades)
+        {
+            FillBgTilemapBufferRect(3, 141, 27, 9, 1, 1, 0);
+            FillBgTilemapBufferRect(3, 157, 27, 10, 1, 1, 0);
+        }
+        if (sData->trainerCard.contestsWithFriends)
+        {
+            FillBgTilemapBufferRect(3, 141, 27, 13, 1, 1, 0);
+            FillBgTilemapBufferRect(3, 157, 27, 14, 1, 1, 0);
+        }
+        if (sData->hasBattleTowerWins)
+        {
+            FillBgTilemapBufferRect(3, 141, 17, 15, 1, 1, 0);
+            FillBgTilemapBufferRect(3, 157, 17, 16, 1, 1, 0);
+            FillBgTilemapBufferRect(3, 140, 27, 15, 1, 1, 0);
+            FillBgTilemapBufferRect(3, 156, 27, 16, 1, 1, 0);
+        }
+    }
+    CopyBgTilemapBufferToVram(3);
 }
 
-__attribute__((naked)) void sub_080C41FC(void)
+static void BlinkTimeColon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _080C4230\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	bls _080C422A\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	movs r1, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080C4234\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080C422A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4230: .4byte sData\n\t"
-        "_080C4234: .4byte 0x00000515\n\t"
-        ".syntax divided\n\t"
-    );
+    if (++sData->timeColonBlinkTimer > 60)
+    {
+        sData->timeColonBlinkTimer = 0;
+        sData->timeColonInvisible ^= 1;
+        sData->timeColonNeedDraw = TRUE;
+    }
 }
 
-__attribute__((naked)) u8 GetTrainerCardStars(u8 cardId)
+u8 GetTrainerCardStars(u8 cardId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080C4248\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4248: .4byte gTrainerCards\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TrainerCard *trainerCards = gTrainerCards;
+    return trainerCards[cardId].stars;
 }
 
-__attribute__((naked)) void sub_080C424C(void)
+#define tFlipState data[0]
+#define tCardTop   data[1]
+
+static void FlipTrainerCard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C426C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl _call_via_r4\n\t"
-        "	ldr r0, _080C4270\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C426C: .4byte sub_080C4294 + 1\n\t"
-        "_080C4270: .4byte HblankCb_TrainerCard + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_DoCardFlipTask, 0);
+    Task_DoCardFlipTask(taskId);
+    SetHBlankCallback(HblankCb_TrainerCard);
 }
 
-__attribute__((naked)) void sub_080C4274(void)
+static bool8 IsCardFlipTaskActive(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C4288\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080C428C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C428E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4288: .4byte sub_080C4294 + 1\n\t"
-        "_080C428C:\n\t"
-        "	movs r0, #1\n\t"
-        "_080C428E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (FindTaskIdByFunc(Task_DoCardFlipTask) == TASK_NONE)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void sub_080C4294(void)
+static void Task_DoCardFlipTask(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r5, _080C42C4\n\t"
-        "	ldr r2, _080C42C8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "_080C42A6:\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C42A6\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C42C4: .4byte sTrainerCardFlipTasks\n\t"
-        "_080C42C8: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    while(sTrainerCardFlipTasks[gTasks[taskId].tFlipState](&gTasks[taskId]))
+        ;
 }
 
-static __attribute__((naked)) bool8 Task_BeginCardFlip(struct Task *task)
+static bool8 Task_BeginCardFlip(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl HideBg\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl ScanlineEffect_Clear\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080C4308\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xf0\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "_080C42F0:\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x9f\n\t"
-        "	bls _080C42F0\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4308: .4byte gScanlineEffectRegBuffers\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    HideBg(1);
+    HideBg(3);
+    ScanlineEffect_Stop();
+    ScanlineEffect_Clear();
+    for (i = 0; i < DISPLAY_HEIGHT; i++)
+        gScanlineEffectRegBuffers[1][i] = 0;
+    task->tFlipState++;
+    return FALSE;
 }
 
-static __attribute__((naked)) bool8 Task_AnimateCardFlipDown(struct Task *task)
+#define CARD_FLIP_Y ((DISPLAY_HEIGHT / 2) - 3)
+
+static bool8 Task_AnimateCardFlipDown(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _080C4338\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrh r1, [r0, #0xa]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0x4c\n\t"
-        "	ble _080C433C\n\t"
-        "	movs r0, #0x4d\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	b _080C4342\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4338: .4byte sData\n\t"
-        "_080C433C:\n\t"
-        "	adds r0, r1, #7\n\t"
-        "	mov r4, r8\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "_080C4342:\n\t"
-        "	ldr r0, _080C442C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2, #0xa]\n\t"
-        "	ldr r3, _080C4430\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0xa]\n\t"
-        "	bl sub_080C2918\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsh r7, [r4, r0]\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	mov sb, r0\n\t"
-        "	subs r4, r0, r7\n\t"
-        "	rsbs r0, r7, #0\n\t"
-        "	lsls r6, r0, #0x10\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _080C4434\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r7\n\t"
-        "	bhs _080C43AC\n\t"
-        "	ldr r3, _080C4438\n\t"
-        "_080C4394:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	rsbs r2, r0, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r7\n\t"
-        "	blo _080C4394\n\t"
-        "_080C43AC:\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r3, r0, #0x10\n\t"
-        "	ldr r4, _080C442C\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	lsrs r7, r4, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080C43E4\n\t"
-        "	ldr r0, _080C4438\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "_080C43C6:\n\t"
-        "	lsrs r3, r6, #0x10\n\t"
-        "	adds r6, r6, r5\n\t"
-        "	mov r2, sl\n\t"
-        "	subs r5, r5, r2\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	add r1, ip\n\t"
-        "	strh r3, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	blt _080C43C6\n\t"
-        "_080C43E4:\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	bgt _080C4402\n\t"
-        "	ldr r2, _080C4438\n\t"
-        "_080C43F0:\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r3, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r1, r0, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	ble _080C43F0\n\t"
-        "_080C4402:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x4c\n\t"
-        "	ble _080C441A\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_080C441A:\n\t"
-        "	movs r0, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C442C: .4byte sData\n\t"
-        "_080C4430: .4byte 0x00007C94\n\t"
-        "_080C4434: .4byte 0xFFFF0000\n\t"
-        "_080C4438: .4byte gScanlineEffectRegBuffers\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 cardHeight, r5, r10, cardTop, r6, var_24, cardBottom, var;
+    s16 i;
+
+    sData->allowDMACopy = FALSE;
+    if (task->tCardTop >= CARD_FLIP_Y)
+        task->tCardTop = CARD_FLIP_Y;
+    else
+        task->tCardTop += 7;
+
+    sData->cardTop = task->tCardTop;
+    UpdateCardFlipRegs(task->tCardTop);
+
+    cardTop = task->tCardTop;
+    cardBottom = DISPLAY_HEIGHT - cardTop;
+    cardHeight = cardBottom - cardTop;
+    r6 = -cardTop << 16;
+    r5 = (DISPLAY_HEIGHT << 16) / cardHeight;
+    r5 -= 1 << 16;
+    var_24 = r6;
+    var_24 += r5 * cardHeight;
+    r10 = r5 / cardHeight;
+    r5 *= 2;
+
+    for (i = 0; i < cardTop; i++)
+        gScanlineEffectRegBuffers[0][i] = -i;
+    for (; i < (s16)cardBottom; i++)
+    {
+        var = r6 >> 16;
+        r6 += r5;
+        r5 -= r10;
+        gScanlineEffectRegBuffers[0][i] = var;
+    }
+    var = var_24 >> 16;
+    for (; i < DISPLAY_HEIGHT; i++)
+        gScanlineEffectRegBuffers[0][i] = var;
+
+    sData->allowDMACopy = TRUE;
+    if (task->tCardTop >= CARD_FLIP_Y)
+        task->tFlipState++;
+
+    return FALSE;
 }
 
-static __attribute__((naked)) bool8 Task_DrawFlippedCardSide(struct Task *task)
+static bool8 Task_DrawFlippedCardSide(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r4, _080C4468\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	bl Overworld_IsRecvQueueAtMax\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C453C\n\t"
-        "_080C4454:\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080C4518\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C446C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4468: .4byte sData\n\t"
-        "_080C446C: .4byte _080C4470\n\t"
-        "_080C4470:\n\t"
-        "	.4byte _080C4484\n\t"
-        "	.4byte _080C44A0\n\t"
-        "	.4byte _080C44C0\n\t"
-        "	.4byte _080C44E4\n\t"
-        "	.4byte _080C4502\n\t"
-        "_080C4484:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	b _080C452A\n\t"
-        "_080C44A0:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C44B4\n\t"
-        "	bl PrintStringsOnCardPage2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C452A\n\t"
-        "	b _080C453C\n\t"
-        "_080C44B4:\n\t"
-        "	bl PrintAllOnCardPage1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C452A\n\t"
-        "	b _080C453C\n\t"
-        "_080C44C0:\n\t"
-        "	ldr r0, _080C44D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C44DC\n\t"
-        "	ldr r2, _080C44D8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	bl sub_080C3EF4\n\t"
-        "	b _080C452A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C44D4: .4byte sData\n\t"
-        "_080C44D8: .4byte 0x00000A34\n\t"
-        "_080C44DC:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	b _080C452A\n\t"
-        "_080C44E4:\n\t"
-        "	ldr r0, _080C44F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C44F8\n\t"
-        "	bl sub_080C4080\n\t"
-        "	b _080C452A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C44F4: .4byte sData\n\t"
-        "_080C44F8:\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	b _080C452A\n\t"
-        "_080C4502:\n\t"
-        "	ldr r0, _080C4514\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C452A\n\t"
-        "	bl sub_080C48F4\n\t"
-        "	b _080C452A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4514: .4byte sData\n\t"
-        "_080C4518:\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3, #9]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _080C453C\n\t"
-        "_080C452A:\n\t"
-        "	ldr r2, _080C4548\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, _080C454C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4454\n\t"
-        "_080C453C:\n\t"
-        "	movs r0, #0\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4548: .4byte sData\n\t"
-        "_080C454C: .4byte gReceivedRemoteLinkPlayers\n\t"
-        ".syntax divided\n\t"
-    );
+    sData->allowDMACopy = FALSE;
+    if (Overworld_IsRecvQueueAtMax() == TRUE)
+        return FALSE;
+
+    do
+    {
+        switch (sData->flipDrawState)
+        {
+        case 0:
+            FillWindowPixelBuffer(WIN_CARD_TEXT, PIXEL_FILL(0));
+            FillBgTilemapBufferRect_Palette0(3, 0, 0, 0, 0x20, 0x20);
+            break;
+        case 1:
+            if (!sData->onBack)
+            {
+                if (!PrintAllOnCardBack())
+                    return FALSE;
+            }
+            else
+            {
+                if (!PrintAllOnCardFront())
+                    return FALSE;
+            }
+            break;
+        case 2:
+            if (!sData->onBack)
+                DrawCardFrontOrBack(sData->backTilemap);
+            else
+                DrawTrainerCardWindow(WIN_CARD_TEXT);
+            break;
+        case 3:
+            if (!sData->onBack)
+                DrawCardBackStats();
+            else
+                FillWindowPixelBuffer(WIN_TRAINER_PIC, PIXEL_FILL(0));
+            break;
+        case 4:
+            if (sData->onBack)
+                CreateTrainerCardTrainerPic();
+            break;
+        default:
+            task->tFlipState++;
+            sData->allowDMACopy = TRUE;
+            sData->flipDrawState = 0;
+            return FALSE;
+        }
+        sData->flipDrawState++;
+    } while (gReceivedRemoteLinkPlayers == 0);
+
+    return FALSE;
 }
 
-static __attribute__((naked)) bool8 Task_SetCardFlipped(struct Task *task)
+static bool8 Task_SetCardFlipped(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r4, _080C45AC\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4582\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C45B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl sub_080C3E84\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080C45B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl sub_080C3EF4\n\t"
-        "	bl TrainerCard_PrintStarsAndBadgesOnCard\n\t"
-        "_080C4582:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PrintHofDebutStringOnCard\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C45AC: .4byte sData\n\t"
-        "_080C45B0: .4byte 0x00000EE4\n\t"
-        "_080C45B4: .4byte 0x00000584\n\t"
-        ".syntax divided\n\t"
-    );
+    sData->allowDMACopy = FALSE;
+
+    // If on back of card, draw front of card because its being flipped
+    if (sData->onBack)
+    {
+        DrawTrainerCardWindow(WIN_TRAINER_PIC);
+        DrawCardScreenBackground(sData->bgTilemap);
+        DrawCardFrontOrBack(sData->frontTilemap);
+        DrawStarsAndBadgesOnCard();
+    }
+    DrawTrainerCardWindow(WIN_CARD_TEXT);
+    sData->onBack ^= 1;
+    task->tFlipState++;
+    sData->allowDMACopy = TRUE;
+    PlaySE(SE_RG_CARD_FLIPPING);
+    return FALSE;
 }
 
-static __attribute__((naked)) bool8 Task_AnimateCardFlipUp(struct Task *task)
+static bool8 Task_AnimateCardFlipUp(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _080C45E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r0, #9]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrh r1, [r0, #0xa]\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bgt _080C45E4\n\t"
-        "	mov r4, r8\n\t"
-        "	strh r2, [r4, #0xa]\n\t"
-        "	b _080C45EA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C45E0: .4byte sData\n\t"
-        "_080C45E4:\n\t"
-        "	subs r0, r1, #5\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "_080C45EA:\n\t"
-        "	ldr r0, _080C46D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2, #0xa]\n\t"
-        "	ldr r3, _080C46D8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r2, #0xa]\n\t"
-        "	bl sub_080C2918\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsh r7, [r4, r0]\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	mov sb, r0\n\t"
-        "	subs r4, r0, r7\n\t"
-        "	rsbs r0, r7, #0\n\t"
-        "	lsls r6, r0, #0x10\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _080C46DC\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	mov sl, r0\n\t"
-        "	lsrs r5, r5, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r7\n\t"
-        "	bhs _080C4654\n\t"
-        "	ldr r3, _080C46E0\n\t"
-        "_080C463C:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	rsbs r2, r0, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r7\n\t"
-        "	blo _080C463C\n\t"
-        "_080C4654:\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r3, r0, #0x10\n\t"
-        "	ldr r4, _080C46D4\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	lsrs r7, r4, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080C468A\n\t"
-        "	ldr r0, _080C46E0\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "_080C466E:\n\t"
-        "	lsrs r3, r6, #0x10\n\t"
-        "	adds r6, r6, r5\n\t"
-        "	add r5, sl\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	add r1, ip\n\t"
-        "	strh r3, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	blt _080C466E\n\t"
-        "_080C468A:\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	bgt _080C46A8\n\t"
-        "	ldr r2, _080C46E0\n\t"
-        "_080C4696:\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r3, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r1, r0, #0x10\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	ble _080C4696\n\t"
-        "_080C46A8:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _080C46C0\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "_080C46C0:\n\t"
-        "	movs r0, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C46D4: .4byte sData\n\t"
-        "_080C46D8: .4byte 0x00007C94\n\t"
-        "_080C46DC: .4byte 0xFFFF0000\n\t"
-        "_080C46E0: .4byte gScanlineEffectRegBuffers\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 cardHeight, r5, r10, cardTop, r6, var_24, cardBottom, var;
+    s16 i;
+
+    sData->allowDMACopy = FALSE;
+    if (task->tCardTop <= 5)
+        task->tCardTop = 0;
+    else
+        task->tCardTop -= 5;
+
+    sData->cardTop = task->tCardTop;
+    UpdateCardFlipRegs(task->tCardTop);
+
+    cardTop = task->tCardTop;
+    cardBottom = DISPLAY_HEIGHT - cardTop;
+    cardHeight = cardBottom - cardTop;
+    r6 = -cardTop << 16;
+    r5 = (DISPLAY_HEIGHT << 16) / cardHeight;
+    r5 -= 1 << 16;
+    var_24 = r6;
+    var_24 += r5 * cardHeight;
+    r10 = r5 / cardHeight;
+    r5 /= 2;
+
+    for (i = 0; i < cardTop; i++)
+        gScanlineEffectRegBuffers[0][i] = -i;
+    for (; i < (s16)cardBottom; i++)
+    {
+        var = r6 >> 16;
+        r6 += r5;
+        r5 += r10;
+        gScanlineEffectRegBuffers[0][i] = var;
+    }
+    var = var_24 >> 16;
+    for (; i < DISPLAY_HEIGHT; i++)
+        gScanlineEffectRegBuffers[0][i] = var;
+
+    sData->allowDMACopy = TRUE;
+    if (task->tCardTop <= 0)
+        task->tFlipState++;
+
+    return FALSE;
 }
 
-static __attribute__((naked)) bool8 Task_EndCardFlip(struct Task *task)
+static bool8 Task_EndCardFlip(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	ldr r0, _080C470C\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DestroyTask\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C470C: .4byte sub_080C4294 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    ShowBg(1);
+    ShowBg(3);
+    SetHBlankCallback(NULL);
+    DestroyTask(FindTaskIdByFunc(Task_DoCardFlipTask));
+    return FALSE;
 }
 
-__attribute__((naked)) void ShowPlayerTrainerCard(void (*callback)(void))
+void ShowPlayerTrainerCard(void (*callback)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r4, _080C4738\n\t"
-        "	ldr r0, _080C473C\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r2, _080C4740\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	str r5, [r0]\n\t"
-        "	ldr r0, _080C4744\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080C474C\n\t"
-        "	movs r0, #0xa3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080C4748\n\t"
-        "	b _080C4754\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4738: .4byte sData\n\t"
-        "_080C473C: .4byte 0x00007C98\n\t"
-        "_080C4740: .4byte 0x0000051C\n\t"
-        "_080C4744: .4byte CB2_ReshowFrontierPass + 1\n\t"
-        "_080C4748: .4byte 0x00007FFF\n\t"
-        "_080C474C:\n\t"
-        "	movs r2, #0xa3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0\n\t"
-        "_080C4754:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl InUnionRoom\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _080C476C\n\t"
-        "	ldr r1, _080C4768\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r3, [r0, #5]\n\t"
-        "	b _080C4776\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4768: .4byte sData\n\t"
-        "_080C476C:\n\t"
-        "	ldr r2, _080C4790\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "_080C4776:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0xa4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl TrainerCard_GenerateCardForPlayer\n\t"
-        "	ldr r0, _080C4794\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4790: .4byte sData\n\t"
-        "_080C4794: .4byte CB2_InitTrainerCard + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sData = AllocZeroed(sizeof(*sData));
+    sData->callback2 = callback;
+    if (callback == CB2_ReshowFrontierPass)
+        sData->blendColor = RGB_WHITE;
+    else
+        sData->blendColor = RGB_BLACK;
+
+    if (InUnionRoom() == TRUE)
+        sData->isLink = TRUE;
+    else
+        sData->isLink = FALSE;
+
+    TrainerCard_GenerateCardForPlayer(&sData->trainerCard);
+    SetMainCallback2(CB2_InitTrainerCard);
 }
 
-__attribute__((naked)) void ShowTrainerCardInLink(u8 cardId, void (*callback)(void))
+void ShowTrainerCardInLink(u8 cardId, void (*callback)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _080C47D8\n\t"
-        "	ldr r0, _080C47DC\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r2, _080C47E0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	str r6, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xa4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _080C47E4\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _080C47E8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C47D8: .4byte sData\n\t"
-        "_080C47DC: .4byte 0x00007C98\n\t"
-        "_080C47E0: .4byte 0x0000051C\n\t"
-        "_080C47E4: .4byte gTrainerCards\n\t"
-        "_080C47E8: .4byte CB2_InitTrainerCard + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sData = AllocZeroed(sizeof(*sData));
+    sData->callback2 = callback;
+    sData->isLink = TRUE;
+    sData->trainerCard = gTrainerCards[cardId];
+    SetMainCallback2(CB2_InitTrainerCard);
 }
 
-__attribute__((naked)) void sub_080C47EC(void)
+static void InitTrainerCardData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080C4848\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r0, _080C484C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080C4850\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl GetSetCardType\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _080C4854\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "_080C481E:\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	adds r0, #0x19\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r2, r5, #1\n\t"
-        "	movs r3, #0xa9\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _080C481E\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4848: .4byte sData\n\t"
-        "_080C484C: .4byte gSaveBlock2Ptr\n\t"
-        "_080C4850: .4byte 0x00000514\n\t"
-        "_080C4854: .4byte 0x00000516\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    sData->mainState = 0;
+    sData->timeColonBlinkTimer = gSaveBlock2Ptr->playTimeVBlanks;
+    sData->timeColonInvisible = FALSE;
+    sData->onBack = FALSE;
+    sData->flipBlendY = 0;
+    sData->cardType = GetSetCardType();
+    for (i = 0; i < TRAINER_CARD_PROFILE_LENGTH; i++)
+        CopyEasyChatWord(sData->easyChatProfile[i], sData->trainerCard.easyChatProfile[i]);
 }
 
-__attribute__((naked)) void GetSetCardType(void)
+static u8 GetSetCardType(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C4874\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080C4884\n\t"
-        "	ldr r0, _080C4878\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	subs r0, r1, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080C487C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C48C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4874: .4byte sData\n\t"
-        "_080C4878: .4byte gGameVersion\n\t"
-        "_080C487C:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080C48C4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C48C6\n\t"
-        "_080C4884:\n\t"
-        "	movs r2, #0xab\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	subs r0, r2, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080C48A4\n\t"
-        "	ldr r0, _080C48A0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C48C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C48A0: .4byte 0x00000517\n\t"
-        "_080C48A4:\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080C48BC\n\t"
-        "	ldr r2, _080C48B8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C48C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C48B8: .4byte 0x00000517\n\t"
-        "_080C48BC:\n\t"
-        "	ldr r0, _080C48CC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C48C4:\n\t"
-        "	movs r0, #2\n\t"
-        "_080C48C6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C48CC: .4byte 0x00000517\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sData == NULL)
+    {
+        if (gGameVersion == VERSION_FIRE_RED || gGameVersion == VERSION_LEAF_GREEN)
+            return CARD_TYPE_FRLG;
+        else if (gGameVersion == VERSION_EMERALD)
+            return CARD_TYPE_EMERALD;
+        else
+            return CARD_TYPE_RS;
+    }
+    else
+    {
+        if (sData->trainerCard.version == VERSION_FIRE_RED || sData->trainerCard.version == VERSION_LEAF_GREEN)
+        {
+            sData->isHoenn = FALSE;
+            return CARD_TYPE_FRLG;
+        }
+        else if (sData->trainerCard.version == VERSION_EMERALD)
+        {
+            sData->isHoenn = TRUE;
+            return CARD_TYPE_EMERALD;
+        }
+        else
+        {
+            sData->isHoenn = TRUE;
+            return CARD_TYPE_RS;
+        }
+    }
 }
 
-__attribute__((naked)) void VersionToCardType(void)
+static u8 VersionToCardType(u8 version)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r2, #0xfc\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080C48E6\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C48F0\n\t"
-        "_080C48E6:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080C48EE\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C48F0\n\t"
-        "_080C48EE:\n\t"
-        "	movs r0, #2\n\t"
-        "_080C48F0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (version == VERSION_FIRE_RED || version == VERSION_LEAF_GREEN)
+        return CARD_TYPE_FRLG;
+    else if (version == VERSION_EMERALD)
+        return CARD_TYPE_EMERALD;
+    else
+        return CARD_TYPE_RS;
 }
 
-__attribute__((naked)) void sub_080C48F4(void)
+static void CreateTrainerCardTrainerPic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C4960\n\t"
-        "	ldr r0, _080C494C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080C4960\n\t"
-        "	ldr r5, _080C4950\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080C4954\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl FacilityClassToPicIndex\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _080C4958\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r3, #0xa4\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r2, r1, r3\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	ldr r2, _080C495C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	movs r1, #8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTrainerCardTrainerPicSprite\n\t"
-        "	b _080C49B0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C494C: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080C4950: .4byte sData\n\t"
-        "_080C4954: .4byte 0x0000056F\n\t"
-        "_080C4958: .4byte sTrainerPicOffset\n\t"
-        "_080C495C: .4byte 0x00000517\n\t"
-        "_080C4960:\n\t"
-        "	ldr r2, _080C49B8\n\t"
-        "	ldr r6, _080C49BC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r5, #0xa4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldr r3, _080C49C0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl FacilityClassToPicIndex\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _080C49C4\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r5, r1, r5\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	ldr r2, _080C49C8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	movs r1, #8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTrainerCardTrainerPicSprite\n\t"
-        "_080C49B0:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C49B8: .4byte sTrainerPicFacilityClass\n\t"
-        "_080C49BC: .4byte sData\n\t"
-        "_080C49C0: .4byte 0x00000516\n\t"
-        "_080C49C4: .4byte sTrainerPicOffset\n\t"
-        "_080C49C8: .4byte 0x00000517\n\t"
-        ".syntax divided\n\t"
-    );
+    if (InUnionRoom() == TRUE && gReceivedRemoteLinkPlayers == 1)
+    {
+        CreateTrainerCardTrainerPicSprite(FacilityClassToPicIndex(sData->trainerCard.unionRoomClass),
+                    TRUE,
+                    sTrainerPicOffset[sData->isHoenn][sData->trainerCard.gender][0],
+                    sTrainerPicOffset[sData->isHoenn][sData->trainerCard.gender][1],
+                    8,
+                    WIN_TRAINER_PIC);
+    }
+    else
+    {
+        CreateTrainerCardTrainerPicSprite(FacilityClassToPicIndex(sTrainerPicFacilityClass[sData->cardType][sData->trainerCard.gender]),
+                    TRUE,
+                    sTrainerPicOffset[sData->isHoenn][sData->trainerCard.gender][0],
+                    sTrainerPicOffset[sData->isHoenn][sData->trainerCard.gender][1],
+                    8,
+                    WIN_TRAINER_PIC);
+    }
 }
