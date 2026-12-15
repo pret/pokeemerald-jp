@@ -1,9 +1,7 @@
-@ VerdanturfTown_FriendshipRatersHouse scripts (JP map g6 m7 @ 0x081F7556)
-
 VerdanturfTown_FriendshipRatersHouse_MapScripts::
 	.byte 0
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_FriendshipRater:: @ 0x081F7557
+VerdanturfTown_FriendshipRatersHouse_EventScript_FriendshipRater::
 	lock
 	faceplayer
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_SeeHowMuchPokemonLikesYou, MSGBOX_DEFAULT
@@ -19,42 +17,42 @@ VerdanturfTown_FriendshipRatersHouse_EventScript_FriendshipRater:: @ 0x081F7557
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_DetestsYou:: @ 0x081F75BA
+VerdanturfTown_FriendshipRatersHouse_EventScript_DetestsYou::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_DetestsYou, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_VeryWary:: @ 0x081F75C4
+VerdanturfTown_FriendshipRatersHouse_EventScript_VeryWary::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_VeryWary, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_NotUsedToYou:: @ 0x081F75CE
+VerdanturfTown_FriendshipRatersHouse_EventScript_NotUsedToYou::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_NotUsedToYou, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_GettingUsedToYou:: @ 0x081F75D8
+VerdanturfTown_FriendshipRatersHouse_EventScript_GettingUsedToYou::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_GettingUsedToYou, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_LikesYouQuiteALot:: @ 0x081F75E2
+VerdanturfTown_FriendshipRatersHouse_EventScript_LikesYouQuiteALot::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_LikesYouQuiteALot, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_VeryHappy:: @ 0x081F75EC
+VerdanturfTown_FriendshipRatersHouse_EventScript_VeryHappy::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_VeryHappy, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_AdoresYou:: @ 0x081F75F6
+VerdanturfTown_FriendshipRatersHouse_EventScript_AdoresYou::
 	msgbox VerdanturfTown_FriendshipRatersHouse_Text_AdoresYou, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_EventScript_Pikachu:: @ 0x081F7600
+VerdanturfTown_FriendshipRatersHouse_EventScript_Pikachu::
 	lock
 	faceplayer
 	waitse
@@ -64,42 +62,42 @@ VerdanturfTown_FriendshipRatersHouse_EventScript_Pikachu:: @ 0x081F7600
 	release
 	end
 
-VerdanturfTown_FriendshipRatersHouse_Text_SeeHowMuchPokemonLikesYou: @ 0x081F7613
+VerdanturfTown_FriendshipRatersHouse_Text_SeeHowMuchPokemonLikesYou:
 	.string "あなたの　ポケモンが\n"
 	.string "どれくらい　なついているか　みてあげる\p"
 	.string "あら⋯⋯\n"
 	.string "あなたの　ポケモン$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_AdoresYou: @ 0x081F7641
+VerdanturfTown_FriendshipRatersHouse_Text_AdoresYou:
 	.string "これいじょうは　ない　ってぐらい\n"
 	.string "あなたに　なついているわね\l"
 	.string "みている　こっちも　しあわせに　なるわ！$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_VeryHappy: @ 0x081F7675
+VerdanturfTown_FriendshipRatersHouse_Text_VeryHappy:
 	.string "なんだか　しあわせそう\n"
 	.string "すごく　あなたに　なついているわね$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_LikesYouQuiteALot: @ 0x081F7693
+VerdanturfTown_FriendshipRatersHouse_Text_LikesYouQuiteALot:
 	.string "かなり　なついているわね\n"
 	.string "あなたに　あまえたそうに　しているわよ$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_GettingUsedToYou: @ 0x081F76B4
+VerdanturfTown_FriendshipRatersHouse_Text_GettingUsedToYou:
 	.string "ちょっと　なついてきた　って　かんじ　かな\n"
 	.string "あなたのこと　しんじている　みたい$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_NotUsedToYou: @ 0x081F76DC
+VerdanturfTown_FriendshipRatersHouse_Text_NotUsedToYou:
 	.string "まだ　あなたに　なれていない　ようね\n"
 	.string "ふつうの　かんけい　って　かんじが　するわ$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_VeryWary: @ 0x081F7705
+VerdanturfTown_FriendshipRatersHouse_Text_VeryWary:
 	.string "⋯⋯　なんだか　けいかい　しているみたい\n"
 	.string "めつきも　ちょっと　こわいし\l"
 	.string "ぜんぜん　あなたに　なついていないわ$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_DetestsYou: @ 0x081F773C
+VerdanturfTown_FriendshipRatersHouse_Text_DetestsYou:
 	.string "⋯⋯　ちょっと　いいづらいんだけど\p"
 	.string "あなた　じぶんの　ポケモンに\n"
 	.string "そんなに　きらわれていて　だいじょうぶ？$"
 
-VerdanturfTown_FriendshipRatersHouse_Text_Pikachu: @ 0x081F7772
+VerdanturfTown_FriendshipRatersHouse_Text_Pikachu:
 	.string "ピカチュウ“ピカピカッ！$"

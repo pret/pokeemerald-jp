@@ -1,17 +1,15 @@
-@ PacifidlogTown_House1 scripts (JP map g7 m2 @ 0x081F793E)
-
 PacifidlogTown_House1_MapScripts::
 	.byte 0
 
-PacifidlogTown_House1_EventScript_Man:: @ 0x081F793F
+PacifidlogTown_House1_EventScript_Man::
 	msgbox PacifidlogTown_House1_Text_RegiStory, MSGBOX_NPC
 	end
 
-PacifidlogTown_House1_EventScript_Woman:: @ 0x081F7948
+PacifidlogTown_House1_EventScript_Woman::
 	msgbox PacifidlogTown_House1_Text_SixDotsOpenThreeDoors, MSGBOX_NPC
 	end
 
-PacifidlogTown_House1_Text_RegiStory: @ 0x081F7951
+PacifidlogTown_House1_Text_RegiStory:
 	.string "ホウエンちほう　には\n"
 	.string "いわ⋯⋯　こおり⋯⋯　はがね⋯⋯\p"
 	.string "それぞれの　ちからを　つかさどる\n"
@@ -20,7 +18,7 @@ PacifidlogTown_House1_Text_RegiStory: @ 0x081F7951
 	.string "おれ　ちいさな　ころに\n"
 	.string "そんな　はなしを　きいたことが　あるよ$"
 
-PacifidlogTown_House1_Text_SixDotsOpenThreeDoors: @ 0x081F79BE
+PacifidlogTown_House1_Text_SixDotsOpenThreeDoors:
 	.string "‘むっつの　てんが\n"
 	.string "　みっつの　とびらを　あける’\p"
 	.string "おじいちゃんが　よく　いっていたけど\n"

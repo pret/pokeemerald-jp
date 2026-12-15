@@ -1,5 +1,3 @@
-@ FallarborTown_BattleTentLobby scripts (JP map g5 m1 @ 0x081F5185)
-
 FallarborTown_BattleTentLobby_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, FallarborTown_BattleTentLobby_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, FallarborTown_BattleTentLobby_OnWarp
@@ -301,13 +299,13 @@ FallarborTown_BattleTentLobby_EventScript_ExitRules::
 	releaseall
 	end
 
-FallarborTown_BattleTentLobby_Text_MakeThinkImJustKid: @ 0x081F5623
+FallarborTown_BattleTentLobby_Text_MakeThinkImJustKid:
 	.string "ふふふふふふ\p"
 	.string "ほんの　こどもだと　おもわせて\n"
 	.string "みんなを　ゆだん　させて\l"
 	.string "ボクは　ゆうしょう　するのだ！$"
 
-FallarborTown_BattleTentLobby_Text_FallarborTentMyFavorite: @ 0x081F5657
+FallarborTown_BattleTentLobby_Text_FallarborTentMyFavorite:
 	.string "バトルテントって　まちに　よって\n"
 	.string "ちょうせん　できる　ことが　ちがうでしょ？\l"
 	.string "あたしは　だんぜん　ハジツゲの\l"
@@ -315,13 +313,13 @@ FallarborTown_BattleTentLobby_Text_FallarborTentMyFavorite: @ 0x081F5657
 	.string "しんじてる　ポケモンたちと　かちぬくって\n"
 	.string "すごく　かっこいいじゃない？$"
 
-FallarborTown_BattleTentLobby_Text_CameToCampOut: @ 0x081F56C2
+FallarborTown_BattleTentLobby_Text_CameToCampOut:
 	.string "テントというから　キャンプ　しにきたら⋯\p"
 	.string "さいきんの　テント　というのは\n"
 	.string "ごうかな　もん　だなあ\l"
 	.string "よし　ついでに　ちょうせん　してみるか？$"
 
-FallarborTown_BattleTentLobby_Text_ScottLookingForSomeone: @ 0x081F5708
+FallarborTown_BattleTentLobby_Text_ScottLookingForSomeone:
 	.string "エニシダ“やあ　{PLAYER}{KUN}\n"
 	.string "きたんだね　バトルテントに！\p"
 	.string "どうも　この　ちほうは\n"
@@ -333,7 +331,7 @@ FallarborTown_BattleTentLobby_Text_ScottLookingForSomeone: @ 0x081F5708
 	.string "⋯⋯って　いや　なんでもないよ\n"
 	.string "じゃ　がんばってね！$"
 
-FallarborTown_BattleTentLobby_Text_ScottMakeChallenge: @ 0x081F57A2
+FallarborTown_BattleTentLobby_Text_ScottMakeChallenge:
 	.string "エニシダ“わたし　なんかに\n"
 	.string "いつまでも　かまって　いないで\l"
 	.string "さっそく　チャレンジ\l"

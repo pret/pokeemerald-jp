@@ -1,5 +1,3 @@
-@ FallarborTown_PokemonCenter_2F scripts (JP map g5 m5 @ 0x081F5E51)
-
 FallarborTown_PokemonCenter_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, CableClub_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, CableClub_OnWarp
@@ -7,14 +5,14 @@ FallarborTown_PokemonCenter_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, CableClub_OnTransition
 	.byte 0
 
-FallarborTown_PokemonCenter_2F_EventScript_Colosseum:: @ 0x081F5E66
+FallarborTown_PokemonCenter_2F_EventScript_Colosseum::
 	call CableClub_EventScript_Colosseum
 	end
 
-FallarborTown_PokemonCenter_2F_EventScript_TradeCenter:: @ 0x081F5E6C
+FallarborTown_PokemonCenter_2F_EventScript_TradeCenter::
 	call CableClub_EventScript_TradeCenter
 	end
 
-FallarborTown_PokemonCenter_2F_EventScript_RecordCorner:: @ 0x081F5E72
+FallarborTown_PokemonCenter_2F_EventScript_RecordCorner::
 	call CableClub_EventScript_RecordCorner
 	end

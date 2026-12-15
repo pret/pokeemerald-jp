@@ -1,9 +1,7 @@
-@ FallarborTown_Mart scripts (JP map g5 m0 @ 0x081F5098)
-
 FallarborTown_Mart_MapScripts::
 	.byte 0
 
-FallarborTown_Mart_EventScript_Clerk:: @ 0x081F5099
+FallarborTown_Mart_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -29,15 +27,15 @@ FallarborTown_Mart_Pokemart:
 	.2byte ITEM_GUARD_SPEC
 	pokemartlistend
 
-FallarborTown_Mart_EventScript_Woman:: @ 0x081F50CC
+FallarborTown_Mart_EventScript_Woman::
 	msgbox FallarborTown_Mart_Text_DecidingSkittyEvolve, MSGBOX_NPC
 	end
 
-FallarborTown_Mart_EventScript_PokefanM:: @ 0x081F50D5
+FallarborTown_Mart_EventScript_PokefanM::
 	msgbox FallarborTown_Mart_Text_SellNuggetIFound, MSGBOX_NPC
 	end
 
-FallarborTown_Mart_EventScript_Skitty:: @ 0x081F50DE
+FallarborTown_Mart_EventScript_Skitty::
 	lock
 	faceplayer
 	waitse
@@ -47,7 +45,7 @@ FallarborTown_Mart_EventScript_Skitty:: @ 0x081F50DE
 	release
 	end
 
-FallarborTown_Mart_Text_DecidingSkittyEvolve: @ 0x081F50F1
+FallarborTown_Mart_Text_DecidingSkittyEvolve:
 	.string "あたしの　エネコにね\n"
 	.string "つきのいしを　つかってね⋯⋯\p"
 	.string "しんか　させるか　どうか\n"
@@ -55,10 +53,10 @@ FallarborTown_Mart_Text_DecidingSkittyEvolve: @ 0x081F50F1
 	.string "しんか　させると　つよくなるけど\n"
 	.string "すがたかたち　かわっちゃうし⋯⋯$"
 
-FallarborTown_Mart_Text_Skitty: @ 0x081F5148
+FallarborTown_Mart_Text_Skitty:
 	.string "エネコ“みゃおう？$"
 
-FallarborTown_Mart_Text_SellNuggetIFound: @ 0x081F5152
+FallarborTown_Mart_Text_SellNuggetIFound:
 	.string "ひろった　きんのたま⋯⋯\n"
 	.string "やっぱり　うるしか　ないのかなあ？\l"
 	.string "ほかに　つかいみちも　ないからなあ⋯⋯$"

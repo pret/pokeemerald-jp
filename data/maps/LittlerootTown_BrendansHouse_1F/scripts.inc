@@ -1,52 +1,50 @@
-@ LittlerootTown_BrendansHouse_1F scripts (JP map g1 m0 @ 0x081EF785)
-
 LittlerootTown_BrendansHouse_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, LittlerootTown_BrendansHouse_1F_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_BrendansHouse_1F_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LittlerootTown_BrendansHouse_1F_OnFrame
 	.byte 0
 
-LittlerootTown_BrendansHouse_1F_OnLoad:: @ 0x081EF795
+LittlerootTown_BrendansHouse_1F_OnLoad:
 	call_if_lt VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_BrendansHouse_1F_EventScript_SetMovingBoxes
 	call_if_set FLAG_RECEIVED_RUNNING_SHOES, LittlerootTown_BrendansHouse_1F_EventScript_CheckShowShoesManual
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_SetMovingBoxes:: @ 0x081EF7AA
+LittlerootTown_BrendansHouse_1F_EventScript_SetMovingBoxes::
 	setmetatile 5, 4, METATILE_BrendansMaysHouse_MovingBox_Open, TRUE
 	setmetatile 5, 2, METATILE_BrendansMaysHouse_MovingBox_Closed, TRUE
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_CheckShowShoesManual:: @ 0x081EF7BD
+LittlerootTown_BrendansHouse_1F_EventScript_CheckShowShoesManual::
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, LittlerootTown_BrendansHouse_1F_EventScript_ShowRunningShoesManual
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_ShowRunningShoesManual:: @ 0x081EF7CA
+LittlerootTown_BrendansHouse_1F_EventScript_ShowRunningShoesManual::
 	setmetatile 3, 7, METATILE_BrendansMaysHouse_BookOnTable, TRUE
 	return
 
-LittlerootTown_BrendansHouse_1F_OnTransition:: @ 0x081EF7D4
+LittlerootTown_BrendansHouse_1F_OnTransition:
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 3, LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToDoor
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 5, LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToStairs
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToTV
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToStairs:: @ 0x081EF7F6
+LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToStairs::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 8, 4
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToTV:: @ 0x081EF802
+LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToTV::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 4, 5
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToDoor:: @ 0x081EF80E
+LittlerootTown_BrendansHouse_1F_EventScript_MoveMomToDoor::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 9, 8
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_BrendansHouse_1F_OnFrame:: @ 0x081EF81A
+LittlerootTown_BrendansHouse_1F_OnFrame:
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 3, LittlerootTown_BrendansHouse_1F_EventScript_EnterHouseMovingIn
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 5, LittlerootTown_BrendansHouse_1F_EventScript_GoUpstairsToSetClock
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_BrendansHouse_1F_EventScript_PetalburgGymReport
@@ -54,7 +52,7 @@ LittlerootTown_BrendansHouse_1F_OnFrame:: @ 0x081EF81A
 	map_script_2 VAR_LITTLEROOT_HOUSES_STATE_MAY, 3, PlayersHouse_1F_EventScript_GetSSTicketAndSeeLatiTV
 	.2byte 0
 
-LittlerootTown_BrendansHouse_1F_EventScript_GoUpstairsToSetClock:: @ 0x081EF844
+LittlerootTown_BrendansHouse_1F_EventScript_GoUpstairsToSetClock::
 	lockall
 	msgbox PlayersHouse_1F_Text_GoSetTheClock, MSGBOX_DEFAULT
 	closemessage
@@ -70,21 +68,21 @@ LittlerootTown_BrendansHouse_1F_Movement_PushTowardStairs:
 	walk_up
 	step_end
 
-LittlerootTown_BrendansHouse_1F_EventScript_EnterHouseMovingIn:: @ 0x081EF86C
+LittlerootTown_BrendansHouse_1F_EventScript_EnterHouseMovingIn::
 	lockall
 	setvar VAR_0x8004, LOCALID_PLAYERS_HOUSE_1F_MOM
 	setvar VAR_0x8005, MALE
 	goto PlayersHouse_1F_EventScript_EnterHouseMovingIn
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_PetalburgGymReport:: @ 0x081EF87D
+LittlerootTown_BrendansHouse_1F_EventScript_PetalburgGymReport::
 	lockall
 	setvar VAR_0x8004, MALE
 	setvar VAR_0x8005, LOCALID_PLAYERS_HOUSE_1F_MOM
 	goto PlayersHouse_1F_EventScript_PetalburgGymReportMale
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_YoureNewNeighbor:: @ 0x081EF88E
+LittlerootTown_BrendansHouse_1F_EventScript_YoureNewNeighbor::
 	lockall
 	playse SE_PIN
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_MOM, Common_Movement_ExclamationMark
@@ -108,7 +106,7 @@ LittlerootTown_BrendansHouse_1F_Movement_RivalMomApproach:
 	walk_right
 	step_end
 
-LittlerootTown_BrendansHouse_1F_EventScript_GoSeeRoom:: @ 0x081EF8D3
+LittlerootTown_BrendansHouse_1F_EventScript_GoSeeRoom::
 	lockall
 	setvar VAR_0x8004, LOCALID_PLAYERS_HOUSE_1F_MOM
 	setvar VAR_0x8005, MALE
@@ -116,25 +114,25 @@ LittlerootTown_BrendansHouse_1F_EventScript_GoSeeRoom:: @ 0x081EF8D3
 	goto PlayersHouse_1F_EventScript_MomGoSeeRoom
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_MeetRival0:: @ 0x081EF8EE
+LittlerootTown_BrendansHouse_1F_EventScript_MeetRival0::
 	lockall
 	setvar VAR_0x8008, 0
 	goto LittlerootTown_BrendansHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_MeetRival1:: @ 0x081EF8FA
+LittlerootTown_BrendansHouse_1F_EventScript_MeetRival1::
 	lockall
 	setvar VAR_0x8008, 1
 	goto LittlerootTown_BrendansHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_MeetRival2:: @ 0x081EF906
+LittlerootTown_BrendansHouse_1F_EventScript_MeetRival2::
 	lockall
 	setvar VAR_0x8008, 2
 	goto LittlerootTown_BrendansHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_MeetRival:: @ 0x081EF912
+LittlerootTown_BrendansHouse_1F_EventScript_MeetRival::
 	playse SE_EXIT
 	delay 10
 	addobject LOCALID_RIVALS_HOUSE_1F_RIVAL
@@ -165,19 +163,19 @@ LittlerootTown_BrendansHouse_1F_EventScript_MeetRival:: @ 0x081EF912
 	releaseall
 	end
 
-LittlerootTown_BrendansHouse_1F_EventScript_PlayerFaceBrendan:: @ 0x081EF9B1
+LittlerootTown_BrendansHouse_1F_EventScript_PlayerFaceBrendan::
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer0:: @ 0x081EF9BC
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer0::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanApproachPlayer0
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer1:: @ 0x081EF9C7
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer1::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanApproachPlayer1
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer2:: @ 0x081EF9D2
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanApproachPlayer2::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanApproachPlayer2
 	return
 
@@ -207,19 +205,19 @@ LittlerootTown_BrendansHouse_1F_Movement_BrendanApproachPlayer2:
 	walk_up
 	step_end
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs0:: @ 0x081EF9F1
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs0::
 	applymovement LOCALID_PLAYER, LittlerootTown_BrendansHouse_1F_Movement_PlayerWatchBrendanExit0
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanGoUpstairs0
 	waitmovement 0
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs1:: @ 0x081EFA03
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs1::
 	applymovement LOCALID_PLAYER, LittlerootTown_BrendansHouse_1F_Movement_PlayerWatchBrendanExit1
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanGoUpstairs1
 	waitmovement 0
 	return
 
-LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs2:: @ 0x081EFA15
+LittlerootTown_BrendansHouse_1F_EventScript_BrendanGoUpstairs2::
 	applymovement LOCALID_PLAYER, LittlerootTown_BrendansHouse_1F_Movement_PlayerWatchBrendanExit2
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_BrendansHouse_1F_Movement_BrendanGoUpstairs2
 	waitmovement 0
@@ -274,11 +272,11 @@ LittlerootTown_BrendansHouse_1F_Movement_BrendanGoUpstairs2:
 	walk_up
 	step_end
 
-PlayersHouse_1F_Text_IsntItNiceInHere: @ 0x081EFA4C
+PlayersHouse_1F_Text_IsntItNiceInHere:
 	.string "ママ“ほら　{PLAYER}！\n"
 	.string "おうちの　なかも　すてき　でしょ！$"
 
-PlayersHouse_1F_Text_MoversPokemonGoSetClock: @ 0x081EFA68
+PlayersHouse_1F_Text_MoversPokemonGoSetClock:
 	.string "おうちの　かたづけは\n"
 	.string "ひっこしやさんの　ポケモンが\l"
 	.string "てつだって　くれるから　らくちんね！\p"
@@ -288,85 +286,85 @@ PlayersHouse_1F_Text_MoversPokemonGoSetClock: @ 0x081EFA68
 	.string "かってくれた　とけいが　あるから\l"
 	.string "じかんを　あわせて　おきなさいよ$"
 
-PlayersHouse_1F_Text_ArentYouInterestedInRoom: @ 0x081EFAE5
+PlayersHouse_1F_Text_ArentYouInterestedInRoom:
 	.string "ママ“{PLAYER}\p"
 	.string "じぶんの　へやを　みてこないの？$"
 
-PlayersHouse_1F_Text_GoSetTheClock: @ 0x081EFAFC
+PlayersHouse_1F_Text_GoSetTheClock:
 	.string "ママ“{PLAYER}\p"
 	.string "おへやの　とけい　あわせてきて$"
 
-PlayersHouse_1F_Text_OhComeQuickly: @ 0x081EFB12
+PlayersHouse_1F_Text_OhComeQuickly:
 	.string "ママ“⋯⋯あ！　{PLAYER}！　{PLAYER}！\n"
 	.string "はやく　こっちに　いらっしゃい！$"
 
-PlayersHouse_1F_Text_MaybeDadWillBeOn: @ 0x081EFB33
+PlayersHouse_1F_Text_MaybeDadWillBeOn:
 	.string "ママ“トウカの　ジムが　うつってるわ\n"
 	.string "パパが　でるかもよ！！$"
 
-PlayersHouse_1F_Text_ItsOverWeMissedHim: @ 0x081EFB52
+PlayersHouse_1F_Text_ItsOverWeMissedHim:
 	.string "ママ“あらら⋯⋯　おわっちゃった\p"
 	.string "パパが　でてたみたい　だったのに　ざんねんね$"
 
-PlayersHouse_1F_Text_GoIntroduceYourselfNextDoor: @ 0x081EFB7A
+PlayersHouse_1F_Text_GoIntroduceYourselfNextDoor:
 	.string "⋯⋯あ　そうそう！　このまち　には\n"
 	.string "オダマキはかせ　っていう\l"
 	.string "パパの　おともだちが　いるの\p"
 	.string "はかせの　いえは　おとなり　だから\n"
 	.string "きちんと　あいさつ　してくると　いいわ！$"
 
-PlayersHouse_1F_Text_SeeYouHoney: @ 0x081EFBCF
+PlayersHouse_1F_Text_SeeYouHoney:
 	.string "ママ“いってらっしゃい！$"
 
-PlayersHouse_1F_Text_DidYouMeetProfBirch: @ 0x081EFBDC
+PlayersHouse_1F_Text_DidYouMeetProfBirch:
 	.string "ママ“オダマキはかせ　には　あえたの？$"
 
-PlayersHouse_1F_Text_YouShouldRestABit: @ 0x081EFBF0
+PlayersHouse_1F_Text_YouShouldRestABit:
 	.string "ママ“どう？　{PLAYER}\n"
 	.string "すこし　つかれたんじゃ　ないかしら？\p"
 	.string "おうちで　やすんでいくと　いいわ$"
 
-PlayersHouse_1F_Text_TakeCareHoney: @ 0x081EFC1E
+PlayersHouse_1F_Text_TakeCareHoney:
 	.string "ママ“じゃあ　きをつけてね！$"
 
-PlayersHouse_1F_Text_GotDadsBadgeHeresSomethingFromMom: @ 0x081EFC2D
+PlayersHouse_1F_Text_GotDadsBadgeHeresSomethingFromMom:
 	.string "ママ“あら\n"
 	.string "その　バッジ　パパから　もらったの！？\p"
 	.string "じゃあ　ママも　これ　あげようかな$"
 
-PlayersHouse_1F_Text_DontPushYourselfTooHard: @ 0x081EFC59
+PlayersHouse_1F_Text_DontPushYourselfTooHard:
 	.string "あんまり　むりは　しないでね\n"
 	.string "なにか　あれば　かえって　くればいいから\p"
 	.string "じゃあ　がんばってね！$"
 
-PlayersHouse_1F_Text_IsThatAPokenav: @ 0x081EFC89
+PlayersHouse_1F_Text_IsThatAPokenav:
 	.string "ママ“なあに　それ？　ポケナビ？\n"
 	.string "デボンの　ひとから　いただいたの？\p"
 	.string "じゃあ　ママの　ことも\n"
 	.string "とうろくして　もらっちゃおうかな！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-PlayersHouse_1F_Text_RegisteredMom: @ 0x081EFCD3
+PlayersHouse_1F_Text_RegisteredMom:
 	.string "ママを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-PlayersHouse_1F_Text_Vigoroth1: @ 0x081EFCE6
+PlayersHouse_1F_Text_Vigoroth1:
 	.string "ふぎーっ$"
 
-PlayersHouse_1F_Text_Vigoroth2: @ 0x081EFCEB
+PlayersHouse_1F_Text_Vigoroth2:
 	.string "ふごっ　ふご　ふご⋯⋯$"
 
-PlayersHouse_1F_Text_ReportFromPetalburgGym: @ 0x081EFCF7
+PlayersHouse_1F_Text_ReportFromPetalburgGym:
 	.string "インタビュアー“⋯⋯　いじょう\n"
 	.string "トウカジムの　まえ　からでした！$"
 
-PlayersHouse_1F_Text_TheresAMovieOnTV: @ 0x081EFD18
+PlayersHouse_1F_Text_TheresAMovieOnTV:
 	.string "テレビで　えいがを　やってる！\p"
 	.string "おとなと　こどもが　ふたり　ならんで\n"
 	.string "おおきな　ピアノの　うえで　おどってる！\p"
 	.string "もう　いかなきゃ！$"
 
-PlayersHouse_1F_Text_RunningShoesManual: @ 0x081EFD5A
+PlayersHouse_1F_Text_RunningShoesManual:
 	.string "ランニングシューズの\n"
 	.string "せつめいしょが　ある！\p"
 	.string "‘ランニングシューズは\n"
@@ -375,7 +373,7 @@ PlayersHouse_1F_Text_RunningShoesManual: @ 0x081EFD5A
 	.string "　ランニングシューズを　はいて\n"
 	.string "　おもいっきり　そとを　はしろう！’$"
 
-PlayersHouse_1F_Text_TicketFromBrineyCameForYou: @ 0x081EFDC8
+PlayersHouse_1F_Text_TicketFromBrineyCameForYou:
 	.string "パパ“ん？\n"
 	.string "{PLAYER}じゃ　ないか！\p"
 	.string "ひさしぶりに　かおを　みたが\n"
@@ -385,27 +383,27 @@ PlayersHouse_1F_Text_TicketFromBrineyCameForYou: @ 0x081EFDC8
 	.string "ハギさん　という　ひとから\l"
 	.string "おまえあてに　なにか　とどいていたぞ！$"
 
-PlayersHouse_1F_Text_PortsInSlateportLilycove: @ 0x081EFE2F
+PlayersHouse_1F_Text_PortsInSlateportLilycove:
 	.string "パパ“ふねのチケットか⋯⋯\p"
 	.string "ふねに　のるなら　カイナか　ミナモに\n"
 	.string "ふねのりばが　あったよな$"
 
-PlayersHouse_1F_Text_BetterGetBackToGym: @ 0x081EFE5D
+PlayersHouse_1F_Text_BetterGetBackToGym:
 	.string "では　わたしは\n"
 	.string "トウカの　ジムに　もどるよ\p"
 	.string "ママ\n"
 	.string "いえのこと　たのんだよ$"
 
-PlayersHouse_1F_Text_DadShouldStayLonger: @ 0x081EFE82
+PlayersHouse_1F_Text_DadShouldStayLonger:
 	.string "ママ“パパったら\n"
 	.string "ひさしぶりに　かえって　きたのに\l"
 	.string "ポケモンの　はなし　ばっかり！\p"
 	.string "もっと　ゆっくり　すれば　いいのにね！$"
 
-PlayersHouse_1F_Text_IsThatABreakingStory: @ 0x081EFEC0
+PlayersHouse_1F_Text_IsThatABreakingStory:
 	.string "ママ“なにかの　ニュース　かしら？$"
 
-PlayersHouse_1F_Text_LatiEmergencyNewsFlash: @ 0x081EFED2
+PlayersHouse_1F_Text_LatiEmergencyNewsFlash:
 	.string "りんじ　ニュース　です\p"
 	.string "ホウエンちほうの　かくちで\n"
 	.string "⋯⋯いろの　ポケモンが　とんでいた\l"
@@ -415,11 +413,11 @@ PlayersHouse_1F_Text_LatiEmergencyNewsFlash: @ 0x081EFED2
 	.string "では　ひきつづき\n"
 	.string "えいがを　おたのしみ　ください$"
 
-PlayersHouse_1F_Text_WhatColorDidTheySay: @ 0x081EFF49
+PlayersHouse_1F_Text_WhatColorDidTheySay:
 	.string "ママ“ねえ　ねえ　{PLAYER}\n"
 	.string "いまの　ニュース\l"
 	.string "なにいろの　ポケモンって　いってたの？$"
 
-PlayersHouse_1F_Text_StillUnknownPokemon: @ 0x081EFF72
+PlayersHouse_1F_Text_StillUnknownPokemon:
 	.string "ママ“へえー　まだまだ\n"
 	.string "しられていない　ポケモンは　いるのねえ$"

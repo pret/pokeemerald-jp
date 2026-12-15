@@ -1,20 +1,18 @@
-@ VerdanturfTown_BattleTentLobby scripts (JP map g6 m0 @ 0x081F6365)
-
 VerdanturfTown_BattleTentLobby_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, VerdanturfTown_BattleTentLobby_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, VerdanturfTown_BattleTentLobby_OnWarp
 	.byte 0
 
-VerdanturfTown_BattleTentLobby_OnWarp:: @ 0x081F6370
+VerdanturfTown_BattleTentLobby_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, VerdanturfTown_BattleTentLobby_EventScript_TurnPlayerNorth
 	.2byte 0
 
-VerdanturfTown_BattleTentLobby_EventScript_TurnPlayerNorth:: @ 0x081F637A
+VerdanturfTown_BattleTentLobby_EventScript_TurnPlayerNorth::
 	setvar VAR_TEMP_1, 1
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
 
-VerdanturfTown_BattleTentLobby_OnFrame:: @ 0x081F6384
+VerdanturfTown_BattleTentLobby_OnFrame:
 	map_script_2 VAR_TEMP_CHALLENGE_STATUS, 0, VerdanturfTown_BattleTentLobby_EventScript_GetChallengeStatus
 	map_script_2 VAR_TEMP_CHALLENGE_STATUS, CHALLENGE_STATUS_SAVING, VerdanturfTown_BattleTentLobby_EventScript_QuitWithoutSaving
 	map_script_2 VAR_TEMP_CHALLENGE_STATUS, CHALLENGE_STATUS_PAUSED, VerdanturfTown_BattleTentLobby_EventScript_ResumeChallenge
@@ -22,11 +20,11 @@ VerdanturfTown_BattleTentLobby_OnFrame:: @ 0x081F6384
 	map_script_2 VAR_TEMP_CHALLENGE_STATUS, CHALLENGE_STATUS_LOST, VerdanturfTown_BattleTentLobby_EventScript_LostChallenge
 	.2byte 0
 
-VerdanturfTown_BattleTentLobby_EventScript_GetChallengeStatus:: @ 0x081F63AE
+VerdanturfTown_BattleTentLobby_EventScript_GetChallengeStatus::
 	frontier_getstatus
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_QuitWithoutSaving:: @ 0x081F63B7
+VerdanturfTown_BattleTentLobby_EventScript_QuitWithoutSaving::
 	lockall
 	msgbox BattleFrontier_BattlePalaceLobby_Text_FailedToSaveBeforeEndingChallenge, MSGBOX_DEFAULT
 	closemessage
@@ -36,7 +34,7 @@ VerdanturfTown_BattleTentLobby_EventScript_QuitWithoutSaving:: @ 0x081F63B7
 	releaseall
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_WonChallenge:: @ 0x081F63EC
+VerdanturfTown_BattleTentLobby_EventScript_WonChallenge::
 	lockall
 	msgbox VerdanturfTown_BattleTentLobby_Text_AchievedThreeWinStreak, MSGBOX_DEFAULT
 	message VerdanturfTown_BattleTentLobby_Text_FeatWillBeRecorded
@@ -47,7 +45,7 @@ VerdanturfTown_BattleTentLobby_EventScript_WonChallenge:: @ 0x081F63EC
 	playse SE_SAVE
 	waitse
 
-VerdanturfTown_BattleTentLobby_EventScript_GivePrize:: @ 0x081F6426
+VerdanturfTown_BattleTentLobby_EventScript_GivePrize::
 	msgbox VerdanturfTown_BattleTentLobby_Text_PresentYouWithPrize, MSGBOX_DEFAULT
 	verdanturftent_giveprize
 	switch VAR_RESULT
@@ -63,7 +61,7 @@ VerdanturfTown_BattleTentLobby_EventScript_GivePrize:: @ 0x081F6426
 	releaseall
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_NoRoomForPrize:: @ 0x081F6472
+VerdanturfTown_BattleTentLobby_EventScript_NoRoomForPrize::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_NoSpaceForPrize, MSGBOX_DEFAULT
 	waitmessage
 	closemessage
@@ -71,13 +69,13 @@ VerdanturfTown_BattleTentLobby_EventScript_NoRoomForPrize:: @ 0x081F6472
 	releaseall
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_PrizeWaiting:: @ 0x081F6483
+VerdanturfTown_BattleTentLobby_EventScript_PrizeWaiting::
 	lockall
 	msgbox VerdanturfTown_BattleTentLobby_Text_AchievedThreeWinStreak, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_GivePrize
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_LostChallenge:: @ 0x081F6492
+VerdanturfTown_BattleTentLobby_EventScript_LostChallenge::
 	lockall
 	message VerdanturfTown_BattleTentLobby_Text_ResultsWillBeRecorded
 	waitmessage
@@ -91,7 +89,7 @@ VerdanturfTown_BattleTentLobby_EventScript_LostChallenge:: @ 0x081F6492
 	releaseall
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ResumeChallenge:: @ 0x081F64CC
+VerdanturfTown_BattleTentLobby_EventScript_ResumeChallenge::
 	lockall
 	msgbox BattleFrontier_BattlePalaceLobby_Text_WeHaveBeenWaiting, MSGBOX_DEFAULT
 	message BattleFrontier_BattlePalaceLobby_Text_MustSaveBeforeChallenge
@@ -103,7 +101,7 @@ VerdanturfTown_BattleTentLobby_EventScript_ResumeChallenge:: @ 0x081F64CC
 	setvar VAR_TEMP_CHALLENGE_STATUS, 255
 	goto VerdanturfTown_BattleTentLobby_EventScript_EnterChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_Attendant:: @ 0x081F6508
+VerdanturfTown_BattleTentLobby_EventScript_Attendant::
 	lock
 	faceplayer
 	verdanturftent_getprize
@@ -111,7 +109,7 @@ VerdanturfTown_BattleTentLobby_EventScript_Attendant:: @ 0x081F6508
 	special SavePlayerParty
 	msgbox VerdanturfTown_BattleTentLobby_Text_WelcomeToBattleTent, MSGBOX_DEFAULT
 
-VerdanturfTown_BattleTentLobby_EventScript_AskEnterChallenge:: @ 0x081F6528
+VerdanturfTown_BattleTentLobby_EventScript_AskEnterChallenge::
 	message VerdanturfTown_BattleTentLobby_Text_TakeChallenge
 	waitmessage
 	multichoice 17, 6, MULTI_CHALLENGEINFO, FALSE
@@ -121,7 +119,7 @@ VerdanturfTown_BattleTentLobby_EventScript_AskEnterChallenge:: @ 0x081F6528
 	case 2, VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge
 	case MULTI_B_PRESSED, VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_TryEnterChallenge:: @ 0x081F6564
+VerdanturfTown_BattleTentLobby_EventScript_TryEnterChallenge::
 	setvar VAR_FRONTIER_FACILITY, FRONTIER_FACILITY_PALACE
 	setvar VAR_FRONTIER_BATTLE_MODE, FRONTIER_MODE_SINGLES
 	setvar VAR_RESULT, 2
@@ -140,7 +138,7 @@ VerdanturfTown_BattleTentLobby_EventScript_TryEnterChallenge:: @ 0x081F6564
 	case YES, VerdanturfTown_BattleTentLobby_EventScript_SaveBeforeChallenge
 	case MULTI_B_PRESSED, VerdanturfTown_BattleTentLobby_EventScript_LoadPartyCancelChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_SaveBeforeChallenge:: @ 0x081F65E9
+VerdanturfTown_BattleTentLobby_EventScript_SaveBeforeChallenge::
 	setvar VAR_TEMP_CHALLENGE_STATUS, 0
 	frontier_set FRONTIER_DATA_SELECTED_MON_ORDER
 	verdanturftent_init
@@ -153,7 +151,7 @@ VerdanturfTown_BattleTentLobby_EventScript_SaveBeforeChallenge:: @ 0x081F65E9
 	setvar VAR_TEMP_CHALLENGE_STATUS, 255
 	goto_if_eq VAR_RESULT, 0, VerdanturfTown_BattleTentLobby_EventScript_CancelChallengeSaveFailed
 
-VerdanturfTown_BattleTentLobby_EventScript_EnterChallenge:: @ 0x081F6643
+VerdanturfTown_BattleTentLobby_EventScript_EnterChallenge::
 	special SavePlayerParty
 	frontier_setpartyorder FRONTIER_PARTY_SIZE
 	msgbox VerdanturfTown_BattleTentLobby_Text_NowFollowMe, MSGBOX_DEFAULT
@@ -164,38 +162,38 @@ VerdanturfTown_BattleTentLobby_EventScript_EnterChallenge:: @ 0x081F6643
 	waitstate
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ExplainChallenge:: @ 0x081F6670
+VerdanturfTown_BattleTentLobby_EventScript_ExplainChallenge::
 	msgbox VerdanturfTown_BattleTentLobby_Text_ExplainVerdanturfTent, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_AskEnterChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMons:: @ 0x081F667D
+VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMons::
 	switch VAR_RESULT
 	case FRONTIER_LVL_50, VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLv50
 	case FRONTIER_LVL_OPEN, VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLvOpen
 
-VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLv50:: @ 0x081F6698
+VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLv50::
 	msgbox VerdanturfTown_BattleTentLobby_Text_NotEnoughValidMonsLv50, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_EndCancelChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLvOpen:: @ 0x081F66A5
+VerdanturfTown_BattleTentLobby_EventScript_NotEnoughValidMonsLvOpen::
 	msgbox VerdanturfTown_BattleTentLobby_Text_NotEnoughValidMonsLvOpen, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_EndCancelChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_CancelChallengeSaveFailed:: @ 0x081F66B2
+VerdanturfTown_BattleTentLobby_EventScript_CancelChallengeSaveFailed::
 	frontier_set FRONTIER_DATA_CHALLENGE_STATUS, 0
 	goto VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge
 
-VerdanturfTown_BattleTentLobby_EventScript_LoadPartyCancelChallenge:: @ 0x081F66C9
+VerdanturfTown_BattleTentLobby_EventScript_LoadPartyCancelChallenge::
 	special LoadPlayerParty
 
-VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge:: @ 0x081F66CC
+VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge::
 	msgbox VerdanturfTown_BattleTentLobby_Text_ReturnFortified, MSGBOX_DEFAULT
 
-VerdanturfTown_BattleTentLobby_EventScript_EndCancelChallenge:: @ 0x081F66D4
+VerdanturfTown_BattleTentLobby_EventScript_EndCancelChallenge::
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_WalkToDoor:: @ 0x081F66D6
+VerdanturfTown_BattleTentLobby_EventScript_WalkToDoor::
 	applymovement LOCALID_VERDANTURF_TENT_ATTENDANT, VerdanturfTown_BattleTentLobby_Movement_WalkToDoor
 	applymovement LOCALID_PLAYER, VerdanturfTown_BattleTentLobby_Movement_WalkToDoor
 	waitmovement 0
@@ -225,7 +223,7 @@ VerdanturfTown_BattleTentLobby_Movement_PlayerEnterDoor:
 	set_invisible
 	step_end
 
-VerdanturfTown_BattleTentLobby_EventScript_AttractGiver:: @ 0x081F6710
+VerdanturfTown_BattleTentLobby_EventScript_AttractGiver::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_TM_ATTRACT, VerdanturfTown_BattleTentLobby_EventScript_ReceivedAttract
@@ -237,22 +235,22 @@ VerdanturfTown_BattleTentLobby_EventScript_AttractGiver:: @ 0x081F6710
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ReceivedAttract:: @ 0x081F6747
+VerdanturfTown_BattleTentLobby_EventScript_ReceivedAttract::
 	msgbox VerdanturfTown_BattleTentLobby_Text_AttractionMutual, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_Boy1:: @ 0x081F6751
+VerdanturfTown_BattleTentLobby_EventScript_Boy1::
 	msgbox VerdanturfTown_BattleTentLobby_Text_TaughtWhatKindsOfMoves, MSGBOX_NPC
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_Boy2:: @ 0x081F675A
+VerdanturfTown_BattleTentLobby_EventScript_Boy2::
 	lock
 	msgbox VerdanturfTown_BattleTentLobby_Text_MonsReluctantToUseDislikedMoves, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_Scott:: @ 0x081F6765
+VerdanturfTown_BattleTentLobby_EventScript_Scott::
 	lock
 	faceplayer
 	goto_if_set FLAG_MET_SCOTT_IN_VERDANTURF, VerdanturfTown_BattleTentLobby_EventScript_ScottAlreadySpokenTo
@@ -262,24 +260,24 @@ VerdanturfTown_BattleTentLobby_EventScript_Scott:: @ 0x081F6765
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ScottAlreadySpokenTo:: @ 0x081F6782
+VerdanturfTown_BattleTentLobby_EventScript_ScottAlreadySpokenTo::
 	msgbox VerdanturfTown_BattleTentLobby_Text_ScottVisitRegularly, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_LittleBoy:: @ 0x081F678C
+VerdanturfTown_BattleTentLobby_EventScript_LittleBoy::
 	lock
 	msgbox VerdanturfTown_BattleTentLobby_Text_GentleMonsScaryIfAngry, MSGBOX_DEFAULT
 	release
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesBoard:: @ 0x081F6797
+VerdanturfTown_BattleTentLobby_EventScript_RulesBoard::
 	lockall
 	msgbox VerdanturfTown_BattleTentLobby_Text_RulesAreListed, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard:: @ 0x081F67A6
+VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard::
 	message BattleFrontier_BattlePalaceLobby_Text_ReadWhichHeading
 	waitmessage
 	setvar VAR_0x8004, SCROLL_MULTI_BATTLE_TENT_RULES
@@ -295,41 +293,41 @@ VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard:: @ 0x081F67A6
 	case MULTI_B_PRESSED, VerdanturfTown_BattleTentLobby_EventScript_ExitRules
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesLevel:: @ 0x081F6813
+VerdanturfTown_BattleTentLobby_EventScript_RulesLevel::
 	msgbox BattleTentLobby_Text_ExplainLevelRules, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesBasics:: @ 0x081F6821
+VerdanturfTown_BattleTentLobby_EventScript_RulesBasics::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_ExplainRulesBasics, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesNature:: @ 0x081F682F
+VerdanturfTown_BattleTentLobby_EventScript_RulesNature::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_ExplainRulesNature, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesMoves:: @ 0x081F683D
+VerdanturfTown_BattleTentLobby_EventScript_RulesMoves::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_ExplainRulesMoves, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesUnderpowered:: @ 0x081F684B
+VerdanturfTown_BattleTentLobby_EventScript_RulesUnderpowered::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_ExplainRulesUnderpowered, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_RulesWhenInDanger:: @ 0x081F6859
+VerdanturfTown_BattleTentLobby_EventScript_RulesWhenInDanger::
 	msgbox BattleFrontier_BattlePalaceLobby_Text_ExplainRulesWhenInDanger, MSGBOX_DEFAULT
 	goto VerdanturfTown_BattleTentLobby_EventScript_ReadRulesBoard
 	end
 
-VerdanturfTown_BattleTentLobby_EventScript_ExitRules:: @ 0x081F6867
+VerdanturfTown_BattleTentLobby_EventScript_ExitRules::
 	releaseall
 	end
 
-VerdanturfTown_BattleTentLobby_Text_MonsReluctantToUseDislikedMoves: @ 0x081F6869
+VerdanturfTown_BattleTentLobby_Text_MonsReluctantToUseDislikedMoves:
 	.string "どんなに　つよい　ポケモンも\n"
 	.string "きらいな　わざは　できるだけ\l"
 	.string "つかいたく　ない　みたい\p"
@@ -340,14 +338,14 @@ VerdanturfTown_BattleTentLobby_Text_MonsReluctantToUseDislikedMoves: @ 0x081F686
 	.string "とき　って　きらいな　わざを　むりに\l"
 	.string "だそう　として　しっぱい　してるんだよ$"
 
-VerdanturfTown_BattleTentLobby_Text_GentleMonsScaryIfAngry: @ 0x081F6909
+VerdanturfTown_BattleTentLobby_Text_GentleMonsScaryIfAngry:
 	.string "でもでも　ぼくの　おねえちゃん　って\n"
 	.string "ふだんは　とっても　おとなしい　けど\l"
 	.string "おこると　すっごーーーく　こわーーーいよ！\p"
 	.string "だから　おとなしい　ポケモン　だって\n"
 	.string "おこったら　きっと　こわーーーいよ！！$"
 
-VerdanturfTown_BattleTentLobby_Text_AttractionRunsDeep: @ 0x081F696C
+VerdanturfTown_BattleTentLobby_Text_AttractionRunsDeep:
 	.string "あたしの　ポケモンへの　きもち⋯⋯\n"
 	.string "それは　まさに　メロメロなのよ⋯⋯\p"
 	.string "あら　へんなところ　みられちゃった\p"
@@ -355,20 +353,20 @@ VerdanturfTown_BattleTentLobby_Text_AttractionRunsDeep: @ 0x081F696C
 	.string "あなたの　ポケモンに\l"
 	.string "この　わざマシンは　いかが？$"
 
-VerdanturfTown_BattleTentLobby_Text_AttractionMutual: @ 0x081F69C3
+VerdanturfTown_BattleTentLobby_Text_AttractionMutual:
 	.string "ポケモンの　あたしへの　きもちも⋯⋯\n"
 	.string "やっぱり　メロメロに　ちがいないわ！\p"
 	.string "だって　あたしの　おもう　とおりに\n"
 	.string "たたかって　くれるもの！$"
 
-VerdanturfTown_BattleTentLobby_Text_TaughtWhatKindsOfMoves: @ 0x081F6A08
+VerdanturfTown_BattleTentLobby_Text_TaughtWhatKindsOfMoves:
 	.string "きみの　ポケモンには\n"
 	.string "どんなわざを　もたせて　いるんだい？\p"
 	.string "やっぱり　じぶんを　かいふくしたり\n"
 	.string "ぼうぎょを　あげたり　するわざが　あると\l"
 	.string "ゆうり　だと　おもうんだよ$"
 
-VerdanturfTown_BattleTentLobby_Text_ScottCanMeetToughTrainers: @ 0x081F6A5B
+VerdanturfTown_BattleTentLobby_Text_ScottCanMeetToughTrainers:
 	.string "エニシダ“これは　これは\n"
 	.string "{PLAYER}{KUN}　あえると　おもってたよ！\p"
 	.string "バトルテント　って　いうのはさ！\n"
@@ -379,7 +377,7 @@ VerdanturfTown_BattleTentLobby_Text_ScottCanMeetToughTrainers: @ 0x081F6A5B
 	.string "{PLAYER}{KUN}も　めいっぱい\n"
 	.string "がんばってよ！$"
 
-VerdanturfTown_BattleTentLobby_Text_ScottVisitRegularly: @ 0x081F6ADD
+VerdanturfTown_BattleTentLobby_Text_ScottVisitRegularly:
 	.string "エニシダ“どんな　ときにも　つよい\n"
 	.string "トレーナーに　あいたくって\l"
 	.string "わたしは　ここに　かよって　いるんだよね$"

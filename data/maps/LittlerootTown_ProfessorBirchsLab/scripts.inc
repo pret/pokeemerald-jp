@@ -1,12 +1,10 @@
-@ LittlerootTown_ProfessorBirchsLab scripts (JP map g1 m4 @ 0x081F122C)
-
 LittlerootTown_ProfessorBirchsLab_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_ProfessorBirchsLab_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LittlerootTown_ProfessorBirchsLab_OnWarp
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LittlerootTown_ProfessorBirchsLab_OnFrame
 	.byte 0
 
-LittlerootTown_ProfessorBirchsLab_OnTransition:: @ 0x081F123C
+LittlerootTown_ProfessorBirchsLab_OnTransition:
 	call Common_EventScript_SetupRivalGfxId
 	call ProfBirch_EventScript_UpdateLocation
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, LittlerootTown_ProfessorBirchsLab_EventScript_SetAfterJohtoStarterLayout
@@ -14,28 +12,28 @@ LittlerootTown_ProfessorBirchsLab_OnTransition:: @ 0x081F123C
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 3, LittlerootTown_ProfessorBirchsLab_EventScript_CheckReadyForJohtoStarter
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_CheckReadyForJohtoStarter:: @ 0x081F1268
+LittlerootTown_ProfessorBirchsLab_EventScript_CheckReadyForJohtoStarter::
 	specialvar VAR_RESULT, HasAllHoennMons
 	goto_if_eq VAR_RESULT, TRUE, LittlerootTown_ProfessorBirchsLab_EventScript_SetReadyForJohtoStarter
 	setobjectmovementtype LOCALID_BIRCHS_LAB_RIVAL, MOVEMENT_TYPE_WANDER_UP_AND_DOWN
 	setobjectxyperm LOCALID_BIRCHS_LAB_RIVAL, 5, 10
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetReadyForJohtoStarter:: @ 0x081F1284
+LittlerootTown_ProfessorBirchsLab_EventScript_SetReadyForJohtoStarter::
 	setvar VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 4
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_SetJohtoStarterLayout
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetJohtoStarterLayout:: @ 0x081F128E
+LittlerootTown_ProfessorBirchsLab_EventScript_SetJohtoStarterLayout::
 	setmaplayoutindex LAYOUT_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB_WITH_TABLE
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetAfterJohtoStarterLayout:: @ 0x081F1292
+LittlerootTown_ProfessorBirchsLab_EventScript_SetAfterJohtoStarterLayout::
 	setmaplayoutindex LAYOUT_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB_WITH_TABLE
 	setobjectmovementtype LOCALID_BIRCHS_LAB_RIVAL, MOVEMENT_TYPE_WANDER_UP_AND_DOWN
 	setobjectxyperm LOCALID_BIRCHS_LAB_RIVAL, 5, 10
 	end
 
-LittlerootTown_ProfessorBirchsLab_OnWarp:: @ 0x081F12A1
+LittlerootTown_ProfessorBirchsLab_OnWarp:
 	map_script_2 VAR_BIRCH_LAB_STATE, 2, LittlerootTown_ProfessorBirchsLab_EventScript_SetPlayerPosForReceiveStarter
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 1, LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForDexUpgrade
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 2, LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForDexUpgrade
@@ -45,11 +43,11 @@ LittlerootTown_ProfessorBirchsLab_OnWarp:: @ 0x081F12A1
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 5, LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForJohtoStarters
 	.2byte 0
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetPlayerPosForReceiveStarter:: @ 0x081F12DB
+LittlerootTown_ProfessorBirchsLab_EventScript_SetPlayerPosForReceiveStarter::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForDexUpgrade:: @ 0x081F12E0
+LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForDexUpgrade::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	addobject LOCALID_BIRCHS_LAB_BIRCH
 	addobject LOCALID_BIRCHS_LAB_RIVAL
@@ -61,11 +59,11 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForDexUpgrade:: @ 0x08
 	setobjectxy LOCALID_BIRCHS_LAB_AIDE, 10, 10
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_AddRivalObject:: @ 0x081F130C
+LittlerootTown_ProfessorBirchsLab_EventScript_AddRivalObject::
 	addobject LOCALID_BIRCHS_LAB_RIVAL
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForJohtoStarters:: @ 0x081F1310
+LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForJohtoStarters::
 	addobject LOCALID_BIRCHS_LAB_CYNDAQUIL_BALL
 	addobject LOCALID_BIRCHS_LAB_TOTODILE_BALL
 	addobject LOCALID_BIRCHS_LAB_CHIKORITA_BALL
@@ -82,14 +80,14 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SetObjectPosForJohtoStarters:: @ 0
 	setobjectxy LOCALID_BIRCHS_LAB_RIVAL, 5, 5
 	end
 
-LittlerootTown_ProfessorBirchsLab_OnFrame:: @ 0x081F1354
+LittlerootTown_ProfessorBirchsLab_OnFrame:
 	map_script_2 VAR_BIRCH_LAB_STATE, 2, LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent
 	map_script_2 VAR_BIRCH_LAB_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedexEvent
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 1, LittlerootTown_ProfessorBirchsLab_EventScript_UpgradeToNationalDex
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_ChooseJohtoStarter
 	.2byte 0
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent:: @ 0x081F1376
+LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent::
 	lockall
 	bufferleadmonspeciesname STR_VAR_1
 	message LittlerootTown_ProfessorBirchsLab_Text_LikeYouToHavePokemon
@@ -101,32 +99,32 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent:: @ 0x081F1376
 	goto_if_eq VAR_RESULT, NO, LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_NicknameStarter:: @ 0x081F13A2
+LittlerootTown_ProfessorBirchsLab_EventScript_NicknameStarter::
 	setvar VAR_0x8004, 0
 	call Common_EventScript_NameReceivedPartyMon
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival:: @ 0x081F13B2
+LittlerootTown_ProfessorBirchsLab_EventScript_GoSeeRival::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MightBeGoodIdeaToGoSeeRival, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, LittlerootTown_ProfessorBirchsLab_EventScript_AgreeToSeeRival
 	goto_if_eq VAR_RESULT, NO, LittlerootTown_ProfessorBirchsLab_EventScript_DeclineSeeingRival
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_AgreeToSeeRival:: @ 0x081F13D1
+LittlerootTown_ProfessorBirchsLab_EventScript_AgreeToSeeRival::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_GetRivalToTeachYou, MSGBOX_DEFAULT
 	clearflag FLAG_HIDE_ROUTE_101_BOY
 	setvar VAR_BIRCH_LAB_STATE, 3
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_DeclineSeeingRival:: @ 0x081F13E3
+LittlerootTown_ProfessorBirchsLab_EventScript_DeclineSeeingRival::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_DontBeThatWay, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, LittlerootTown_ProfessorBirchsLab_EventScript_AgreeToSeeRival
 	goto_if_eq VAR_RESULT, NO, LittlerootTown_ProfessorBirchsLab_EventScript_DeclineSeeingRival
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedexEvent:: @ 0x081F1402
+LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedexEvent::
 	lockall
 	applywaitmovement LOCALID_PLAYER, LittlerootTown_ProfessorBirchsLab_Movement_PlayerEnterLabForPokedex
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedex
@@ -142,7 +140,7 @@ LittlerootTown_ProfessorBirchsLab_Movement_PlayerEnterLabForPokedex:
 	walk_up
 	step_end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_UpgradeToNationalDex:: @ 0x081F141B
+LittlerootTown_ProfessorBirchsLab_EventScript_UpgradeToNationalDex::
 	lockall
 	delay 30
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_OtherRegionsUpgradeToNational, MSGBOX_DEFAULT
@@ -187,12 +185,12 @@ LittlerootTown_ProfessorBirchsLab_EventScript_UpgradeToNationalDex:: @ 0x081F141
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayUpgradeComment:: @ 0x081F14CD
+LittlerootTown_ProfessorBirchsLab_EventScript_MayUpgradeComment::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayUpgradeSoCool, MSGBOX_DEFAULT
 	closemessage
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanUpgradeComment:: @ 0x081F14D7
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanUpgradeComment::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanYouCanThankMe, MSGBOX_DEFAULT
 	closemessage
 	return
@@ -229,7 +227,7 @@ LittlerootTown_ProfessorBirchsLab_Movement_BirchReturnPokedex:
 	walk_in_place_faster_down
 	step_end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ChooseJohtoStarter:: @ 0x081F14FD
+LittlerootTown_ProfessorBirchsLab_EventScript_ChooseJohtoStarter::
 	lockall
 	applywaitmovement LOCALID_PLAYER, LittlerootTown_ProfessorBirchsLab_Movement_PlayerEnterLabForJohtoStarter
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_CompletedDexChoosePokemon, MSGBOX_DEFAULT
@@ -247,7 +245,7 @@ LittlerootTown_ProfessorBirchsLab_Movement_PlayerEnterLabForJohtoStarter:
 	walk_up
 	step_end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Aide:: @ 0x081F151F
+LittlerootTown_ProfessorBirchsLab_EventScript_Aide::
 	lock
 	faceplayer
 	goto_if_ge VAR_BIRCH_LAB_STATE, 3, LittlerootTown_ProfessorBirchsLab_EventScript_AideReceivedStarter
@@ -257,17 +255,17 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Aide:: @ 0x081F151F
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_AideAlreadyMet:: @ 0x081F1542
+LittlerootTown_ProfessorBirchsLab_EventScript_AideAlreadyMet::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BirchIsntOneForDeskWork, MSGBOX_DEFAULT
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_AideReceivedStarter:: @ 0x081F154C
+LittlerootTown_ProfessorBirchsLab_EventScript_AideReceivedStarter::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BirchEnjoysRivalsHelpToo, MSGBOX_DEFAULT
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Cyndaquil:: @ 0x081F1556
+LittlerootTown_ProfessorBirchsLab_EventScript_Cyndaquil::
 	release
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, LittlerootTown_ProfessorBirchsLab_EventScript_AlreadyChoseJohtoStarter
 	applywaitmovement LOCALID_BIRCHS_LAB_BIRCH, Common_Movement_WalkInPlaceFasterRight
@@ -277,7 +275,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Cyndaquil:: @ 0x081F1556
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_GiveCyndaquil
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Totodile:: @ 0x081F158A
+LittlerootTown_ProfessorBirchsLab_EventScript_Totodile::
 	release
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, LittlerootTown_ProfessorBirchsLab_EventScript_AlreadyChoseJohtoStarter
 	applywaitmovement LOCALID_BIRCHS_LAB_BIRCH, Common_Movement_WalkInPlaceFasterRight
@@ -287,7 +285,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Totodile:: @ 0x081F158A
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_GiveTotodile
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Chikorita:: @ 0x081F15BE
+LittlerootTown_ProfessorBirchsLab_EventScript_Chikorita::
 	release
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, LittlerootTown_ProfessorBirchsLab_EventScript_AlreadyChoseJohtoStarter
 	applywaitmovement LOCALID_BIRCHS_LAB_BIRCH, Common_Movement_WalkInPlaceFasterRight
@@ -297,18 +295,18 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Chikorita:: @ 0x081F15BE
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_GiveChikorita
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_AlreadyChoseJohtoStarter:: @ 0x081F15F2
+LittlerootTown_ProfessorBirchsLab_EventScript_AlreadyChoseJohtoStarter::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BetterLeaveOthersAlone, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_TakeYourTime:: @ 0x081F15FC
+LittlerootTown_ProfessorBirchsLab_EventScript_TakeYourTime::
 	hidemonpic
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_TakeYourTimeAllInvaluable, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GiveCyndaquil:: @ 0x081F1607
+LittlerootTown_ProfessorBirchsLab_EventScript_GiveCyndaquil::
 	bufferspeciesname STR_VAR_1, SPECIES_CYNDAQUIL
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_CYNDAQUIL
 	givemon SPECIES_CYNDAQUIL, 5
@@ -318,7 +316,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GiveCyndaquil:: @ 0x081F1607
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToParty:: @ 0x081F163C
+LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToParty::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_CYNDAQUIL_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -328,7 +326,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToParty:: @ 0x081F163
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedCyndaquil
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToPC:: @ 0x081F1667
+LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToPC::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_CYNDAQUIL_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -337,19 +335,19 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendCyndaquilToPC:: @ 0x081F1667
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_CyndaquilTransferredToPC
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_CyndaquilTransferredToPC:: @ 0x081F168D
+LittlerootTown_ProfessorBirchsLab_EventScript_CyndaquilTransferredToPC::
 	call Common_EventScript_TransferredToPC
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedCyndaquil
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedCyndaquil:: @ 0x081F1698
+LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedCyndaquil::
 	hidemonpic
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting, MSGBOX_DEFAULT
 	setvar VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GiveTotodile:: @ 0x081F16A8
+LittlerootTown_ProfessorBirchsLab_EventScript_GiveTotodile::
 	bufferspeciesname STR_VAR_1, SPECIES_TOTODILE
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_TOTODILE
 	givemon SPECIES_TOTODILE, 5
@@ -359,7 +357,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GiveTotodile:: @ 0x081F16A8
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToParty:: @ 0x081F16DD
+LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToParty::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_TOTODILE_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -369,7 +367,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToParty:: @ 0x081F16DD
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedTotodile
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToPC:: @ 0x081F1708
+LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToPC::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_TOTODILE_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -378,19 +376,19 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendTotodileToPC:: @ 0x081F1708
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_TotodileTransferredToPC
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_TotodileTransferredToPC:: @ 0x081F172E
+LittlerootTown_ProfessorBirchsLab_EventScript_TotodileTransferredToPC::
 	call Common_EventScript_TransferredToPC
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedTotodile
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedTotodile:: @ 0x081F1739
+LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedTotodile::
 	hidemonpic
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting, MSGBOX_DEFAULT
 	setvar VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GiveChikorita:: @ 0x081F1749
+LittlerootTown_ProfessorBirchsLab_EventScript_GiveChikorita::
 	bufferspeciesname STR_VAR_1, SPECIES_CHIKORITA
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_CHIKORITA
 	givemon SPECIES_CHIKORITA, 5
@@ -400,7 +398,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GiveChikorita:: @ 0x081F1749
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToParty:: @ 0x081F177E
+LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToParty::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_CHIKORITA_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -410,7 +408,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToParty:: @ 0x081F177
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedChikorita
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToPC:: @ 0x081F17A9
+LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToPC::
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter
 	removeobject LOCALID_BIRCHS_LAB_CHIKORITA_BALL
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
@@ -419,26 +417,26 @@ LittlerootTown_ProfessorBirchsLab_EventScript_SendChikoritaToPC:: @ 0x081F17A9
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ChikoritaTransferredToPC
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ChikoritaTransferredToPC:: @ 0x081F17CF
+LittlerootTown_ProfessorBirchsLab_EventScript_ChikoritaTransferredToPC::
 	call Common_EventScript_TransferredToPC
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedChikorita
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedChikorita:: @ 0x081F17DA
+LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedChikorita::
 	hidemonpic
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting, MSGBOX_DEFAULT
 	setvar VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter:: @ 0x081F17EA
+LittlerootTown_ProfessorBirchsLab_EventScript_ReceivedJohtoStarter::
 	playfanfare MUS_OBTAIN_ITEM
 	message LittlerootTown_ProfessorBirchsLab_Text_ReceivedJohtoStarter
 	waitmessage
 	waitfanfare
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Birch:: @ 0x081F17F5
+LittlerootTown_ProfessorBirchsLab_EventScript_Birch::
 	lock
 	faceplayer
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 5, LittlerootTown_ProfessorBirchsLab_EventScript_CanHaveAnyOneOfRarePokemon
@@ -448,17 +446,17 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Birch:: @ 0x081F17F5
 	goto LittlerootTown_ProfessorBirchsLab_EventScript_TryRatePokedexOrRegister
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_CanHaveAnyOneOfRarePokemon:: @ 0x081F1825
+LittlerootTown_ProfessorBirchsLab_EventScript_CanHaveAnyOneOfRarePokemon::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_CanHaveAnyOneOfRarePokemon, MSGBOX_DEFAULT
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GrassyPatchWaiting:: @ 0x081F182F
+LittlerootTown_ProfessorBirchsLab_EventScript_GrassyPatchWaiting::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting2, MSGBOX_DEFAULT
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_TryRatePokedexOrRegister:: @ 0x081F1839
+LittlerootTown_ProfessorBirchsLab_EventScript_TryRatePokedexOrRegister::
 	goto_if_unset FLAG_HIDE_LITTLEROOT_TOWN_BIRCHS_LAB_UNKNOWN_0x380, ProfBirch_EventScript_RatePokedexOrRegister
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 3, ProfBirch_EventScript_RatePokedexOrRegister
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 6, ProfBirch_EventScript_RatePokedexOrRegister
@@ -467,7 +465,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_TryRatePokedexOrRegister:: @ 0x081
 	release
 	end
 
-EventScript_RegisterProfBirch:: @ 0x081F186D
+EventScript_RegisterProfBirch::
 	msgbox MatchCall_Text_BirchRegisterCall, MSGBOX_DEFAULT
 	closemessage
 	delay 30
@@ -481,7 +479,7 @@ EventScript_RegisterProfBirch:: @ 0x081F186D
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedex:: @ 0x081F1893
+LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedex::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_HeardYouBeatRivalTakePokedex, MSGBOX_DEFAULT
 	call LittlerootTown_ProfessorBirchsLab_EventScript_ReceivePokedex
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_ExplainPokedex, MSGBOX_DEFAULT
@@ -499,7 +497,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_GivePokedex:: @ 0x081F1893
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayGivePokeBalls:: @ 0x081F18ED
+LittlerootTown_ProfessorBirchsLab_EventScript_MayGivePokeBalls::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayGotPokedexTooTakeThese, MSGBOX_DEFAULT
 	giveitem ITEM_POKE_BALL, 5
 	call_if_eq VAR_RESULT, FALSE, LittlerootTown_ProfessorBirchsLab_EventScript_MayNoRoomForPokeBalls
@@ -507,7 +505,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_MayGivePokeBalls:: @ 0x081F18ED
 	setvar VAR_RESULT, 0
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanGivePokeBalls:: @ 0x081F191A
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanGivePokeBalls::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanGotPokedexTooTakeThese, MSGBOX_DEFAULT
 	giveitem ITEM_POKE_BALL, 5
 	call_if_eq VAR_RESULT, FALSE, LittlerootTown_ProfessorBirchsLab_EventScript_BrendanNoRoomForPokeBalls
@@ -515,7 +513,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_BrendanGivePokeBalls:: @ 0x081F191
 	setvar VAR_RESULT, 1
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ReceivePokedex:: @ 0x081F1947
+LittlerootTown_ProfessorBirchsLab_EventScript_ReceivePokedex::
 	playfanfare MUS_OBTAIN_ITEM
 	message LittlerootTown_ProfessorBirchsLab_Text_ReceivedPokedex
 	waitfanfare
@@ -525,16 +523,16 @@ LittlerootTown_ProfessorBirchsLab_EventScript_ReceivePokedex:: @ 0x081F1947
 	setvar VAR_CABLE_CLUB_TUTORIAL_STATE, 1
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_PokemonAwait:: @ 0x081F195F
+LittlerootTown_ProfessorBirchsLab_EventScript_PokemonAwait::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_CountlessPokemonAwait, MSGBOX_DEFAULT
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayNoRoomForPokeBalls:: @ 0x081F1969
+LittlerootTown_ProfessorBirchsLab_EventScript_MayNoRoomForPokeBalls::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_OhYourBagsFull, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanNoRoomForPokeBalls:: @ 0x081F1972
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanNoRoomForPokeBalls::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_HeyYourBagsFull, MSGBOX_DEFAULT
 	return
 
@@ -543,11 +541,11 @@ LittlerootTown_ProfessorBirchsLab_Movement_RivalApproachPlayer:
 	walk_in_place_faster_left
 	step_end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Machine:: @ 0x081F197E
+LittlerootTown_ProfessorBirchsLab_EventScript_Machine::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_SeriousLookingMachine, MSGBOX_SIGN
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Rival:: @ 0x081F1987
+LittlerootTown_ProfessorBirchsLab_EventScript_Rival::
 	lock
 	faceplayer
 	goto_if_eq VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 5, LittlerootTown_ProfessorBirchsLab_EventScript_RivalFuturePlans
@@ -559,72 +557,72 @@ LittlerootTown_ProfessorBirchsLab_EventScript_Rival:: @ 0x081F1987
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayWhereShouldIGoNext:: @ 0x081F19C3
+LittlerootTown_ProfessorBirchsLab_EventScript_MayWhereShouldIGoNext::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayWhereShouldIGoNext, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanWhereShouldIGoNext:: @ 0x081F19CC
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanWhereShouldIGoNext::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanWhereShouldIGoNext, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_RivalFuturePlans:: @ 0x081F19D5
+LittlerootTown_ProfessorBirchsLab_EventScript_RivalFuturePlans::
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, LittlerootTown_ProfessorBirchsLab_EventScript_MayWhatNextImStayingHere
 	call_if_eq VAR_RESULT, FEMALE, LittlerootTown_ProfessorBirchsLab_EventScript_BrendanPreferCollectingSlowly
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayWhatNextImStayingHere:: @ 0x081F19EE
+LittlerootTown_ProfessorBirchsLab_EventScript_MayWhatNextImStayingHere::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayWhatNextImStayingHere, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanPreferCollectingSlowly:: @ 0x081F19F7
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanPreferCollectingSlowly:
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanPreferCollectingSlowly, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_RivalHaveYouGoneToBattleFrontier:: @ 0x081F1A00
+LittlerootTown_ProfessorBirchsLab_EventScript_RivalHaveYouGoneToBattleFrontier::
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, LittlerootTown_ProfessorBirchsLab_EventScript_MayHaveYouGoneToBattleFrontier
 	call_if_eq VAR_RESULT, FEMALE, LittlerootTown_ProfessorBirchsLab_EventScript_BrendanHaveYouGoneToBattleFrontier
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayHaveYouGoneToBattleFrontier:: @ 0x081F1A19
+LittlerootTown_ProfessorBirchsLab_EventScript_MayHaveYouGoneToBattleFrontier::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayHaveYouGoneToBattleFrontier, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanHaveYouGoneToBattleFrontier:: @ 0x081F1A22
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanHaveYouGoneToBattleFrontier::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanHaveYouGoneToBattleFrontier, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_RivalTakeBreakFromFieldwork:: @ 0x081F1A2B
+LittlerootTown_ProfessorBirchsLab_EventScript_RivalTakeBreakFromFieldwork::
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, LittlerootTown_ProfessorBirchsLab_EventScript_MayTakeBreakFromFieldwork
 	call_if_eq VAR_RESULT, FEMALE, LittlerootTown_ProfessorBirchsLab_EventScript_BrendanTakeBreakFromFieldwork
 	release
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_MayTakeBreakFromFieldwork:: @ 0x081F1A44
+LittlerootTown_ProfessorBirchsLab_EventScript_MayTakeBreakFromFieldwork::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_MayTakeBreakFromFieldwork, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_BrendanTakeBreakFromFieldwork:: @ 0x081F1A4D
+LittlerootTown_ProfessorBirchsLab_EventScript_BrendanTakeBreakFromFieldwork::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BrendanTakeBreakFromFieldwork, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_ProfessorBirchsLab_EventScript_PC:: @ 0x081F1A56
+LittlerootTown_ProfessorBirchsLab_EventScript_PC::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_PCUsedForResearch, MSGBOX_SIGN
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Bookshelf:: @ 0x081F1A5F
+LittlerootTown_ProfessorBirchsLab_EventScript_Bookshelf::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_CrammedWithBooksOnPokemon, MSGBOX_SIGN
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_Book:: @ 0x081F1A68
+LittlerootTown_ProfessorBirchsLab_EventScript_Book::
 	msgbox LittlerootTown_ProfessorBirchsLab_Text_BookTooHardToRead, MSGBOX_SIGN
 	end
 
-LittlerootTown_ProfessorBirchsLab_EventScript_ScottAboardSSTidalCall:: @ 0x081F1A71
+LittlerootTown_ProfessorBirchsLab_EventScript_ScottAboardSSTidalCall::
 	lockall
 	pokenavcall LittlerootTown_ProfessorBirchsLab_Text_ScottAboardSSTidalCall
 	waitmessage
@@ -632,7 +630,7 @@ LittlerootTown_ProfessorBirchsLab_EventScript_ScottAboardSSTidalCall:: @ 0x081F1
 	releaseall
 	end
 
-LittlerootTown_ProfessorBirchsLab_Text_BirchAwayOnFieldwork: @ 0x081F1A7D
+LittlerootTown_ProfessorBirchsLab_Text_BirchAwayOnFieldwork:
 	.string "え？　オダマキはかせ？\p"
 	.string "はかせ　なら　フィールドワークに\n"
 	.string "でかけていて　いませんよ\p"
@@ -643,19 +641,19 @@ LittlerootTown_ProfessorBirchsLab_Text_BirchAwayOnFieldwork: @ 0x081F1A7D
 	.string "するよりも　じっさいに　そとへ　とびだして\l"
 	.string "たいけんする　タイプのひと　なんです！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BirchIsntOneForDeskWork: @ 0x081F1B1D
+LittlerootTown_ProfessorBirchsLab_Text_BirchIsntOneForDeskWork:
 	.string "はかせは　つくえのうえで　けんきゅうを\n"
 	.string "するよりも　じっさいに　そとへ　とびだして\l"
 	.string "たいけんする　タイプのひと　なんです！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BirchEnjoysRivalsHelpToo: @ 0x081F1B5B
+LittlerootTown_ProfessorBirchsLab_Text_BirchEnjoysRivalsHelpToo:
 	.string "オダマキはかせは\n"
 	.string "ポケモンが　どこに　すんでいるのか\l"
 	.string "ぶんぷの　ちょうさを　なさっています\p"
 	.string "{RIVAL}さんは　すきな　おとうさんの\n"
 	.string "おてつだいを　なさって　いるのですよ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_LikeYouToHavePokemon: @ 0x081F1BAD
+LittlerootTown_ProfessorBirchsLab_Text_LikeYouToHavePokemon:
 	.string "オダマキ“⋯⋯さて　{PLAYER}{KUN}！\p"
 	.string "きみのことは　おとうさん　から\n"
 	.string "いつも　きかされていたよ！\p"
@@ -671,11 +669,11 @@ LittlerootTown_ProfessorBirchsLab_Text_LikeYouToHavePokemon: @ 0x081F1BAD
 	.string "{PLAYER}は\n"
 	.string "{STR_VAR_1}を　もらった！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_WhyNotGiveNicknameToMon: @ 0x081F1C81
+LittlerootTown_ProfessorBirchsLab_Text_WhyNotGiveNicknameToMon:
 	.string "オダマキ“せっかく　だから　{STR_VAR_1}に\n"
 	.string "ニックネームを　つけてみては　どうだい？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MightBeGoodIdeaToGoSeeRival: @ 0x081F1CA8
+LittlerootTown_ProfessorBirchsLab_Text_MightBeGoodIdeaToGoSeeRival:
 	.string "オダマキ“これから　さらに\n"
 	.string "けいけんを　つんで　いけば\l"
 	.string "いい　トレーナーに　なれそうだ！\p"
@@ -685,17 +683,17 @@ LittlerootTown_ProfessorBirchsLab_Text_MightBeGoodIdeaToGoSeeRival: @ 0x081F1CA8
 	.string "{PLAYER}{KUN}　いちど\n"
 	.string "あいに　いったら　どうだろう？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_GetRivalToTeachYou: @ 0x081F1D1C
+LittlerootTown_ProfessorBirchsLab_Text_GetRivalToTeachYou:
 	.string "オダマキ“そうか！\n"
 	.string "それは　{RIVAL}も　よろこぶぞ！\p"
 	.string "トレーナーが　どんな　ものか\n"
 	.string "おしえてもらうと　いいぞ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_DontBeThatWay: @ 0x081F1D52
+LittlerootTown_ProfessorBirchsLab_Text_DontBeThatWay:
 	.string "オダマキ“そんなこと　いわずに\n"
 	.string "あいに　いったら　どうだろう？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BirchRivalGoneHome: @ 0x081F1D72
+LittlerootTown_ProfessorBirchsLab_Text_BirchRivalGoneHome:
 	.string "オダマキ“{RIVAL}　だったら\n"
 	.string "いえに　かえってるんじゃ　ないのか？\p"
 	.string "それとも　また　どこかの　くさむらに\n"
@@ -703,7 +701,7 @@ LittlerootTown_ProfessorBirchsLab_Text_BirchRivalGoneHome: @ 0x081F1D72
 	.string "もしも　きみの　ポケモンが　キズついたら\n"
 	.string "じぶんの　いえで　やすむと　いいぞ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_HeardYouBeatRivalTakePokedex: @ 0x081F1DDC
+LittlerootTown_ProfessorBirchsLab_Text_HeardYouBeatRivalTakePokedex:
 	.string "オダマキ“おっ　{PLAYER}{KUN}！\p"
 	.string "はじめてで　{RIVAL}に\n"
 	.string "かつ　だなんて　すごいじゃないか！\p"
@@ -714,11 +712,11 @@ LittlerootTown_ProfessorBirchsLab_Text_HeardYouBeatRivalTakePokedex: @ 0x081F1DD
 	.string "けんきゅうの　ために　とりよせた\l"
 	.string "この　ポケモンずかんを　あげよう！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_ReceivedPokedex: @ 0x081F1E6C
+LittlerootTown_ProfessorBirchsLab_Text_ReceivedPokedex:
 	.string "{PLAYER}は\n"
 	.string "ポケモンずかんを　もらった！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_ExplainPokedex: @ 0x081F1E7F
+LittlerootTown_ProfessorBirchsLab_Text_ExplainPokedex:
 	.string "オダマキ“その　ポケモンずかんは\n"
 	.string "きみが　であった　ポケモンを\p"
 	.string "じどうてきに　きろく　していってくれる\n"
@@ -730,19 +728,19 @@ LittlerootTown_ProfessorBirchsLab_Text_ExplainPokedex: @ 0x081F1E7F
 	.string "フィールドワークを　している　わたしを\n"
 	.string "さがしだしては　みせて　くれるんだよ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CountlessPokemonAwait: @ 0x081F1F31
+LittlerootTown_ProfessorBirchsLab_Text_CountlessPokemonAwait:
 	.string "オダマキ“きみの　ゆくてには\n"
 	.string "たくさんの　ポケモンが　まっているよ！\p"
 	.string "あー　はやく　フィールドワークに\n"
 	.string "いきたく　なってきたぞ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayGotPokedexTooTakeThese: @ 0x081F1F72
+LittlerootTown_ProfessorBirchsLab_Text_MayGotPokedexTooTakeThese:
 	.string "ハルカ“{PLAYER}{KUN}も\n"
 	.string "ポケモンずかん　もらったんだね！\p"
 	.string "よかったね！　あたしと　いっしょだよ！\n"
 	.string "じゃあ　あたしは　これを　あげる！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CatchCutePokemonWithPokeBalls: @ 0x081F1FB3
+LittlerootTown_ProfessorBirchsLab_Text_CatchCutePokemonWithPokeBalls:
 	.string "ハルカ“ポケモンが\n"
 	.string "たくさん　いると　たのしいよ！\p"
 	.string "あたし　いろんな　ポケモン　さがしたいから\n"
@@ -750,19 +748,19 @@ LittlerootTown_ProfessorBirchsLab_Text_CatchCutePokemonWithPokeBalls: @ 0x081F1F
 	.string "そして　かわいい　ポケモンが　いたら\n"
 	.string "モンスターボールで　つかまえちゃう！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_OhYourBagsFull: @ 0x081F2019
+LittlerootTown_ProfessorBirchsLab_Text_OhYourBagsFull:
 	.string "あら？　バッグ　いっぱいだよ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayWhereShouldIGoNext: @ 0x081F2028
+LittlerootTown_ProfessorBirchsLab_Text_MayWhereShouldIGoNext:
 	.string "ハルカ“こんどは　どこまで\n"
 	.string "ポケモンを　さがしに　いこうかな？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanGotPokedexTooTakeThese: @ 0x081F2048
+LittlerootTown_ProfessorBirchsLab_Text_BrendanGotPokedexTooTakeThese:
 	.string "ユウキ“ふうん　{PLAYER}も\n"
 	.string "ポケモンずかん　もらったのか\p"
 	.string "じゃあ　オレは　これ　やるよ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CatchCoolPokemonWithPokeBalls: @ 0x081F2072
+LittlerootTown_ProfessorBirchsLab_Text_CatchCoolPokemonWithPokeBalls:
 	.string "ユウキ“ポケモンが\n"
 	.string "たくさん　いると　たのしいからな\p"
 	.string "オレ　いろんな　ポケモン　さがすため\n"
@@ -770,29 +768,29 @@ LittlerootTown_ProfessorBirchsLab_Text_CatchCoolPokemonWithPokeBalls: @ 0x081F20
 	.string "そして　かっこいい　ポケモンが　いたら\n"
 	.string "モンスターボールで　つかまえるんだ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_HeyYourBagsFull: @ 0x081F20D5
+LittlerootTown_ProfessorBirchsLab_Text_HeyYourBagsFull:
 	.string "おや？　バッグ　いっぱいだよ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanWhereShouldIGoNext: @ 0x081F20E4
+LittlerootTown_ProfessorBirchsLab_Text_BrendanWhereShouldIGoNext:
 	.string "ユウキ“こんどは　どこに\n"
 	.string "ポケモン　さがしに　いこうかな⋯⋯$"
 
-LittlerootTown_ProfessorBirchsLab_Text_SeriousLookingMachine: @ 0x081F2103
+LittlerootTown_ProfessorBirchsLab_Text_SeriousLookingMachine:
 	.string "なんか　すごそうな　マシンだ！\n"
 	.string "はかせが　けんきゅうに　つかうのかな？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_PCUsedForResearch: @ 0x081F2127
+LittlerootTown_ProfessorBirchsLab_Text_PCUsedForResearch:
 	.string "けんきゅうに　つかわれている　パソコンだ！\n"
 	.string "⋯⋯　さわるのは　やめておこう$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CrammedWithBooksOnPokemon: @ 0x081F214D
+LittlerootTown_ProfessorBirchsLab_Text_CrammedWithBooksOnPokemon:
 	.string "ポケモンに　ついて　かかれた\n"
 	.string "ほんが　いっぱい　ある！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BookTooHardToRead: @ 0x081F2169
+LittlerootTown_ProfessorBirchsLab_Text_BookTooHardToRead:
 	.string "むずかしそうな　ほんが　おいてある！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_OtherRegionsUpgradeToNational: @ 0x081F217C
+LittlerootTown_ProfessorBirchsLab_Text_OtherRegionsUpgradeToNational:
 	.string "オダマキ“⋯⋯さて\p"
 	.string "{PLAYER}{KUN}と　{RIVAL}に　ポケモンの\n"
 	.string "ちょうさを　おねがい　していた　わけだが\p"
@@ -809,46 +807,46 @@ LittlerootTown_ProfessorBirchsLab_Text_OtherRegionsUpgradeToNational: @ 0x081F21
 	.string "してあげようと　おもう！\p"
 	.string "さあ　ずかんを　かしておくれ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayUpgradeSoCool: @ 0x081F226E
+LittlerootTown_ProfessorBirchsLab_Text_MayUpgradeSoCool:
 	.string "ハルカ“えへへー！\p"
 	.string "あたしの　ずかんまで\n"
 	.string "ぜんこくばんに　してもらえる　なんて\p"
 	.string "{PLAYER}{KUN}が　たくさん　ポケモンを\n"
 	.string "しらべてくれた　おかげだね！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanYouCanThankMe: @ 0x081F22B6
+LittlerootTown_ProfessorBirchsLab_Text_BrendanYouCanThankMe:
 	.string "ユウキ“オレ　はりきって　ホウエンじゅうの\n"
 	.string "ポケモンのこと　しらべたからな\p"
 	.string "{PLAYER}も　ずかんを　ぜんこくばんに\n"
 	.string "してもらえて　ラッキーだったな！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_OkayAllDone: @ 0x081F22FE
+LittlerootTown_ProfessorBirchsLab_Text_OkayAllDone:
 	.string "オダマキ“ホイ　できたぞ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_PokedexUpgradedToNational: @ 0x081F230C
+LittlerootTown_ProfessorBirchsLab_Text_PokedexUpgradedToNational:
 	.string "{PLAYER}の　ポケモンずかんが\n"
 	.string "ぜんこくばんに　バージョンアップ　した！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting2: @ 0x081F232E
+LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting2:
 	.string "オダマキ“いいかい？\n"
 	.string "チャンピオンに　なったから　といって\l"
 	.string "ポケモンの　みちに　おわりは　ないんだ\p"
 	.string "まだ　あしを　ふみいれていない　くさむらは\n"
 	.string "いつまでも　きみを　まっているよ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayTakeBreakFromFieldwork: @ 0x081F2388
+LittlerootTown_ProfessorBirchsLab_Text_MayTakeBreakFromFieldwork:
 	.string "ハルカ“さーて　フィールドワークは\n"
 	.string "ちょっとだけ　おやすみして\p"
 	.string "しばらくは　ここで\n"
 	.string "はかせの　おてつだいでも　しよっかなー$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanTakeBreakFromFieldwork: @ 0x081F23C6
+LittlerootTown_ProfessorBirchsLab_Text_BrendanTakeBreakFromFieldwork:
 	.string "ユウキ“オレは　とりあえず\n"
 	.string "フィールドワークは　おやすみだな！\p"
 	.string "しばらくは　ここで\n"
 	.string "はかせの　てつだいでも　してるよ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CompletedDexChoosePokemon: @ 0x081F2402
+LittlerootTown_ProfessorBirchsLab_Text_CompletedDexChoosePokemon:
 	.string "オダマキ“おお　{PLAYER}{KUN}！\n"
 	.string "ちょっと　ずかんを　みせて　もらうよ\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
@@ -866,60 +864,60 @@ LittlerootTown_ProfessorBirchsLab_Text_CompletedDexChoosePokemon: @ 0x081F2402
 	.string "3ひきの　なかから\n"
 	.string "すきなものを　1ひきだけ　あげよう！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_CanHaveAnyOneOfRarePokemon: @ 0x081F24F0
+LittlerootTown_ProfessorBirchsLab_Text_CanHaveAnyOneOfRarePokemon:
 	.string "オダマキ“ほかの　ちほうでしか\n"
 	.string "みつからない　めずらしい　ポケモンだよ！\p"
 	.string "3ひきの　なかから\n"
 	.string "すきなものを　1ひきだけ　あげよう！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_YoullTakeCyndaquil: @ 0x081F2532
+LittlerootTown_ProfessorBirchsLab_Text_YoullTakeCyndaquil:
 	.string "オダマキ“ほのおの　ポケモン　ヒノアラシに\n"
 	.string "めを　つけるとは　やはり　するどいな！\p"
 	.string "じゃあ　ヒノアラシで　いいんだね？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_YoullTakeTotodile: @ 0x081F256E
+LittlerootTown_ProfessorBirchsLab_Text_YoullTakeTotodile:
 	.string "オダマキ“みずの　ポケモン　ワニノコか\n"
 	.string "うーむ　いいものを　えらぶじゃないか！\p"
 	.string "よし　ワニノコで　いいんだね？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_YoullTakeChikorita: @ 0x081F25A6
+LittlerootTown_ProfessorBirchsLab_Text_YoullTakeChikorita:
 	.string "オダマキ“くさの　ポケモン　チコリータか\n"
 	.string "さすがだ　わかってるなあ！\p"
 	.string "ならば　チコリータで　けっていだね？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_TakeYourTimeAllInvaluable: @ 0x081F25DC
+LittlerootTown_ProfessorBirchsLab_Text_TakeYourTimeAllInvaluable:
 	.string "オダマキ“じっくり　かんがえて\n"
 	.string "きめると　いいよ\l"
 	.string "どれも　きちょうな　ポケモン　だからね$"
 
-LittlerootTown_ProfessorBirchsLab_Text_PickedFinePokemon: @ 0x081F2609
+LittlerootTown_ProfessorBirchsLab_Text_PickedFinePokemon:
 	.string "オダマキ“なるほど！\n"
 	.string "いい　ポケモンを　えらんだね！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_ReceivedJohtoStarter: @ 0x081F2624
+LittlerootTown_ProfessorBirchsLab_Text_ReceivedJohtoStarter:
 	.string "{PLAYER}は　オダマキはかせ　から\n"
 	.string "{STR_VAR_1}を　もらった！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_NicknameJohtoStarter: @ 0x081F263D
+LittlerootTown_ProfessorBirchsLab_Text_NicknameJohtoStarter:
 	.string "もらった　{STR_VAR_1}に\n"
 	.string "ニックネームを　つけますか？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting: @ 0x081F2655
+LittlerootTown_ProfessorBirchsLab_Text_GrassyPatchWaiting:
 	.string "オダマキ“{PLAYER}{KUN}　いいかい？\n"
 	.string "ホウエンの　ずかんが　かんせい　しても\l"
 	.string "ポケモンの　みちに　おわりは　ないんだ\p"
 	.string "まだ　あしを　ふみいれていない　くさむらは\n"
 	.string "いつまでも　きみを　まっているよ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BetterLeaveOthersAlone: @ 0x081F26B5
+LittlerootTown_ProfessorBirchsLab_Text_BetterLeaveOthersAlone:
 	.string "やくそくの　1ひきは　もう　もらったから\n"
 	.string "のこりには　さわらないで　おこう！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_DontHaveAnyRoomForPokemon: @ 0x081F26DC
+LittlerootTown_ProfessorBirchsLab_Text_DontHaveAnyRoomForPokemon:
 	.string "おや？　それいじょう\n"
 	.string "ポケモンを　もてない　みたいだな$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayWhatNextImStayingHere: @ 0x081F26F8
+LittlerootTown_ProfessorBirchsLab_Text_MayWhatNextImStayingHere:
 	.string "ハルカ“{PLAYER}{KUN}は\n"
 	.string "このあと⋯⋯　どうする　つもり？\p"
 	.string "ポケモン　しょうぶの　みちを　きわめる？\p"
@@ -928,22 +926,22 @@ LittlerootTown_ProfessorBirchsLab_Text_MayWhatNextImStayingHere: @ 0x081F26F8
 	.string "あたしは　ここで\n"
 	.string "はかせの　おてつだいを　つづけるわ$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanPreferCollectingSlowly: @ 0x081F275E
+LittlerootTown_ProfessorBirchsLab_Text_BrendanPreferCollectingSlowly:
 	.string "ユウキ“オレは　ポケモン　あつめるより\n"
 	.string "これは！　と　おもった　1ひきを\l"
 	.string "じっくり　そだてるのが　すきなのさ！$"
 
-LittlerootTown_ProfessorBirchsLab_Text_MayHaveYouGoneToBattleFrontier: @ 0x081F2796
+LittlerootTown_ProfessorBirchsLab_Text_MayHaveYouGoneToBattleFrontier:
 	.string "ハルカ“あっ　{PLAYER}{KUN}！\n"
 	.string "バトルフロンティア　っていう　ところには\l"
 	.string "もう　いってみた？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_BrendanHaveYouGoneToBattleFrontier: @ 0x081F27C2
+LittlerootTown_ProfessorBirchsLab_Text_BrendanHaveYouGoneToBattleFrontier:
 	.string "ユウキ“やあ　{PLAYER}か！\n"
 	.string "バトルフロンティア　って　ところには\l"
 	.string "もう　いってみたか？$"
 
-LittlerootTown_ProfessorBirchsLab_Text_ScottAboardSSTidalCall: @ 0x081F27EC
+LittlerootTown_ProfessorBirchsLab_Text_ScottAboardSSTidalCall:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ピッ！\p"
 	.string "エニシダ“やあやあ　{PLAYER}{KUN}！\n"

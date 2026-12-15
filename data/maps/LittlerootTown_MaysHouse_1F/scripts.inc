@@ -1,52 +1,50 @@
-@ LittlerootTown_MaysHouse_1F scripts (JP map g1 m2 @ 0x081F0358)
-
 LittlerootTown_MaysHouse_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, LittlerootTown_MaysHouse_1F_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_MaysHouse_1F_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LittlerootTown_MaysHouse_1F_OnFrame
 	.byte 0
 
-LittlerootTown_MaysHouse_1F_OnLoad:: @ 0x081F0368
+LittlerootTown_MaysHouse_1F_OnLoad:
 	call_if_lt VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_MaysHouse_1F_EventScript_SetMovingBoxes
 	call_if_set FLAG_RECEIVED_RUNNING_SHOES, LittlerootTown_MaysHouse_1F_EventScript_CheckShowShoesManual
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_SetMovingBoxes:: @ 0x081F037D
+LittlerootTown_MaysHouse_1F_EventScript_SetMovingBoxes::
 	setmetatile 5, 4, METATILE_BrendansMaysHouse_MovingBox_Open, TRUE
 	setmetatile 5, 2, METATILE_BrendansMaysHouse_MovingBox_Closed, TRUE
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_CheckShowShoesManual:: @ 0x081F0390
+LittlerootTown_MaysHouse_1F_EventScript_CheckShowShoesManual::
 	checkplayergender
 	goto_if_eq VAR_RESULT, FEMALE, LittlerootTown_MaysHouse_1F_EventScript_ShowRunningShoesManual
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_ShowRunningShoesManual:: @ 0x081F039D
+LittlerootTown_MaysHouse_1F_EventScript_ShowRunningShoesManual::
 	setmetatile 6, 7, METATILE_BrendansMaysHouse_BookOnTable, TRUE
 	return
 
-LittlerootTown_MaysHouse_1F_OnTransition:: @ 0x081F03A7
+LittlerootTown_MaysHouse_1F_OnTransition:
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 3, LittlerootTown_MaysHouse_1F_EventScript_MoveMomToDoor
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 5, LittlerootTown_MaysHouse_1F_EventScript_MoveMomToStairs
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_MaysHouse_1F_EventScript_MoveMomToTV
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_MoveMomToStairs:: @ 0x081F03C9
+LittlerootTown_MaysHouse_1F_EventScript_MoveMomToStairs::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 2, 4
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MoveMomToTV:: @ 0x081F03D5
+LittlerootTown_MaysHouse_1F_EventScript_MoveMomToTV::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 6, 5
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MoveMomToDoor:: @ 0x081F03E1
+LittlerootTown_MaysHouse_1F_EventScript_MoveMomToDoor::
 	setobjectxyperm LOCALID_PLAYERS_HOUSE_1F_MOM, 1, 8
 	setobjectmovementtype LOCALID_PLAYERS_HOUSE_1F_MOM, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_MaysHouse_1F_OnFrame:: @ 0x081F03ED
+LittlerootTown_MaysHouse_1F_OnFrame:
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 3, LittlerootTown_MaysHouse_1F_EventScript_EnterHouseMovingIn
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 5, LittlerootTown_MaysHouse_1F_EventScript_GoUpstairsToSetClock
 	map_script_2 VAR_LITTLEROOT_INTRO_STATE, 6, LittlerootTown_MaysHouse_1F_EventScript_PetalburgGymReport
@@ -54,7 +52,7 @@ LittlerootTown_MaysHouse_1F_OnFrame:: @ 0x081F03ED
 	map_script_2 VAR_LITTLEROOT_HOUSES_STATE_MAY, 3, PlayersHouse_1F_EventScript_GetSSTicketAndSeeLatiTV
 	.2byte 0
 
-LittlerootTown_MaysHouse_1F_EventScript_GoUpstairsToSetClock:: @ 0x081F0417
+LittlerootTown_MaysHouse_1F_EventScript_GoUpstairsToSetClock::
 	lockall
 	msgbox PlayersHouse_1F_Text_GoSetTheClock, MSGBOX_DEFAULT
 	closemessage
@@ -70,21 +68,21 @@ LittlerootTown_MaysHouse_1F_Movement_PushTowardStairs:
 	walk_up
 	step_end
 
-LittlerootTown_MaysHouse_1F_EventScript_EnterHouseMovingIn:: @ 0x081F043F
+LittlerootTown_MaysHouse_1F_EventScript_EnterHouseMovingIn::
 	lockall
 	setvar VAR_0x8004, LOCALID_PLAYERS_HOUSE_1F_MOM
 	setvar VAR_0x8005, FEMALE
 	goto PlayersHouse_1F_EventScript_EnterHouseMovingIn
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_PetalburgGymReport:: @ 0x081F0450
+LittlerootTown_MaysHouse_1F_EventScript_PetalburgGymReport::
 	lockall
 	setvar VAR_0x8004, FEMALE
 	setvar VAR_0x8005, LOCALID_PLAYERS_HOUSE_1F_MOM
 	goto PlayersHouse_1F_EventScript_PetalburgGymReportFemale
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_YoureNewNeighbor:: @ 0x081F0461
+LittlerootTown_MaysHouse_1F_EventScript_YoureNewNeighbor::
 	lockall
 	playse SE_PIN
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_MOM, Common_Movement_ExclamationMark
@@ -108,7 +106,7 @@ LittlerootTown_MaysHouse_1F_Movement_RivalMomApproach:
 	walk_left
 	step_end
 
-RivalsHouse_1F_EventScript_RivalMom:: @ 0x081F04A6
+RivalsHouse_1F_EventScript_RivalMom::
 	lock
 	faceplayer
 	goto_if_set FLAG_DEFEATED_RIVAL_ROUTE103, RivalsHouse_1F_EventScript_GoHomeEverySoOften
@@ -119,22 +117,22 @@ RivalsHouse_1F_EventScript_RivalMom:: @ 0x081F04A6
 	release
 	end
 
-RivalsHouse_1F_EventScript_RivalTooBusy:: @ 0x081F04D2
+RivalsHouse_1F_EventScript_RivalTooBusy::
 	msgbox RivalsHouse_1F_Text_TooBusyToNoticeVisit, MSGBOX_DEFAULT
 	release
 	end
 
-RivalsHouse_1F_EventScript_RivalIsOnRoute103:: @ 0x081F04DC
+RivalsHouse_1F_EventScript_RivalIsOnRoute103::
 	msgbox RivalsHouse_1F_Text_WentOutToRoute103, MSGBOX_DEFAULT
 	release
 	end
 
-RivalsHouse_1F_EventScript_GoHomeEverySoOften:: @ 0x081F04E6
+RivalsHouse_1F_EventScript_GoHomeEverySoOften::
 	msgbox RivalsHouse_1F_Text_ShouldGoHomeEverySoOften, MSGBOX_DEFAULT
 	release
 	end
 
-RivalsHouse_1F_EventScript_RivalSibling:: @ 0x081F04F0
+RivalsHouse_1F_EventScript_RivalSibling::
 	lock
 	faceplayer
 	special GetPlayerBigGuyGirlString
@@ -142,7 +140,7 @@ RivalsHouse_1F_EventScript_RivalSibling:: @ 0x081F04F0
 	release
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_GoSeeRoom:: @ 0x081F04FF
+LittlerootTown_MaysHouse_1F_EventScript_GoSeeRoom::
 	lockall
 	setvar VAR_0x8004, LOCALID_PLAYERS_HOUSE_1F_MOM
 	setvar VAR_0x8005, FEMALE
@@ -150,25 +148,25 @@ LittlerootTown_MaysHouse_1F_EventScript_GoSeeRoom:: @ 0x081F04FF
 	goto PlayersHouse_1F_EventScript_MomGoSeeRoom
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_MeetRival0:: @ 0x081F051A
+LittlerootTown_MaysHouse_1F_EventScript_MeetRival0::
 	lockall
 	setvar VAR_0x8008, 0
 	goto LittlerootTown_MaysHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_MeetRival1:: @ 0x081F0526
+LittlerootTown_MaysHouse_1F_EventScript_MeetRival1::
 	lockall
 	setvar VAR_0x8008, 1
 	goto LittlerootTown_MaysHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_MeetRival2:: @ 0x081F0532
+LittlerootTown_MaysHouse_1F_EventScript_MeetRival2::
 	lockall
 	setvar VAR_0x8008, 2
 	goto LittlerootTown_MaysHouse_1F_EventScript_MeetRival
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_MeetRival:: @ 0x081F053E
+LittlerootTown_MaysHouse_1F_EventScript_MeetRival::
 	playse SE_EXIT
 	delay 10
 	addobject LOCALID_RIVALS_HOUSE_1F_RIVAL
@@ -199,19 +197,19 @@ LittlerootTown_MaysHouse_1F_EventScript_MeetRival:: @ 0x081F053E
 	releaseall
 	end
 
-LittlerootTown_MaysHouse_1F_EventScript_PlayerFaceMay:: @ 0x081F05DD
+LittlerootTown_MaysHouse_1F_EventScript_PlayerFaceMay::
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer0:: @ 0x081F05E8
+LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer0::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayApproachPlayer0
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer1:: @ 0x081F05F3
+LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer1::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayApproachPlayer1
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer2:: @ 0x081F05FE
+LittlerootTown_MaysHouse_1F_EventScript_MayApproachPlayer2::
 	applywaitmovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayApproachPlayer2
 	return
 
@@ -241,19 +239,19 @@ LittlerootTown_MaysHouse_1F_Movement_MayApproachPlayer2:
 	walk_up
 	step_end
 
-LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs0:: @ 0x081F061D
+LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs0::
 	applymovement LOCALID_PLAYER, LittlerootTown_MaysHouse_1F_Movement_PlayerWatchMayExit0
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayGoUpstairs0
 	waitmovement 0
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs1:: @ 0x081F062F
+LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs1::
 	applymovement LOCALID_PLAYER, LittlerootTown_MaysHouse_1F_Movement_PlayerWatchMayExit1
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayGoUpstairs1
 	waitmovement 0
 	return
 
-LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs2:: @ 0x081F0641
+LittlerootTown_MaysHouse_1F_EventScript_MayGoUpstairs2::
 	applymovement LOCALID_PLAYER, LittlerootTown_MaysHouse_1F_Movement_PlayerWatchMayExit2
 	applymovement LOCALID_RIVALS_HOUSE_1F_RIVAL, LittlerootTown_MaysHouse_1F_Movement_MayGoUpstairs2
 	waitmovement 0
@@ -308,7 +306,7 @@ LittlerootTown_MaysHouse_1F_Movement_MayGoUpstairs2:
 	walk_up
 	step_end
 
-RivalsHouse_1F_Text_OhYoureTheNewNeighbor: @ 0x081F0678
+RivalsHouse_1F_Text_OhYoureTheNewNeighbor:
 	.string "えーと　どなた　かしら？\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
@@ -320,26 +318,26 @@ RivalsHouse_1F_Text_OhYoureTheNewNeighbor: @ 0x081F0678
 	.string "なんて　いって\l"
 	.string "とっても　たのしみに　してたの！$"
 
-RivalsHouse_1F_Text_LikeChildLikeFather: @ 0x081F0701
+RivalsHouse_1F_Text_LikeChildLikeFather:
 	.string "おとうさんも　あのこに　まけず\n"
 	.string "ポケモンに　むちゅう　なのよ\p"
 	.string "けんきゅうじょに　いなければ\n"
 	.string "きっと　どこかの　くさむらにでも\l"
 	.string "もぐりに　いってるんじゃ　ないかしら⋯⋯$"
 
-RivalsHouse_1F_Text_TooBusyToNoticeVisit: @ 0x081F0755
+RivalsHouse_1F_Text_TooBusyToNoticeVisit:
 	.string "{RIVAL}ったら　せっかく　{PLAYER}{KUN}が\n"
 	.string "ごあいさつに　きてくれたって　いうのに\l"
 	.string "ポケモンに　むちゅう　みたいね$"
 
-RivalsHouse_1F_Text_WentOutToRoute103: @ 0x081F078A
+RivalsHouse_1F_Text_WentOutToRoute103:
 	.string "あら　{RIVAL}　だったら\n"
 	.string "ついさっき　103ばんどうろの　ほうへ\l"
 	.string "でかけて　いったわよ！\p"
 	.string "まったく　おとうさんに　にて\n"
 	.string "おうちで　じっとして　いられないのよね$"
 
-RivalsHouse_1F_Text_ShouldGoHomeEverySoOften: @ 0x081F07D8
+RivalsHouse_1F_Text_ShouldGoHomeEverySoOften:
 	.string "ポケモンと　いっしょに\n"
 	.string "ぼうけん　するのも　いいけど\p"
 	.string "たまには　おうちに　かえって　おかあさんに\n"
@@ -348,7 +346,7 @@ RivalsHouse_1F_Text_ShouldGoHomeEverySoOften: @ 0x081F07D8
 	.string "{PLAYER}{KUN}の　こと\l"
 	.string "しんぱい　してる　はずだから⋯⋯$"
 
-RivalsHouse_1F_Text_MayWhoAreYou: @ 0x081F0843
+RivalsHouse_1F_Text_MayWhoAreYou:
 	.string "あら？　あなた⋯⋯だれ？\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
@@ -376,7 +374,7 @@ RivalsHouse_1F_Text_MayWhoAreYou: @ 0x081F0843
 	.string "でかける　したくを　するから\n"
 	.string "{PLAYER}{KUN}　また　あとでね！$"
 
-RivalsHouse_1F_Text_BrendanWhoAreYou: @ 0x081F0994
+RivalsHouse_1F_Text_BrendanWhoAreYou:
 	.string "おまえ⋯⋯\p"
 	.string "だれ？\p"
 	.string "あっ　おまえが　となりに\n"
@@ -401,7 +399,7 @@ RivalsHouse_1F_Text_BrendanWhoAreYou: @ 0x081F0994
 	.string "でかける　したくを　するから\n"
 	.string "{PLAYER}　また　こんどな！$"
 
-RivalsHouse_1F_Text_DoYouHavePokemon: @ 0x081F0ABD
+RivalsHouse_1F_Text_DoYouHavePokemon:
 	.string "わーい　おとなりさんだ！\p"
 	.string "{STR_VAR_1}は　もう\n"
 	.string "じぶんの　ポケモン　もってるの？$"

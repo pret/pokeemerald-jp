@@ -1,11 +1,9 @@
-@ LittlerootTown_BrendansHouse_2F scripts (JP map g1 m1 @ 0x081EFF92)
-
 LittlerootTown_BrendansHouse_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_BrendansHouse_2F_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LittlerootTown_BrendansHouse_2F_OnWarp
 	.byte 0
 
-LittlerootTown_BrendansHouse_2F_OnTransition:: @ 0x081EFF9D
+LittlerootTown_BrendansHouse_2F_OnTransition:
 	call_if_lt VAR_LITTLEROOT_RIVAL_STATE, 2, LittlerootTown_BrendansHouse_2F_EventScript_CheckSetReadyToMeetBrendan
 	call_if_ge VAR_LITTLEROOT_RIVAL_STATE, 3, LittlerootTown_BrendansHouse_2F_EventScript_CheckShouldUpdateBrendanPos
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 4, PlayersHouse_2F_EventScript_BlockStairsUntilClockIsSet
@@ -13,12 +11,12 @@ LittlerootTown_BrendansHouse_2F_OnTransition:: @ 0x081EFF9D
 	setvar VAR_SECRET_BASE_INITIALIZED, 0
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_CheckShouldUpdateBrendanPos:: @ 0x081EFFC9
+LittlerootTown_BrendansHouse_2F_EventScript_CheckShouldUpdateBrendanPos::
 	goto_if_set FLAG_MET_RIVAL_LILYCOVE, LittlerootTown_BrendansHouse_2F_EventScript_TryUpdateBrendanPos
 	goto_if_ge VAR_BIRCH_LAB_STATE, 2, LittlerootTown_BrendansHouse_2F_EventScript_Ret
 	goto LittlerootTown_BrendansHouse_2F_EventScript_TryUpdateBrendanPos
 
-LittlerootTown_BrendansHouse_2F_EventScript_TryUpdateBrendanPos:: @ 0x081EFFE2
+LittlerootTown_BrendansHouse_2F_EventScript_TryUpdateBrendanPos::
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, LittlerootTown_BrendansHouse_2F_EventScript_Ret
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 2, LittlerootTown_MaysHouse_2F_EventScript_Ret
@@ -26,35 +24,35 @@ LittlerootTown_BrendansHouse_2F_EventScript_TryUpdateBrendanPos:: @ 0x081EFFE2
 	setobjectmovementtype LOCALID_RIVALS_HOUSE_2F_RIVAL, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_Ret:: @ 0x081F0005
+LittlerootTown_BrendansHouse_2F_EventScript_Ret::
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_CheckSetReadyToMeetBrendan:: @ 0x081F0006
+LittlerootTown_BrendansHouse_2F_EventScript_CheckSetReadyToMeetBrendan::
 	checkplayergender
 	goto_if_eq VAR_RESULT, FEMALE, LittlerootTown_BrendansHouse_2F_EventScript_SetReadyToMeetBrendan
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_SetReadyToMeetBrendan:: @ 0x081F0013
+LittlerootTown_BrendansHouse_2F_EventScript_SetReadyToMeetBrendan::
 	setvar VAR_LITTLEROOT_RIVAL_STATE, 2
 	return
 
-LittlerootTown_BrendansHouse_2F_OnWarp:: @ 0x081F0019
+LittlerootTown_BrendansHouse_2F_OnWarp:
 	map_script_2 VAR_SECRET_BASE_INITIALIZED, 0, LittlerootTown_BrendansHouse_2F_EventScript_CheckInitDecor
 	.2byte 0
 
-LittlerootTown_BrendansHouse_2F_EventScript_CheckInitDecor:: @ 0x081F0023
+LittlerootTown_BrendansHouse_2F_EventScript_CheckInitDecor::
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, SecretBase_EventScript_InitDecorations
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_RivalsPokeBall:: @ 0x081F0030
+LittlerootTown_BrendansHouse_2F_EventScript_RivalsPokeBall::
 	lockall
 	goto_if_eq VAR_LITTLEROOT_RIVAL_STATE, 2, LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendan
 	msgbox RivalsHouse_2F_Text_ItsRivalsPokeBall, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendan:: @ 0x081F0046
+LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendan::
 	delay 10
 	addobject LOCALID_RIVALS_HOUSE_2F_RIVAL
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_BrendansHouse_2F_Movement_BrendanEnters
@@ -76,7 +74,7 @@ LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendan:: @ 0x081F0046
 	releaseall
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanNorth:: @ 0x081F00B6
+LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanNorth::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_BrendansHouse_2F_Movement_BrendanApproachPlayerNorth
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	msgbox RivalsHouse_2F_Text_BrendanWhoAreYou, MSGBOX_DEFAULT
@@ -86,7 +84,7 @@ LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanNorth:: @ 0x081F00B6
 	waitmovement 0
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanSouth:: @ 0x081F00E5
+LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanSouth::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_BrendansHouse_2F_Movement_BrendanApproachPlayerSouth
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	msgbox RivalsHouse_2F_Text_BrendanWhoAreYou, MSGBOX_DEFAULT
@@ -96,7 +94,7 @@ LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanSouth:: @ 0x081F00E5
 	waitmovement 0
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanWest:: @ 0x081F0114
+LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanWest::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_BrendansHouse_2F_Movement_BrendanApproachPlayerWest
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	msgbox RivalsHouse_2F_Text_BrendanWhoAreYou, MSGBOX_DEFAULT
@@ -106,7 +104,7 @@ LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanWest:: @ 0x081F0114
 	waitmovement 0
 	return
 
-LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanEast:: @ 0x081F0143
+LittlerootTown_BrendansHouse_2F_EventScript_MeetBrendanEast::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_BrendansHouse_2F_Movement_BrendanApproachPlayerEast
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
 	msgbox RivalsHouse_2F_Text_BrendanWhoAreYou, MSGBOX_DEFAULT
@@ -221,14 +219,14 @@ LittlerootTown_BrendansHouse_2F_Movement_PlayerWatchBrendanEast:
 	walk_in_place_faster_left
 	step_end
 
-LittlerootTown_BrendansHouse_2F_EventScript_PC:: @ 0x081F01BC
+LittlerootTown_BrendansHouse_2F_EventScript_PC::
 	lockall
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, LittlerootTown_BrendansHouse_2F_EventScript_CheckPlayersPC
 	goto_if_eq VAR_RESULT, FEMALE, LittlerootTown_BrendansHouse_2F_EventScript_CheckRivalsPC
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_CheckPlayersPC:: @ 0x081F01D5
+LittlerootTown_BrendansHouse_2F_EventScript_CheckPlayersPC::
 	setvar VAR_0x8004, PC_LOCATION_BRENDANS_HOUSE
 	special DoPCTurnOnEffect
 	playse SE_PC_ON
@@ -237,31 +235,31 @@ LittlerootTown_BrendansHouse_2F_EventScript_CheckPlayersPC:: @ 0x081F01D5
 	releaseall
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_TurnOffPlayerPC:: @ 0x081F01EE
+LittlerootTown_BrendansHouse_2F_EventScript_TurnOffPlayerPC::
 	setvar VAR_0x8004, PC_LOCATION_BRENDANS_HOUSE
 	playse SE_PC_OFF
 	special DoPCTurnOffEffect
 	releaseall
 	end
 
-LittlerootTown_BrendansHouse_2F_EventScript_CheckRivalsPC:: @ 0x081F01FB
+LittlerootTown_BrendansHouse_2F_EventScript_CheckRivalsPC::
 	msgbox gText_PokemonTrainerSchoolEmail, MSGBOX_DEFAULT
 	releaseall
 	end
 
-PlayersHouse_2F_EventScript_Notebook:: @ 0x081F0205
+PlayersHouse_2F_EventScript_Notebook::
 	msgbox PlayersHouse_2F_Text_Notebook, MSGBOX_SIGN
 	end
 
-PlayersHouse_2F_EventScript_GameCube:: @ 0x081F020E
+PlayersHouse_2F_EventScript_GameCube::
 	msgbox PlayersHouse_2F_Text_ItsAGameCube, MSGBOX_SIGN
 	end
 
-PlayersHouse_2F_Text_ClockIsStopped: @ 0x081F0217
+PlayersHouse_2F_Text_ClockIsStopped:
 	.string "かべの　とけいが　とまっている⋯⋯\p"
 	.string "じかんを　あわせて　おかなくちゃ！$"
 
-PlayersHouse_2F_Text_HowDoYouLikeYourRoom: @ 0x081F023B
+PlayersHouse_2F_Text_HowDoYouLikeYourRoom:
 	.string "ママ“{PLAYER}\n"
 	.string "どう　あたらしい　へやは？\p"
 	.string "うん！　きれいに　かたづいてるわね！\n"
@@ -270,7 +268,7 @@ PlayersHouse_2F_Text_HowDoYouLikeYourRoom: @ 0x081F023B
 	.string "そうだ！　つくえの　うえの　ものも\n"
 	.string "だいじょうぶか　みておいてね$"
 
-PlayersHouse_2F_Text_Notebook: @ 0x081F02A6
+PlayersHouse_2F_Text_Notebook:
 	.string "{PLAYER}は　ノートを　ひらいた！\p"
 	.string "たんけんの　こころえ　その1\n"
 	.string "スタートボタンで　メニューが　ひらく！\p"
@@ -278,11 +276,11 @@ PlayersHouse_2F_Text_Notebook: @ 0x081F02A6
 	.string "ポケモン　レポートで　きろく　できる！\p"
 	.string "あとは　まっしろ　だ⋯⋯$"
 
-Common_Text_LookCloserAtMap: @ 0x081F0308
+Common_Text_LookCloserAtMap:
 	.string "{PLAYER}は　ホウエンちほうの\n"
 	.string "タウンマップに　かおを　ちかづけた！$"
 
-PlayersHouse_2F_Text_ItsAGameCube: @ 0x081F0328
+PlayersHouse_2F_Text_ItsAGameCube:
 	.string "ゲームキューブが　ある！\p"
 	.string "コントローラの　かわりに\n"
 	.string "ゲームボーイ　アドバンスが　つながってる！$"

@@ -1,14 +1,12 @@
-@ VerdanturfTown_BattleTentCorridor scripts (JP map g6 m1 @ 0x081F6B12)
-
 VerdanturfTown_BattleTentCorridor_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, VerdanturfTown_BattleTentCorridor_OnFrame
 	.byte 0
 
-VerdanturfTown_BattleTentCorridor_OnFrame:: @ 0x081F6B18
+VerdanturfTown_BattleTentCorridor_OnFrame:
 	map_script_2 VAR_TEMP_0, 0, VerdanturfTown_BattleTentCorridor_EventScript_EnterCorridor
 	.2byte 0
 
-VerdanturfTown_BattleTentCorridor_EventScript_EnterCorridor:: @ 0x081F6B22
+VerdanturfTown_BattleTentCorridor_EventScript_EnterCorridor::
 	lockall
 	setvar VAR_TEMP_0, 1
 	applymovement LOCALID_VERDANTURF_TENT_CORRIDOR_ATTENDANT, VerdanturfTown_BattleTentCorridor_Movement_WalkToDoor
@@ -41,7 +39,7 @@ VerdanturfTown_BattleTentCorridor_Movement_AttendantEnterDoor:
 	set_invisible
 	step_end
 
-VerdanturfTown_ContestHall_Text_WhichContestYouEntering: @ 0x081F6B6F
+VerdanturfTown_ContestHall_Text_WhichContestYouEntering:
 	.string "きみ　なにコンテストに　でるの？\n"
 	.string "ひとつ　アドバイス　してあげるよ！\p"
 	.string "たとえば　かわいさコンテスト　でも\n"
@@ -49,14 +47,14 @@ VerdanturfTown_ContestHall_Text_WhichContestYouEntering: @ 0x081F6B6F
 	.string "みられてる　わけじゃ　ないみたいなんだ\p"
 	.string "そだてかたを　くふう　したほうが　いいよ！$"
 
-VerdanturfTown_ContestHall_Text_RaisedMonToBeCute: @ 0x081F6BDE
+VerdanturfTown_ContestHall_Text_RaisedMonToBeCute:
 	.string "ポケモンが　かわいく　なるように\n"
 	.string "そだてて　いたんだけど\p"
 	.string "コンテストって　かわいらしさも\n"
 	.string "きそう　ことが　できるのね！\p"
 	.string "だいじに　そだてて　よかった⋯⋯$"
 
-VerdanturfTown_ContestHall_Text_MyMonRules: @ 0x081F6C2B
+VerdanturfTown_ContestHall_Text_MyMonRules:
 	.string "おれの　ポケモン⋯⋯\p"
 	.string "そりゃあ　もう　かっこよくて\n"
 	.string "たくましくて　うつくしくて\l"
@@ -64,6 +62,6 @@ VerdanturfTown_ContestHall_Text_MyMonRules: @ 0x081F6C2B
 	.string "こうなったら　ぜんぶの　コンテストで\n"
 	.string "かたっぱし　から　ゆうしょう　ねらうか！$"
 
-VerdanturfTown_ContestHall_Text_NormalRankStage: @ 0x081F6C8C
+VerdanturfTown_ContestHall_Text_NormalRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "ノーマルランク　ステージ！$"

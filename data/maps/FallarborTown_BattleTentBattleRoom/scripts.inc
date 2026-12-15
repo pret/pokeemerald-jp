@@ -120,8 +120,6 @@ FallarborTown_BattleTentBattleRoom_EventScript_ContinueChallenge::
 	applywaitmovement LOCALID_FALLARBOR_TENT_BATTLE_ATTENDANT, FallarborTown_BattleTentBattleRoom_Movement_AttendantReturnToPos
 	applywaitmovement LOCALID_FALLARBOR_TENT_BATTLE_PLAYER, FallarborTown_BattleTentBattleRoom_Movement_PlayerFaceBattle
 	goto FallarborTown_BattleTentBattleRoom_EventScript_NextOpponentEnter
-
-FallarborTown_BattleTentBattleRoom_EventScript_UnreachableWaitstate:: @ 0x081F5B73
 	waitstate
 
 FallarborTown_BattleTentBattleRoom_EventScript_WarpToLobbyWon::
@@ -188,7 +186,7 @@ FallarborTown_BattleTentBattleRoom_Movement_OpponentEnter:
 	step_end
 
 @ Unused
-FallarborTown_BattleTentBattleRoom_Movement_OpponentStepForward: @ 0x081F5C1D
+FallarborTown_BattleTentBattleRoom_Movement_OpponentStepForward:
 	walk_left
 	step_end
 

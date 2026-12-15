@@ -1,9 +1,7 @@
-@ LavaridgeTown_Mart scripts (JP map g4 m4 @ 0x081F4ECC)
-
 LavaridgeTown_Mart_MapScripts::
 	.byte 0
 
-LavaridgeTown_Mart_EventScript_Clerk:: @ 0x081F4ECD
+LavaridgeTown_Mart_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -26,21 +24,21 @@ LavaridgeTown_Mart_Pokemart:
 	.2byte ITEM_X_SPEED
 	pokemartlistend
 
-LavaridgeTown_Mart_EventScript_ExpertM:: @ 0x081F4EFA
+LavaridgeTown_Mart_EventScript_ExpertM::
 	msgbox LavaridgeTown_Mart_Text_XSpeedFirstStrike, MSGBOX_NPC
 	end
 
-LavaridgeTown_Mart_EventScript_OldWoman:: @ 0x081F4F03
+LavaridgeTown_Mart_EventScript_OldWoman::
 	msgbox LavaridgeTown_Mart_Text_LocalSpecialtyOnMtChimney, MSGBOX_NPC
 	end
 
-LavaridgeTown_Mart_Text_XSpeedFirstStrike: @ 0x081F4F0C
+LavaridgeTown_Mart_Text_XSpeedFirstStrike:
 	.string "スピーダー　つかって\n"
 	.string "ポケモンの　すばやさ　あげるんじゃ！\p"
 	.string "そうすりゃ　せんせいこうげき　できて\n"
 	.string "たたかいが　ゆうりに　なるからのう！$"
 
-LavaridgeTown_Mart_Text_LocalSpecialtyOnMtChimney: @ 0x081F4F50
+LavaridgeTown_Mart_Text_LocalSpecialtyOnMtChimney:
 	.string "えんとつやまの　ちょうじょう　だけで\n"
 	.string "かうことが　できる　おみやげは\l"
 	.string "ポケモンに　あげると　よろこぶよ！$"

@@ -1,11 +1,9 @@
-@ LittlerootTown_MaysHouse_2F scripts (JP map g1 m3 @ 0x081F0AE2)
-
 LittlerootTown_MaysHouse_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LittlerootTown_MaysHouse_2F_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LittlerootTown_MaysHouse_2F_OnWarp
 	.byte 0
 
-LittlerootTown_MaysHouse_2F_OnTransition:: @ 0x081F0AED
+LittlerootTown_MaysHouse_2F_OnTransition:
 	call_if_lt VAR_LITTLEROOT_RIVAL_STATE, 2, LittlerootTown_MaysHouse_2F_EventScript_CheckSetReadyToMeetMay
 	call_if_ge VAR_LITTLEROOT_RIVAL_STATE, 3, LittlerootTown_MaysHouse_2F_EventScript_CheckShouldUpdateMayPos
 	call_if_eq VAR_LITTLEROOT_INTRO_STATE, 4, PlayersHouse_2F_EventScript_BlockStairsUntilClockIsSet
@@ -13,12 +11,12 @@ LittlerootTown_MaysHouse_2F_OnTransition:: @ 0x081F0AED
 	setvar VAR_SECRET_BASE_INITIALIZED, 0
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_CheckShouldUpdateMayPos:: @ 0x081F0B19
+LittlerootTown_MaysHouse_2F_EventScript_CheckShouldUpdateMayPos::
 	goto_if_set FLAG_MET_RIVAL_LILYCOVE, LittlerootTown_MaysHouse_2F_EventScript_TryUpdateMayPos
 	goto_if_ge VAR_BIRCH_LAB_STATE, 2, LittlerootTown_MaysHouse_2F_EventScript_Ret
 	goto LittlerootTown_MaysHouse_2F_EventScript_TryUpdateMayPos
 
-LittlerootTown_MaysHouse_2F_EventScript_TryUpdateMayPos:: @ 0x081F0B32
+LittlerootTown_MaysHouse_2F_EventScript_TryUpdateMayPos::
 	checkplayergender
 	goto_if_eq VAR_RESULT, FEMALE, LittlerootTown_MaysHouse_2F_EventScript_Ret
 	goto_if_ge VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 2, LittlerootTown_MaysHouse_2F_EventScript_Ret
@@ -26,35 +24,35 @@ LittlerootTown_MaysHouse_2F_EventScript_TryUpdateMayPos:: @ 0x081F0B32
 	setobjectmovementtype LOCALID_RIVALS_HOUSE_2F_RIVAL, MOVEMENT_TYPE_FACE_UP
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_Ret:: @ 0x081F0B55
+LittlerootTown_MaysHouse_2F_EventScript_Ret::
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_CheckSetReadyToMeetMay:: @ 0x081F0B56
+LittlerootTown_MaysHouse_2F_EventScript_CheckSetReadyToMeetMay::
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, LittlerootTown_MaysHouse_2F_EventScript_SetReadyToMeetMay
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_SetReadyToMeetMay:: @ 0x081F0B63
+LittlerootTown_MaysHouse_2F_EventScript_SetReadyToMeetMay::
 	setvar VAR_LITTLEROOT_RIVAL_STATE, 2
 	return
 
-LittlerootTown_MaysHouse_2F_OnWarp:: @ 0x081F0B69
+LittlerootTown_MaysHouse_2F_OnWarp:
 	map_script_2 VAR_SECRET_BASE_INITIALIZED, 0, LittlerootTown_MaysHouse_2F_EventScript_CheckInitDecor
 	.2byte 0
 
-LittlerootTown_MaysHouse_2F_EventScript_CheckInitDecor:: @ 0x081F0B73
+LittlerootTown_MaysHouse_2F_EventScript_CheckInitDecor::
 	checkplayergender
 	goto_if_eq VAR_RESULT, FEMALE, SecretBase_EventScript_InitDecorations
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_RivalsPokeBall:: @ 0x081F0B80
+LittlerootTown_MaysHouse_2F_EventScript_RivalsPokeBall::
 	lockall
 	goto_if_eq VAR_LITTLEROOT_RIVAL_STATE, 2, LittlerootTown_MaysHouse_2F_EventScript_MeetMay
 	msgbox RivalsHouse_2F_Text_ItsRivalsPokeBall, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_MeetMay:: @ 0x081F0B96
+LittlerootTown_MaysHouse_2F_EventScript_MeetMay::
 	delay 10
 	addobject LOCALID_RIVALS_HOUSE_2F_RIVAL
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayEnters
@@ -76,7 +74,7 @@ LittlerootTown_MaysHouse_2F_EventScript_MeetMay:: @ 0x081F0B96
 	releaseall
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_MeetMayNorth:: @ 0x081F0C06
+LittlerootTown_MaysHouse_2F_EventScript_MeetMayNorth::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayApproachPlayerNorth
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterLeft
 	msgbox RivalsHouse_2F_Text_MayWhoAreYou, MSGBOX_DEFAULT
@@ -86,7 +84,7 @@ LittlerootTown_MaysHouse_2F_EventScript_MeetMayNorth:: @ 0x081F0C06
 	waitmovement 0
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_MeetMaySouth:: @ 0x081F0C35
+LittlerootTown_MaysHouse_2F_EventScript_MeetMaySouth::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayApproachPlayerSouth
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterLeft
 	msgbox RivalsHouse_2F_Text_MayWhoAreYou, MSGBOX_DEFAULT
@@ -96,7 +94,7 @@ LittlerootTown_MaysHouse_2F_EventScript_MeetMaySouth:: @ 0x081F0C35
 	waitmovement 0
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_MeetMayWest:: @ 0x081F0C64
+LittlerootTown_MaysHouse_2F_EventScript_MeetMayWest::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayApproachPlayerWest
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
 	msgbox RivalsHouse_2F_Text_MayWhoAreYou, MSGBOX_DEFAULT
@@ -104,7 +102,7 @@ LittlerootTown_MaysHouse_2F_EventScript_MeetMayWest:: @ 0x081F0C64
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayWalkToPCWest
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_MeetMayEast:: @ 0x081F0C8C
+LittlerootTown_MaysHouse_2F_EventScript_MeetMayEast::
 	applywaitmovement LOCALID_RIVALS_HOUSE_2F_RIVAL, LittlerootTown_MaysHouse_2F_Movement_MayApproachPlayerEast
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterLeft
 	msgbox RivalsHouse_2F_Text_MayWhoAreYou, MSGBOX_DEFAULT
@@ -222,7 +220,7 @@ LittlerootTown_MaysHouse_2F_Movement_PlayerWatchMayEast:
 	walk_in_place_faster_right
 	step_end
 
-RivalsHouse_2F_EventScript_Rival:: @ 0x081F0D0D
+RivalsHouse_2F_EventScript_Rival::
 	lockall
 	goto_if_set FLAG_MET_RIVAL_LILYCOVE, RivalsHouse_2F_EventScript_RivalPostLilycove
 	checkplayergender
@@ -230,17 +228,17 @@ RivalsHouse_2F_EventScript_Rival:: @ 0x081F0D0D
 	goto_if_eq VAR_RESULT, FEMALE, RivalsHouse_2F_EventScript_Brendan
 	end
 
-RivalsHouse_2F_EventScript_May:: @ 0x081F0D2F
+RivalsHouse_2F_EventScript_May::
 	msgbox RivalsHouse_2F_Text_MayGettingReady, MSGBOX_DEFAULT
 	releaseall
 	end
 
-RivalsHouse_2F_EventScript_Brendan:: @ 0x081F0D39
+RivalsHouse_2F_EventScript_Brendan::
 	msgbox RivalsHouse_2F_Text_BrendanGettingReady, MSGBOX_DEFAULT
 	releaseall
 	end
 
-RivalsHouse_2F_EventScript_RivalPostLilycove:: @ 0x081F0D43
+RivalsHouse_2F_EventScript_RivalPostLilycove::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, RivalsHouse_2F_EventScript_MayPostLilycove
@@ -249,37 +247,37 @@ RivalsHouse_2F_EventScript_RivalPostLilycove:: @ 0x081F0D43
 	releaseall
 	end
 
-RivalsHouse_2F_EventScript_MayPostLilycove:: @ 0x081F0D69
+RivalsHouse_2F_EventScript_MayPostLilycove::
 	goto_if_set FLAG_MET_RIVAL_IN_HOUSE_AFTER_LILYCOVE, RivalsHouse_2F_EventScript_MayWhereShouldIGoNext
 	msgbox RivalsHouse_2F_Text_MayJustCheckingMyPokedex, MSGBOX_DEFAULT
 	return
 
-RivalsHouse_2F_EventScript_BrendanPostLilycove:: @ 0x081F0D7B
+RivalsHouse_2F_EventScript_BrendanPostLilycove::
 	goto_if_set FLAG_MET_RIVAL_IN_HOUSE_AFTER_LILYCOVE, RivalsHouse_2F_EventScript_BrendanWhereShouldIGoNext
 	msgbox RivalsHouse_2F_Text_BrendanJustCheckingMyPokedex, MSGBOX_DEFAULT
 	return
 
-RivalsHouse_2F_EventScript_MayWhereShouldIGoNext:: @ 0x081F0D8D
+RivalsHouse_2F_EventScript_MayWhereShouldIGoNext::
 	msgbox RivalsHouse_2F_Text_MayWhereShouldIGoNext, MSGBOX_DEFAULT
 	return
 
-RivalsHouse_2F_EventScript_BrendanWhereShouldIGoNext:: @ 0x081F0D96
+RivalsHouse_2F_EventScript_BrendanWhereShouldIGoNext::
 	msgbox RivalsHouse_2F_Text_BrendanWhereShouldIGoNext, MSGBOX_DEFAULT
 	return
 
-LittlerootTown_MaysHouse_2F_EventScript_PC:: @ 0x081F0D9F
+LittlerootTown_MaysHouse_2F_EventScript_PC::
 	lockall
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, LittlerootTown_MaysHouse_2F_EventScript_CheckRivalsPC
 	goto_if_eq VAR_RESULT, FEMALE, LittlerootTown_MaysHouse_2F_EventScript_CheckPlayersPC
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_CheckRivalsPC:: @ 0x081F0DB8
+LittlerootTown_MaysHouse_2F_EventScript_CheckRivalsPC::
 	msgbox gText_PokemonTrainerSchoolEmail, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_CheckPlayersPC:: @ 0x081F0DC2
+LittlerootTown_MaysHouse_2F_EventScript_CheckPlayersPC::
 	setvar VAR_0x8004, PC_LOCATION_MAYS_HOUSE
 	special DoPCTurnOnEffect
 	playse SE_PC_ON
@@ -288,14 +286,14 @@ LittlerootTown_MaysHouse_2F_EventScript_CheckPlayersPC:: @ 0x081F0DC2
 	releaseall
 	end
 
-LittlerootTown_MaysHouse_2F_EventScript_TurnOffPlayerPC:: @ 0x081F0DDB
+LittlerootTown_MaysHouse_2F_EventScript_TurnOffPlayerPC::
 	setvar VAR_0x8004, PC_LOCATION_MAYS_HOUSE
 	playse SE_PC_OFF
 	special DoPCTurnOffEffect
 	releaseall
 	end
 
-RivalsHouse_2F_Text_MayWhoAreYou: @ 0x081F0DE8
+RivalsHouse_2F_Text_MayWhoAreYou:
 	.string "えっ⋯⋯！？\n"
 	.string "あなた　だれ⋯⋯　なの？\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
@@ -324,11 +322,11 @@ RivalsHouse_2F_Text_MayWhoAreYou: @ 0x081F0DE8
 	.string "でかける　したくを　するから\n"
 	.string "{PLAYER}{KUN}　また　あとでね！$"
 
-RivalsHouse_2F_Text_MayGettingReady: @ 0x081F0F40
+RivalsHouse_2F_Text_MayGettingReady:
 	.string "ポケモンは　たいりょく　まんたん！\n"
 	.string "どうぐも　これで　よし⋯⋯と！$"
 
-RivalsHouse_2F_Text_BrendanWhoAreYou: @ 0x081F0F62
+RivalsHouse_2F_Text_BrendanWhoAreYou:
 	.string "おまえ⋯⋯\p"
 	.string "だれ？\p"
 	.string "あっ　おまえが　となりに\n"
@@ -353,15 +351,15 @@ RivalsHouse_2F_Text_BrendanWhoAreYou: @ 0x081F0F62
 	.string "でかける　したくを　するから\n"
 	.string "{PLAYER}　また　こんどな！$"
 
-RivalsHouse_2F_Text_BrendanGettingReady: @ 0x081F108B
+RivalsHouse_2F_Text_BrendanGettingReady:
 	.string "ポケモンは　たいりょく　まんたん\n"
 	.string "どうぐも　これで　だいじょうぶ　⋯⋯か$"
 
-RivalsHouse_2F_Text_ItsRivalsPokeBall: @ 0x081F10B0
+RivalsHouse_2F_Text_ItsRivalsPokeBall:
 	.string "{RIVAL}の　モンスターボールだ！\p"
 	.string "このままに　しておこう⋯⋯$"
 
-RivalsHouse_2F_Text_MayJustCheckingMyPokedex: @ 0x081F10CD
+RivalsHouse_2F_Text_MayJustCheckingMyPokedex:
 	.string "ハルカ“{PLAYER}{KUN}！\p"
 	.string "あたし　いまね\n"
 	.string "ポケモンずかんを　ながめていたの\p"
@@ -372,13 +370,13 @@ RivalsHouse_2F_Text_MayJustCheckingMyPokedex: @ 0x081F10CD
 	.string "こんどは　どこに\n"
 	.string "ポケモン　つかまえに　いこうかな？$"
 
-RivalsHouse_2F_Text_MayWhereShouldIGoNext: @ 0x081F1142
+RivalsHouse_2F_Text_MayWhereShouldIGoNext:
 	.string "ハルカ“こんどは　どこに\n"
 	.string "ポケモン　つかまえに　いこうかな？\p"
 	.string "いった　さきで　また\n"
 	.string "{PLAYER}{KUN}と　であったりして！？$"
 
-RivalsHouse_2F_Text_BrendanJustCheckingMyPokedex: @ 0x081F117C
+RivalsHouse_2F_Text_BrendanJustCheckingMyPokedex:
 	.string "ユウキ“{PLAYER}か\p"
 	.string "いま　ポケモンずかんを\n"
 	.string "チェック　してたんだ\p"
@@ -388,7 +386,7 @@ RivalsHouse_2F_Text_BrendanJustCheckingMyPokedex: @ 0x081F117C
 	.string "こうして　ずかんを　みていると\n"
 	.string "また　ぼうけんに　いきたくなるな$"
 
-RivalsHouse_2F_Text_BrendanWhereShouldIGoNext: @ 0x081F11E3
+RivalsHouse_2F_Text_BrendanWhereShouldIGoNext:
 	.string "ユウキ“こんどは　どこで\n"
 	.string "ポケモン　つかまえるか　なやむな⋯⋯\p"
 	.string "もし　ポケモン　つかまえているとき\n"

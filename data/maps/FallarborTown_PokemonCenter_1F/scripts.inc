@@ -1,16 +1,14 @@
-@ FallarborTown_PokemonCenter_1F scripts (JP map g5 m4 @ 0x081F5C4E)
-
 FallarborTown_PokemonCenter_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, FallarborTown_PokemonCenter_1F_OnTransition
 	map_script MAP_SCRIPT_ON_RESUME, CableClub_OnResume
 	.byte 0
 
-FallarborTown_PokemonCenter_1F_OnTransition:: @ 0x081F5C59
+FallarborTown_PokemonCenter_1F_OnTransition:
 	setrespawn HEAL_LOCATION_FALLARBOR_TOWN
 	call Common_EventScript_UpdateBrineyLocation
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_Nurse:: @ 0x081F5C62
+FallarborTown_PokemonCenter_1F_EventScript_Nurse::
 	setvar VAR_0x800B, LOCALID_FALLARBOR_NURSE
 	call Common_EventScript_PkmnCenterNurse
 	waitmessage
@@ -18,15 +16,15 @@ FallarborTown_PokemonCenter_1F_EventScript_Nurse:: @ 0x081F5C62
 	release
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_Girl:: @ 0x081F5C70
+FallarborTown_PokemonCenter_1F_EventScript_Girl::
 	msgbox FallarborTown_PokemonCenter_1F_Text_FossilManiacEdgeOfTown, MSGBOX_NPC
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_ExpertM:: @ 0x081F5C79
+FallarborTown_PokemonCenter_1F_EventScript_ExpertM::
 	msgbox FallarborTown_PokemonCenter_1F_Text_PlantHardyTrees, MSGBOX_NPC
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_Lanette:: @ 0x081F5C82
+FallarborTown_PokemonCenter_1F_EventScript_Lanette::
 	lock
 	faceplayer
 	msgbox FallarborTown_PokemonCenter_1F_Text_LanetteGreeting, MSGBOX_DEFAULT
@@ -36,17 +34,17 @@ FallarborTown_PokemonCenter_1F_EventScript_Lanette:: @ 0x081F5C82
 	case DIR_WEST, FallarborTown_PokemonCenter_1F_EventScript_LanetteExitWest
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_LanetteExitNorth:: @ 0x081F5CA9
+FallarborTown_PokemonCenter_1F_EventScript_LanetteExitNorth::
 	applywaitmovement LOCALID_FALLARBOR_LANETTE, FallarborTown_PokemonCenter_1F_Movement_LanetteExitNorth
 	goto FallarborTown_PokemonCenter_1F_EventScript_LanetteExited
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_LanetteExitWest:: @ 0x081F5CB9
+FallarborTown_PokemonCenter_1F_EventScript_LanetteExitWest::
 	applywaitmovement LOCALID_FALLARBOR_LANETTE, FallarborTown_PokemonCenter_1F_Movement_LanetteExitWest
 	goto FallarborTown_PokemonCenter_1F_EventScript_LanetteExited
 	end
 
-FallarborTown_PokemonCenter_1F_EventScript_LanetteExited:: @ 0x081F5CC9
+FallarborTown_PokemonCenter_1F_EventScript_LanetteExited::
 	playse SE_SLIDING_DOOR
 	removeobject LOCALID_FALLARBOR_LANETTE
 	clearflag FLAG_HIDE_LANETTES_HOUSE_LANETTE
@@ -81,7 +79,7 @@ FallarborTown_PokemonCenter_1F_Movement_LanetteExitWest:
 	delay_8
 	step_end
 
-FallarborTown_PokemonCenter_1F_Text_LanetteGreeting: @ 0x081F5CEC
+FallarborTown_PokemonCenter_1F_Text_LanetteGreeting:
 	.string "あなたは⋯⋯？\p"
 	.string "{PLAYER}{KUN}　というのですか\n"
 	.string "あなた　トレーナー　なんですね\p"
@@ -98,13 +96,13 @@ FallarborTown_PokemonCenter_1F_Text_LanetteGreeting: @ 0x081F5CEC
 	.string "あそびに　きてください\l"
 	.string "114ばんどうろに　ありますから$"
 
-FallarborTown_PokemonCenter_1F_Text_FossilManiacEdgeOfTown: @ 0x081F5DD8
+FallarborTown_PokemonCenter_1F_Text_FossilManiacEdgeOfTown:
 	.string "おおむかしの　ポケモンって\n"
 	.string "どんな　すがた　だったのかしら？\p"
 	.string "この　まちの　はずれにいる\n"
 	.string "かせきマニアなら　おしえてくれるかも$"
 
-FallarborTown_PokemonCenter_1F_Text_PlantHardyTrees: @ 0x081F5E18
+FallarborTown_PokemonCenter_1F_Text_PlantHardyTrees:
 	.string "この　ハジツゲの　はたけ　ではな\n"
 	.string "かざんばいの　なかでも　そだつような\l"
 	.string "じょうぶな　きの　なえを　うえてるんじゃ$"

@@ -1,14 +1,12 @@
-@ FallarborTown_BattleTentCorridor scripts (JP map g5 m2 @ 0x081F57D8)
-
 FallarborTown_BattleTentCorridor_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, FallarborTown_BattleTentCorridor_OnFrame
 	.byte 0
 
-FallarborTown_BattleTentCorridor_OnFrame:: @ 0x081F57DE
+FallarborTown_BattleTentCorridor_OnFrame:
 	map_script_2 VAR_TEMP_0, 0, FallarborTown_BattleTentCorridor_EventScript_EnterCorridor
 	.2byte 0
 
-FallarborTown_BattleTentCorridor_EventScript_EnterCorridor:: @ 0x081F57E8
+FallarborTown_BattleTentCorridor_EventScript_EnterCorridor::
 	lockall
 	setvar VAR_TEMP_0, 1
 	applymovement LOCALID_FALLARBOR_TENT_CORRIDOR_ATTENDANT, FallarborTown_BattleTentCorridor_Movement_WalkToDoor
@@ -41,24 +39,24 @@ FallarborTown_BattleTentCorridor_Movement_AttendantEnterDoor:
 	set_invisible
 	step_end
 
-FallarborTown_ContestHall_Text_DoAllRightInPreliminary: @ 0x081F5835
+FallarborTown_ContestHall_Text_DoAllRightInPreliminary:
 	.string "1じ　しんさでは　いいセン　いくけど\n"
 	.string "なぜか　アピールで　かてないんだ⋯⋯\p"
 	.string "じぶんの　ポケモンばっかり　みてると\n"
 	.string "かてないって　ことかなあ$"
 
-FallarborTown_ContestHall_Text_MonAllTheseRibbons: @ 0x081F587B
+FallarborTown_ContestHall_Text_MonAllTheseRibbons:
 	.string "みて！　わたしの　ポケモン\n"
 	.string "こんなに　リボンが　いっぱい！\p"
 	.string "あなたの　ポケモンは　リボン　もらった？\n"
 	.string "もらって　いれば　ポケナビで　みられるわよ！$"
 
-FallarborTown_ContestHall_Text_CantWinEverywhere: @ 0x081F58C5
+FallarborTown_ContestHall_Text_CantWinEverywhere:
 	.string "ジムリーダーにも　かてない⋯⋯\p"
 	.string "コンテストでも　かてない⋯⋯\p"
 	.string "あっちのまち　こっちのまちを\n"
 	.string "いったり　きたり　だよ⋯⋯$"
 
-FallarborTown_ContestHall_Text_SuperRankStage: @ 0x081F5901
+FallarborTown_ContestHall_Text_SuperRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "スーパーランク　ステージ！$"

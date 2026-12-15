@@ -1,17 +1,15 @@
-@ DewfordTown_House1 scripts (JP map g3 m0 @ 0x081F2C10)
-
 DewfordTown_House1_MapScripts::
 	.byte 0
 
-DewfordTown_House1_EventScript_Man:: @ 0x081F2C11
+DewfordTown_House1_EventScript_Man::
 	msgbox DewfordTown_House1_Text_LotToBeSaidForLivingOnIsland, MSGBOX_NPC
 	end
 
-DewfordTown_House1_EventScript_Woman:: @ 0x081F2C1A
+DewfordTown_House1_EventScript_Woman::
 	msgbox DewfordTown_House1_Text_LifeGoesSlowlyOnIsland, MSGBOX_NPC
 	end
 
-DewfordTown_House1_EventScript_Zigzagoon:: @ 0x081F2C23
+DewfordTown_House1_EventScript_Zigzagoon::
 	lock
 	faceplayer
 	waitse
@@ -21,12 +19,12 @@ DewfordTown_House1_EventScript_Zigzagoon:: @ 0x081F2C23
 	release
 	end
 
-DewfordTown_House1_Text_LotToBeSaidForLivingOnIsland: @ 0x081F2C36
+DewfordTown_House1_Text_LotToBeSaidForLivingOnIsland:
 	.string "こういう　ちいさな　しまで\n"
 	.string "ポケモンと　かぞく　なかよく　くらすのも\l"
 	.string "なかなか　いい　もんですよ$"
 
-DewfordTown_House1_Text_LifeGoesSlowlyOnIsland: @ 0x081F2C67
+DewfordTown_House1_Text_LifeGoesSlowlyOnIsland:
 	.string "わたしは　カイナシティ　という\n"
 	.string "おおきな　みなとまち　から\l"
 	.string "およめさんに　きたのよ\p"
@@ -34,5 +32,5 @@ DewfordTown_House1_Text_LifeGoesSlowlyOnIsland: @ 0x081F2C67
 	.string "きれいな　うみに　かこまれて　いれば\l"
 	.string "それだけで　しあわせ　なんだね$"
 
-DewfordTown_House1_Text_Zigzagoon: @ 0x081F2CC4
+DewfordTown_House1_Text_Zigzagoon:
 	.string "ジグザグマ“ぐぐう！$"

@@ -1,9 +1,7 @@
-@ FallarborTown_MoveRelearnersHouse scripts (JP map g5 m7 @ 0x081F6155)
-
 FallarborTown_MoveRelearnersHouse_MapScripts::
 	.byte 0
 
-FallarborTown_MoveRelearnersHouse_EventScript_MoveRelearner:: @ 0x081F6156
+FallarborTown_MoveRelearnersHouse_EventScript_MoveRelearner::
 	lockall
 	applywaitmovement LOCALID_MOVE_RELEARNER, Common_Movement_FacePlayer
 	goto_if_set FLAG_TEMP_1, FallarborTown_MoveRelearnersHouse_EventScript_AskTeachMove
@@ -12,7 +10,7 @@ FallarborTown_MoveRelearnersHouse_EventScript_MoveRelearner:: @ 0x081F6156
 	goto FallarborTown_MoveRelearnersHouse_EventScript_AskTeachMove
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_AskTeachMove:: @ 0x081F617B
+FallarborTown_MoveRelearnersHouse_EventScript_AskTeachMove::
 	checkitem ITEM_HEART_SCALE
 	goto_if_eq VAR_RESULT, FALSE, FallarborTown_MoveRelearnersHouse_EventScript_ComeBackWithHeartScale
 	msgbox FallarborTown_MoveRelearnersHouse_Text_ThatsAHeartScaleWantMeToTeachMove, MSGBOX_YESNO
@@ -21,7 +19,7 @@ FallarborTown_MoveRelearnersHouse_EventScript_AskTeachMove:: @ 0x081F617B
 	goto FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon:: @ 0x081F61A9
+FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon::
 	msgbox FallarborTown_MoveRelearnersHouse_Text_TutorWhichMon, MSGBOX_DEFAULT
 	special ChooseMonForMoveRelearner
 	goto_if_eq VAR_0x8004, PARTY_NOTHING_CHOSEN, FallarborTown_MoveRelearnersHouse_EventScript_ComeBackWithHeartScale
@@ -31,7 +29,7 @@ FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon:: @ 0x081F61A9
 	goto FallarborTown_MoveRelearnersHouse_EventScript_ChooseMove
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_ChooseMove:: @ 0x081F61DF
+FallarborTown_MoveRelearnersHouse_EventScript_ChooseMove::
 	msgbox FallarborTown_MoveRelearnersHouse_Text_TeachWhichMove, MSGBOX_DEFAULT
 	special TeachMoveRelearnerMove
 	goto_if_eq VAR_0x8004, 0, FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon
@@ -40,22 +38,22 @@ FallarborTown_MoveRelearnersHouse_EventScript_ChooseMove:: @ 0x081F61DF
 	goto FallarborTown_MoveRelearnersHouse_EventScript_ComeBackWithHeartScale
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_NoMoveToTeachMon:: @ 0x081F6209
+FallarborTown_MoveRelearnersHouse_EventScript_NoMoveToTeachMon::
 	msgbox FallarborTown_MoveRelearnersHouse_Text_DontHaveMoveToTeachPokemon, MSGBOX_DEFAULT
 	goto FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_CantTeachEgg:: @ 0x081F6217
+FallarborTown_MoveRelearnersHouse_EventScript_CantTeachEgg::
 	msgbox FallarborTown_MoveRelearnersHouse_Text_CantTeachEgg, MSGBOX_DEFAULT
 	goto FallarborTown_MoveRelearnersHouse_EventScript_ChooseMon
 	end
 
-FallarborTown_MoveRelearnersHouse_EventScript_ComeBackWithHeartScale:: @ 0x081F6225
+FallarborTown_MoveRelearnersHouse_EventScript_ComeBackWithHeartScale::
 	msgbox FallarborTown_MoveRelearnersHouse_Text_ComeBackWithHeartScale, MSGBOX_DEFAULT
 	releaseall
 	end
 
-FallarborTown_MoveRelearnersHouse_Text_ImTheMoveTutor: @ 0x081F622F
+FallarborTown_MoveRelearnersHouse_Text_ImTheMoveTutor:
 	.string "ぼく　ポケモン　わざマニア\p"
 	.string "ポケモンが　せいちょうして　おぼえていく\n"
 	.string "わざを　すべて　しっていて\l"
@@ -64,30 +62,30 @@ FallarborTown_MoveRelearnersHouse_Text_ImTheMoveTutor: @ 0x081F622F
 	.string "ハートのウロコを　くれたら\l"
 	.string "しってる　わざを　おしえてあげるよ！$"
 
-FallarborTown_MoveRelearnersHouse_Text_ThatsAHeartScaleWantMeToTeachMove: @ 0x081F62A4
+FallarborTown_MoveRelearnersHouse_Text_ThatsAHeartScaleWantMeToTeachMove:
 	.string "おおっ！\n"
 	.string "それは　まさしく　ハートのウロコ！\p"
 	.string "わざを　おぼえさせたいんだね？$"
 
-FallarborTown_MoveRelearnersHouse_Text_TutorWhichMon: @ 0x081F62CB
+FallarborTown_MoveRelearnersHouse_Text_TutorWhichMon:
 	.string "どの　ポケモンに　するんだい？$"
 
-FallarborTown_MoveRelearnersHouse_Text_TeachWhichMove: @ 0x081F62DB
+FallarborTown_MoveRelearnersHouse_Text_TeachWhichMove:
 	.string "どの　わざに　するんだい？$"
 
-FallarborTown_MoveRelearnersHouse_Text_DontHaveMoveToTeachPokemon: @ 0x081F62E9
+FallarborTown_MoveRelearnersHouse_Text_DontHaveMoveToTeachPokemon:
 	.string "ごめんね⋯⋯\p"
 	.string "ぼくが　その　ポケモンに\n"
 	.string "おしえられる　わざは　ないみたいだよ$"
 
-FallarborTown_MoveRelearnersHouse_Text_HandedOverHeartScale: @ 0x081F6310
+FallarborTown_MoveRelearnersHouse_Text_HandedOverHeartScale:
 	.string "{PLAYER}は　おれいに\n"
 	.string "ハートのウロコを　1まい　あげた！$"
 
-FallarborTown_MoveRelearnersHouse_Text_ComeBackWithHeartScale: @ 0x081F632B
+FallarborTown_MoveRelearnersHouse_Text_ComeBackWithHeartScale:
 	.string "おぼえさせたい　わざが　あったら\n"
 	.string "ハートのウロコを　もってきてね！$"
 
-FallarborTown_MoveRelearnersHouse_Text_CantTeachEgg: @ 0x081F634D
+FallarborTown_MoveRelearnersHouse_Text_CantTeachEgg:
 	.string "えっ？\n"
 	.string "タマゴに　おしえられる　わざは　ないよ$"
