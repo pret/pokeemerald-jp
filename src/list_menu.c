@@ -1,76 +1,25 @@
 #include "global.h"
-#include "list_menu.h"
-#include "main.h"
 #include "menu.h"
-#include "palette.h"
-#include "constants/songs.h"
-#include "strings.h"
-#include "task.h"
-#include "text.h"
-#include "trig.h"
+#include "list_menu.h"
 #include "window.h"
+#include "text_window.h"
+#include "main.h"
+#include "task.h"
+#include "trig.h"
+#include "decompress.h"
+#include "palette.h"
+#include "malloc.h"
+#include "strings.h"
+#include "sound.h"
+#include "constants/songs.h"
 
-static const struct SpriteTemplate sSpriteTemplate_ScrollArrowIndicator;
-static const struct SpriteTemplate sSpriteTemplate_RedArrowCursor;
-static const u32 sArrowCursor_Gfx[];
-static const u32 sOutlineCursor_Gfx[];
-static const u32 sScrollIndicator_Gfx[];
-static const u16 sRedInterface_Pal[];
-extern void Task_ScrollIndicatorArrowPair(u8 taskId);
-struct ScrollIndicatorTemplate {
-    u8 animNum:4;
-    u8 bounceDir:4;
-    u8 multiplier;
-    u16 frequency;
-};
-static const struct ScrollIndicatorTemplate sScrollIndicatorTemplates[4];
-static const struct Subsprite sSubsprite_RedOutline1;
-static const struct Subsprite sSubsprite_RedOutline2;
-static const struct Subsprite sSubsprite_RedOutline3;
-static const struct Subsprite sSubsprite_RedOutline4;
-static const struct Subsprite sSubsprite_RedOutline5;
-static const struct Subsprite sSubsprite_RedOutline6;
-static const struct Subsprite sSubsprite_RedOutline7;
-static const struct Subsprite sSubsprite_RedOutline8;
+// GF cast Task data to ListMenu in many places, which effectively puts
+// an upper bound on sizeof(struct ListMenu).
+STATIC_ASSERT(sizeof(struct ListMenu) <= sizeof(((struct Task *)NULL)->data), ListMenuTooLargeForTaskData);
+
 // Cursors after this point are created using a sprite with their own task.
 // This allows them to have idle animations. Cursors prior to this are simply printed text.
 #define CURSOR_OBJECT_START CURSOR_RED_OUTLINE
-
-COMMON_DATA struct {
-    u8 cursorPal:4;
-    u8 fillValue:4;
-    u8 cursorShadowPal:4;
-    u8 lettersSpacing:6;
-    u8 field_2_2:6; // unused
-    u8 fontId:7;
-    bool8 enabled:1;
-} gListMenuOverride = {0};
-
-COMMON_DATA struct ListMenuTemplate gMultiuseListMenuTemplate = {0};
-
-struct MysteryGiftLinkMenu
-{
-    s32 currItemId;
-    u8 state;
-    u8 windowId;
-    u8 listTaskId;
-};
-
-static EWRAM_DATA struct MysteryGiftLinkMenu sMysteryGiftLinkMenu = {0};
-EWRAM_DATA struct ScrollArrowsTemplate gTempScrollArrowTemplate = {0};
-
-void Task_RedArrowCursor(void) {}
-static void ListMenuCallSelectionChangedCallback(struct ListMenu *list, u8 onInit);
-u8 ListMenuInitInternal(struct ListMenuTemplate *listMenuTemplate, u16 scrollOffset, u16 selectedRow);
-static void ListMenuPrintEntries(struct ListMenu *list, u16 startIndex, u16 yOffset, u16 count);
-static void ListMenuDrawCursor(struct ListMenu *list);
-static void ListMenuErasePrintedCursor(struct ListMenu *list, u16 selectedRow);
-static u8 ListMenuUpdateSelectedRowIndexAndScrollOffset(struct ListMenu *list, bool8 movingDown);
-static bool8 ListMenuChangeSelection(struct ListMenu *list, bool8 updateCursorAndCallCallback, u8 count, bool8 movingDown);
-void ListMenuRemoveCursorObject(u8 taskId, u32 cursorObjId);
-u8 ListMenuAddCursorObjectInternal(struct CursorStruct *cursor, u32 cursorObjId);
-void ListMenuUpdateRedOutlineCursorObject(u8 taskId, u16 x, u16 y);
-void ListMenuUpdateRedArrowCursorObject(u8 taskId, u16 x, u16 y);
 
 struct ScrollIndicatorPair
 {
@@ -100,6 +49,254 @@ struct RedArrowCursor
     u16 palTag;
 };
 
+// this file's functions
+static u8 ListMenuInitInternal(struct ListMenuTemplate *listMenuTemplate, u16 scrollOffset, u16 selectedRow);
+static bool8 ListMenuChangeSelection(struct ListMenu *list, bool8 updateCursorAndCallCallback, u8 count, bool8 movingDown);
+static void ListMenuPrintEntries(struct ListMenu *list, u16 startIndex, u16 yOffset, u16 count);
+static void ListMenuDrawCursor(struct ListMenu *list);
+static void ListMenuCallSelectionChangedCallback(struct ListMenu *list, u8 onInit);
+static u8 ListMenuAddCursorObject(struct ListMenu *list, u32 cursorObjId);
+static void Task_ScrollIndicatorArrowPair(u8 taskId);
+static u8 ListMenuAddRedOutlineCursorObject(struct CursorStruct *cursor);
+static u8 ListMenuAddRedArrowCursorObject(struct CursorStruct *cursor);
+static void ListMenuUpdateRedOutlineCursorObject(u8 taskId, u16 x, u16 y);
+static void ListMenuUpdateRedArrowCursorObject(u8 taskId, u16 x, u16 y);
+static void ListMenuRemoveRedOutlineCursorObject(u8 taskId);
+static void ListMenuRemoveRedArrowCursorObject(u8 taskId);
+static u8 ListMenuAddCursorObjectInternal(struct CursorStruct *cursor, u32 cursorObjId);
+static void ListMenuUpdateCursorObject(u8 taskId, u16 x, u16 y, u32 cursorObjId);
+static void ListMenuRemoveCursorObject(u8 taskId, u32 cursorObjId);
+static void SpriteCallback_ScrollIndicatorArrow(struct Sprite *sprite);
+static void SpriteCallback_RedArrowCursor(struct Sprite *sprite);
+
+// EWRAM vars
+static EWRAM_DATA struct {
+    s32 currItemId;
+    u8 state;
+    u8 windowId;
+    u8 listTaskId;
+} sMysteryGiftLinkMenu = {0};
+
+EWRAM_DATA struct ScrollArrowsTemplate gTempScrollArrowTemplate = {0};
+
+// IWRAM common
+COMMON_DATA struct {
+    u8 cursorPal:4;
+    u8 fillValue:4;
+    u8 cursorShadowPal:4;
+    u8 lettersSpacing:6;
+    u8 field_2_2:6; // unused
+    u8 fontId:7;
+    bool8 enabled:1;
+} gListMenuOverride = {0};
+
+COMMON_DATA struct ListMenuTemplate gMultiuseListMenuTemplate = {0};
+
+// const rom data
+static const struct
+{
+    u8 animNum:4;
+    u8 bounceDir:4;
+    u8 multiplier;
+    u16 frequency;
+} sScrollIndicatorTemplates[] =
+{
+    {0, 0, 2, 8},
+    {1, 0, 2, -8},
+    {2, 1, 2, 8},
+    {3, 1, 2, -8},
+};
+
+static const struct OamData sOamData_ScrollArrowIndicator =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sSpriteAnim_ScrollArrowIndicator0[] =
+{
+    ANIMCMD_FRAME(0, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_ScrollArrowIndicator1[] =
+{
+    ANIMCMD_FRAME(0, 30, 1, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_ScrollArrowIndicator2[] =
+{
+    ANIMCMD_FRAME(4, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_ScrollArrowIndicator3[] =
+{
+    ANIMCMD_FRAME(4, 30, 0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sSpriteAnimTable_ScrollArrowIndicator[] =
+{
+    sSpriteAnim_ScrollArrowIndicator0,
+    sSpriteAnim_ScrollArrowIndicator1,
+    sSpriteAnim_ScrollArrowIndicator2,
+    sSpriteAnim_ScrollArrowIndicator3
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ScrollArrowIndicator =
+{
+    .tileTag = 0,
+    .paletteTag = 0,
+    .oam = &sOamData_ScrollArrowIndicator,
+    .anims = sSpriteAnimTable_ScrollArrowIndicator,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallback_ScrollIndicatorArrow,
+};
+
+static const struct Subsprite sSubsprite_RedOutline1 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 0,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline2 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 1,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline3 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 2,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline4 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 3,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline5 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 4,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline6 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 5,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline7 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 6,
+    .priority = 0,
+};
+
+static const struct Subsprite sSubsprite_RedOutline8 =
+{
+    .x = 0,
+    .y = 0,
+    .shape = SPRITE_SHAPE(8x8),
+    .size = SPRITE_SIZE(8x8),
+    .tileOffset = 7,
+    .priority = 0,
+};
+
+static const struct OamData sOamData_RedArrowCursor =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sSpriteAnim_RedArrowCursor[] =
+{
+    ANIMCMD_FRAME(0, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sSpriteAnimTable_RedArrowCursor[] =
+{
+    sSpriteAnim_RedArrowCursor
+};
+
+static const struct SpriteTemplate sSpriteTemplate_RedArrowCursor =
+{
+    .tileTag = 0,
+    .paletteTag = 0,
+    .oam = &sOamData_RedArrowCursor,
+    .anims = sSpriteAnimTable_RedArrowCursor,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallback_RedArrowCursor,
+};
+
+static const u16 sRedInterface_Pal[]    = INCGFX_U16("graphics/interface/red.pal", ".gbapal"); // Shared by all of the below gfx
+static const u32 sScrollIndicator_Gfx[] = INCGFX_U32("graphics/interface/scroll_indicator.png", ".4bpp.lz");
+static const u32 sOutlineCursor_Gfx[]   = INCGFX_U32("graphics/interface/outline_cursor.png", ".4bpp.lz", "-num_tiles 8 -Wnum_tiles");
+static const u32 sArrowCursor_Gfx[]     = INCGFX_U32("graphics/interface/arrow_cursor.png", ".4bpp.lz");
+
+// code
+static void ListMenuDummyTask(u8 taskId)
+{
+
+}
+
 s32 DoMysteryGiftListMenu(const struct WindowTemplate *windowTemplate, const struct ListMenuTemplate *listMenuTemplate, u8 drawMode, u16 tileNum, u16 palOffset)
 {
     switch (sMysteryGiftLinkMenu.state)
@@ -110,9 +307,9 @@ s32 DoMysteryGiftListMenu(const struct WindowTemplate *windowTemplate, const str
         switch (drawMode)
         {
         case 2:
-            LoadUserWindowBorderGfx(sMysteryGiftLinkMenu.windowId, tileNum, (u8)palOffset);
+            LoadUserWindowBorderGfx(sMysteryGiftLinkMenu.windowId, tileNum, palOffset);
         case 1:
-            DrawTextBorderOuter(sMysteryGiftLinkMenu.windowId, tileNum, (u8)(palOffset / 16));
+            DrawTextBorderOuter(sMysteryGiftLinkMenu.windowId, tileNum, palOffset / 16);
             break;
         }
         gMultiuseListMenuTemplate = *listMenuTemplate;
@@ -174,6 +371,7 @@ u8 ListMenuInit(struct ListMenuTemplate *listMenuTemplate, u16 scrollOffset, u16
     return taskId;
 }
 
+// unused
 u8 ListMenuInitInRect(struct ListMenuTemplate *listMenuTemplate, struct ListMenuWindowRect *rect, u16 scrollOffset, u16 selectedRow)
 {
     s32 i;
@@ -253,6 +451,7 @@ s32 ListMenu_ProcessInput(u8 listTaskId)
         }
     }
 }
+
 void DestroyListMenuTask(u8 listTaskId, u16 *scrollOffset, u16 *selectedRow)
 {
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
@@ -278,6 +477,7 @@ void RedrawListMenu(u8 listTaskId)
     CopyWindowToVram(list->template.windowId, COPYWIN_GFX);
 }
 
+// unused
 void ChangeListMenuPals(u8 listTaskId, u8 cursorPal, u8 fillValue, u8 cursorShadowPal)
 {
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
@@ -287,6 +487,7 @@ void ChangeListMenuPals(u8 listTaskId, u8 cursorPal, u8 fillValue, u8 cursorShad
     list->template.cursorShadowPal = cursorShadowPal;
 }
 
+// unused
 void ChangeListMenuCoords(u8 listTaskId, u8 x, u8 y)
 {
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
@@ -295,6 +496,7 @@ void ChangeListMenuCoords(u8 listTaskId, u8 x, u8 y)
     SetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_TOP, y);
 }
 
+// unused
 s32 ListMenuTestInput(struct ListMenuTemplate *template, u32 scrollOffset, u32 selectedRow, u16 keys, u16 *newScrollOffset, u16 *newSelectedRow)
 {
     struct ListMenu list;
@@ -317,6 +519,7 @@ s32 ListMenuTestInput(struct ListMenuTemplate *template, u32 scrollOffset, u32 s
 
     return LIST_NOTHING_CHOSEN;
 }
+
 void ListMenuGetCurrentItemArrayId(u8 listTaskId, u16 *arrayId)
 {
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
@@ -338,14 +541,14 @@ void ListMenuGetScrollAndRow(u8 listTaskId, u16 *scrollOffset, u16 *selectedRow)
 u16 ListMenuGetYCoordForPrintingArrowCursor(u8 listTaskId)
 {
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
-    u8 yMultiplier = GetFontAttribute(list->template.fontId, 1) + list->template.itemVerticalPadding;
+    u8 yMultiplier = GetFontAttribute(list->template.fontId, FONTATTR_MAX_LETTER_HEIGHT) + list->template.itemVerticalPadding;
 
     return list->selectedRow * yMultiplier + list->template.upText_Y;
 }
 
-u8 ListMenuInitInternal(struct ListMenuTemplate *listMenuTemplate, u16 scrollOffset, u16 selectedRow)
+static u8 ListMenuInitInternal(struct ListMenuTemplate *listMenuTemplate, u16 scrollOffset, u16 selectedRow)
 {
-    u8 listTaskId = CreateTask(Task_RedArrowCursor, 0);
+    u8 listTaskId = CreateTask(ListMenuDummyTask, 0);
     struct ListMenu *list = (void *) gTasks[listTaskId].data;
 
     list->template = *listMenuTemplate;
@@ -403,7 +606,6 @@ static void ListMenuPrint(struct ListMenu *list, const u8 *str, u8 x, u8 y)
     }
 }
 
-
 static void ListMenuPrintEntries(struct ListMenu *list, u16 startIndex, u16 yOffset, u16 count)
 {
     s32 i;
@@ -442,16 +644,16 @@ static void ListMenuDrawCursor(struct ListMenu *list)
         if (list->taskId == TASK_NONE)
             list->taskId = ListMenuAddCursorObject(list, CURSOR_RED_OUTLINE - CURSOR_OBJECT_START);
         ListMenuUpdateCursorObject(list->taskId,
-                                   (u16)(GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_LEFT) * 8 - 1),
-                                   (u16)(GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_TOP) * 8 + y - 1),
+                                   GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_LEFT) * 8 - 1,
+                                   GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_TOP) * 8 + y - 1,
                                    CURSOR_RED_OUTLINE - CURSOR_OBJECT_START);
         break;
     case CURSOR_RED_ARROW:
         if (list->taskId == TASK_NONE)
             list->taskId = ListMenuAddCursorObject(list, CURSOR_RED_ARROW - CURSOR_OBJECT_START);
         ListMenuUpdateCursorObject(list->taskId,
-                                   (u16)(GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_LEFT) * 8 + x),
-                                   (u16)(GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_TOP) * 8 + y),
+                                   GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_LEFT) * 8 + x,
+                                   GetWindowAttribute(list->template.windowId, WINDOW_TILEMAP_TOP) * 8 + y,
                                    CURSOR_RED_ARROW - CURSOR_OBJECT_START);
         break;
     }
@@ -483,7 +685,7 @@ static void ListMenuErasePrintedCursor(struct ListMenu *list, u16 selectedRow)
         FillWindowPixelRect(list->template.windowId,
                             PIXEL_FILL(list->template.fillValue),
                             list->template.cursor_X,
-                            (u16)(selectedRow * yMultiplier + list->template.upText_Y),
+                            selectedRow * yMultiplier + list->template.upText_Y,
                             width,
                             height);
     }
@@ -613,6 +815,7 @@ static void ListMenuScroll(struct ListMenu *list, u8 count, bool8 movingDown)
         }
     }
 }
+
 static bool8 ListMenuChangeSelection(struct ListMenu *list, bool8 updateCursorAndCallCallback, u8 count, bool8 movingDown)
 {
     u16 oldSelectedRow;
@@ -666,6 +869,7 @@ static void ListMenuCallSelectionChangedCallback(struct ListMenu *list, u8 onIni
         list->template.moveCursorFunc(list->template.items[list->scrollOffset + list->selectedRow].id, onInit, list);
 }
 
+// unused
 void ListMenuOverrideSetColors(u8 cursorPal, u8 fillValue, u8 cursorShadowPal)
 {
     gListMenuOverride.cursorPal = cursorPal;
@@ -674,52 +878,52 @@ void ListMenuOverrideSetColors(u8 cursorPal, u8 fillValue, u8 cursorShadowPal)
     gListMenuOverride.enabled = TRUE;
 }
 
-
 void ListMenuDefaultCursorMoveFunc(s32 itemIndex, bool8 onInit, struct ListMenu *list)
 {
     if (!onInit)
         PlaySE(SE_SELECT);
 }
 
-u32 ListMenuGetUnkIndicatorsStructFields(u8 taskId, u8 field)
+// unused
+s32 ListMenuGetTemplateField(u8 taskId, u8 field)
 {
-    struct ListMenu *list = (void *) gTasks[taskId].data;
+    struct ListMenu *data = (void *) gTasks[taskId].data;
 
     switch (field)
     {
-    case 0:
-    case 1:
-        return (u32) list->template.moveCursorFunc;
-    case 2:
-        return list->template.totalItems;
-    case 3:
-        return list->template.maxShowed;
-    case 4:
-        return list->template.windowId;
-    case 5:
-        return list->template.header_X;
-    case 6:
-        return list->template.item_X;
-    case 7:
-        return list->template.cursor_X;
-    case 8:
-        return list->template.upText_Y;
-    case 9:
-        return list->template.cursorPal;
-    case 10:
-        return list->template.fillValue;
-    case 11:
-        return list->template.cursorShadowPal;
-    case 12:
-        return list->template.lettersSpacing;
-    case 13:
-        return list->template.itemVerticalPadding;
-    case 14:
-        return list->template.scrollMultiple;
-    case 15:
-        return list->template.fontId;
-    case 16:
-        return list->template.cursorKind;
+    case LISTFIELD_MOVECURSORFUNC:
+    case LISTFIELD_MOVECURSORFUNC2:
+        return (s32)(data->template.moveCursorFunc);
+    case LISTFIELD_TOTALITEMS:
+        return data->template.totalItems;
+    case LISTFIELD_MAXSHOWED:
+        return data->template.maxShowed;
+    case LISTFIELD_WINDOWID:
+        return data->template.windowId;
+    case LISTFIELD_HEADERX:
+        return data->template.header_X;
+    case LISTFIELD_ITEMX:
+        return data->template.item_X;
+    case LISTFIELD_CURSORX:
+        return data->template.cursor_X;
+    case LISTFIELD_UPTEXTY:
+        return data->template.upText_Y;
+    case LISTFIELD_CURSORPAL:
+        return data->template.cursorPal;
+    case LISTFIELD_FILLVALUE:
+        return data->template.fillValue;
+    case LISTFIELD_CURSORSHADOWPAL:
+        return data->template.cursorShadowPal;
+    case LISTFIELD_LETTERSPACING:
+        return data->template.lettersSpacing;
+    case LISTFIELD_ITEMVERTICALPADDING:
+        return data->template.itemVerticalPadding;
+    case LISTFIELD_SCROLLMULTIPLE:
+        return data->template.scrollMultiple;
+    case LISTFIELD_FONTID:
+        return data->template.fontId;
+    case LISTFIELD_CURSORKIND:
+        return data->template.cursorKind;
     default:
         return -1;
     }
@@ -727,58 +931,58 @@ u32 ListMenuGetUnkIndicatorsStructFields(u8 taskId, u8 field)
 
 void ListMenuSetTemplateField(u8 taskId, u8 field, s32 value)
 {
-    struct ListMenu *list = (void *) gTasks[taskId].data;
+    struct ListMenu *data = (void *) &gTasks[taskId].data;
 
     switch (field)
     {
-    case 0:
-    case 1:
-        list->template.moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *)) value;
+    case LISTFIELD_MOVECURSORFUNC:
+    case LISTFIELD_MOVECURSORFUNC2:
+        data->template.moveCursorFunc = (void *)value;
         break;
-    case 2:
-        list->template.totalItems = value;
+    case LISTFIELD_TOTALITEMS:
+        data->template.totalItems = value;
         break;
-    case 3:
-        list->template.maxShowed = value;
+    case LISTFIELD_MAXSHOWED:
+        data->template.maxShowed = value;
         break;
-    case 4:
-        list->template.windowId = value;
+    case LISTFIELD_WINDOWID:
+        data->template.windowId = value;
         break;
-    case 5:
-        list->template.header_X = value;
+    case LISTFIELD_HEADERX:
+        data->template.header_X = value;
         break;
-    case 6:
-        list->template.item_X = value;
+    case LISTFIELD_ITEMX:
+        data->template.item_X = value;
         break;
-    case 7:
-        list->template.cursor_X = value;
+    case LISTFIELD_CURSORX:
+        data->template.cursor_X = value;
         break;
-    case 8:
-        list->template.upText_Y = value;
+    case LISTFIELD_UPTEXTY:
+        data->template.upText_Y = value;
         break;
-    case 9:
-        list->template.cursorPal = value;
+    case LISTFIELD_CURSORPAL:
+        data->template.cursorPal = value;
         break;
-    case 10:
-        list->template.fillValue = value;
+    case LISTFIELD_FILLVALUE:
+        data->template.fillValue = value;
         break;
-    case 11:
-        list->template.cursorShadowPal = value;
+    case LISTFIELD_CURSORSHADOWPAL:
+        data->template.cursorShadowPal = value;
         break;
-    case 12:
-        list->template.lettersSpacing = value;
+    case LISTFIELD_LETTERSPACING:
+        data->template.lettersSpacing = value;
         break;
-    case 13:
-        list->template.itemVerticalPadding = value;
+    case LISTFIELD_ITEMVERTICALPADDING:
+        data->template.itemVerticalPadding = value;
         break;
-    case 14:
-        list->template.scrollMultiple = value;
+    case LISTFIELD_SCROLLMULTIPLE:
+        data->template.scrollMultiple = value;
         break;
-    case 15:
-        list->template.fontId = value;
+    case LISTFIELD_FONTID:
+        data->template.fontId = value;
         break;
-    case 16:
-        list->template.cursorKind = value;
+    case LISTFIELD_CURSORKIND:
+        data->template.cursorKind = value;
         break;
     }
 }
@@ -790,7 +994,7 @@ void ListMenuSetTemplateField(u8 taskId, u8 field, s32 value)
 #define tFrequency data[4]
 #define tSinePos data[5]
 
-void SpriteCallback_ScrollIndicatorArrow(struct Sprite *sprite)
+static void SpriteCallback_ScrollIndicatorArrow(struct Sprite *sprite)
 {
     s32 multiplier;
 
@@ -817,21 +1021,7 @@ void SpriteCallback_ScrollIndicatorArrow(struct Sprite *sprite)
     }
 }
 
-#undef tState
-#undef tAnimNum
-#undef tBounceDir
-#undef tMultiplier
-#undef tFrequency
-#undef tSinePos
-
-#define tState data[0]
-#define tAnimNum data[1]
-#define tBounceDir data[2]
-#define tMultiplier data[3]
-#define tFrequency data[4]
-#define tSinePos data[5]
-
-u8 AddScrollIndicatorArrowObject(u8 arrowDir, u8 x, u8 y, u16 tileTag, u16 palTag)
+static u8 AddScrollIndicatorArrowObject(u8 arrowDir, u8 x, u8 y, u16 tileTag, u16 palTag)
 {
     u8 spriteId;
     struct SpriteTemplate spriteTemplate;
@@ -858,7 +1048,6 @@ u8 AddScrollIndicatorArrowObject(u8 arrowDir, u8 x, u8 y, u16 tileTag, u16 palTa
 #undef tMultiplier
 #undef tFrequency
 #undef tSinePos
-
 
 u8 AddScrollIndicatorArrowPair(const struct ScrollArrowsTemplate *arrowInfo, u16 *scrollOffset)
 {
@@ -904,7 +1093,6 @@ u8 AddScrollIndicatorArrowPair(const struct ScrollArrowsTemplate *arrowInfo, u16
     return taskId;
 }
 
-
 u8 AddScrollIndicatorArrowPairParameterized(u32 arrowType, s32 commonPos, s32 firstPos, s32 secondPos, s32 fullyDownThreshold, s32 tileTag, s32 palTag, u16 *scrollOffset)
 {
     if (arrowType == SCROLL_ARROW_UP || arrowType == SCROLL_ARROW_DOWN)
@@ -935,8 +1123,7 @@ u8 AddScrollIndicatorArrowPairParameterized(u32 arrowType, s32 commonPos, s32 fi
     return AddScrollIndicatorArrowPair(&gTempScrollArrowTemplate, scrollOffset);
 }
 
-
-void Task_ScrollIndicatorArrowPair(u8 taskId)
+static void Task_ScrollIndicatorArrowPair(u8 taskId)
 {
     struct ScrollIndicatorPair *data = (void *) gTasks[taskId].data;
     u16 currItem = (*data->scrollOffset);
@@ -952,12 +1139,14 @@ void Task_ScrollIndicatorArrowPair(u8 taskId)
         gSprites[data->bottomSpriteId].invisible = FALSE;
 }
 
+#define tIsScrolled data[15]
+
 void Task_ScrollIndicatorArrowPairOnMainMenu(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
     struct ScrollIndicatorPair *scrollData = (void *) data;
 
-    if (data[15])
+    if (tIsScrolled)
     {
         gSprites[scrollData->topSpriteId].invisible = FALSE;
         gSprites[scrollData->bottomSpriteId].invisible = TRUE;
@@ -968,6 +1157,8 @@ void Task_ScrollIndicatorArrowPairOnMainMenu(u8 taskId)
         gSprites[scrollData->bottomSpriteId].invisible = FALSE;
     }
 }
+
+#undef tIsScrolled
 
 void RemoveScrollIndicatorArrowPair(u8 taskId)
 {
@@ -980,10 +1171,11 @@ void RemoveScrollIndicatorArrowPair(u8 taskId)
 
     DestroySprite(&gSprites[data->topSpriteId]);
     DestroySprite(&gSprites[data->bottomSpriteId]);
+
     DestroyTask(taskId);
 }
 
-u8 ListMenuAddCursorObjectInternal(struct CursorStruct *cursor, u32 cursorObjId)
+static u8 ListMenuAddCursorObjectInternal(struct CursorStruct *cursor, u32 cursorObjId)
 {
     switch (cursorObjId)
     {
@@ -995,8 +1187,7 @@ u8 ListMenuAddCursorObjectInternal(struct CursorStruct *cursor, u32 cursorObjId)
     }
 }
 
-
-void ListMenuUpdateCursorObject(u8 taskId, u16 x, u16 y, u32 cursorObjId)
+static void ListMenuUpdateCursorObject(u8 taskId, u16 x, u16 y, u32 cursorObjId)
 {
     switch (cursorObjId)
     {
@@ -1009,7 +1200,7 @@ void ListMenuUpdateCursorObject(u8 taskId, u16 x, u16 y, u32 cursorObjId)
     }
 }
 
-void ListMenuRemoveCursorObject(u8 taskId, u32 cursorObjId)
+static void ListMenuRemoveCursorObject(u8 taskId, u32 cursorObjId)
 {
     switch (cursorObjId)
     {
@@ -1022,8 +1213,11 @@ void ListMenuRemoveCursorObject(u8 taskId, u32 cursorObjId)
     }
 }
 
+static void Task_RedOutlineCursor(u8 taskId)
+{
 
-void Task_RedOutlineCursor(void) {}
+}
+
 u8 ListMenuGetRedOutlineCursorSpriteCount(u16 rowWidth, u16 rowHeight)
 {
     s32 i;
@@ -1100,8 +1294,7 @@ void ListMenuSetUpRedOutlineCursorSpriteOamTable(u16 rowWidth, u16 rowHeight, st
     }
 }
 
-
-u8 ListMenuAddRedOutlineCursorObject(struct CursorStruct *cursor)
+static u8 ListMenuAddRedOutlineCursorObject(struct CursorStruct *cursor)
 {
     struct CompressedSpriteSheet spriteSheet;
     struct SpritePalette spritePal;
@@ -1152,8 +1345,7 @@ u8 ListMenuAddRedOutlineCursorObject(struct CursorStruct *cursor)
     return taskId;
 }
 
-
-void ListMenuUpdateRedOutlineCursorObject(u8 taskId, u16 x, u16 y)
+static void ListMenuUpdateRedOutlineCursorObject(u8 taskId, u16 x, u16 y)
 {
     struct RedOutlineCursor *data = (void *) gTasks[taskId].data;
 
@@ -1161,7 +1353,7 @@ void ListMenuUpdateRedOutlineCursorObject(u8 taskId, u16 x, u16 y)
     gSprites[data->spriteId].y = y + 120;
 }
 
-void ListMenuRemoveRedOutlineCursorObject(u8 taskId)
+static void ListMenuRemoveRedOutlineCursorObject(u8 taskId)
 {
     struct RedOutlineCursor *data = (void *) gTasks[taskId].data;
 
@@ -1176,14 +1368,18 @@ void ListMenuRemoveRedOutlineCursorObject(u8 taskId)
     DestroyTask(taskId);
 }
 
-void SpriteCallback_RedArrowCursor(struct Sprite *sprite)
+static void SpriteCallback_RedArrowCursor(struct Sprite *sprite)
 {
     sprite->x2 = gSineTable[(u8)(sprite->data[0])] / 64;
     sprite->data[0] += 8;
 }
 
-void ListMenuDummyTask(void) {}
-u8 ListMenuAddRedArrowCursorObject(struct CursorStruct *cursor)
+static void Task_RedArrowCursor(u8 taskId)
+{
+
+}
+
+static u8 ListMenuAddRedArrowCursorObject(struct CursorStruct *cursor)
 {
     struct CompressedSpriteSheet spriteSheet;
     struct SpritePalette spritePal;
@@ -1207,7 +1403,7 @@ u8 ListMenuAddRedArrowCursorObject(struct CursorStruct *cursor)
         LoadSpritePalette(&spritePal);
     }
 
-    taskId = CreateTask(ListMenuDummyTask, 0);
+    taskId = CreateTask(Task_RedArrowCursor, 0);
     data = (void *) gTasks[taskId].data;
 
     data->tileTag = cursor->tileTag;
@@ -1229,8 +1425,7 @@ u8 ListMenuAddRedArrowCursorObject(struct CursorStruct *cursor)
     return taskId;
 }
 
-
-void ListMenuUpdateRedArrowCursorObject(u8 taskId, u16 x, u16 y)
+static void ListMenuUpdateRedArrowCursorObject(u8 taskId, u16 x, u16 y)
 {
     struct RedArrowCursor *data = (void *) gTasks[taskId].data;
 
@@ -1238,7 +1433,7 @@ void ListMenuUpdateRedArrowCursorObject(u8 taskId, u16 x, u16 y)
     gSprites[data->spriteId].y = y;
 }
 
-void ListMenuRemoveRedArrowCursorObject(u8 taskId)
+static void ListMenuRemoveRedArrowCursorObject(u8 taskId)
 {
     struct RedArrowCursor *data = (void *) gTasks[taskId].data;
 
@@ -1250,200 +1445,3 @@ void ListMenuRemoveRedArrowCursorObject(u8 taskId)
     DestroySprite(&gSprites[data->spriteId]);
     DestroyTask(taskId);
 }
-
-static const struct ScrollIndicatorTemplate sScrollIndicatorTemplates[] =
-{
-    {0, 0, 2, 8},
-    {1, 0, 2, -8},
-    {2, 1, 2, 8},
-    {3, 1, 2, -8},
-};
-
-static const struct OamData sOamData_ScrollArrowIndicator =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AnimCmd sSpriteAnim_ScrollArrowIndicator0[] =
-{
-    ANIMCMD_FRAME(0, 30),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sSpriteAnim_ScrollArrowIndicator1[] =
-{
-    ANIMCMD_FRAME(0, 30, 1, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sSpriteAnim_ScrollArrowIndicator2[] =
-{
-    ANIMCMD_FRAME(4, 30),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sSpriteAnim_ScrollArrowIndicator3[] =
-{
-    ANIMCMD_FRAME(4, 30, 0, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sSpriteAnimTable_ScrollArrowIndicator[] =
-{
-    sSpriteAnim_ScrollArrowIndicator0,
-    sSpriteAnim_ScrollArrowIndicator1,
-    sSpriteAnim_ScrollArrowIndicator2,
-    sSpriteAnim_ScrollArrowIndicator3
-};
-
-static const struct SpriteTemplate sSpriteTemplate_ScrollArrowIndicator =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_ScrollArrowIndicator,
-    .anims = sSpriteAnimTable_ScrollArrowIndicator,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallback_ScrollIndicatorArrow,
-};
-
-
-static const struct Subsprite sSubsprite_RedOutline1 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 0,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline2 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 1,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline3 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 2,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline4 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 3,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline5 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 4,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline6 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 5,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline7 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 6,
-    .priority = 0,
-};
-
-static const struct Subsprite sSubsprite_RedOutline8 =
-{
-    .x = 0,
-    .y = 0,
-    .shape = SPRITE_SHAPE(8x8),
-    .size = SPRITE_SIZE(8x8),
-    .tileOffset = 7,
-    .priority = 0,
-};
-
-static const struct OamData sOamData_RedArrowCursor =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AnimCmd sSpriteAnim_RedArrowCursor[] =
-{
-    ANIMCMD_FRAME(0, 30),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sSpriteAnimTable_RedArrowCursor[] =
-{
-    sSpriteAnim_RedArrowCursor
-};
-
-static const struct SpriteTemplate sSpriteTemplate_RedArrowCursor =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_RedArrowCursor,
-    .anims = sSpriteAnimTable_RedArrowCursor,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallback_RedArrowCursor,
-};
-
-
-static const u16 sRedInterface_Pal[] = INCGFX_U16("graphics/interface/red.pal", ".gbapal");
-
-static const u32 sScrollIndicator_Gfx[] = INCGFX_U32("graphics/interface/scroll_indicator.png", ".4bpp.lz");
-
-static const u32 sOutlineCursor_Gfx[] = INCGFX_U32("graphics/interface/outline_cursor.png", ".4bpp.lz", "-num_tiles 8 -Wnum_tiles");
-
-static const u32 sArrowCursor_Gfx[] = INCGFX_U32("graphics/interface/arrow_cursor.png", ".4bpp.lz");
