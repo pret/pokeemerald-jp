@@ -1,7 +1,3 @@
-#ifndef GUARD_CONTEST_TEXT_TABLES_H
-#define GUARD_CONTEST_TEXT_TABLES_H
-
-
 
 #include "global.h"
 
@@ -321,7 +317,7 @@ static const u8 *const sUnusedAppealResultTexts[] =
 };
 
 // Takes the .attentionLevel of a contestant as an index. Only 0-5 are used
-const u8 *const sRoundResultTexts[] =
+static const u8 *const sRoundResultTexts[] =
 {
     gText_MonFailedToStandOutAtAll,
     gText_MonDidntStandOutVeryMuch,
@@ -357,7 +353,7 @@ const u8 *const sRoundResultTexts[] =
     gText_EveryonesAppealsMadeSame
 };
 
-const u8 *const sAppealResultTexts[] =
+static const u8 *const sAppealResultTexts[] =
 {
     [CONTEST_STRING_MORE_CONSCIOUS]            = gText_BecameMoreConsciousOfOtherMons,
     [CONTEST_STRING_NO_APPEAL]                 = gText_MonCantMakeAnAppealAfterThis,
@@ -423,7 +419,7 @@ const u8 *const sAppealResultTexts[] =
     [CONTEST_STRING_ATTRACTED_ATTENTION]       = gText_AttractedCrowdsAttention
 };
 
-const u8 *const sContestConditions[] =
+static const u8 *const sContestConditions[] =
 {
     [CONTEST_CATEGORY_COOL]   = gText_Contest_Coolness,
     [CONTEST_CATEGORY_BEAUTY] = gText_Contest_Beauty,
@@ -432,7 +428,7 @@ const u8 *const sContestConditions[] =
     [CONTEST_CATEGORY_TOUGH]  = gText_Contest_Toughness
 };
 
-const u8 *const sInvalidContestMoveNames[] =
+static const u8 *const sInvalidContestMoveNames[] =
 {
     [CONTEST_CATEGORY_COOL]    = gText_CoolMove,
     [CONTEST_CATEGORY_BEAUTY]  = gText_BeautyMove,
@@ -441,6 +437,3 @@ const u8 *const sInvalidContestMoveNames[] =
     [CONTEST_CATEGORY_TOUGH]   = gText_ToughMove,
     [CONTEST_CATEGORIES_COUNT] = gText_3QuestionMarks
 };
-
-
-#endif // GUARD_CONTEST_TEXT_TABLES_H

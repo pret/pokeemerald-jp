@@ -1,5 +1,6 @@
-#ifndef GUARD_DATA_CONTEST_OPPONENTS_H
-#define GUARD_DATA_CONTEST_OPPONENTS_H
+
+#include "global.h"
+#include "contest.h"
 
 enum {
     CONTEST_OPPONENT_JIMMY,
@@ -137,11 +138,11 @@ enum {
 #define CONTEST_AI_SET_20 (CONTEST_AI_COMMON | CONTEST_AI_DUMMY_12 | CONTEST_AI_DUMMY_25)
 #define CONTEST_AI_SET_21 (CONTEST_AI_COMMON | CONTEST_AI_DUMMY_7  | CONTEST_AI_DUMMY_25)
 
-// All AI contestants use this trainer ID.
+// All AI contestants have the same trainer ID
 #define CONTEST_AI_TRAINER_ID 0xFFFF
 
-
-const struct ContestWinner gDefaultContestWinners[] = {
+const struct ContestWinner gDefaultContestWinners[] =
+{
     [CONTEST_WINNER_HALL_1 - 1] = {
         .personality = 0,
         .trainerId = CONTEST_AI_TRAINER_ID,
@@ -149,7 +150,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_CUTE,
         .monName = _("ブリリアン"),
         .trainerName = _("トシヒコ"),
-        .contestRank = CONTEST_RANK_NORMAL,
+        .contestRank = CONTEST_RANK_NORMAL
     },
     [CONTEST_WINNER_HALL_2 - 1] = {
         .personality = 0,
@@ -158,7 +159,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_COOL,
         .monName = _("リック"),
         .trainerName = _("アラン"),
-        .contestRank = CONTEST_RANK_HYPER,
+        .contestRank = CONTEST_RANK_HYPER
     },
     [CONTEST_WINNER_HALL_3 - 1] = {
         .personality = 0,
@@ -167,7 +168,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_BEAUTY,
         .monName = _("ティオ"),
         .trainerName = _("ミユウ"),
-        .contestRank = CONTEST_RANK_NORMAL,
+        .contestRank = CONTEST_RANK_NORMAL
     },
     [CONTEST_WINNER_HALL_4 - 1] = {
         .personality = 0,
@@ -176,7 +177,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_TOUGH,
         .monName = _("ナナ"),
         .trainerName = _("ヨシノリ"),
-        .contestRank = CONTEST_RANK_MASTER,
+        .contestRank = CONTEST_RANK_MASTER
     },
     [CONTEST_WINNER_HALL_5 - 1] = {
         .personality = 0,
@@ -185,7 +186,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_SMART,
         .monName = _("カーボン"),
         .trainerName = _("サカエ"),
-        .contestRank = CONTEST_RANK_SUPER,
+        .contestRank = CONTEST_RANK_SUPER
     },
     [CONTEST_WINNER_HALL_6 - 1] = {
         .personality = 0,
@@ -194,7 +195,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_COOL,
         .monName = _("スラッシュ"),
         .trainerName = _("ヒナノ"),
-        .contestRank = CONTEST_RANK_HYPER,
+        .contestRank = CONTEST_RANK_HYPER
     },
     [CONTEST_WINNER_HALL_UNUSED_1 - 1] = {
         .personality = 0,
@@ -203,7 +204,7 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_BEAUTY,
         .monName = _("ドラウド"),
         .trainerName = _("ユラト"),
-        .contestRank = CONTEST_RANK_HYPER,
+        .contestRank = CONTEST_RANK_HYPER
     },
     [CONTEST_WINNER_HALL_UNUSED_2 - 1] = {
         .personality = 0,
@@ -212,8 +213,8 @@ const struct ContestWinner gDefaultContestWinners[] = {
         .contestCategory = CONTEST_CATEGORY_CUTE,
         .monName = _("エネさん"),
         .trainerName = _("トメキチ"),
-        .contestRank = CONTEST_RANK_MASTER,
-    },
+        .contestRank = CONTEST_RANK_MASTER
+    }
 };
 
 const struct ContestPokemon gContestOpponents[] =
@@ -2908,6 +2909,7 @@ const struct ContestPokemon gContestOpponents[] =
     }
 };
 
+
 const u8 gPostgameContestOpponentFilter[] =
 {
     [CONTEST_OPPONENT_JIMMY] = CONTEST_FILTER_NONE,
@@ -3007,6 +3009,3 @@ const u8 gPostgameContestOpponentFilter[] =
     [CONTEST_OPPONENT_TREY] = CONTEST_FILTER_ONLY_POSTGAME,
     [CONTEST_OPPONENT_LANE] = CONTEST_FILTER_ONLY_POSTGAME
 };
-
-
-#endif // GUARD_DATA_CONTEST_OPPONENTS_H
