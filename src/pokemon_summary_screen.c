@@ -2102,7 +2102,7 @@ __attribute__((naked)) void ChangeSummaryPokemon(void)
         "	adds r2, r2, r3\n\t"
         "	ldrb r2, [r2]\n\t"
         "	adds r3, r4, #0\n\t"
-        "	bl sub_080D19EC\n\t"
+        "	bl AdvanceStorageMonIndex\n\t"
         "	b _081BFFCA\n\t"
         "	.align 2, 0\n\t"
         "_081BFFA8: .4byte 0x000040BE\n\t"

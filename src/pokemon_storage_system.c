@@ -40,174 +40,16 @@
 #include "strings.h"
 #include "task.h"
 #include "text.h"
+#include "text_window.h"
 #include "trig.h"
 #include "util.h"
 #include "window.h"
 
-static const u16 sHandCursor_Pal[];
-static const u8 sHandCursor_Gfx[2048];
-static const u8 sHandCursorShadow_Gfx[128];
-
-bool8 MonPlaceChange_Grab(void);
-bool8 MonPlaceChange_Place(void);
-bool8 MonPlaceChange_Shift(void);
-
-u8 GetCurrentBoxOption(void);
-void EnterPokeStorage(u8 boxOption);
-static const struct WindowTemplate sWindowTemplate_MultiMove;
-static const u32 sItemInfoFrame_Gfx[];
-static const u16 sPartySlotFilled_Tilemap[];
-static const u16 sPartySlotEmpty_Tilemap[];
-static const u32 sScrollingBg_Gfx[];
-static const u32 sScrollingBg_Tilemap[];
-static const u32 sDisplayMenu_Tilemap[];
-static const struct BgTemplate sBgTemplates[];
-static const u16 sInterface_Pal[];
-static const u16 sPkmnDataGray_Pal[];
-static const u16 sScrollingBg_Pal[];
-static const u16 sScrollingBgMoveItems_Pal[];
-static const u16 sTextWindows_Pal[];
-static const u16 sCloseBoxButton_Tilemap[];
-static const struct SpriteSheet sSpriteSheet_Waveform;
-static const struct SpriteTemplate sSpriteTemplate_Waveform;
-static const struct SpriteTemplate sSpriteTemplate_DisplayMon;
-static const struct Wallpaper sWallpapers[];
-static const struct Wallpaper sWaldaWallpapers[];
-static const u32 *const sWaldaWallpaperIcons[];
-static const struct SpriteTemplate sSpriteTemplate_ItemIcon;
-static const u8 *const sMenuTexts[];
-struct UnkUtil;
-struct UnkUtilData;
-extern const u8 *GetMovingItemName(void);
-extern u32 GetWaldaWallpaperPatternId(void);
-extern u32 GetWaldaWallpaperIconId(void);
-extern u16 *GetWaldaWallpaperColorsPtr(void);
-extern void sub_080CC2B0(const void *tilemap, s8 direction, u8 offset);
-extern void sub_080CC354(void *tilemap);
-extern void LoadCursorMonSprite(void);
-extern void sub_080C99C8(void);
-extern void sub_080C9A38(void);
-extern void RefreshCursorMonData(void);
-extern void LoadCursorMonGfx(u16 species, u32 personality);
-extern void PrintCursorMonInfo(void);
-extern void sub_080C9EC0(void);
-extern void sub_080C9B44(struct Sprite *sprite);
-extern void sub_080D1EE4(u8 id, u8 bg, const void *tilemap, u16 width, u16 height);
-extern void sub_080D2010(u8 id, u16 x, u16 y);
-extern void sub_080D1E3C(u8 count);
-static const u16 sPkmnData_Tilemap[];
-static const union AnimCmd *const sAnims_ChooseBoxMenu[];
-static const u8 sText_OutOf30[];
-static const u16 sChooseBoxMenu_Pal[];
-static const u8 sChooseBoxMenuCenter_Gfx[];
-static const u8 sChooseBoxMenuSides_Gfx[];
 struct PokemonStorageMenuText
 {
     const u8 *text;
     const u8 *desc;
 };
-
-static const struct PokemonStorageMenuText sMainMenuTexts[];
-static const struct WindowTemplate sWindowTemplate_MainMenu;
-extern void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max);
-extern void sub_080D0A34(void);
-extern void Cb_MainPSS(void);
-void Cb_ShowPartyPokemon(void);
-void Cb_ShowPSS(void);
-void Cb_ReshowPSS(void);
-extern void Cb_HidePartyPokemon(void);
-void Cb_OnCloseBoxPressed(void);
-void Cb_OnBPressed(void);
-void Cb_HandleBoxOptions(void);
-void Cb_OnSelectedMon(void);
-extern void sub_080C8F0C(void);
-extern void Cb_CloseBoxWhileHoldingItem(void);
-extern void Cb_PrintCantStoreMail(void);
-extern void Cb_NameBox(void);
-extern void Cb_HandleWallpapers(void);
-extern void Cb_JumpBox(void);
-extern void Cb_ChangeScreen(u8 taskId);
-extern void PrintStorageActionText(u8 id);
-extern void ShowYesNoWindow(s8 cursorPos);
-extern void ClearBottomWindow(void);
-extern void sub_080CA444(void);
-extern bool8 IsMonBeingMoved(void);
-extern u16 GetMovingItemId(void);
-extern void FreePSSData(void);
-void sub_080CDFDC(void);
-void sub_080CE064(void);
-bool8 sub_080CF948(void);
-s16 sub_080CF94C(void);
-u8 sub_080CF268(void);
-void sub_080CF724(void);
-void sub_080CF748(void);
-bool8 sub_080CFA84(void);
-void SetUpScrollToBox(u8 boxId);
-bool8 ScrollToBox(void);
-void SetCurrentBox(u8 boxId);
-void sub_080CA384(void);
-void sub_080CA224(void);
-void StopFlashingCloseBoxButton(void);
-void BoxSetMosaic(void);
-bool8 sub_080CCDD0(void);
-bool8 IsCursorOnCloseBox(void);
-void MultiMove_SetFunction(u8 id);
-void sub_080CB1C4(void);
-u8 GetNumPartySpritesCompacting(void);
-void AddWallpaperSetsMenu(void);
-void AddWallpapersMenu(u8 wallpaperSet);
-void SetWallpaperForCurrentBox(u8 wallpaperId);
-bool8 DoWallpaperGfxChange(void);
-void Cb_HandleMovingMonFromParty(void);
-void sub_080D10B8(void);
-bool8 sub_080D10EC(void);
-bool8 sub_080D1184(void);
-void sub_080CD888(void);
-void Item_SwitchMonsWithMoving(u8 cursorArea, u8 cursorPos);
-void Item_TakeMons(u8 cursorArea, u8 cursorPos);
-void Item_GiveMovingToMon(u8 cursorArea, u8 cursorPos);
-void Item_FromMonToMoving(u8 cursorArea, u8 cursorPos);
-void SetMonMarkings(u8 markings);
-bool8 TryStorePartyMonInBox(u8 boxId);
-void sub_080CDAA8(void);
-void SaveCursorPos(void);
-void InitMonPlaceChange(u8 type);
-bool8 DoMonPlaceChange(void);
-void SetMovingMonPriority(u8 priority);
-void SetUpDoShowPartyMenu(void);
-bool8 DoShowPartyMenu(void);
-void Cb_MoveMon(void);
-void Cb_PlaceMon(void);
-void Cb_ShiftMon(void);
-void Cb_WithdrawMon(void);
-void Cb_DepositMenu(void);
-void Cb_ShowMonSummary(void);
-void Cb_ShowMarkMenu(void);
-void Cb_TakeItemForMoving(void);
-void Cb_GiveMovingItemToMon(void);
-void Cb_ItemToBag(void);
-void Cb_SwitchSelectedItem(void);
-void Cb_GiveItemFromBag(void);
-void Cb_ShowItemInfo(void);
-void Cb_ReleaseMon(void);
-u8 sub_080C9B2C(void);
-bool8 CanMovePartyMon(void);
-bool8 CanShiftMon(void);
-void sub_080C743C(void);
-void sub_080C7470(void);
-void sub_080C74A0(void);
-void sub_080C7528(u8 *str, u16 x, u16 y);
-void sub_080C7590(struct Sprite *sprite);
-void FieldCb_ReturnToPcMenu(void);
-void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr);
-struct Sprite *sub_080CCB64(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority);
-void InitCanRelaseMonVars(void);
-void sub_080CDACC(void);
-bool8 sub_080CDB24(void);
-void ReleaseMon(void);
-void sub_080CB8D8(void);
-bool8 sub_080CB914(void);
-void sub_080CDBA0(void);
 
 #define WALDA_WALLPAPERS_COUNT 16
 #define WALDA_WALLPAPER_ICONS_COUNT 30
@@ -314,8 +156,6 @@ struct StorageMessage
     const u8 *text;
     u8 format;
 };
-
-static const struct StorageMessage sMessages[];
 
 struct Wallpaper
 {
@@ -744,205 +584,9 @@ struct RestrictedReleaseMove
     u16 move;
 };
 
-extern const u8 *GetItemName(u16 itemId);
-extern const u8 gText_EggNickname[];
-extern void TilemapUtil_Free(void);
-extern void MultiMove_Free(void);
-void RemoveMenu(void);
 extern u8 sub_081984F0(u8 windowId, u8 fontId, u8 x, u8 y, u8 itemCount, u8 initialCursorPos);
-static const struct TilemapDimensions sTilemapDimensions[][4];
-static const struct RestrictedReleaseMove sRestrictedReleaseMoves[];
 
-extern void UpdateCloseBoxButtonFlash(void);
-extern void UpdateCloseBoxButtonTilemap(bool8 state);
-extern void UnkUtil_Run(void);
-extern void ScrollBackground(void);
-extern void Task_InitPokeStorage(u8 taskId);
-static const struct WindowTemplate sWindowTemplates[];
-static const struct SpritePalette sWaveformSpritePalette;
-extern void SetCursorMonData(const void *data, u8 mode);
-extern void LoadPSSMenuGfx(void);
-extern void LoadWaveformSpritePalette(void);
-extern bool8 InitPokeStorageWindows(void);
-extern void sub_080CA778(void);
-extern void sub_080CCBE8(void);
-extern void sub_080CCC68(void);
-extern bool8 sub_080CFA04(void);
-extern void SetScrollingBackground(void);
-extern void sub_080CA480(void);
-extern void sub_080C994C(void);
-extern void sub_080C9F68(void);
-extern void sub_080CBBA0(u8 boxId);
-extern bool8 sub_080CBBD0(void);
-extern void sub_080CE00C(void);
-extern void sub_080CE160(void);
-extern void GiveChosenBagItem(void);
-extern void sub_080CA720(void);
-extern void sub_080D0500(void);
-extern void sub_080CA2D8(void);
-extern void sub_080CA30C(u8 partyId, bool8 hasMon);
-extern bool8 ShowPartyMenu(void);
-extern void CreatePartyMonsSprites(bool8 visible);
-extern void sub_080CB364(s16 yDelta);
-extern void DestroyAllPartyMonIcons(void);
-extern s16 CompactPartySlots(void);
-extern void sub_080CD41C(void);
-extern void SetUpDoShowPartyMenu(void);
-extern bool8 DoShowPartyMenu(void);
-extern void SetUpHidePartyMenu(void);
-extern bool8 HidePartyMenu(void);
-extern void sub_080CD474(u8 cursorBoxPosition);
-extern u8 GetSavedCursorPos(void);
-extern bool8 sub_080CCDD0(void);
-extern void BoxSetMosaic(void);
-extern u8 SetMenuTexts_Mon(void);
-extern u8 SetMenuTexts_Item(void);
-extern const u8 *GetItemDescription(u16 itemId);
-extern void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos);
-extern void sub_080D1378(struct Sprite *sprite);
-extern u8 sub_080D0C10(u8 cursorArea, u8 cursorPos);
-extern bool32 sub_080D0BC4(u8 cursorArea, u8 cursorPos);
-extern void sub_080D0CAC(u8 id, u8 cursorArea, u8 cursorPos);
-extern u8 sub_080D0B88(void);
-extern void sub_080D0DC4(u8 id, const u32 *itemTiles, const u32 *itemPal);
-extern void sub_080D0E74(u8 id, u8 animNum);
-extern void sub_080D0FE0(u8 id, bool8 active);
-extern void sub_080D0A6C(void);
-extern u8 GetCursorPosition(void);
-extern void StartCursorAnim(u8 anim);
-extern void sub_080D07D8(u16 itemId);
-extern void sub_080D062C(u8 cursorArea, u8 cursorPos);
-extern void sub_080D06F0(u8 cursorArea, u8 cursorPos);
-extern const void *GetItemIconPic(u16 itemId);
-extern const void *GetItemIconPalette(u16 itemId);
-extern void DestroyBoxMonIconAtPosition(u8 boxPosition);
-extern void DestroyBoxMonIcon(struct Sprite *sprite);
-extern void SpriteCB_HeldMon(struct Sprite *sprite);
-static const struct SpriteTemplate sSpriteTemplate_MonIcon;
-static const union AffineAnimCmd *const sAffineAnims_ReleaseMon[];
-extern void LoadWallpaperGfx(u8 boxId, s8 direction);
-extern bool32 WaitForWallpaperGfxLoad(void);
-extern void sub_080CC3C4(u8 boxId);
-extern void sub_080CC8A8(void);
-extern void SetBoxWallpaper(u8 boxId, u8 wallpaperId);
-extern s8 sub_080CBEB8(u8 boxId);
-extern void sub_080CAD40(u8 boxId, s8 direction);
-extern bool8 sub_080CADF8(void);
-extern void sub_080CC57C(u8 boxId, s8 direction);
-extern void sub_080CC934(s8 direction);
-extern void sub_080CC76C(void);
-extern void sub_080CC9D4(void);
-extern void sub_080CCA24(bool8 animate);
-extern void sub_080CC828(void);
-extern void sub_080CC7BC(struct Sprite *sprite);
-extern void sub_080CC7F0(struct Sprite *sprite);
-static const u16 sBoxTitleColors[][2];
-static const struct SpriteTemplate sSpriteTemplate_BoxTitle;
-static const struct SpriteSheet sSpriteSheet_Arrow;
-static const struct SpriteTemplate sSpriteTemplate_Arrow;
-extern bool8 sub_080D0AB8(void);
-extern bool8 IsActiveItemMoving(void);
-extern void sub_080CD2E4(void);
-extern void ClearSavedCursorPos(void);
-extern void sub_080CF490(void);
-extern void ReshowDisplayMon(void);
-extern void CreateMovingMonIcon(void);
-extern u8 GetBoxWallpaper(u8 boxId);
-extern s16 GetBoxTitleBaseX(u16 len);
-extern bool8 IsCursorOnBoxTitle(void);
-extern struct Sprite *sub_080CBAA4(u16 species, u32 personality, s16 x, s16 y, u8 oamPriority, u8 subpriority);
-extern void sub_080CAAA8(struct Sprite *sprite);
-extern void sub_080CAAEC(struct Sprite *sprite);
-extern void sub_080CB244(struct Sprite *sprite, u16 partyId);
-extern void sub_080CB2B0(struct Sprite *sprite);
-extern void ZeroBoxMonAt(u8 boxId, u8 boxPosition);
-extern void sub_080D0050(u8 x, u8 y);
-extern void sub_080D00D4(u8 x, u8 y);
-extern void sub_080CFF70(u8 column, u8 minRow, u8 maxRow);
-extern void sub_080CFFA8(u8 row, u8 minColumn, u8 maxColumn);
-extern void sub_080CFFE0(u8 column, u8 minRow, u8 maxRow);
-extern void sub_080D0018(u8 row, u8 minColumn, u8 maxColumn);
-extern void MultiMove_InitMove(u16 x, u16 y, u16 moveSteps);
-extern void sub_080CFECC(void);
-extern bool8 sub_080CFAEC(void);
-extern bool8 sub_080CFBE4(void);
-extern bool8 sub_080CFC50(void);
-extern bool8 sub_080CFCC0(void);
-extern bool8 sub_080CFD40(void);
-extern bool8 sub_080CFD68(void);
-extern u8 sub_080D0134(void);
-extern void sub_080D016C(void);
-extern void sub_080D0244(void);
-extern void sub_080D02BC(void);
-extern void sub_080D034C(void);
-extern void sub_080D03FC(void);
-extern void InitMultiMonPlaceChange(bool8 isMoving);
-extern bool8 MonPlaceChange_CursorDown(void);
-extern bool8 MonPlaceChange_CursorUp(void);
-extern void MoveMon(void);
-extern void PlaceMon(void);
-extern void sub_080CB488(u8 mode, u8 id);
-extern void sub_080CB520(u8 boxId, u8 position);
-extern void sub_080CB5D0(u8 boxId, u8 position);
-extern bool8 sub_080CB638(void);
-extern void SetBoxSpeciesAndPersonalities(u8 boxId);
-extern u32 GetCurrentBoxMonData(u8 boxPosition, s32 request);
-extern void SetMovedMonData(u8 boxId, u8 position);
-extern void SetPlacedMonData(u8 boxId, u8 position);
-extern void SetShiftedMonData(u8 boxId, u8 position);
-extern bool32 AtLeastThreeUsableMons(void);
-extern s8 RunCanReleaseMon(void);
-extern bool8 MultiMonPlaceChange_Down(void);
-extern bool8 MultiMonPlaceChange_Up(void);
-extern bool8 InBoxInput_Normal(void);
-extern bool8 InBoxInput_GrabbingMultiple(void);
-extern bool8 InBoxInput_MovingMultiple(void);
-extern u8 SetSelectionMenuTexts(void);
-extern void sub_080CF640(void);
-extern s8 sub_080CF814(u8 menuIdx);
-extern bool8 sub_080CFE20(u8 dir);
-extern u8 sub_080D0444(void);
-extern bool8 sub_080D0460(void);
-extern void AddBoxOptionsMenu(void);
-extern void InitMenu(void);
-extern void SetMenuText(u8 textId);
-extern void AddMenu(void);
-extern bool32 IsWaldaWallpaperUnlocked(void);
-static const struct WindowTemplate sYesNoWindowTemplate;
 extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-extern void sub_080D204C(u8 id, u16 x, u16 y, u16 width, u16 height);
-extern void sub_080D2094(u8 id, u8 mode, s8 val);
-extern void sub_080D21B8(u8 id);
-extern void PurgeMonOrBoxMon(u8 boxId, u8 position);
-extern void TryRefreshDisplayMon(void);
-extern void sub_080C71F0(u8 boxId);
-extern void sub_080C73D0(void);
-extern void sub_080CBBE4(u8 taskId);
-extern const u16 *GetTextWindowPalette(u8 id);
-
-// Kept as naked asm: agbcc uses a different temporary field-pointer/register
-// allocation for the wraparound decrement despite five equivalent C formulations.
-
-// Kept as naked asm: JP callback IDs retain cases 6/7, so the US-shaped dispatcher
-// emits 0x134 rather than the JP 0x13C bytes and differs after relocation normalization.
-
-void sub_080D1254(u32 x);
-
-void sub_080D1378(struct Sprite *sprite);
-
-void sub_080D2200(u8 id);
-void sub_080D2298(u8 id);
-void sub_080D21B8(u8 id);
-
-void sub_080D2428(struct UnkUtilData *data);
-
-void sub_080D24BC(struct UnkUtilData *data);
-
-// Unused
-
-static const struct OamData sOamData_DisplayMon;
-
-static const struct OamData sOamData_MonIcon;
 
 static u32 sItemIconGfxBuffer[98];
 
@@ -971,106 +615,344 @@ EWRAM_DATA static struct UnkUtil *sUnkUtil = NULL;
 STATIC_ASSERT(sizeof(sSavedMovingMon) == 100, StorageSavedMovingMonJpSize);
 STATIC_ASSERT(sizeof(sItemIconGfxBuffer) == 392, StorageItemIconGfxBufferJpSize);
 
-u8 CountMonsInBox(u8 boxId);
-s16 GetFirstFreeBoxSpot(u8 boxId);
+static void DrawTextWindowWithDefaultColors(const u8 *string, void *dst, u8 zero1, u16 offset, u8 bgColor, void *buffer);
+static void DrawTextWindowWithColors(const u8 *string, void *dst, u16 offset, u8 bgColor, u8 fgColor, u8 shadowColor, void *buffer);
 u8 CountPartyNonEggMons(void);
-u8 CountPartyAliveNonEggMonsExcept(u8 slotToIgnore);
-u16 CountPartyAliveNonEggMons_IgnoreVar0x8004Slot(void);
-u8 CountPartyMons(void);
-u8 *StringCopyAndFillWithSpaces(u8 *dst, const u8 *src, u16 n);
-void sub_080C69B4(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcLeft, u16 srcTop, u16 destWidth, u16 destHeight, u16 srcWidth);
-void sub_080C6A30(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height);
-void Task_PokemonStorageSystemPC(u8 taskId);
-void ShowPokemonStorageSystemPC(void);
-void CB2_ExitPokeStorage(void);
-s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 stopIdx, u8 mode);
-void ResetPokemonStorageSystem(void);
-void sub_080C7080(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette);
-void sub_080C7128(void);
-void sub_080C716C(u8 boxId);
-void sub_080C717C(void);
-bool8 HandleBoxChooseSelectionInput(void);
-void VBlankCB_PokeStorage(void);
-void CB2_PokeStorage(void);
-void CB2_ReturnToPokeStorage(void);
-void ResetAllBgCoords(void);
-void sub_080C7734(void);
-void sub_080C77B8(void);
-void sub_080C77E8(void);
-void SetPSSCallback(void (*func)(void));
-void SetUpShowPartyMenu(void);
-u8 GetMonIconPriorityByCursorPos(void);
-void sub_080CA89C(u8 boxId);
-void sub_080CA9B4(u8 boxPosition);
-void sub_080CAA64(s16 speed);
-void DestroyAllIconsInRow(u8 column);
-u8 sub_080CAB6C(u8 column, u16 distance, s16 speed);
-void SetBoxMonIconObjMode(u8 a, u8 b);
-void DestroyMovingMonIcon(void);
-void DestroyPartyMonIcon(u8 partyId);
-void SetPartyMonIconObjMode(u8 partyId, u8 objMode);
-void sub_080CB788(u8 mode, u8 cursorPosition);
-bool8 sub_080CB84C(void);
-void sub_080CB894(void);
-u16 sub_080CB998(u16 species);
-void sub_080CBA54(u16 species);
-void sub_080CCA8C(struct Sprite *sprite);
-void sub_080CCCC0(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y);
-u16 sub_080CCD80(void);
-void sub_080CCF28(u8 newCursorArea, u8 newCursorPosition);
-void sub_080CCF88(void);
-void sub_080CD110(u8 newCursorArea, u8 newCursorPosition);
-void sub_080CDBCC(u16 *moves);
-bool8 IsCursorInBox(void);
-bool8 HandleInput_InBox(void);
-bool8 HandleInput_InParty(void);
-bool8 HandleInput_OnBox(void);
-bool8 HandleInput_OnButtons(void);
-void sub_080CF470(struct Sprite *sprite);
-void sub_080CF690(u8 *column, u8 *row);
-u8 GetMovingMonOrigBoxId(void);
-void SetCursorPriority(void);
-u8 sub_080D0C64(struct Sprite *sprite);
-void sub_080D12E8(struct Sprite *sprite);
-void sub_080D1314(struct Sprite *sprite);
-void sub_080D13B4(struct Sprite *sprite);
-void sub_080D1434(struct Sprite *sprite);
-void sub_080D14D0(struct Sprite *sprite);
-void sub_080D156C(struct Sprite *sprite);
-void nullsub_98(void);
-void nullsub_pss(void);
-u8 StorageGetCurrentBox(void);
-u32 GetBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request);
-void SetBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request, const void *value);
-void SetCurrentBoxMonData(u8 boxPosition, s32 request, const void *value);
-void GetBoxMonNickAt(u8 boxId, u8 boxPosition, u8 *dst);
-u32 GetBoxMonLevelAt(u8 boxId, u8 boxPosition);
-void SetBoxMonNickAt(u8 boxId, u8 boxPosition, const u8 *nick);
-u32 GetAndCopyBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request, void *dst);
-void SetBoxMonAt(u8 boxId, u8 boxPosition, struct BoxPokemon *src);
-void CopyBoxMonAt(u8 boxId, u8 boxPosition, struct BoxPokemon *dst);
-void CreateBoxMonAt(u8 boxId, u8 boxPosition, u16 species, u8 level, u8 fixedIV, u8 hasFixedPersonality, u32 personality, u8 otIDType, u32 otID);
-void BoxMonAtToMon(u8 boxId, u8 boxPosition, struct Pokemon *dst);
-struct BoxPokemon *GetBoxedMonPtr(u8 boxId, u8 boxPosition);
-u8 *GetBoxNamePtr(u8 boxId);
-s16 sub_080D19EC(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode);
-bool8 CheckFreePokemonStorageSpace(void);
-bool32 CheckBoxMonSanityAt(u32 boxId, u32 boxPosition);
-u32 CountStorageNonEggMons(void);
-u32 CountAllStorageMons(void);
-bool32 AnyStorageMonWithMove(u16 move);
-void ResetWaldaWallpaper(void);
-void SetWaldaWallpaperLockedOrUnlocked(bool32 unlocked);
-void SetWaldaWallpaperPatternId(u8 id);
-void SetWaldaWallpaperIconId(u8 id);
-void SetWaldaWallpaperColors(u16 color1, u16 color2);
-u8 *GetWaldaPhrasePtr(void);
-void SetWaldaPhrase(const u8 *src);
-bool32 IsWaldaPhraseEmpty(void);
-void sub_080D1EA4(void);
-void sub_080D1FE0(u8 id, const void *tilemap);
-bool8 sub_080D238C(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg);
-bool8 sub_080D2460(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height);
+static void UnusedWriteRectCpu(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcLeft, u16 srcTop, u16 destWidth, u16 destHeight, u16 srcWidth);
+static void UnusedWriteRectDma(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height);
+static void Task_PCMainMenu(u8 taskId);
+static void FieldTask_ReturnToPcMenu(void);
+static void CreateMainMenu(u8 whichMenu, s16 *windowIdPtr);
+static void CB2_ExitPokeStorage(void);
+static s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 stopIdx, u8 mode);
+static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette);
+static void FreeChooseBoxMenu(void);
+static void CreateChooseBoxMenuSprites(u8 boxId);
+static void DestroyChooseBoxMenuSprites(void);
+static bool8 HandleChooseBoxMenuInput(void);
+static void ChooseBoxMenu_CreateSprites(u8 boxId);
+static void ChooseBoxMenu_DestroySprites(void);
+static void ChooseBoxMenu_MoveRight(void);
+static void ChooseBoxMenu_MoveLeft(void);
+static void ChooseBoxMenu_PrintInfo(void);
+static void ChooseBoxMenu_PrintText(u8 *str, u16 x, u16 y);
+static void SpriteCB_ChooseBoxArrow(struct Sprite *sprite);
+static void VBlankCB_PokeStorage(void);
+static void CB2_PokeStorage(void);
+static void EnterPokeStorage(u8 boxOption);
+static void CB2_ReturnToPokeStorage(void);
+static void ResetAllBgCoords(void);
+static void ResetForPokeStorage(void);
+static void InitStartingPosData(void);
+static void SetMonIconTransparency(void);
+static void SetPokeStorageTask(TaskFunc newFunc);
+static void Task_InitPokeStorage(u8 taskId);
+static void Task_ShowPokeStorage(u8 taskId);
+static void Task_ReshowPokeStorage(u8 taskId);
+static void Task_PokeStorageMain(u8 taskId);
+static void Task_ShowPartyPokemon(u8 taskId);
+static void Task_HidePartyPokemon(u8 taskId);
+static void Task_OnSelectedMon(u8 taskId);
+static void Task_MoveMon(u8 taskId);
+static void Task_PlaceMon(u8 taskId);
+static void Task_ShiftMon(u8 taskId);
+static void Task_WithdrawMon(u8 taskId);
+static void Task_DepositMenu(u8 taskId);
+static void Task_ReleaseMon(u8 taskId);
+static void Task_ShowMarkMenu(u8 taskId);
+static void Task_TakeItemForMoving(u8 taskId);
+static void Task_GiveMovingItemToMon(u8 taskId);
+static void Task_ItemToBag(u8 taskId);
+static void Task_SwitchSelectedItem(u8 taskId);
+static void Task_ShowItemInfo(u8 taskId);
+static void Task_CloseBoxWhileHoldingItem(u8 taskId);
+static void Task_HandleMovingMonFromParty(u8 taskId);
+static void Task_PrintCantStoreMail(u8 taskId);
+static void Task_HandleBoxOptions(u8 taskId);
+static void Task_HandleWallpapers(u8 taskId);
+static void Task_JumpBox(u8 taskId);
+static void Task_NameBox(u8 taskId);
+static void Task_ShowMonSummary(u8 taskId);
+static void Task_GiveItemFromBag(u8 taskId);
+static void Task_OnCloseBoxPressed(u8 taskId);
+static void Task_OnBPressed(u8 taskId);
+static void Task_ChangeScreen(u8 taskId);
+static void GiveChosenBagItem(void);
+static void FreePokeStorageData(void);
+static void SetScrollingBackground(void);
+static void ScrollBackground(void);
+static void LoadPokeStorageMenuGfx(void);
+static bool8 InitPokeStorageWindows(void);
+static void LoadWaveformSpritePalette(void);
+static void InitPalettesAndSprites(void);
+static void CreateMarkingComboSprite(void);
+static void CreateWaveformSprites(void);
+static void RefreshDisplayMonData(void);
+static void StartDisplayMonMosaicEffect(void);
+static u8 IsDisplayMosaicActive(void);
+static void SpriteCB_DisplayMonMosaic(struct Sprite *sprite);
+static void CreateDisplayMonSprite(void);
+static void LoadDisplayMonGfx(u16 species, u32 personality);
+static void PrintDisplayMonInfo(void);
+static void UpdateWaveformAnimation(void);
+static void InitSupplementalTilemaps(void);
+static void SetUpShowPartyMenu(void);
+static bool8 ShowPartyMenu(void);
+static void SetUpHidePartyMenu(void);
+static bool8 HidePartyMenu(void);
+static void UpdateCloseBoxButtonTilemap(bool8 state);
+static void StartFlashingCloseBoxButton(void);
+static void StopFlashingCloseBoxButton(void);
+static void UpdateCloseBoxButtonFlash(void);
+static void SetPartySlotTilemaps(void);
+static void SetPartySlotTilemap(u8 partyId, bool8 hasMon);
+static void UpdatePartySlotColors(void);
+static void SetUpDoShowPartyMenu(void);
+static bool8 DoShowPartyMenu(void);
+static void UpdateBoxToSendMons(void);
+static void InitPokeStorageBg0(void);
+static void PrintMessage(u8 id);
+static void ShowYesNoWindow(s8 cursorPos);
+static void ClearBottomWindow(void);
+static void AddWallpaperSetsMenu(void);
+static void AddWallpapersMenu(u8 wallpaperSet);
+static u8 GetCurrentBoxOption(void);
+static void InitCursorItemIcon(void);
+static void InitMonIconFields(void);
+static u8 GetMonIconPriorityByCursorPos(void);
+static void CreateMovingMonIcon(void);
+static void InitBoxMonSprites(u8 boxId);
+static void CreateBoxMonIconAtPos(u8 boxPosition);
+static void StartBoxMonIconsScrollOut(s16 speed);
+static void SpriteCB_BoxMonIconScrollIn(struct Sprite *sprite);
+static void SpriteCB_BoxMonIconScrollOut(struct Sprite *sprite);
+static void DestroyBoxMonIconsInColumn(u8 column);
+static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed);
+static void InitBoxMonIconScroll(u8 boxId, s8 direction);
+static bool8 UpdateBoxMonIconScroll(void);
+static void GetIncomingBoxMonData(u8 a);
+static void DestroyBoxMonIconAtPosition(u8 a);
+static void SetBoxMonIconObjMode(u8 a, u8 b);
+static void CreatePartyMonsSprites(bool8 visible);
+static void CompactPartySprites(void);
+static u8 GetNumPartySpritesCompacting(void);
+static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId);
+static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite);
+static void DestroyMovingMonIcon(void);
+static void MovePartySprites(s16 yDelta);
+static void DestroyPartyMonIcon(u8 partyId);
+static void DestroyAllPartyMonIcons(void);
+static void SetPartyMonIconObjMode(u8 partyId, u8 objMode);
+static void SetMovingMonSprite(u8 mode, u8 id);
+static void SetPlacedMonSprite(u8 boxId, u8 position);
+static void SaveMonSpriteAtPos(u8 boxId, u8 position);
+static bool8 MoveShiftingMons(void);
+static void SetReleaseMon(u8 mode, u8 cursorPosition);
+static bool8 TryHideReleaseMonSprite(void);
+static void DestroyReleaseMonIcon(void);
+static void ReshowReleaseMon(void);
+static bool8 ResetReleaseMonSpritePtr(void);
+static void SetMovingMonPriority(u8 priority);
+static void SpriteCB_HeldMon(struct Sprite *sprite);
+static u16 TryLoadMonIconTiles(u16 species);
+static void RemoveSpeciesFromIconList(u16 species);
+static struct Sprite *CreateMonIconSprite(u16 species, u32 personality, s16 x, s16 y, u8 oamPriority, u8 subpriority);
+static void DestroyBoxMonIcon(struct Sprite *sprite);
+static void CreateInitBoxTask(u8 boxId);
+static bool8 IsInitBoxActive(void);
+static void Task_InitBox(u8 taskId);
+static void SetUpScrollToBox(u8 a);
+static bool8 ScrollToBox(void);
+static s8 DetermineBoxScrollDirection(u8 boxId);
+static void SetWallpaperForCurrentBox(u8 a);
+static bool8 DoWallpaperGfxChange(void);
+static void LoadWallpaperGfx(u8 boxId, s8 direction);
+static bool32 WaitForWallpaperGfxLoad(void);
+static void DrawWallpaper(const void *tilemap, s8 direction, u8 offset);
+static void TrimOldWallpaper(void *tilemap);
+static void InitBoxTitle(u8 boxId);
+static void CreateIncomingBoxTitle(u8 boxId, s8 direction);
+static void CycleBoxTitleSprites(void);
+static void SpriteCB_IncomingBoxTitle(struct Sprite *sprite);
+static void SpriteCB_OutgoingBoxTitle(struct Sprite *sprite);
+static void CycleBoxTitleColor(void);
+static s16 GetBoxTitleBaseX(u16 len);
+static void CreateBoxScrollArrows(void);
+static void StartBoxScrollArrowsSlide(s8 direction);
+static void StopBoxScrollArrowsSlide(void);
+static void AnimateBoxScrollArrows(bool8 animate);
+static void SpriteCB_Arrow(struct Sprite *sprite);
+static struct Sprite *CreateChooseBoxArrows(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority);
+static void InitCursor(void);
+static void InitCursorOnReopen(void);
+static void GetCursorCoordsByPos(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y);
+static u16 GetSpeciesAtCursorPosition(void);
+static bool8 UpdateCursorPos(void);
+static void InitNewCursorPos(u8 newCursorArea, u8 newCursorPosition);
+static void InitCursorMove(void);
+static void SetCursorPosition(u8 newCursorArea, u8 newCursorPosition);
+static void DoCursorNewPosUpdate(void);
+static void SetCursorInParty(void);
+static void SetCursorBoxPosition(u8 cursorBoxPosition);
+static void ClearSavedCursorPos(void);
+static void SaveCursorPos(void);
+static u8 GetSavedCursorPos(void);
+static void InitMonPlaceChange(u8 type);
+static void InitMultiMonPlaceChange(bool8 isMoving);
+static bool8 DoMonPlaceChange(void);
+static bool8 MonPlaceChange_Grab(void);
+static bool8 MonPlaceChange_Place(void);
+static bool8 MonPlaceChange_Shift(void);
+static bool8 MultiMonPlaceChange_Down(void);
+static bool8 MultiMonPlaceChange_Up(void);
+static bool8 MonPlaceChange_CursorDown(void);
+static bool8 MonPlaceChange_CursorUp(void);
+static void MoveMon(void);
+static void PlaceMon(void);
+static void RefreshDisplayMon(void);
+static void SetMovingMonData(u8 boxId, u8 position);
+static void SetPlacedMonData(u8 boxId, u8 position);
+static void PurgeMonOrBoxMon(u8 boxId, u8 position);
+static void SetShiftedMonData(u8 boxId, u8 position);
+static bool8 TryStorePartyMonInBox(u8 boxId);
+static void ResetSelectionAfterDeposit(void);
+static void InitReleaseMon(void);
+static bool8 TryHideReleaseMon(void);
+static void ReleaseMon(void);
+static void TrySetCursorFistAnim(void);
+static void GetRestrictedReleaseMoves(u16 *moves);
+static void InitCanReleaseMonVars(void);
+static bool32 AtLeastThreeUsableMons(void);
+static s8 RunCanReleaseMon(void);
+static void SaveMovingMon(void);
+static void LoadSavedMovingMon(void);
+static void InitSummaryScreenData(void);
+static void SetSelectionAfterSummaryScreen(void);
+static void SetMonMarkings(u8 markings);
+static bool8 IsRemovingLastPartyMon(void);
+static bool8 CanShiftMon(void);
+static bool8 IsMonBeingMoved(void);
+static bool8 IsCursorOnBoxTitle(void);
+static bool8 IsCursorOnCloseBox(void);
+static bool8 IsCursorInBox(void);
+static void TryRefreshDisplayMon(void);
+static void ReshowDisplayMon(void);
+static void SetDisplayMonData(const void *data, u8 mode);
+static bool8 HandleInput_InBox(void);
+static bool8 InBoxInput_Normal(void);
+static bool8 InBoxInput_SelectingMultiple(void);
+static bool8 InBoxInput_MovingMultiple(void);
+static bool8 HandleInput_InParty(void);
+static bool8 HandleInput_OnBox(void);
+static bool8 HandleInput_OnButtons(void);
+static u8 HandleInput(void);
+static void AddBoxOptionsMenu(void);
+static u8 SetSelectionMenuTexts(void);
+static u8 SetMenuTexts_Mon(void);
+static u8 SetMenuTexts_Item(void);
+static void SpriteCB_CursorShadow(struct Sprite *sprite);
+static void CreateCursorSprites(void);
+static void ToggleCursorAutoAction(void);
+static u8 GetCursorPosition(void);
+static void GetCursorBoxColumnAndRow(u8 *column, u8 *row);
+static void StartCursorAnim(u8 anim);
+static u8 GetMovingMonOriginalBoxId(void);
+static void SetCursorPriorityTo1(void);
+static void TryHideItemAtCursor(void);
+static void TryShowItemAtCursor(void);
+static void InitMenu(void);
+static void SetMenuText(u8 textId);
+static s8 GetMenuItemTextId(u8 menuIdx);
+static void AddMenu(void);
+static bool8 IsMenuLoading(void);
+static s16 HandleMenuInput(void);
+static void RemoveMenu(void);
+static bool8 MultiMove_Init(void);
+static void MultiMove_Free(void);
+static void MultiMove_SetFunction(u8 id);
+static bool8 MultiMove_RunFunction(void);
+static bool8 MultiMove_Start(void);
+static bool8 MultiMove_Cancel(void);
+static bool8 MultiMove_ChangeSelection(void);
+static bool8 MultiMove_GrabSelection(void);
+static bool8 MultiMove_MoveMons(void);
+static bool8 MultiMove_PlaceMons(void);
+static bool8 MultiMove_TryMoveGroup(u8 dir);
+static void MultiMove_UpdateSelectedIcons(void);
+static void MultiMove_SelectColumn(u8 column, u8 minRow, u8 maxRow);
+static void MultiMove_SelectRow(u8 row, u8 minColumn, u8 maxColumn);
+static void MultiMove_DeselectColumn(u8 column, u8 minRow, u8 maxRow);
+static void MultiMove_DeselectRow(u8 row, u8 minColumn, u8 maxColumn);
+static void MultiMove_SetIconToBg(u8 x, u8 y);
+static void MultiMove_ClearIconFromBg(u8 x, u8 y);
+static void MultiMove_InitMove(u16 x, u16 y, u16 moveSteps);
+static u8 MultiMove_UpdateMove(void);
+static void MultiMove_GetMonsFromSelection(void);
+static void MultiMove_RemoveMonsFromBox(void);
+static void MultiMove_CreatePlacedMonIcons(void);
+static void MultiMove_SetPlacedMonData(void);
+static void MultiMove_ResetBg(void);
+static u8 MultiMove_GetOrigin(void);
+static bool8 MultiMove_CanPlaceSelection(void);
+static void CreateItemIconSprites(void);
+static void TryLoadItemIconAtPos(u8 cursorArea, u8 cursorPos);
+static void TryHideItemIconAtPos(u8 cursorArea, u8 cursorPos);
+static void TakeItemFromMon(u8 cursorArea, u8 cursorPos);
+static void InitItemIconInCursor(u16 itemId);
+static void SwapItemsWithMon(u8 cursorArea, u8 cursorPos);
+static void GiveItemToMon(u8 cursorArea, u8 cursorPos);
+static void MoveItemFromMonToBag(u8 cursorArea, u8 cursorPos);
+static void MoveItemFromCursorToBag(void);
+static void MoveHeldItemWithPartyMenu(void);
+static bool8 IsItemIconAnimActive(void);
+static bool8 IsMovingItem(void);
+static const u8 *GetMovingItemName(void);
+static u16 GetMovingItemId(void);
+static u8 GetNewItemIconIdx(void);
+static bool32 IsItemIconAtPosition(u8 cursorArea, u8 cursorPos);
+static u8 GetItemIconIdxByPosition(u8 cursorArea, u8 cursorPos);
+static u8 GetItemIconIdxBySprite(struct Sprite *sprite);
+static void SetItemIconPosition(u8 id, u8 cursorArea, u8 cursorPos);
+static void LoadItemIconGfx(u8 id, const u32 *itemTiles, const u32 *itemPal);
+static void SetItemIconAffineAnim(u8 id, u8 animNum);
+static void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos);
+static void SetItemIconActive(u8 id, bool8 active);
+static const void *GetItemIconPic(u16 itemId);
+static const void *GetItemIconPalette(u16 itemId);
+static void PrintItemDescription(void);
+static void InitItemInfoWindow(void);
+static bool8 UpdateItemInfoWindowSlideIn(void);
+static bool8 UpdateItemInfoWindowSlideOut(void);
+static void DrawItemInfoWindow(u32 x);
+static void SpriteCB_ItemIcon_WaitAnim(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_ToHand(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_SetPosToCursor(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_SwapToMon(struct Sprite *sprite);
+static void SpriteCB_ItemIcon_HideParty(struct Sprite *sprite);
+static void BackupPokemonStorage(void);
+static void RestorePokemonStorage(void);
+static void SetCurrentBox(u8 boxId);
+static u8 GetBoxWallpaper(u8 boxId);
+static void SetBoxWallpaper(u8 boxId, u8 wallpaperId);
+static void TilemapUtil_Init(u8 count);
+static void TilemapUtil_Free(void);
+static void TilemapUtil_UpdateAll(void);
+static void TilemapUtil_SetMap(u8 id, u8 bg, const void *tilemap, u16 width, u16 height);
+static void TilemapUtil_SetSavedMap(u8 id, const void *tilemap);
+static void TilemapUtil_SetPos(u8 id, u16 x, u16 y);
+static void TilemapUtil_SetRect(u8 id, u16 x, u16 y, u16 width, u16 height);
+static void TilemapUtil_Move(u8 id, u8 mode, s8 val);
+static void TilemapUtil_Update(u8 id);
+static void TilemapUtil_DrawPrev(u8 id);
+static void TilemapUtil_Draw(u8 id);
+static void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max);
+static void UnkUtil_Run(void);
+static bool8 UnkUtil_CpuAdd(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg);
+static void UnkUtil_CpuRun(struct UnkUtilData *data);
+static bool8 UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height);
+static void UnkUtil_DmaRun(struct UnkUtilData *data);
 
 static const struct PokemonStorageMenuText sMainMenuTexts[OPTIONS_COUNT] =
 {
@@ -1151,13 +1033,7 @@ static const u16 sDisplayMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/displ
 
 static const u32 sDisplayMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
 
-static const u16 sPkmnData_Tilemap[] =
-{
-    0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0108,
-    0x0111, 0x0112, 0x0113, 0x0114, 0x0115, 0x0116, 0x0117, 0x0118,
-    0x2101, 0x2102, 0x2103, 0x2104, 0x2105, 0x2106, 0x2107, 0x2108,
-    0x2111, 0x2112, 0x2113, 0x2114, 0x2115, 0x2116, 0x2117, 0x2118,
-};
+static const u16 sPkmnData_Tilemap[]         = INCBIN_U16("graphics/pokemon_storage/pkmn_data.bin");
 
 static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
 
@@ -1173,26 +1049,11 @@ const u32 gStorageSystemMenu_Gfx[] = INCGFX_U32("graphics/pokemon_storage/menu.p
 
 const u32 gStorageSystemPartyMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/party_menu.bin", ".lz");
 
-static const u16 sCloseBoxButton_Tilemap[] =
-{
-    0x014C, 0x014D, 0x014E, 0x014F, 0x0170, 0x0171, 0x0172, 0x0173,
-    0x0174, 0x015C, 0x015D, 0x015E, 0x015F, 0x0180, 0x0181, 0x0182,
-    0x0183, 0x0184, 0x0175, 0x0176, 0x0177, 0x0178, 0x0179, 0x017A,
-    0x017B, 0x017C, 0x017D, 0x0185, 0x0186, 0x0187, 0x0188, 0x0189,
-    0x018A, 0x018B, 0x018C, 0x018D,
-};
+static const u16 sCloseBoxButton_Tilemap[]   = INCBIN_U16("graphics/pokemon_storage/close_box_button.bin");
 
-static const u16 sPartySlotFilled_Tilemap[] =
-{
-    0x1140, 0x1141, 0x1141, 0x1142, 0x1150, 0x1151, 0x1151, 0x1152,
-    0x1160, 0x1161, 0x1161, 0x1162,
-};
+static const u16 sPartySlotFilled_Tilemap[]  = INCBIN_U16("graphics/pokemon_storage/party_slot_filled.bin");
 
-static const u16 sPartySlotEmpty_Tilemap[] =
-{
-    0x1143, 0x1144, 0x1144, 0x1145, 0x1153, 0x1154, 0x1154, 0x1155,
-    0x1163, 0x1164, 0x1164, 0x1165,
-};
+static const u16 sPartySlotEmpty_Tilemap[]   = INCBIN_U16("graphics/pokemon_storage/party_slot_empty.bin");
 
 static const u16 sWaveform_Pal[] = INCGFX_U16("graphics/pokemon_storage/waveform.png", ".gbapal");
 
@@ -1284,6 +1145,8 @@ static const struct SpriteSheet sSpriteSheet_Waveform =
 {
     sWaveform_Gfx, sizeof(sWaveform_Gfx), GFXTAG_WAVEFORM
 };
+
+static const struct OamData sOamData_DisplayMon;
 
 static const struct SpriteTemplate sSpriteTemplate_DisplayMon =
 {
@@ -1423,6 +1286,8 @@ static const struct SpriteTemplate sSpriteTemplate_Waveform =
     .callback = SpriteCallbackDummy,
 };
 
+static const struct OamData sOamData_MonIcon;
+
 static const struct SpriteTemplate sSpriteTemplate_MonIcon =
 {
     .tileTag = GFXTAG_MON_ICON,
@@ -1546,7 +1411,7 @@ static const struct SpriteTemplate sSpriteTemplate_Arrow =
     .anims = sAnims_Arrow,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = sub_080CCA8C
+    .callback = SpriteCB_Arrow
 };
 
 static const u16 sHandCursor_Pal[] =
@@ -1557,8 +1422,6 @@ INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
 
 static const u8 sHandCursorShadow_Gfx[] =
 INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
-
-static void DrawTextWindowWithColors(const u8 *string, void *dst, u16 offset, u8 bgColor, u8 fgColor, u8 shadowColor, void *buffer);
 
 static void DrawTextWindowWithDefaultColors(const u8 *string, void *dst, u8 zero1, u16 offset, u8 bgColor, void *buffer)
 {
@@ -1714,7 +1577,7 @@ u8 *StringCopyAndFillWithSpaces(u8 *dst, const u8 *src, u16 n)
     return str;
 }
 
-void sub_080C69B4(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcLeft, u16 srcTop, u16 destWidth, u16 destHeight, u16 srcWidth)
+static void UnusedWriteRectCpu(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcLeft, u16 srcTop, u16 destWidth, u16 destHeight, u16 srcWidth)
 {
     u16 i;
 
@@ -1729,7 +1592,7 @@ void sub_080C69B4(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcL
     }
 }
 
-void sub_080C6A30(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height)
+static void UnusedWriteRectDma(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height)
 {
     u16 i;
 
@@ -1739,14 +1602,14 @@ void sub_080C6A30(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height)
         Dma3FillLarge16_(0, dest, width);
 }
 
-void Task_PokemonStorageSystemPC(u8 taskId)
+static void Task_PCMainMenu(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
     switch (task->data[0])
     {
     case 0:
-        sub_080C6E88(task->data[1], &task->data[15]);
+        CreateMainMenu(task->data[1], &task->data[15]);
         LoadMessageBoxAndBorderGfx();
         DrawDialogueFrame(0, FALSE);
         FillWindowPixelBuffer(0, PIXEL_FILL(1));
@@ -1848,28 +1711,28 @@ void Task_PokemonStorageSystemPC(u8 taskId)
 
 void ShowPokemonStorageSystemPC(void)
 {
-    u8 taskId = CreateTask(Task_PokemonStorageSystemPC, 80);
+    u8 taskId = CreateTask(Task_PCMainMenu, 80);
 
     gTasks[taskId].data[0] = 0;
     gTasks[taskId].data[1] = 0;
     LockPlayerFieldControls();
 }
 
-void FieldCb_ReturnToPcMenu(void)
+static void FieldTask_ReturnToPcMenu(void)
 {
     u8 taskId;
     MainCallback vblankCb = gMain.vblankCallback;
 
     SetVBlankCallback(NULL);
-    taskId = CreateTask(Task_PokemonStorageSystemPC, 80);
+    taskId = CreateTask(Task_PCMainMenu, 80);
     gTasks[taskId].data[0] = 0;
     gTasks[taskId].data[1] = sPreviousBoxOption;
-    Task_PokemonStorageSystemPC(taskId);
+    Task_PCMainMenu(taskId);
     SetVBlankCallback(vblankCb);
     FadeInFromBlack();
 }
 
-void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr)
+static void CreateMainMenu(u8 whichMenu, s16 *windowIdPtr)
 {
     s16 windowId = AddWindow(&sWindowTemplate_MainMenu);
 
@@ -1879,14 +1742,14 @@ void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr)
     *windowIdPtr = windowId;
 }
 
-void CB2_ExitPokeStorage(void)
+static void CB2_ExitPokeStorage(void)
 {
     sPreviousBoxOption = GetCurrentBoxOption();
-    gFieldCallback = FieldCb_ReturnToPcMenu;
+    gFieldCallback = FieldTask_ReturnToPcMenu;
     SetMainCallback2(CB2_ReturnToField);
 }
 
-s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 stopIdx, u8 mode)
+static s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 stopIdx, u8 mode)
 {
     s16 i;
     s16 direction;
@@ -1941,7 +1804,7 @@ void ResetPokemonStorageSystem(void)
     ResetWaldaWallpaper();
 }
 
-void sub_080C7080(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette)
+static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette)
 {
     struct SpritePalette palette =
     {
@@ -1965,7 +1828,7 @@ void sub_080C7080(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 su
     menu->loadedPalette = loadPalette;
 }
 
-void sub_080C7128(void)
+static void FreeChooseBoxMenu(void)
 {
     if (sChooseBoxMenu->loadedPalette)
         FreeSpritePaletteByTag(sChooseBoxMenu->paletteTag);
@@ -1974,17 +1837,17 @@ void sub_080C7128(void)
     FreeSpriteTilesByTag(sChooseBoxMenu->tileTag + 1);
 }
 
-void sub_080C716C(u8 boxId)
+static void CreateChooseBoxMenuSprites(u8 boxId)
 {
-    sub_080C71F0(boxId);
+    ChooseBoxMenu_CreateSprites(boxId);
 }
 
-void sub_080C717C(void)
+static void DestroyChooseBoxMenuSprites(void)
 {
-    sub_080C73D0();
+    ChooseBoxMenu_DestroySprites();
 }
 
-bool8 HandleBoxChooseSelectionInput(void)
+static bool8 HandleChooseBoxMenuInput(void)
 {
     if (gMain.newKeys & B_BUTTON)
     {
@@ -1999,18 +1862,18 @@ bool8 HandleBoxChooseSelectionInput(void)
     if (gMain.newKeys & DPAD_LEFT)
     {
         PlaySE(SE_SELECT);
-        sub_080C7470();
+        ChooseBoxMenu_MoveLeft();
     }
     else if (gMain.newKeys & DPAD_RIGHT)
     {
         PlaySE(SE_SELECT);
-        sub_080C743C();
+        ChooseBoxMenu_MoveRight();
     }
 
     return 200;
 }
 
-void sub_080C71F0(u8 boxId)
+static void ChooseBoxMenu_CreateSprites(u8 boxId)
 {
     u16 i;
     u8 spriteId;
@@ -2060,20 +1923,20 @@ void sub_080C71F0(u8 boxId)
 
         for (i = 0; i < ARRAY_COUNT(sChooseBoxMenu->arrowSprites); i++)
         {
-            sChooseBoxMenu->arrowSprites[i] = sub_080CCB64(72 * i + 124, 88, i, 0, sChooseBoxMenu->subpriority);
+            sChooseBoxMenu->arrowSprites[i] = CreateChooseBoxArrows(72 * i + 124, 88, i, 0, sChooseBoxMenu->subpriority);
             if (sChooseBoxMenu->arrowSprites[i])
             {
                 sChooseBoxMenu->arrowSprites[i]->data[0] = (i == 0 ? -1 : 1);
-                sChooseBoxMenu->arrowSprites[i]->callback = sub_080C7590;
+                sChooseBoxMenu->arrowSprites[i]->callback = SpriteCB_ChooseBoxArrow;
             }
         }
 
-        sub_080C74A0();
-        sub_080C7528(text, 5, 3);
+        ChooseBoxMenu_PrintInfo();
+        ChooseBoxMenu_PrintText(text, 5, 3);
     }
 }
 
-void sub_080C73D0(void)
+static void ChooseBoxMenu_DestroySprites(void)
 {
     u16 i;
 
@@ -2099,15 +1962,16 @@ void sub_080C73D0(void)
     }
 }
 
-void sub_080C743C(void)
+static void ChooseBoxMenu_MoveRight(void)
 {
     if (++sChooseBoxMenu->curBox > 13)
         sChooseBoxMenu->curBox = 0;
 
-    sub_080C74A0();
+    ChooseBoxMenu_PrintInfo();
 }
 
-__attribute__((naked)) void sub_080C7470(void)
+// The JP wraparound decrement uses a different register allocation.
+static __attribute__((naked)) void ChooseBoxMenu_MoveLeft(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2131,7 +1995,7 @@ __attribute__((naked)) void sub_080C7470(void)
         "	lsls r3, r3, #2\n\t"
         "	adds r0, r2, r3\n\t"
         "	strb r1, [r0]\n\t"
-        "	bl sub_080C74A0\n\t"
+        "	bl ChooseBoxMenu_PrintInfo\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -2139,7 +2003,7 @@ __attribute__((naked)) void sub_080C7470(void)
     );
 }
 
-void sub_080C74A0(void)
+static void ChooseBoxMenu_PrintInfo(void)
 {
     u8 numMons = CountMonsInBox(sChooseBoxMenu->curBox);
     u8 *str = StringCopy(sChooseBoxMenu->boxName, GetBoxNamePtr(sChooseBoxMenu->curBox));
@@ -2148,19 +2012,19 @@ void sub_080C74A0(void)
         *str++ = 0;
     *str = EOS;
 
-    sub_080C7528(sChooseBoxMenu->boxName, 0, 1);
+    ChooseBoxMenu_PrintText(sChooseBoxMenu->boxName, 0, 1);
     ConvertIntToDecimalStringN(sChooseBoxMenu->boxName, numMons, 1, 2);
-    sub_080C7528(sChooseBoxMenu->boxName, 3, 3);
+    ChooseBoxMenu_PrintText(sChooseBoxMenu->boxName, 3, 3);
 }
 
-void sub_080C7528(u8 *str, u16 x, u16 y)
+static void ChooseBoxMenu_PrintText(u8 *str, u16 x, u16 y)
 {
     DrawTextWindowWithColors(str,
                  (void *)(0x06010000 + (GetSpriteTileStartByTag(sChooseBoxMenu->tileTag) << 5) + (y << 8) + (x << 5)),
                  0x100, 4, 0xF, 0xE, sChooseBoxMenu->unused2);
 }
 
-void sub_080C7590(struct Sprite *sprite)
+static void SpriteCB_ChooseBoxArrow(struct Sprite *sprite)
 {
     sprite->data[1]++;
     if (sprite->data[1] > 3)
@@ -2176,7 +2040,7 @@ void sub_080C7590(struct Sprite *sprite)
     }
 }
 
-void VBlankCB_PokeStorage(void)
+static void VBlankCB_PokeStorage(void)
 {
     LoadOam();
     ProcessSpriteCopyRequests();
@@ -2185,7 +2049,7 @@ void VBlankCB_PokeStorage(void)
     SetGpuReg(REG_OFFSET_BG2HOFS, sStorage->bg2_X);
 }
 
-void CB2_PokeStorage(void)
+static void CB2_PokeStorage(void)
 {
     RunTasks();
     DoScheduledBgTilemapCopiesToVram();
@@ -2195,7 +2059,7 @@ void CB2_PokeStorage(void)
     BuildOamBuffer();
 }
 
-void EnterPokeStorage(u8 boxOption)
+static void EnterPokeStorage(u8 boxOption)
 {
     ResetTasks();
     sCurrentBoxOption = boxOption;
@@ -2216,7 +2080,7 @@ void EnterPokeStorage(u8 boxOption)
     }
 }
 
-void CB2_ReturnToPokeStorage(void)
+static void CB2_ReturnToPokeStorage(void)
 {
     ResetTasks();
     sStorage = Alloc(sizeof(*sStorage));
@@ -2234,7 +2098,7 @@ void CB2_ReturnToPokeStorage(void)
     }
 }
 
-void ResetAllBgCoords(void)
+static void ResetAllBgCoords(void)
 {
     SetGpuReg(0x10, 0);
     SetGpuReg(0x12, 0);
@@ -2246,7 +2110,7 @@ void ResetAllBgCoords(void)
     SetGpuReg(0x1E, 0);
 }
 
-void sub_080C7734(void)
+static void ResetForPokeStorage(void)
 {
     ResetPaletteFade();
     ResetSpriteData();
@@ -2257,20 +2121,20 @@ void sub_080C7734(void)
     UnkUtil_Init(&sStorage->unkUtil, sStorage->unkUtilData, 8);
     gKeyRepeatStartDelay = 20;
     ClearScheduledBgCopiesToVram();
-    sub_080D1E3C(3);
-    sub_080D1EE4(0, 1, sPkmnData_Tilemap, 8, 4);
-    sub_080D2010(0, 1, 0);
+    TilemapUtil_Init(3);
+    TilemapUtil_SetMap(0, 1, sPkmnData_Tilemap, 8, 4);
+    TilemapUtil_SetPos(0, 1, 0);
     sStorage->closeBoxFlashing = FALSE;
 }
 
-void sub_080C77B8(void)
+static void InitStartingPosData(void)
 {
     ClearSavedCursorPos();
     sInPartyMenu = (sStorage->boxOption == 1);
     sDepositBoxId = 0;
 }
 
-void sub_080C77E8(void)
+static void SetMonIconTransparency(void)
 {
     if (sStorage->boxOption == 3)
     {
@@ -2281,42 +2145,42 @@ void sub_080C77E8(void)
     SetGpuReg(0, 0xFA << 5);
 }
 
-void SetPSSCallback(void (*func)(void))
+static void SetPokeStorageTask(TaskFunc newFunc)
 {
-    gTasks[sStorage->taskId].func = func;
+    gTasks[sStorage->taskId].func = newFunc;
     sStorage->state = 0;
 }
 
-void Task_InitPokeStorage(u8 taskId)
+static void Task_InitPokeStorage(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
         SetVBlankCallback(NULL);
         SetGpuReg(0, 0);
-        sub_080C7734();
+        ResetForPokeStorage();
         if (sStorage->isReopening)
         {
             switch (sWhichToReshow)
             {
             case 1:
-                sub_080CE00C();
+                LoadSavedMovingMon();
                 break;
             case 0:
-                sub_080CE160();
+                SetSelectionAfterSummaryScreen();
                 break;
             case 2:
                 GiveChosenBagItem();
                 break;
             }
         }
-        LoadPSSMenuGfx();
+        LoadPokeStorageMenuGfx();
         LoadWaveformSpritePalette();
         break;
     case 1:
         if (!InitPokeStorageWindows())
         {
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
             return;
         }
         break;
@@ -2329,38 +2193,38 @@ void Task_InitPokeStorage(u8 taskId)
     case 3:
         ResetAllBgCoords();
         if (!sStorage->isReopening)
-            sub_080C77B8();
+            InitStartingPosData();
         break;
     case 4:
-        sub_080CA778();
+        InitMonIconFields();
         if (!sStorage->isReopening)
-            sub_080CCBE8();
+            InitCursor();
         else
-            sub_080CCC68();
+            InitCursorOnReopen();
         break;
     case 5:
-        if (!sub_080CFA04())
+        if (!MultiMove_Init())
         {
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
             return;
         }
         else
         {
             SetScrollingBackground();
-            sub_080CA480();
+            InitPokeStorageBg0();
         }
         break;
     case 6:
-        sub_080C994C();
+        InitPalettesAndSprites();
         break;
     case 7:
-        sub_080C9F68();
+        InitSupplementalTilemaps();
         break;
     case 8:
-        sub_080CBBA0(StorageGetCurrentBox());
+        CreateInitBoxTask(StorageGetCurrentBox());
         break;
     case 9:
-        if (sub_080CBBD0())
+        if (IsInitBoxActive())
             return;
 
         if (sStorage->boxOption != 3)
@@ -2372,21 +2236,21 @@ void Task_InitPokeStorage(u8 taskId)
         }
         else
         {
-            sub_080D0500();
-            sub_080CA720();
+            CreateItemIconSprites();
+            InitCursorItemIcon();
         }
         break;
     case 10:
-        sub_080C77E8();
+        SetMonIconTransparency();
         if (!sStorage->isReopening)
         {
             BlendPalettes(-1, 16, 0);
-            SetPSSCallback(Cb_ShowPSS);
+            SetPokeStorageTask(Task_ShowPokeStorage);
         }
         else
         {
             BlendPalettes(-1, 16, 0);
-            SetPSSCallback(Cb_ReshowPSS);
+            SetPokeStorageTask(Task_ReshowPokeStorage);
         }
         SetVBlankCallback(VBlankCB_PokeStorage);
         return;
@@ -2397,7 +2261,7 @@ void Task_InitPokeStorage(u8 taskId)
     sStorage->state++;
 }
 
-void Cb_ShowPSS(void)
+static void Task_ShowPokeStorage(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2408,12 +2272,12 @@ void Cb_ShowPSS(void)
         break;
     case 1:
         if (!IsComputerScreenOpenEffectActive())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_ReshowPSS(void)
+static void Task_ReshowPokeStorage(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2426,12 +2290,12 @@ void Cb_ReshowPSS(void)
         {
             if (sWhichToReshow == 2 && gSpecialVar_ItemId != 0)
             {
-                PrintStorageActionText(28);
+                PrintMessage(28);
                 sStorage->state++;
             }
             else
             {
-                SetPSSCallback(Cb_MainPSS);
+                SetPokeStorageTask(Task_PokeStorageMain);
             }
         }
         break;
@@ -2447,17 +2311,17 @@ void Cb_ReshowPSS(void)
         break;
     case 3:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_MainPSS(void)
+static void Task_PokeStorageMain(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        switch (sub_080CF268())
+        switch (HandleInput())
         {
         case INPUT_MOVE_CURSOR:
             PlaySE(SE_SELECT);
@@ -2466,13 +2330,13 @@ void Cb_MainPSS(void)
         case INPUT_SHOW_PARTY:
             if (sStorage->boxOption != OPTION_MOVE_MONS && sStorage->boxOption != OPTION_MOVE_ITEMS)
             {
-                PrintStorageActionText(16);
+                PrintMessage(16);
                 sStorage->state = 3;
             }
             else
             {
                 ClearSavedCursorPos();
-                SetPSSCallback(Cb_ShowPartyPokemon);
+                SetPokeStorageTask(Task_ShowPartyPokemon);
             }
             break;
         case INPUT_HIDE_PARTY:
@@ -2481,25 +2345,25 @@ void Cb_MainPSS(void)
                 if (IsMonBeingMoved() && ItemIsMail(sStorage->displayMonItemId))
                     sStorage->state = 5;
                 else
-                    SetPSSCallback(Cb_HidePartyPokemon);
+                    SetPokeStorageTask(Task_HidePartyPokemon);
             }
             else if (sStorage->boxOption == OPTION_MOVE_ITEMS)
             {
-                SetPSSCallback(Cb_HidePartyPokemon);
+                SetPokeStorageTask(Task_HidePartyPokemon);
             }
             break;
         case INPUT_CLOSE_BOX:
-            SetPSSCallback(Cb_OnCloseBoxPressed);
+            SetPokeStorageTask(Task_OnCloseBoxPressed);
             break;
         case INPUT_PRESSED_B:
-            SetPSSCallback(Cb_OnBPressed);
+            SetPokeStorageTask(Task_OnBPressed);
             break;
         case INPUT_BOX_OPTIONS:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_HandleBoxOptions);
+            SetPokeStorageTask(Task_HandleBoxOptions);
             break;
         case INPUT_IN_MENU:
-            SetPSSCallback(Cb_OnSelectedMon);
+            SetPokeStorageTask(Task_OnSelectedMon);
             break;
         case INPUT_SCROLL_RIGHT:
             PlaySE(SE_SELECT);
@@ -2513,7 +2377,7 @@ void Cb_MainPSS(void)
             }
             else
             {
-                sub_080CF724();
+                TryHideItemAtCursor();
                 sStorage->state = 10;
             }
             break;
@@ -2529,12 +2393,12 @@ void Cb_MainPSS(void)
             }
             else
             {
-                sub_080CF724();
+                TryHideItemAtCursor();
                 sStorage->state = 10;
             }
             break;
         case INPUT_DEPOSIT:
-            if (!CanMovePartyMon())
+            if (!IsRemovingLastPartyMon())
             {
                 if (ItemIsMail(sStorage->displayMonItemId))
                 {
@@ -2543,7 +2407,7 @@ void Cb_MainPSS(void)
                 else
                 {
                     PlaySE(SE_SELECT);
-                    SetPSSCallback(Cb_DepositMenu);
+                    SetPokeStorageTask(Task_DepositMenu);
                 }
             }
             else
@@ -2552,14 +2416,14 @@ void Cb_MainPSS(void)
             }
             break;
         case INPUT_MOVE_MON:
-            if (CanMovePartyMon())
+            if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 4;
             }
             else
             {
                 PlaySE(SE_SELECT);
-                SetPSSCallback(Cb_MoveMon);
+                SetPokeStorageTask(Task_MoveMon);
             }
             break;
         case INPUT_SHIFT_MON:
@@ -2570,28 +2434,28 @@ void Cb_MainPSS(void)
             else
             {
                 PlaySE(SE_SELECT);
-                SetPSSCallback(Cb_ShiftMon);
+                SetPokeStorageTask(Task_ShiftMon);
             }
             break;
         case INPUT_WITHDRAW:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_WithdrawMon);
+            SetPokeStorageTask(Task_WithdrawMon);
             break;
         case INPUT_PLACE_MON:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_PlaceMon);
+            SetPokeStorageTask(Task_PlaceMon);
             break;
         case INPUT_TAKE_ITEM:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_TakeItemForMoving);
+            SetPokeStorageTask(Task_TakeItemForMoving);
             break;
         case INPUT_GIVE_ITEM:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_GiveMovingItemToMon);
+            SetPokeStorageTask(Task_GiveMovingItemToMon);
             break;
         case INPUT_SWITCH_ITEMS:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_SwitchSelectedItem);
+            SetPokeStorageTask(Task_SwitchSelectedItem);
             break;
         case INPUT_MULTIMOVE_START:
             PlaySE(SE_SELECT);
@@ -2627,15 +2491,15 @@ void Cb_MainPSS(void)
         }
         break;
     case 1:
-        if (!sub_080CCDD0())
+        if (!UpdateCursorPos())
         {
             if (IsCursorOnCloseBox())
-                sub_080CA224();
+                StartFlashingCloseBoxButton();
             else
                 StopFlashingCloseBoxButton();
 
             if (sStorage->setMosaic)
-                BoxSetMosaic();
+                StartDisplayMonMosaicEffect();
             sStorage->state = 0;
         }
         break;
@@ -2645,13 +2509,13 @@ void Cb_MainPSS(void)
             SetCurrentBox(sStorage->newCurrBoxId);
             if (!sInPartyMenu && !IsMonBeingMoved())
             {
-                sub_080CD888();
-                BoxSetMosaic();
+                RefreshDisplayMon();
+                StartDisplayMonMosaicEffect();
             }
 
             if (sStorage->boxOption == OPTION_MOVE_ITEMS)
             {
-                sub_080CF748();
+                TryShowItemAtCursor();
                 sStorage->state = 11;
             }
             else
@@ -2669,52 +2533,52 @@ void Cb_MainPSS(void)
         break;
     case 4:
         PlaySE(SE_FAILURE);
-        PrintStorageActionText(13);
+        PrintMessage(13);
         sStorage->state = 6;
         break;
     case 5:
         PlaySE(SE_FAILURE);
-        PrintStorageActionText(22);
+        PrintMessage(22);
         sStorage->state = 6;
         break;
     case 6:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 7:
-        if (!sub_080CFA84())
+        if (!MultiMove_RunFunction())
             sStorage->state = 0;
         break;
     case 8:
-        if (!sub_080CFA84())
-            SetPSSCallback(Cb_MoveMon);
+        if (!MultiMove_RunFunction())
+            SetPokeStorageTask(Task_MoveMon);
         break;
     case 9:
-        if (!sub_080CFA84())
+        if (!MultiMove_RunFunction())
         {
             if (sStorage->setMosaic)
-                BoxSetMosaic();
+                StartDisplayMonMosaicEffect();
             sStorage->state = 0;
         }
         break;
     case 10:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
             SetUpScrollToBox(sStorage->newCurrBoxId);
             sStorage->state = 2;
         }
         break;
     case 11:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
             sStorage->state = 0;
         break;
     }
 }
 
-void Cb_ShowPartyPokemon(void)
+static void Task_ShowPartyPokemon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2724,12 +2588,12 @@ void Cb_ShowPartyPokemon(void)
         break;
     case 1:
         if (!DoShowPartyMenu())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_HidePartyPokemon(void)
+static void Task_HidePartyPokemon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2741,54 +2605,54 @@ void Cb_HidePartyPokemon(void)
     case 1:
         if (!HidePartyMenu())
         {
-            sub_080CD474(GetSavedCursorPos());
+            SetCursorBoxPosition(GetSavedCursorPos());
             sStorage->state++;
         }
         break;
     case 2:
-        if (!sub_080CCDD0())
+        if (!UpdateCursorPos())
         {
             if (sStorage->setMosaic)
-                BoxSetMosaic();
-            SetPSSCallback(Cb_MainPSS);
+                StartDisplayMonMosaicEffect();
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_OnSelectedMon(void)
+static void Task_OnSelectedMon(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        if (!sub_080C9B2C())
+        if (!IsDisplayMosaicActive())
         {
             PlaySE(5);
             if (sStorage->boxOption != 3)
-                PrintStorageActionText(4);
-            else if (IsActiveItemMoving() || sStorage->displayMonItemId != ITEM_NONE)
-                PrintStorageActionText(23);
+                PrintMessage(4);
+            else if (IsMovingItem() || sStorage->displayMonItemId != ITEM_NONE)
+                PrintMessage(23);
             else
-                PrintStorageActionText(24);
+                PrintMessage(24);
 
             AddMenu();
             sStorage->state = 1;
         }
         break;
     case 1:
-        if (!sub_080CF948())
+        if (!IsMenuLoading())
             sStorage->state = 2;
         break;
     case 2:
-        switch (sub_080CF94C())
+        switch (HandleMenuInput())
         {
         case -1:
         case 0:
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 3:
-            if (CanMovePartyMon())
+            if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
             }
@@ -2796,13 +2660,13 @@ void Cb_OnSelectedMon(void)
             {
                 PlaySE(5);
                 ClearBottomWindow();
-                SetPSSCallback(Cb_MoveMon);
+                SetPokeStorageTask(Task_MoveMon);
             }
             break;
         case 5:
             PlaySE(5);
             ClearBottomWindow();
-            SetPSSCallback(Cb_PlaceMon);
+            SetPokeStorageTask(Task_PlaceMon);
             break;
         case 4:
             if (!CanShiftMon())
@@ -2813,16 +2677,16 @@ void Cb_OnSelectedMon(void)
             {
                 PlaySE(5);
                 ClearBottomWindow();
-                SetPSSCallback(Cb_ShiftMon);
+                SetPokeStorageTask(Task_ShiftMon);
             }
             break;
         case 2:
             PlaySE(5);
             ClearBottomWindow();
-            SetPSSCallback(Cb_WithdrawMon);
+            SetPokeStorageTask(Task_WithdrawMon);
             break;
         case 1:
-            if (CanMovePartyMon())
+            if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
             }
@@ -2834,11 +2698,11 @@ void Cb_OnSelectedMon(void)
             {
                 PlaySE(5);
                 ClearBottomWindow();
-                SetPSSCallback(Cb_DepositMenu);
+                SetPokeStorageTask(Task_DepositMenu);
             }
             break;
         case 7:
-            if (CanMovePartyMon())
+            if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
             }
@@ -2853,67 +2717,67 @@ void Cb_OnSelectedMon(void)
             else
             {
                 PlaySE(5);
-                SetPSSCallback(Cb_ReleaseMon);
+                SetPokeStorageTask(Task_ReleaseMon);
             }
             break;
         case 6:
             PlaySE(5);
-            SetPSSCallback(Cb_ShowMonSummary);
+            SetPokeStorageTask(Task_ShowMonSummary);
             break;
         case 8:
             PlaySE(5);
-            SetPSSCallback(Cb_ShowMarkMenu);
+            SetPokeStorageTask(Task_ShowMarkMenu);
             break;
         case 12:
             PlaySE(5);
-            SetPSSCallback(Cb_TakeItemForMoving);
+            SetPokeStorageTask(Task_TakeItemForMoving);
             break;
         case 13:
             PlaySE(5);
-            SetPSSCallback(Cb_GiveMovingItemToMon);
+            SetPokeStorageTask(Task_GiveMovingItemToMon);
             break;
         case 16:
-            SetPSSCallback(Cb_ItemToBag);
+            SetPokeStorageTask(Task_ItemToBag);
             break;
         case 15:
             PlaySE(5);
-            SetPSSCallback(Cb_SwitchSelectedItem);
+            SetPokeStorageTask(Task_SwitchSelectedItem);
             break;
         case 14:
             PlaySE(5);
-            SetPSSCallback(Cb_GiveItemFromBag);
+            SetPokeStorageTask(Task_GiveItemFromBag);
             break;
         case 17:
-            SetPSSCallback(Cb_ShowItemInfo);
+            SetPokeStorageTask(Task_ShowItemInfo);
             break;
         }
         break;
     case 3:
         PlaySE(32);
-        PrintStorageActionText(13);
+        PrintMessage(13);
         sStorage->state = 6;
         break;
     case 5:
         PlaySE(32);
-        PrintStorageActionText(17);
+        PrintMessage(17);
         sStorage->state = 6;
         break;
     case 4:
         PlaySE(32);
-        PrintStorageActionText(22);
+        PrintMessage(22);
         sStorage->state = 6;
         break;
     case 6:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_MoveMon(void)
+static void Task_MoveMon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2925,15 +2789,15 @@ void Cb_MoveMon(void)
         if (!DoMonPlaceChange())
         {
             if (sInPartyMenu)
-                SetPSSCallback(sub_080C8F0C);
+                SetPokeStorageTask(Task_HandleMovingMonFromParty);
             else
-                SetPSSCallback(Cb_MainPSS);
+                SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_PlaceMon(void)
+static void Task_PlaceMon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2945,15 +2809,15 @@ void Cb_PlaceMon(void)
         if (!DoMonPlaceChange())
         {
             if (sInPartyMenu)
-                SetPSSCallback(sub_080C8F0C);
+                SetPokeStorageTask(Task_HandleMovingMonFromParty);
             else
-                SetPSSCallback(Cb_MainPSS);
+                SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_ShiftMon(void)
+static void Task_ShiftMon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -2964,21 +2828,21 @@ void Cb_ShiftMon(void)
     case 1:
         if (!DoMonPlaceChange())
         {
-            BoxSetMosaic();
-            SetPSSCallback(Cb_MainPSS);
+            StartDisplayMonMosaicEffect();
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_WithdrawMon(void)
+static void Task_WithdrawMon(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
         if (CalculatePlayerPartyCount() == PARTY_SIZE)
         {
-            PrintStorageActionText(14);
+            PrintMessage(14);
             sStorage->state = 1;
         }
         else
@@ -2992,7 +2856,7 @@ void Cb_WithdrawMon(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 2:
@@ -3013,52 +2877,52 @@ void Cb_WithdrawMon(void)
     case 4:
         if (!DoMonPlaceChange())
         {
-            sub_080CA384();
+            UpdatePartySlotColors();
             sStorage->state++;
         }
         break;
     case 5:
-        SetPSSCallback(Cb_HidePartyPokemon);
+        SetPokeStorageTask(Task_HidePartyPokemon);
         break;
     }
 }
 
-void Cb_DepositMenu(void)
+static void Task_DepositMenu(u8 taskId)
 {
     u8 boxId;
 
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(6);
-        sub_080C7080(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
-        sub_080C716C(sDepositBoxId);
+        PrintMessage(6);
+        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
+        CreateChooseBoxMenuSprites(sDepositBoxId);
         sStorage->state++;
         break;
     case 1:
-        boxId = HandleBoxChooseSelectionInput();
+        boxId = HandleChooseBoxMenuInput();
         switch (boxId)
         {
         case 0xC8:
             break;
         case 0xC9:
             ClearBottomWindow();
-            sub_080C717C();
-            sub_080C7128();
-            SetPSSCallback(Cb_MainPSS);
+            DestroyChooseBoxMenuSprites();
+            FreeChooseBoxMenu();
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         default:
             if (TryStorePartyMonInBox(boxId))
             {
                 sDepositBoxId = boxId;
                 ClearBottomWindow();
-                sub_080C717C();
-                sub_080C7128();
+                DestroyChooseBoxMenuSprites();
+                FreeChooseBoxMenu();
                 sStorage->state = 2;
             }
             else
             {
-                PrintStorageActionText(8);
+                PrintMessage(8);
                 sStorage->state = 4;
             }
             break;
@@ -3066,34 +2930,34 @@ void Cb_DepositMenu(void)
         break;
     case 2:
         CompactPartySlots();
-        sub_080CB1C4();
+        CompactPartySprites();
         sStorage->state++;
         break;
     case 3:
         if (GetNumPartySpritesCompacting() == 0)
         {
-            sub_080CDAA8();
-            BoxSetMosaic();
-            sub_080CA384();
-            SetPSSCallback(Cb_MainPSS);
+            ResetSelectionAfterDeposit();
+            StartDisplayMonMosaicEffect();
+            UpdatePartySlotColors();
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 4:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
-            PrintStorageActionText(6);
+            PrintMessage(6);
             sStorage->state = 1;
         }
         break;
     }
 }
 
-void Cb_ReleaseMon(void)
+static void Task_ReleaseMon(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(9);
+        PrintMessage(9);
         ShowYesNoWindow(1);
         sStorage->state++;
         // fall through
@@ -3103,19 +2967,19 @@ void Cb_ReleaseMon(void)
         case -1:
         case 1:
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 0:
             ClearBottomWindow();
-            InitCanRelaseMonVars();
-            sub_080CDACC();
+            InitCanReleaseMonVars();
+            InitReleaseMon();
             sStorage->state++;
             break;
         }
         break;
     case 2:
         RunCanReleaseMon();
-        if (!sub_080CDB24())
+        if (!TryHideReleaseMon())
         {
             while (1)
             {
@@ -3136,14 +3000,14 @@ void Cb_ReleaseMon(void)
         break;
     case 3:
         ReleaseMon();
-        RefreshCursorMonData();
-        PrintStorageActionText(10);
+        RefreshDisplayMonData();
+        PrintMessage(10);
         sStorage->state++;
         break;
     case 4:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
-            PrintStorageActionText(11);
+            PrintMessage(11);
             sStorage->state++;
         }
         break;
@@ -3154,7 +3018,7 @@ void Cb_ReleaseMon(void)
             if (sInPartyMenu)
             {
                 CompactPartySlots();
-                sub_080CB1C4();
+                CompactPartySprites();
                 sStorage->state++;
             }
             else
@@ -3166,23 +3030,23 @@ void Cb_ReleaseMon(void)
     case 6:
         if (!GetNumPartySpritesCompacting())
         {
-            sub_080CD888();
-            BoxSetMosaic();
-            sub_080CA384();
+            RefreshDisplayMon();
+            StartDisplayMonMosaicEffect();
+            UpdatePartySlotColors();
             sStorage->state++;
         }
         break;
     case 7:
-        SetPSSCallback(Cb_MainPSS);
+        SetPokeStorageTask(Task_PokeStorageMain);
         break;
     case 8:
-        PrintStorageActionText(10);
+        PrintMessage(10);
         sStorage->state++;
         break;
     case 9:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
-            PrintStorageActionText(21);
+            PrintMessage(21);
             sStorage->state++;
         }
         break;
@@ -3190,22 +3054,22 @@ void Cb_ReleaseMon(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            sub_080CB8D8();
+            ReshowReleaseMon();
             sStorage->state++;
         }
         break;
     case 11:
-        if (!sub_080CB914())
+        if (!ResetReleaseMonSpritePtr())
         {
-            sub_080CDBA0();
-            PrintStorageActionText(19);
+            TrySetCursorFistAnim();
+            PrintMessage(19);
             sStorage->state++;
         }
         break;
     case 12:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
-            PrintStorageActionText(20);
+            PrintMessage(20);
             sStorage->state++;
         }
         break;
@@ -3213,18 +3077,18 @@ void Cb_ReleaseMon(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_ShowMarkMenu(void)
+static void Task_ShowMarkMenu(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(12);
+        PrintMessage(12);
         sStorage->markMenu.markings = sStorage->displayMonMarkings;
         OpenMonMarkingsMenu(sStorage->displayMonMarkings, 0xB0, 0x10);
         sStorage->state++;
@@ -3235,14 +3099,14 @@ void Cb_ShowMarkMenu(void)
             FreeMonMarkingsMenu();
             ClearBottomWindow();
             SetMonMarkings(sStorage->markMenu.markings);
-            RefreshCursorMonData();
-            SetPSSCallback(Cb_MainPSS);
+            RefreshDisplayMonData();
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_TakeItemForMoving(void)
+static void Task_TakeItemForMoving(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3254,32 +3118,32 @@ void Cb_TakeItemForMoving(void)
         }
         else
         {
-            SetPSSCallback(Cb_PrintCantStoreMail);
+            SetPokeStorageTask(Task_PrintCantStoreMail);
         }
         break;
     case 1:
         StartCursorAnim(2);
-        Item_FromMonToMoving(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
+        TakeItemFromMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
             StartCursorAnim(3);
             ClearBottomWindow();
-            sub_080CD888();
-            PrintCursorMonInfo();
+            RefreshDisplayMon();
+            PrintDisplayMonInfo();
             sStorage->state++;
         }
         break;
     case 3:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_GiveMovingItemToMon(void)
+static void Task_GiveMovingItemToMon(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3289,16 +3153,16 @@ void Cb_GiveMovingItemToMon(void)
         break;
     case 1:
         StartCursorAnim(2);
-        Item_GiveMovingToMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
+        GiveItemToMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
             StartCursorAnim(0);
-            sub_080CD888();
-            PrintCursorMonInfo();
-            PrintStorageActionText(28);
+            RefreshDisplayMon();
+            PrintDisplayMonInfo();
+            PrintMessage(28);
             sStorage->state++;
         }
         break;
@@ -3311,12 +3175,12 @@ void Cb_GiveMovingItemToMon(void)
         break;
     case 4:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_ItemToBag(void)
+static void Task_ItemToBag(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3324,20 +3188,20 @@ void Cb_ItemToBag(void)
         if (!AddBagItem(sStorage->displayMonItemId, 1))
         {
             PlaySE(SE_FAILURE);
-            PrintStorageActionText(26);
+            PrintMessage(26);
             sStorage->state = 3;
         }
         else
         {
             PlaySE(SE_SELECT);
-            Item_TakeMons(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
+            MoveItemFromMonToBag(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
             sStorage->state = 1;
         }
         break;
     case 1:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
-            PrintStorageActionText(25);
+            PrintMessage(25);
             sStorage->state = 2;
         }
         break;
@@ -3345,26 +3209,26 @@ void Cb_ItemToBag(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            sub_080CD888();
-            PrintCursorMonInfo();
+            RefreshDisplayMon();
+            PrintDisplayMonInfo();
             sStorage->state = 4;
         }
         break;
     case 4:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     case 3:
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_SwitchSelectedItem(void)
+static void Task_SwitchSelectedItem(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3376,21 +3240,21 @@ void Cb_SwitchSelectedItem(void)
         }
         else
         {
-            SetPSSCallback(Cb_PrintCantStoreMail);
+            SetPokeStorageTask(Task_PrintCantStoreMail);
         }
         break;
     case 1:
         StartCursorAnim(2);
-        Item_SwitchMonsWithMoving(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
+        SwapItemsWithMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
             StartCursorAnim(3);
-            sub_080CD888();
-            PrintCursorMonInfo();
-            PrintStorageActionText(29);
+            RefreshDisplayMon();
+            PrintDisplayMonInfo();
+            PrintMessage(29);
             sStorage->state++;
         }
         break;
@@ -3403,12 +3267,12 @@ void Cb_SwitchSelectedItem(void)
         break;
     case 4:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_ShowItemInfo(void)
+static void Task_ShowItemInfo(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3420,13 +3284,13 @@ void Cb_ShowItemInfo(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PlaySE(SE_WIN_OPEN);
-            Cb_HandleMovingMonFromParty();
-            sub_080D10B8();
+            PrintItemDescription();
+            InitItemInfoWindow();
             sStorage->state++;
         }
         break;
     case 2:
-        if (!sub_080D10EC())
+        if (!UpdateItemInfoWindowSlideIn())
             sStorage->state++;
         break;
     case 3:
@@ -3441,23 +3305,23 @@ void Cb_ShowItemInfo(void)
         }
         break;
     case 5:
-        if (!sub_080D1184())
+        if (!UpdateItemInfoWindowSlideOut())
             sStorage->state++;
         break;
     case 6:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_CloseBoxWhileHoldingItem(void)
+static void Task_CloseBoxWhileHoldingItem(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
         PlaySE(SE_SELECT);
-        PrintStorageActionText(27);
+        PrintMessage(27);
         ShowYesNoWindow(0);
         sStorage->state = 1;
         break;
@@ -3467,7 +3331,7 @@ void Cb_CloseBoxWhileHoldingItem(void)
         case -1:
         case 1:
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 0:
             if (AddBagItem(sStorage->movingItemId, 1) == TRUE)
@@ -3477,7 +3341,7 @@ void Cb_CloseBoxWhileHoldingItem(void)
             }
             else
             {
-                PrintStorageActionText(26);
+                PrintMessage(26);
                 sStorage->state = 2;
             }
             break;
@@ -3491,48 +3355,48 @@ void Cb_CloseBoxWhileHoldingItem(void)
         }
         break;
     case 3:
-        sub_080D0A34();
+        MoveItemFromCursorToBag();
         sStorage->state = 4;
         break;
     case 4:
-        if (!sub_080D0AB8())
+        if (!IsItemIconAnimActive())
         {
             StartCursorAnim(0);
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 5:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void sub_080C8F0C(void)
+static void Task_HandleMovingMonFromParty(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
         CompactPartySlots();
-        sub_080CB1C4();
+        CompactPartySprites();
         sStorage->state++;
         break;
     case 1:
         if (GetNumPartySpritesCompacting() == 0)
         {
-            sub_080CA384();
-            SetPSSCallback(Cb_MainPSS);
+            UpdatePartySlotColors();
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_PrintCantStoreMail(void)
+static void Task_PrintCantStoreMail(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(30);
+        PrintMessage(30);
         sStorage->state++;
         break;
     case 1:
@@ -3548,74 +3412,74 @@ void Cb_PrintCantStoreMail(void)
         break;
     case 3:
         if (!IsDma3ManagerBusyWithBgCopy())
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         break;
     }
 }
 
-void Cb_HandleBoxOptions(void)
+static void Task_HandleBoxOptions(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(1);
+        PrintMessage(1);
         AddMenu();
         sStorage->state++;
         break;
     case 1:
-        if (sub_080CF948())
+        if (IsMenuLoading())
             return;
         sStorage->state++;
         // fall through
     case 2:
-        switch (sub_080CF94C())
+        switch (HandleMenuInput())
         {
         case -1:
         case 0:
-            sub_080CCA24(TRUE);
+            AnimateBoxScrollArrows(TRUE);
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 11:
             PlaySE(SE_SELECT);
-            SetPSSCallback(Cb_NameBox);
+            SetPokeStorageTask(Task_NameBox);
             break;
         case 10:
             PlaySE(SE_SELECT);
             ClearBottomWindow();
-            SetPSSCallback(Cb_HandleWallpapers);
+            SetPokeStorageTask(Task_HandleWallpapers);
             break;
         case 9:
             PlaySE(SE_SELECT);
             ClearBottomWindow();
-            SetPSSCallback(Cb_JumpBox);
+            SetPokeStorageTask(Task_JumpBox);
             break;
         }
         break;
     }
 }
 
-void Cb_HandleWallpapers(void)
+static void Task_HandleWallpapers(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
         AddWallpaperSetsMenu();
-        PrintStorageActionText(2);
+        PrintMessage(2);
         sStorage->state++;
         break;
     case 1:
-        if (!sub_080CF948())
+        if (!IsMenuLoading())
             sStorage->state++;
         break;
     case 2:
-        sStorage->wallpaperSetId = sub_080CF94C();
+        sStorage->wallpaperSetId = HandleMenuInput();
         switch (sStorage->wallpaperSetId)
         {
         case -1:
-            sub_080CCA24(TRUE);
+            AnimateBoxScrollArrows(TRUE);
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 18:
         case 19:
@@ -3639,12 +3503,12 @@ void Cb_HandleWallpapers(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             AddWallpapersMenu((u8)sStorage->wallpaperSetId);
-            PrintStorageActionText(3);
+            PrintMessage(3);
             sStorage->state++;
         }
         break;
     case 4:
-        sStorage->wallpaperId = sub_080CF94C();
+        sStorage->wallpaperId = HandleMenuInput();
         switch (sStorage->wallpaperId)
         {
         case -2:
@@ -3665,8 +3529,8 @@ void Cb_HandleWallpapers(void)
     case 5:
         if (!DoWallpaperGfxChange())
         {
-            sub_080CCA24(TRUE);
-            SetPSSCallback(Cb_MainPSS);
+            AnimateBoxScrollArrows(TRUE);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 6:
@@ -3679,30 +3543,30 @@ void Cb_HandleWallpapers(void)
     }
 }
 
-void Cb_JumpBox(void)
+static void Task_JumpBox(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        PrintStorageActionText(5);
-        sub_080C7080(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
-        sub_080C716C(StorageGetCurrentBox());
+        PrintMessage(5);
+        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
+        CreateChooseBoxMenuSprites(StorageGetCurrentBox());
         sStorage->state++;
         break;
     case 1:
-        sStorage->newCurrBoxId = HandleBoxChooseSelectionInput();
+        sStorage->newCurrBoxId = HandleChooseBoxMenuInput();
         switch (sStorage->newCurrBoxId)
         {
         case 0xC8:
             break;
         default:
             ClearBottomWindow();
-            sub_080C717C();
-            sub_080C7128();
+            DestroyChooseBoxMenuSprites();
+            FreeChooseBoxMenu();
             if (sStorage->newCurrBoxId == 0xC9 || sStorage->newCurrBoxId == StorageGetCurrentBox())
             {
-                sub_080CCA24(TRUE);
-                SetPSSCallback(Cb_MainPSS);
+                AnimateBoxScrollArrows(TRUE);
+                SetPokeStorageTask(Task_PokeStorageMain);
             }
             else
             {
@@ -3719,18 +3583,18 @@ void Cb_JumpBox(void)
         if (!ScrollToBox())
         {
             SetCurrentBox((u8)sStorage->newCurrBoxId);
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     }
 }
 
-void Cb_NameBox(void)
+static void Task_NameBox(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        sub_080CDFDC();
+        SaveMovingMon();
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
         sStorage->state++;
         break;
@@ -3739,18 +3603,18 @@ void Cb_NameBox(void)
         {
             sWhichToReshow = 1;
             sStorage->screenChangeType = 2;
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
         }
         break;
     }
 }
 
-void Cb_ShowMonSummary(void)
+static void Task_ShowMonSummary(u8 taskId)
 {
     switch (sStorage->state)
     {
     case 0:
-        sub_080CE064();
+        InitSummaryScreenData();
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
         sStorage->state++;
         break;
@@ -3759,13 +3623,13 @@ void Cb_ShowMonSummary(void)
         {
             sWhichToReshow = 0;
             sStorage->screenChangeType = 1;
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
         }
         break;
     }
 }
 
-void Cb_GiveItemFromBag(void)
+static void Task_GiveItemFromBag(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3778,13 +3642,13 @@ void Cb_GiveItemFromBag(void)
         {
             sWhichToReshow = 2;
             sStorage->screenChangeType = 3;
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
         }
         break;
     }
 }
 
-void Cb_OnCloseBoxPressed(void)
+static void Task_OnCloseBoxPressed(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3792,17 +3656,17 @@ void Cb_OnCloseBoxPressed(void)
         if (IsMonBeingMoved())
         {
             PlaySE(SE_FAILURE);
-            PrintStorageActionText(15);
+            PrintMessage(15);
             sStorage->state = 1;
         }
-        else if (IsActiveItemMoving())
+        else if (IsMovingItem())
         {
-            SetPSSCallback(Cb_CloseBoxWhileHoldingItem);
+            SetPokeStorageTask(Task_CloseBoxWhileHoldingItem);
         }
         else
         {
             PlaySE(SE_SELECT);
-            PrintStorageActionText(0);
+            PrintMessage(0);
             ShowYesNoWindow(0);
             sStorage->state = 2;
         }
@@ -3811,7 +3675,7 @@ void Cb_OnCloseBoxPressed(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 2:
@@ -3820,7 +3684,7 @@ void Cb_OnCloseBoxPressed(void)
         case -1:
         case 1:
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 0:
             PlaySE(SE_PC_OFF);
@@ -3836,16 +3700,16 @@ void Cb_OnCloseBoxPressed(void)
     case 4:
         if (!IsComputerScreenCloseEffectActive())
         {
-            sub_080CA444();
+            UpdateBoxToSendMons();
             gPlayerPartyCount = CalculatePlayerPartyCount();
             sStorage->screenChangeType = 0;
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
         }
         break;
     }
 }
 
-void Cb_OnBPressed(void)
+static void Task_OnBPressed(u8 taskId)
 {
     switch (sStorage->state)
     {
@@ -3853,17 +3717,17 @@ void Cb_OnBPressed(void)
         if (IsMonBeingMoved())
         {
             PlaySE(SE_FAILURE);
-            PrintStorageActionText(15);
+            PrintMessage(15);
             sStorage->state = 1;
         }
-        else if (IsActiveItemMoving())
+        else if (IsMovingItem())
         {
-            SetPSSCallback(Cb_CloseBoxWhileHoldingItem);
+            SetPokeStorageTask(Task_CloseBoxWhileHoldingItem);
         }
         else
         {
             PlaySE(SE_SELECT);
-            PrintStorageActionText(18);
+            PrintMessage(18);
             ShowYesNoWindow(0);
             sStorage->state = 2;
         }
@@ -3872,7 +3736,7 @@ void Cb_OnBPressed(void)
         if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
     case 2:
@@ -3880,7 +3744,7 @@ void Cb_OnBPressed(void)
         {
         case 0:
             ClearBottomWindow();
-            SetPSSCallback(Cb_MainPSS);
+            SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 1:
         case -1:
@@ -3897,16 +3761,16 @@ void Cb_OnBPressed(void)
     case 4:
         if (!IsComputerScreenCloseEffectActive())
         {
-            sub_080CA444();
+            UpdateBoxToSendMons();
             gPlayerPartyCount = CalculatePlayerPartyCount();
             sStorage->screenChangeType = 0;
-            SetPSSCallback((void (*)(void))Cb_ChangeScreen);
+            SetPokeStorageTask(Task_ChangeScreen);
         }
         break;
     }
 }
 
-void Cb_ChangeScreen(u8 taskId)
+static void Task_ChangeScreen(u8 taskId)
 {
     struct BoxPokemon *boxMons;
     u8 mode;
@@ -3914,7 +3778,7 @@ void Cb_ChangeScreen(u8 taskId)
     u8 maxMonIndex;
     u8 screenChangeType = sStorage->screenChangeType;
 
-    if (sStorage->boxOption == OPTION_MOVE_ITEMS && IsActiveItemMoving() == TRUE)
+    if (sStorage->boxOption == OPTION_MOVE_ITEMS && IsMovingItem() == TRUE)
         sMovingItemId = GetMovingItemId();
     else
         sMovingItemId = ITEM_NONE;
@@ -3923,7 +3787,7 @@ void Cb_ChangeScreen(u8 taskId)
     {
     case 0:
     default:
-        FreePSSData();
+        FreePokeStorageData();
         SetMainCallback2(CB2_ExitPokeStorage);
         break;
     case 1:
@@ -3931,15 +3795,15 @@ void Cb_ChangeScreen(u8 taskId)
         monIndex = sStorage->summaryStartPos;
         maxMonIndex = sStorage->summaryMaxPos;
         mode = sStorage->summaryScreenMode;
-        FreePSSData();
+        FreePokeStorageData();
         ShowPokemonSummaryScreen(mode, boxMons, monIndex, maxMonIndex, CB2_ReturnToPokeStorage);
         break;
     case 2:
-        FreePSSData();
+        FreePokeStorageData();
         DoNamingScreen(1, GetBoxNamePtr(StorageGetCurrentBox()), 0, 0, 0, CB2_ReturnToPokeStorage);
         break;
     case 3:
-        FreePSSData();
+        FreePokeStorageData();
         GoToBagMenu(11, 0, CB2_ReturnToPokeStorage);
         break;
     }
@@ -3947,7 +3811,7 @@ void Cb_ChangeScreen(u8 taskId)
     DestroyTask(taskId);
 }
 
-void GiveChosenBagItem(void)
+static void GiveChosenBagItem(void)
 {
     u16 itemId = gSpecialVar_ItemId;
 
@@ -3964,7 +3828,7 @@ void GiveChosenBagItem(void)
     }
 }
 
-void FreePSSData(void)
+static void FreePokeStorageData(void)
 {
     TilemapUtil_Free();
     MultiMove_Free();
@@ -3973,20 +3837,20 @@ void FreePSSData(void)
     FreeAllWindowBuffers();
 }
 
-void SetScrollingBackground(void)
+static void SetScrollingBackground(void)
 {
     SetGpuReg(REG_OFFSET_BG3CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(3) | BGCNT_16COLOR | BGCNT_SCREENBASE(31));
     DecompressAndLoadBgGfxUsingHeap(3, sScrollingBg_Gfx, 0, 0, 0);
     LZ77UnCompVram(sScrollingBg_Tilemap, (void *)BG_SCREEN_ADDR(31));
 }
 
-void ScrollBackground(void)
+static void ScrollBackground(void)
 {
     ChangeBgX(3, 128, BG_COORD_ADD);
     ChangeBgY(3, 128, BG_COORD_SUB);
 }
 
-void LoadPSSMenuGfx(void)
+static void LoadPokeStorageMenuGfx(void)
 {
     InitBgsFromTemplates(0, sBgTemplates, 4);
     DecompressAndLoadBgGfxUsingHeap(1, gStorageSystemMenu_Gfx, 0, 0, 0);
@@ -3996,7 +3860,7 @@ void LoadPSSMenuGfx(void)
     ScheduleBgCopyTilemapToVram(1);
 }
 
-bool8 InitPokeStorageWindows(void)
+static bool8 InitPokeStorageWindows(void)
 {
     if (!InitWindows(sWindowTemplates))
         return FALSE;
@@ -4004,12 +3868,12 @@ bool8 InitPokeStorageWindows(void)
     return TRUE;
 }
 
-void LoadWaveformSpritePalette(void)
+static void LoadWaveformSpritePalette(void)
 {
     LoadSpritePalette(&sWaveformSpritePalette);
 }
 
-void sub_080C994C(void)
+static void InitPalettesAndSprites(void)
 {
     LoadPalette(sInterface_Pal, BG_PLTT_ID(0), 0x20);
     LoadPalette(sPkmnDataGray_Pal, BG_PLTT_ID(2), 0x20);
@@ -4020,13 +3884,13 @@ void sub_080C994C(void)
         LoadPalette(sScrollingBgMoveItems_Pal, BG_PLTT_ID(3), 0x20);
 
     SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(1) | BGCNT_16COLOR | BGCNT_SCREENBASE(30));
-    LoadCursorMonSprite();
-    sub_080C99C8();
-    sub_080C9A38();
-    RefreshCursorMonData();
+    CreateDisplayMonSprite();
+    CreateMarkingComboSprite();
+    CreateWaveformSprites();
+    RefreshDisplayMonData();
 }
 
-void sub_080C99C8(void)
+static void CreateMarkingComboSprite(void)
 {
     sStorage->markingComboSprite = CreateMonMarkingComboSprite(0x10, 0xDAC8, NULL);
     sStorage->markingComboSprite->oam.priority = 1;
@@ -4036,7 +3900,7 @@ void sub_080C99C8(void)
     sStorage->markingComboTilesPtr = (void *)OBJ_VRAM0 + 32 * GetSpriteTileStartByTag(0x10);
 }
 
-void sub_080C9A38(void)
+static void CreateWaveformSprites(void)
 {
     u16 i;
     struct SpriteSheet sheet = sSpriteSheet_Waveform;
@@ -4049,33 +3913,33 @@ void sub_080C9A38(void)
     }
 }
 
-void RefreshCursorMonData(void)
+static void RefreshDisplayMonData(void)
 {
-    LoadCursorMonGfx(sStorage->displayMonSpecies, sStorage->displayMonPersonality);
-    PrintCursorMonInfo();
-    sub_080C9EC0();
+    LoadDisplayMonGfx(sStorage->displayMonSpecies, sStorage->displayMonPersonality);
+    PrintDisplayMonInfo();
+    UpdateWaveformAnimation();
     ScheduleBgCopyTilemapToVram(0);
 }
 
-void BoxSetMosaic(void)
+static void StartDisplayMonMosaicEffect(void)
 {
-    RefreshCursorMonData();
+    RefreshDisplayMonData();
     if (sStorage->displayMonSprite)
     {
         sStorage->displayMonSprite->oam.mosaic = TRUE;
         sStorage->displayMonSprite->data[0] = 10;
         sStorage->displayMonSprite->data[1] = 1;
-        sStorage->displayMonSprite->callback = sub_080C9B44;
+        sStorage->displayMonSprite->callback = SpriteCB_DisplayMonMosaic;
         SetGpuReg(REG_OFFSET_MOSAIC, (sStorage->displayMonSprite->data[0] << 12) | (sStorage->displayMonSprite->data[0] << 8));
     }
 }
 
-u8 sub_080C9B2C(void)
+static u8 IsDisplayMosaicActive(void)
 {
     return sStorage->displayMonSprite->oam.mosaic;
 }
 
-void sub_080C9B44(struct Sprite *sprite)
+static void SpriteCB_DisplayMonMosaic(struct Sprite *sprite)
 {
     sprite->data[0] -= sprite->data[1];
     if (sprite->data[0] < 0)
@@ -4088,7 +3952,7 @@ void sub_080C9B44(struct Sprite *sprite)
     }
 }
 
-void LoadCursorMonSprite(void)
+static void CreateDisplayMonSprite(void)
 {
     u16 i;
     u16 tileStart;
@@ -4131,7 +3995,7 @@ void LoadCursorMonSprite(void)
     }
 }
 
-void LoadCursorMonGfx(u16 species, u32 personality)
+static void LoadDisplayMonGfx(u16 species, u32 personality)
 {
     if (sStorage->displayMonSprite == NULL)
         return;
@@ -4150,7 +4014,7 @@ void LoadCursorMonGfx(u16 species, u32 personality)
     }
 }
 
-void PrintCursorMonInfo(void)
+static void PrintDisplayMonInfo(void)
 {
     u16 i;
     u16 y;
@@ -4182,56 +4046,56 @@ void PrintCursorMonInfo(void)
     }
 }
 
-void sub_080C9EC0(void)
+static void UpdateWaveformAnimation(void)
 {
     u16 i;
 
     if (sStorage->displayMonSpecies != SPECIES_NONE)
     {
-        sub_080D204C(0, 0, 0, 8, 2);
+        TilemapUtil_SetRect(0, 0, 0, 8, 2);
         for (i = 0; i < 2; i++)
             StartSpriteAnimIfDifferent(sStorage->waveformSprites[i], i * 2 + 1);
     }
     else
     {
-        sub_080D204C(0, 0, 2, 8, 2);
+        TilemapUtil_SetRect(0, 0, 2, 8, 2);
         for (i = 0; i < 2; i++)
             StartSpriteAnim(sStorage->waveformSprites[i], i * 2);
     }
 
-    sub_080D21B8(0);
+    TilemapUtil_Update(0);
     ScheduleBgCopyTilemapToVram(1);
 }
 
-void sub_080C9F68(void)
+static void InitSupplementalTilemaps(void)
 {
     LZ77UnCompWram(gStorageSystemPartyMenu_Tilemap, sStorage->partyMenuTilemapBuffer);
     LoadPalette(gStorageSystemPartyMenu_Pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
-    sub_080D1EE4(1, 1, sStorage->partyMenuTilemapBuffer, 12, 22);
-    sub_080D1EE4(2, 1, sCloseBoxButton_Tilemap, 9, 4);
-    sub_080D2010(1, 10, 0);
-    sub_080D2010(2, 21, 0);
-    sub_080CA2D8();
+    TilemapUtil_SetMap(1, 1, sStorage->partyMenuTilemapBuffer, 12, 22);
+    TilemapUtil_SetMap(2, 1, sCloseBoxButton_Tilemap, 9, 4);
+    TilemapUtil_SetPos(1, 10, 0);
+    TilemapUtil_SetPos(2, 21, 0);
+    SetPartySlotTilemaps();
     if (sInPartyMenu)
     {
         UpdateCloseBoxButtonTilemap(TRUE);
         CreatePartyMonsSprites(TRUE);
-        sub_080D21B8(2);
-        sub_080D21B8(1);
+        TilemapUtil_Update(2);
+        TilemapUtil_Update(1);
     }
     else
     {
-        sub_080D204C(1, 0, 20, 12, 2);
+        TilemapUtil_SetRect(1, 0, 20, 12, 2);
         UpdateCloseBoxButtonTilemap(TRUE);
-        sub_080D21B8(1);
-        sub_080D21B8(2);
+        TilemapUtil_Update(1);
+        TilemapUtil_Update(2);
     }
 
     ScheduleBgCopyTilemapToVram(1);
     sStorage->closeBoxFlashing = FALSE;
 }
 
-void SetUpShowPartyMenu(void)
+static void SetUpShowPartyMenu(void)
 {
     sStorage->partyMenuUnused1 = 20;
     sStorage->partyMenuY = 2;
@@ -4239,17 +4103,17 @@ void SetUpShowPartyMenu(void)
     CreatePartyMonsSprites(FALSE);
 }
 
-bool8 ShowPartyMenu(void)
+static bool8 ShowPartyMenu(void)
 {
     if (sStorage->partyMenuMoveTimer == 20)
         return FALSE;
 
     sStorage->partyMenuUnused1--;
     sStorage->partyMenuY++;
-    sub_080D2094(1, 3, 1);
-    sub_080D21B8(1);
+    TilemapUtil_Move(1, 3, 1);
+    TilemapUtil_Update(1);
     ScheduleBgCopyTilemapToVram(1);
-    sub_080CB364(8);
+    MovePartySprites(8);
     if (++sStorage->partyMenuMoveTimer == 20)
     {
         sInPartyMenu = TRUE;
@@ -4261,25 +4125,25 @@ bool8 ShowPartyMenu(void)
     }
 }
 
-void SetUpHidePartyMenu(void)
+static void SetUpHidePartyMenu(void)
 {
     sStorage->partyMenuUnused1 = 0;
     sStorage->partyMenuY = 22;
     sStorage->partyMenuMoveTimer = 0;
     if (sStorage->boxOption == OPTION_MOVE_ITEMS)
-        sub_080D0A6C();
+        MoveHeldItemWithPartyMenu();
 }
 
-bool8 HidePartyMenu(void)
+static bool8 HidePartyMenu(void)
 {
     if (sStorage->partyMenuMoveTimer != 20)
     {
         sStorage->partyMenuUnused1++;
         sStorage->partyMenuY--;
-        sub_080D2094(1, 3, -1);
-        sub_080D21B8(1);
+        TilemapUtil_Move(1, 3, -1);
+        TilemapUtil_Update(1);
         FillBgTilemapBufferRect_Palette0(1, 0x100, 10, sStorage->partyMenuY, 12, 1);
-        sub_080CB364(-8);
+        MovePartySprites(-8);
         if (++sStorage->partyMenuMoveTimer != 20)
         {
             ScheduleBgCopyTilemapToVram(1);
@@ -4290,8 +4154,8 @@ bool8 HidePartyMenu(void)
             sInPartyMenu = FALSE;
             DestroyAllPartyMonIcons();
             CompactPartySlots();
-            sub_080D204C(2, 0, 0, 9, 2);
-            sub_080D21B8(2);
+            TilemapUtil_SetRect(2, 0, 0, 9, 2);
+            TilemapUtil_Update(2);
             ScheduleBgCopyTilemapToVram(1);
             return FALSE;
         }
@@ -4300,25 +4164,25 @@ bool8 HidePartyMenu(void)
     return FALSE;
 }
 
-void UpdateCloseBoxButtonTilemap(bool8 state)
+static void UpdateCloseBoxButtonTilemap(bool8 state)
 {
     if (state)
-        sub_080D204C(2, 0, 0, 9, 2);
+        TilemapUtil_SetRect(2, 0, 0, 9, 2);
     else
-        sub_080D204C(2, 0, 2, 9, 2);
+        TilemapUtil_SetRect(2, 0, 2, 9, 2);
 
-    sub_080D21B8(2);
+    TilemapUtil_Update(2);
     ScheduleBgCopyTilemapToVram(1);
 }
 
-void sub_080CA224(void)
+static void StartFlashingCloseBoxButton(void)
 {
     sStorage->closeBoxFlashing = TRUE;
     sStorage->closeBoxFlashTimer = 30;
     sStorage->closeBoxFlashState = TRUE;
 }
 
-void StopFlashingCloseBoxButton(void)
+static void StopFlashingCloseBoxButton(void)
 {
     if (sStorage->closeBoxFlashing)
     {
@@ -4327,7 +4191,7 @@ void StopFlashingCloseBoxButton(void)
     }
 }
 
-void UpdateCloseBoxButtonFlash(void)
+static void UpdateCloseBoxButtonFlash(void)
 {
     if (sStorage->closeBoxFlashing && ++sStorage->closeBoxFlashTimer > 30)
     {
@@ -4337,18 +4201,18 @@ void UpdateCloseBoxButtonFlash(void)
     }
 }
 
-void sub_080CA2D8(void)
+static void SetPartySlotTilemaps(void)
 {
     u8 i;
 
     for (i = 1; i < PARTY_SIZE; i++)
     {
         s32 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
-        sub_080CA30C(i, species != SPECIES_NONE);
+        SetPartySlotTilemap(i, species != SPECIES_NONE);
     }
 }
 
-void sub_080CA30C(u8 partyId, bool8 hasMon)
+static void SetPartySlotTilemap(u8 partyId, bool8 hasMon)
 {
     u16 i;
     u16 j;
@@ -4373,37 +4237,37 @@ void sub_080CA30C(u8 partyId, bool8 hasMon)
     }
 }
 
-void sub_080CA384(void)
+static void UpdatePartySlotColors(void)
 {
-    sub_080CA2D8();
-    sub_080D204C(1, 0, 0, 12, 22);
-    sub_080D21B8(1);
+    SetPartySlotTilemaps();
+    TilemapUtil_SetRect(1, 0, 0, 12, 22);
+    TilemapUtil_Update(1);
     ScheduleBgCopyTilemapToVram(1);
 }
 
-void SetUpDoShowPartyMenu(void)
+static void SetUpDoShowPartyMenu(void)
 {
     sStorage->showPartyMenuState = 0;
     PlaySE(SE_WIN_OPEN);
     SetUpShowPartyMenu();
 }
 
-bool8 DoShowPartyMenu(void)
+static bool8 DoShowPartyMenu(void)
 {
     switch (sStorage->showPartyMenuState)
     {
     case 0:
         if (!ShowPartyMenu())
         {
-            sub_080CD41C();
+            SetCursorInParty();
             sStorage->showPartyMenuState++;
         }
         break;
     case 1:
-        if (!sub_080CCDD0())
+        if (!UpdateCursorPos())
         {
             if (sStorage->setMosaic)
-                BoxSetMosaic();
+                StartDisplayMonMosaicEffect();
             sStorage->showPartyMenuState++;
         }
         break;
@@ -4414,7 +4278,7 @@ bool8 DoShowPartyMenu(void)
     return TRUE;
 }
 
-void sub_080CA444(void)
+static void UpdateBoxToSendMons(void)
 {
     if (sLastUsedBox != StorageGetCurrentBox())
     {
@@ -4423,7 +4287,7 @@ void sub_080CA444(void)
     }
 }
 
-void sub_080CA480(void)
+static void InitPokeStorageBg0(void)
 {
     SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(29));
     LoadUserWindowBorderGfx(1, 2, BG_PLTT_ID(13));
@@ -4431,7 +4295,7 @@ void sub_080CA480(void)
     CopyBgTilemapBufferToVram(0);
 }
 
-void PrintStorageActionText(u8 id)
+static void PrintMessage(u8 id)
 {
     u8 *txtPtr;
 
@@ -4451,7 +4315,7 @@ void PrintStorageActionText(u8 id)
         DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, sStorage->releaseMonName);
         break;
     case MSG_VAR_ITEM_NAME:
-        if (IsActiveItemMoving())
+        if (IsMovingItem())
             txtPtr = StringCopy(sStorage->itemName, GetMovingItemName());
         else
             txtPtr = StringCopy(sStorage->itemName, sStorage->displayMonItemName);
@@ -4473,19 +4337,19 @@ void PrintStorageActionText(u8 id)
     ScheduleBgCopyTilemapToVram(0);
 }
 
-void ShowYesNoWindow(s8 cursorPos)
+static void ShowYesNoWindow(s8 cursorPos)
 {
     CreateYesNoMenuAtPos(&sYesNoWindowTemplate, 1, 2, 2, 11, 14, 0);
     Menu_MoveCursorNoWrapAround(cursorPos);
 }
 
-void ClearBottomWindow(void)
+static void ClearBottomWindow(void)
 {
     ClearStdWindowAndFrameToTransparent(1, 0);
     ScheduleBgCopyTilemapToVram(0);
 }
 
-void AddWallpaperSetsMenu(void)
+static void AddWallpaperSetsMenu(void)
 {
     InitMenu();
     SetMenuText(MENU_SCENERY_1);
@@ -4497,7 +4361,7 @@ void AddWallpaperSetsMenu(void)
     AddMenu();
 }
 
-void AddWallpapersMenu(u8 wallpaperSet)
+static void AddWallpapersMenu(u8 wallpaperSet)
 {
     InitMenu();
     switch (wallpaperSet)
@@ -4530,29 +4394,29 @@ void AddWallpapersMenu(u8 wallpaperSet)
     AddMenu();
 }
 
-u8 GetCurrentBoxOption(void)
+static u8 GetCurrentBoxOption(void)
 {
     return sCurrentBoxOption;
 }
 
-void sub_080CA720(void)
+static void InitCursorItemIcon(void)
 {
     if (!IsCursorOnBoxTitle())
     {
         if (sInPartyMenu)
-            sub_080D062C(CURSOR_AREA_IN_PARTY, GetCursorPosition());
+            TryLoadItemIconAtPos(CURSOR_AREA_IN_PARTY, GetCursorPosition());
         else
-            sub_080D062C(CURSOR_AREA_IN_BOX, GetCursorPosition());
+            TryLoadItemIconAtPos(CURSOR_AREA_IN_BOX, GetCursorPosition());
     }
 
     if (sMovingItemId != ITEM_NONE)
     {
-        sub_080D07D8(sMovingItemId);
+        InitItemIconInCursor(sMovingItemId);
         StartCursorAnim(3);
     }
 }
 
-void sub_080CA778(void)
+static void InitMonIconFields(void)
 {
     u16 i;
 
@@ -4570,24 +4434,24 @@ void sub_080CA778(void)
     sStorage->unkUnused1 = 0;
 }
 
-u8 GetMonIconPriorityByCursorPos(void)
+static u8 GetMonIconPriorityByCursorPos(void)
 {
     u8 inBox = IsCursorInBox();
 
     return (inBox ? 2 : 1);
 }
 
-void CreateMovingMonIcon(void)
+static void CreateMovingMonIcon(void)
 {
     u32 personality = GetMonData(&sStorage->movingMon, MON_DATA_PERSONALITY);
     u16 species = GetMonData(&sStorage->movingMon, MON_DATA_SPECIES_OR_EGG);
     u8 priority = GetMonIconPriorityByCursorPos();
 
-    sStorage->movingMonSprite = sub_080CBAA4(species, personality, 0, 0, priority, 7);
+    sStorage->movingMonSprite = CreateMonIconSprite(species, personality, 0, 0, priority, 7);
     sStorage->movingMonSprite->callback = SpriteCB_HeldMon;
 }
 
-void sub_080CA89C(u8 boxId)
+static void InitBoxMonSprites(u8 boxId)
 {
     u8 boxPosition;
     u16 i;
@@ -4607,7 +4471,7 @@ void sub_080CA89C(u8 boxId)
             if (species != SPECIES_NONE)
             {
                 personality = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_PERSONALITY);
-                sStorage->boxMonsSprites[count] = sub_080CBAA4(species, personality, 8 * (3 * j) + 100, 8 * (3 * i) + 44, 2, 19 - j);
+                sStorage->boxMonsSprites[count] = CreateMonIconSprite(species, personality, 8 * (3 * j) + 100, 8 * (3 * i) + 44, 2, 19 - j);
             }
             else
             {
@@ -4628,7 +4492,7 @@ void sub_080CA89C(u8 boxId)
     }
 }
 
-void sub_080CA9B4(u8 boxPosition)
+static void CreateBoxMonIconAtPos(u8 boxPosition)
 {
     u16 species = GetCurrentBoxMonData(boxPosition, MON_DATA_SPECIES_OR_EGG);
 
@@ -4638,13 +4502,13 @@ void sub_080CA9B4(u8 boxPosition)
         s16 y = 8 * (3 * (boxPosition / IN_BOX_COLUMNS)) + 44;
         u32 personality = GetCurrentBoxMonData(boxPosition, MON_DATA_PERSONALITY);
 
-        sStorage->boxMonsSprites[boxPosition] = sub_080CBAA4(species, personality, x, y, 2, 19 - (boxPosition % IN_BOX_COLUMNS));
+        sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(species, personality, x, y, 2, 19 - (boxPosition % IN_BOX_COLUMNS));
         if (sStorage->boxOption == OPTION_MOVE_ITEMS)
             sStorage->boxMonsSprites[boxPosition]->oam.objMode = ST_OAM_OBJ_BLEND;
     }
 }
 
-void sub_080CAA64(s16 speed)
+static void StartBoxMonIconsScrollOut(s16 speed)
 {
     u16 i;
 
@@ -4654,12 +4518,12 @@ void sub_080CAA64(s16 speed)
         {
             sStorage->boxMonsSprites[i]->data[2] = speed;
             sStorage->boxMonsSprites[i]->data[4] = 1;
-            sStorage->boxMonsSprites[i]->callback = sub_080CAAEC;
+            sStorage->boxMonsSprites[i]->callback = SpriteCB_BoxMonIconScrollOut;
         }
     }
 }
 
-void sub_080CAAA8(struct Sprite *sprite)
+static void SpriteCB_BoxMonIconScrollIn(struct Sprite *sprite)
 {
     if (sprite->data[1] != 0)
     {
@@ -4674,7 +4538,7 @@ void sub_080CAAA8(struct Sprite *sprite)
     }
 }
 
-void sub_080CAAEC(struct Sprite *sprite)
+static void SpriteCB_BoxMonIconScrollOut(struct Sprite *sprite)
 {
     if (sprite->data[4] != 0)
     {
@@ -4690,7 +4554,7 @@ void sub_080CAAEC(struct Sprite *sprite)
     }
 }
 
-void DestroyAllIconsInRow(u8 column)
+static void DestroyBoxMonIconsInColumn(u8 column)
 {
     u16 row;
     u8 boxPosition = column;
@@ -4706,7 +4570,7 @@ void DestroyAllIconsInRow(u8 column)
     }
 }
 
-u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
+static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
 {
     s32 i;
     u16 y = 44;
@@ -4722,7 +4586,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
         {
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
             {
-                sStorage->boxMonsSprites[boxPosition] = sub_080CBAA4(sStorage->boxSpecies[boxPosition],
+                sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(sStorage->boxSpecies[boxPosition],
                                                                      sStorage->boxPersonalities[boxPosition],
                                                                      x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
@@ -4730,7 +4594,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
                     sStorage->boxMonsSprites[boxPosition]->data[1] = distance;
                     sStorage->boxMonsSprites[boxPosition]->data[2] = speed;
                     sStorage->boxMonsSprites[boxPosition]->data[3] = xDest;
-                    sStorage->boxMonsSprites[boxPosition]->callback = sub_080CAAA8;
+                    sStorage->boxMonsSprites[boxPosition]->callback = SpriteCB_BoxMonIconScrollIn;
                     iconsCreated++;
                 }
             }
@@ -4744,7 +4608,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
         {
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
             {
-                sStorage->boxMonsSprites[boxPosition] = sub_080CBAA4(sStorage->boxSpecies[boxPosition],
+                sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(sStorage->boxSpecies[boxPosition],
                                                                      sStorage->boxPersonalities[boxPosition],
                                                                      x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
@@ -4752,7 +4616,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
                     sStorage->boxMonsSprites[boxPosition]->data[1] = distance;
                     sStorage->boxMonsSprites[boxPosition]->data[2] = speed;
                     sStorage->boxMonsSprites[boxPosition]->data[3] = xDest;
-                    sStorage->boxMonsSprites[boxPosition]->callback = sub_080CAAA8;
+                    sStorage->boxMonsSprites[boxPosition]->callback = SpriteCB_BoxMonIconScrollIn;
                     if (GetBoxMonDataAt(sStorage->incomingBoxId, boxPosition, MON_DATA_HELD_ITEM) == ITEM_NONE)
                         sStorage->boxMonsSprites[boxPosition]->oam.objMode = ST_OAM_OBJ_BLEND;
                     iconsCreated++;
@@ -4766,7 +4630,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
     return iconsCreated;
 }
 
-void sub_080CAD40(u8 boxId, s8 direction)
+static void InitBoxMonIconScroll(u8 boxId, s8 direction)
 {
     sStorage->iconScrollState = 0;
     sStorage->iconScrollToBoxId = boxId;
@@ -4774,17 +4638,17 @@ void sub_080CAD40(u8 boxId, s8 direction)
     sStorage->iconScrollDistance = 32;
     sStorage->iconScrollSpeed = -(6 * direction);
     sStorage->iconScrollNumIncoming = 0;
-    SetBoxSpeciesAndPersonalities(boxId);
+    GetIncomingBoxMonData(boxId);
     if (direction > 0)
         sStorage->iconScrollCurColumn = 0;
     else
         sStorage->iconScrollCurColumn = IN_BOX_COLUMNS - 1;
 
     sStorage->iconScrollPos = (24 * sStorage->iconScrollCurColumn) + 100;
-    sub_080CAA64(sStorage->iconScrollSpeed);
+    StartBoxMonIconsScrollOut(sStorage->iconScrollSpeed);
 }
 
-bool8 sub_080CADF8(void)
+static bool8 UpdateBoxMonIconScroll(void)
 {
     if (sStorage->iconScrollDistance != 0)
         sStorage->iconScrollDistance--;
@@ -4795,14 +4659,14 @@ bool8 sub_080CADF8(void)
         sStorage->iconScrollPos += sStorage->iconScrollSpeed;
         if (sStorage->iconScrollPos <= 64 || sStorage->iconScrollPos >= 252)
         {
-            DestroyAllIconsInRow(sStorage->iconScrollCurColumn);
+            DestroyBoxMonIconsInColumn(sStorage->iconScrollCurColumn);
             sStorage->iconScrollPos += sStorage->iconScrollDirection * 24;
             sStorage->iconScrollState++;
         }
         break;
     case 1:
         sStorage->iconScrollPos += sStorage->iconScrollSpeed;
-        sStorage->iconScrollNumIncoming += sub_080CAB6C(sStorage->iconScrollCurColumn, sStorage->iconScrollDistance, sStorage->iconScrollSpeed);
+        sStorage->iconScrollNumIncoming += CreateBoxMonIconsInColumn(sStorage->iconScrollCurColumn, sStorage->iconScrollDistance, sStorage->iconScrollSpeed);
 
         if ((sStorage->iconScrollDirection > 0 && sStorage->iconScrollCurColumn == IN_BOX_COLUMNS - 1)
          || (sStorage->iconScrollDirection < 0 && sStorage->iconScrollCurColumn == 0))
@@ -4829,7 +4693,7 @@ bool8 sub_080CADF8(void)
     return TRUE;
 }
 
-void SetBoxSpeciesAndPersonalities(u8 a)
+static void GetIncomingBoxMonData(u8 a)
 {
     s32 i, j, boxPosition;
 
@@ -4848,7 +4712,7 @@ void SetBoxSpeciesAndPersonalities(u8 a)
     sStorage->incomingBoxId = a;
 }
 
-void DestroyBoxMonIconAtPosition(u8 a)
+static void DestroyBoxMonIconAtPosition(u8 a)
 {
     if (sStorage->boxMonsSprites[a] != NULL)
     {
@@ -4857,19 +4721,19 @@ void DestroyBoxMonIconAtPosition(u8 a)
     }
 }
 
-void SetBoxMonIconObjMode(u8 a, u8 b)
+static void SetBoxMonIconObjMode(u8 a, u8 b)
 {
     if (sStorage->boxMonsSprites[a] != NULL)
         sStorage->boxMonsSprites[a]->oam.objMode = b;
 }
 
-void CreatePartyMonsSprites(bool8 visible)
+static void CreatePartyMonsSprites(bool8 visible)
 {
     u16 i, count;
     u16 species = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES_OR_EGG);
     u32 personality = GetMonData(&gPlayerParty[0], MON_DATA_PERSONALITY);
 
-    sStorage->partySprites[0] = sub_080CBAA4(species, personality, 104, 64, 1, 12);
+    sStorage->partySprites[0] = CreateMonIconSprite(species, personality, 104, 64, 1, 12);
     count = 1;
     for (i = 1; i < PARTY_SIZE; i++)
     {
@@ -4877,7 +4741,7 @@ void CreatePartyMonsSprites(bool8 visible)
         if (species != SPECIES_NONE)
         {
             personality = GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY);
-            sStorage->partySprites[i] = sub_080CBAA4(species, personality, 152, 8 * (3 * (i - 1)) + 16, 1, 12);
+            sStorage->partySprites[i] = CreateMonIconSprite(species, personality, 152, 8 * (3 * (i - 1)) + 16, 1, 12);
             count++;
         }
         else
@@ -4905,7 +4769,7 @@ void CreatePartyMonsSprites(bool8 visible)
     }
 }
 
-void sub_080CB1C4(void)
+static void CompactPartySprites(void)
 {
     u16 i, targetSlot;
 
@@ -4916,7 +4780,7 @@ void sub_080CB1C4(void)
         {
             if (i != targetSlot)
             {
-                sub_080CB244(sStorage->partySprites[i], targetSlot);
+                MovePartySpriteToNextSlot(sStorage->partySprites[i], targetSlot);
                 sStorage->partySprites[i] = NULL;
                 sStorage->numPartyToCompact++;
             }
@@ -4925,12 +4789,12 @@ void sub_080CB1C4(void)
     }
 }
 
-u8 GetNumPartySpritesCompacting(void)
+static u8 GetNumPartySpritesCompacting(void)
 {
     return sStorage->numPartyToCompact;
 }
 
-void sub_080CB244(struct Sprite *sprite, u16 partyId)
+static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId)
 {
     s16 x, y;
 
@@ -4945,10 +4809,10 @@ void sub_080CB244(struct Sprite *sprite, u16 partyId)
     sprite->data[4] = ((x * 8) - sprite->data[2]) / 8;
     sprite->data[5] = ((y * 8) - sprite->data[3]) / 8;
     sprite->data[6] = 8;
-    sprite->callback = sub_080CB2B0;
+    sprite->callback = SpriteCB_MovePartyMonToNextSlot;
 }
 
-void sub_080CB2B0(struct Sprite *sprite)
+static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
 {
     if (sprite->data[6] != 0)
     {
@@ -4976,7 +4840,7 @@ void sub_080CB2B0(struct Sprite *sprite)
     }
 }
 
-void DestroyMovingMonIcon(void)
+static void DestroyMovingMonIcon(void)
 {
     if (sStorage->movingMonSprite != NULL)
     {
@@ -4985,7 +4849,7 @@ void DestroyMovingMonIcon(void)
     }
 }
 
-void sub_080CB364(s16 yDelta)
+static void MovePartySprites(s16 yDelta)
 {
     u16 i, posY;
 
@@ -5004,7 +4868,7 @@ void sub_080CB364(s16 yDelta)
     }
 }
 
-void DestroyPartyMonIcon(u8 partyId)
+static void DestroyPartyMonIcon(u8 partyId)
 {
     if (sStorage->partySprites[partyId] != NULL)
     {
@@ -5013,7 +4877,7 @@ void DestroyPartyMonIcon(u8 partyId)
     }
 }
 
-void DestroyAllPartyMonIcons(void)
+static void DestroyAllPartyMonIcons(void)
 {
     u16 i;
 
@@ -5027,13 +4891,13 @@ void DestroyAllPartyMonIcons(void)
     }
 }
 
-void SetPartyMonIconObjMode(u8 partyId, u8 objMode)
+static void SetPartyMonIconObjMode(u8 partyId, u8 objMode)
 {
     if (sStorage->partySprites[partyId] != NULL)
         sStorage->partySprites[partyId]->oam.objMode = objMode;
 }
 
-void sub_080CB488(u8 mode, u8 id)
+static void SetMovingMonSprite(u8 mode, u8 id)
 {
     if (mode == MODE_PARTY)
     {
@@ -5055,7 +4919,7 @@ void sub_080CB488(u8 mode, u8 id)
     sStorage->movingMonSprite->subpriority = 7;
 }
 
-void sub_080CB520(u8 boxId, u8 position)
+static void SetPlacedMonSprite(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
     {
@@ -5073,7 +4937,7 @@ void sub_080CB520(u8 boxId, u8 position)
     sStorage->movingMonSprite = NULL;
 }
 
-void sub_080CB5D0(u8 boxId, u8 position)
+static void SaveMonSpriteAtPos(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
         sStorage->shiftMonSpritePtr = &sStorage->partySprites[position];
@@ -5084,7 +4948,7 @@ void sub_080CB5D0(u8 boxId, u8 position)
     sStorage->shiftTimer = 0;
 }
 
-bool8 sub_080CB638(void)
+static bool8 MoveShiftingMons(void)
 {
     if (sStorage->shiftTimer == 16)
         return FALSE;
@@ -5119,7 +4983,7 @@ bool8 sub_080CB638(void)
     return TRUE;
 }
 
-void sub_080CB788(u8 mode, u8 cursorPosition)
+static void SetReleaseMon(u8 mode, u8 cursorPosition)
 {
     switch (mode)
     {
@@ -5145,7 +5009,7 @@ void sub_080CB788(u8 mode, u8 cursorPosition)
     }
 }
 
-bool8 sub_080CB84C(void)
+static bool8 TryHideReleaseMonSprite(void)
 {
     if (*sStorage->releaseMonSpritePtr == NULL
      || (*sStorage->releaseMonSpritePtr)->invisible)
@@ -5157,7 +5021,7 @@ bool8 sub_080CB84C(void)
     return TRUE;
 }
 
-void sub_080CB894(void)
+static void DestroyReleaseMonIcon(void)
 {
     if (*sStorage->releaseMonSpritePtr != NULL)
     {
@@ -5167,7 +5031,7 @@ void sub_080CB894(void)
     }
 }
 
-void sub_080CB8D8(void)
+static void ReshowReleaseMon(void)
 {
     if (*sStorage->releaseMonSpritePtr != NULL)
     {
@@ -5176,7 +5040,7 @@ void sub_080CB8D8(void)
     }
 }
 
-bool8 sub_080CB914(void)
+static bool8 ResetReleaseMonSpritePtr(void)
 {
     if (sStorage->releaseMonSpritePtr == NULL)
         return FALSE;
@@ -5187,18 +5051,18 @@ bool8 sub_080CB914(void)
     return TRUE;
 }
 
-void SetMovingMonPriority(u8 priority)
+static void SetMovingMonPriority(u8 priority)
 {
     sStorage->movingMonSprite->oam.priority = priority;
 }
 
-void SpriteCB_HeldMon(struct Sprite *sprite)
+static void SpriteCB_HeldMon(struct Sprite *sprite)
 {
     sprite->x = sStorage->cursorSprite->x;
     sprite->y = sStorage->cursorSprite->y + sStorage->cursorSprite->y2 + 4;
 }
 
-u16 sub_080CB998(u16 species)
+static u16 TryLoadMonIconTiles(u16 species)
 {
     u16 i, offset;
 
@@ -5228,7 +5092,7 @@ u16 sub_080CB998(u16 species)
     return offset;
 }
 
-void sub_080CBA54(u16 species)
+static void RemoveSpeciesFromIconList(u16 species)
 {
     u16 i;
 
@@ -5243,7 +5107,7 @@ void sub_080CBA54(u16 species)
     }
 }
 
-struct Sprite *sub_080CBAA4(u16 species, u32 personality, s16 x, s16 y, u8 oamPriority, u8 subpriority)
+static struct Sprite *CreateMonIconSprite(u16 species, u32 personality, s16 x, s16 y, u8 oamPriority, u8 subpriority)
 {
     u16 tileNum;
     u8 spriteId;
@@ -5251,14 +5115,14 @@ struct Sprite *sub_080CBAA4(u16 species, u32 personality, s16 x, s16 y, u8 oamPr
 
     species = GetIconSpecies(species, personality);
     template.paletteTag = 0xDAC0 + gMonIconPaletteIndices[species];
-    tileNum = sub_080CB998(species);
+    tileNum = TryLoadMonIconTiles(species);
     if (tileNum == 0xFFFF)
         return NULL;
 
     spriteId = CreateSprite(&template, x, y, subpriority);
     if (spriteId == MAX_SPRITES)
     {
-        sub_080CBA54(species);
+        RemoveSpeciesFromIconList(species);
         return NULL;
     }
 
@@ -5268,25 +5132,25 @@ struct Sprite *sub_080CBAA4(u16 species, u32 personality, s16 x, s16 y, u8 oamPr
     return &gSprites[spriteId];
 }
 
-void DestroyBoxMonIcon(struct Sprite *sprite)
+static void DestroyBoxMonIcon(struct Sprite *sprite)
 {
-    sub_080CBA54(sprite->data[0]);
+    RemoveSpeciesFromIconList(sprite->data[0]);
     DestroySprite(sprite);
 }
 
-void sub_080CBBA0(u8 boxId)
+static void CreateInitBoxTask(u8 boxId)
 {
-    u8 taskId = CreateTask(sub_080CBBE4, 2);
+    u8 taskId = CreateTask(Task_InitBox, 2);
 
     gTasks[taskId].data[2] = boxId;
 }
 
-bool8 sub_080CBBD0(void)
+static bool8 IsInitBoxActive(void)
 {
-    return FuncIsActiveTask(sub_080CBBE4);
+    return FuncIsActiveTask(Task_InitBox);
 }
 
-void sub_080CBBE4(u8 taskId)
+static void Task_InitBox(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
@@ -5311,9 +5175,9 @@ void sub_080CBBE4(u8 taskId)
         if (!WaitForWallpaperGfxLoad())
             return;
 
-        sub_080CC3C4(task->data[2]);
-        sub_080CC8A8();
-        sub_080CA89C(task->data[2]);
+        InitBoxTitle(task->data[2]);
+        CreateBoxScrollArrows();
+        InitBoxMonSprites(task->data[2]);
         SetGpuReg(REG_OFFSET_BG2CNT, 0x5B0A);
         break;
     case 4:
@@ -5327,9 +5191,9 @@ void sub_080CBBE4(u8 taskId)
     task->data[0]++;
 }
 
-void SetUpScrollToBox(u8 a)
+static void SetUpScrollToBox(u8 a)
 {
-    s8 direction = sub_080CBEB8(a);
+    s8 direction = DetermineBoxScrollDirection(a);
 
     sStorage->scrollSpeed = (direction > 0) ? 6 : -6;
     sStorage->scrollUnused1 = (direction > 0) ? 1 : 2;
@@ -5347,7 +5211,7 @@ void SetUpScrollToBox(u8 a)
     sStorage->scrollState = 0;
 }
 
-bool8 ScrollToBox(void)
+static bool8 ScrollToBox(void)
 {
     bool8 iconsScrolling;
 
@@ -5360,19 +5224,19 @@ bool8 ScrollToBox(void)
         if (!WaitForWallpaperGfxLoad())
             return TRUE;
 
-        sub_080CAD40(sStorage->scrollToBoxId, sStorage->scrollDirection);
-        sub_080CC57C(sStorage->scrollToBoxId, sStorage->scrollDirection);
-        sub_080CC934(sStorage->scrollDirection);
+        InitBoxMonIconScroll(sStorage->scrollToBoxId, sStorage->scrollDirection);
+        CreateIncomingBoxTitle(sStorage->scrollToBoxId, sStorage->scrollDirection);
+        StartBoxScrollArrowsSlide(sStorage->scrollDirection);
         break;
     case 2:
-        iconsScrolling = sub_080CADF8();
+        iconsScrolling = UpdateBoxMonIconScroll();
         if (sStorage->scrollTimer != 0)
         {
             sStorage->bg2_X += sStorage->scrollSpeed;
             if (--sStorage->scrollTimer != 0)
                 return TRUE;
-            sub_080CC76C();
-            sub_080CC9D4();
+            CycleBoxTitleSprites();
+            StopBoxScrollArrowsSlide();
         }
         return iconsScrolling;
     }
@@ -5381,7 +5245,7 @@ bool8 ScrollToBox(void)
     return TRUE;
 }
 
-s8 sub_080CBEB8(u8 boxId)
+static s8 DetermineBoxScrollDirection(u8 boxId)
 {
     u8 curBoxId = StorageGetCurrentBox();
     u8 steps = 0;
@@ -5397,13 +5261,13 @@ s8 sub_080CBEB8(u8 boxId)
     return (steps <= 6) ? 1 : -1;
 }
 
-void SetWallpaperForCurrentBox(u8 a)
+static void SetWallpaperForCurrentBox(u8 a)
 {
     SetBoxWallpaper(StorageGetCurrentBox(), a);
     sStorage->wallpaperChangeState = 0;
 }
 
-bool8 DoWallpaperGfxChange(void)
+static bool8 DoWallpaperGfxChange(void)
 {
     switch (sStorage->wallpaperChangeState)
     {
@@ -5422,7 +5286,7 @@ bool8 DoWallpaperGfxChange(void)
     case 2:
         if (WaitForWallpaperGfxLoad() == TRUE)
         {
-            sub_080CC828();
+            CycleBoxTitleColor();
             BeginNormalPaletteFade(sStorage->wallpaperPalBits, 1, 16, 0, RGB_WHITEALPHA);
             sStorage->wallpaperChangeState++;
         }
@@ -5438,7 +5302,7 @@ bool8 DoWallpaperGfxChange(void)
     return TRUE;
 }
 
-void LoadWallpaperGfx(u8 boxId, s8 direction)
+static void LoadWallpaperGfx(u8 boxId, s8 direction)
 {
     u8 wallpaperId;
     const struct Wallpaper *wallpaper;
@@ -5452,7 +5316,7 @@ void LoadWallpaperGfx(u8 boxId, s8 direction)
     if (sStorage->wallpaperLoadDir != 0)
     {
         sStorage->wallpaperOffset = (sStorage->wallpaperOffset == 0);
-        sub_080CC354(sStorage->wallpaperBgTilemapBuffer);
+        TrimOldWallpaper(sStorage->wallpaperBgTilemapBuffer);
     }
 
     wallpaperId = GetBoxWallpaper(sStorage->wallpaperLoadBoxId);
@@ -5460,7 +5324,7 @@ void LoadWallpaperGfx(u8 boxId, s8 direction)
     {
         wallpaper = &sWallpapers[wallpaperId];
         LZ77UnCompWram(wallpaper->tilemap, sStorage->wallpaperTilemap);
-        sub_080CC2B0(sStorage->wallpaperTilemap, sStorage->wallpaperLoadDir, sStorage->wallpaperOffset);
+        DrawWallpaper(sStorage->wallpaperTilemap, sStorage->wallpaperLoadDir, sStorage->wallpaperOffset);
 
         if (sStorage->wallpaperLoadDir != 0)
             LoadPalette(wallpaper->palettes, BG_PLTT_ID(4) + BG_PLTT_ID(sStorage->wallpaperOffset * 2), 2 * PLTT_SIZE_4BPP);
@@ -5474,7 +5338,7 @@ void LoadWallpaperGfx(u8 boxId, s8 direction)
     {
         wallpaper = &sWaldaWallpapers[GetWaldaWallpaperPatternId()];
         LZ77UnCompWram(wallpaper->tilemap, sStorage->wallpaperTilemap);
-        sub_080CC2B0(sStorage->wallpaperTilemap, sStorage->wallpaperLoadDir, sStorage->wallpaperOffset);
+        DrawWallpaper(sStorage->wallpaperTilemap, sStorage->wallpaperLoadDir, sStorage->wallpaperOffset);
 
         CpuCopy16(wallpaper->palettes, sStorage->wallpaperTilemap, 0x40);
         CpuCopy16(GetWaldaWallpaperColorsPtr(), &sStorage->wallpaperTilemap[1], 4);
@@ -5495,7 +5359,7 @@ void LoadWallpaperGfx(u8 boxId, s8 direction)
     CopyBgTilemapBufferToVram(2);
 }
 
-bool32 WaitForWallpaperGfxLoad(void)
+static bool32 WaitForWallpaperGfxLoad(void)
 {
     if (IsDma3ManagerBusyWithBgCopy())
         return FALSE;
@@ -5505,7 +5369,7 @@ bool32 WaitForWallpaperGfxLoad(void)
     return TRUE;
 }
 
-void sub_080CC2B0(const void *tilemap, s8 direction, u8 offset)
+static void DrawWallpaper(const void *tilemap, s8 direction, u8 offset)
 {
     s16 tileOffset = offset * 256;
     s16 paletteNum = (offset * 2) + 3;
@@ -5523,7 +5387,7 @@ void sub_080CC2B0(const void *tilemap, s8 direction, u8 offset)
     FillBgTilemapBufferRect(2, 0, x, 2, 4, 0x12, 17);
 }
 
-void sub_080CC354(void *tilemap)
+static void TrimOldWallpaper(void *tilemap)
 {
     u16 i;
     u16 *dest = tilemap;
@@ -5545,7 +5409,7 @@ void sub_080CC354(void *tilemap)
     }
 }
 
-void sub_080CC3C4(u8 boxId)
+static void InitBoxTitle(u8 boxId)
 {
     u8 tagIndex;
     s16 x;
@@ -5586,7 +5450,7 @@ void sub_080CC3C4(u8 boxId)
     sStorage->boxTitleCycleId = 0;
 }
 
-void sub_080CC57C(u8 boxId, s8 direction)
+static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
 {
     u16 palOffset;
     s16 x, adjustedX;
@@ -5624,16 +5488,16 @@ void sub_080CC57C(u8 boxId, s8 direction)
         sStorage->nextBoxTitleSprites[i]->data[0] = (-direction) * 6;
         sStorage->nextBoxTitleSprites[i]->data[1] = i * 32 + x;
         sStorage->nextBoxTitleSprites[i]->data[2] = 0;
-        sStorage->nextBoxTitleSprites[i]->callback = sub_080CC7BC;
+        sStorage->nextBoxTitleSprites[i]->callback = SpriteCB_IncomingBoxTitle;
         StartSpriteAnim(sStorage->nextBoxTitleSprites[i], i);
 
         sStorage->curBoxTitleSprites[i]->data[0] = (-direction) * 6;
         sStorage->curBoxTitleSprites[i]->data[1] = 1;
-        sStorage->curBoxTitleSprites[i]->callback = sub_080CC7F0;
+        sStorage->curBoxTitleSprites[i]->callback = SpriteCB_OutgoingBoxTitle;
     }
 }
 
-void sub_080CC76C(void)
+static void CycleBoxTitleSprites(void)
 {
     if (sStorage->boxTitleCycleId == 0)
         FreeSpriteTilesByTag(GFXTAG_BOX_TITLE_ALT);
@@ -5644,7 +5508,7 @@ void sub_080CC76C(void)
     sStorage->curBoxTitleSprites[1] = sStorage->nextBoxTitleSprites[1];
 }
 
-void sub_080CC7BC(struct Sprite *sprite)
+static void SpriteCB_IncomingBoxTitle(struct Sprite *sprite)
 {
     if (sprite->data[2] != 0)
         sprite->data[2]--;
@@ -5652,7 +5516,7 @@ void sub_080CC7BC(struct Sprite *sprite)
         sprite->callback = SpriteCallbackDummy;
 }
 
-void sub_080CC7F0(struct Sprite *sprite)
+static void SpriteCB_OutgoingBoxTitle(struct Sprite *sprite)
 {
     if (sprite->data[1] != 0)
     {
@@ -5667,7 +5531,7 @@ void sub_080CC7F0(struct Sprite *sprite)
     }
 }
 
-void sub_080CC828(void)
+static void CycleBoxTitleColor(void)
 {
     u8 boxId = StorageGetCurrentBox();
     u8 wallpaperId = GetBoxWallpaper(boxId);
@@ -5678,12 +5542,12 @@ void sub_080CC828(void)
         CpuCopy16(sBoxTitleColors[wallpaperId], &gPlttBufferUnfaded[sStorage->boxTitleAltPalOffset], PLTT_SIZEOF(2));
 }
 
-s16 GetBoxTitleBaseX(u16 len)
+static s16 GetBoxTitleBaseX(u16 len)
 {
     return (s16)(0xB0 - (len << 2));
 }
 
-void sub_080CC8A8(void)
+static void CreateBoxScrollArrows(void)
 {
     u16 i;
 
@@ -5700,10 +5564,10 @@ void sub_080CC8A8(void)
         }
     }
     if (IsCursorOnBoxTitle())
-        sub_080CCA24(TRUE);
+        AnimateBoxScrollArrows(TRUE);
 }
 
-void sub_080CC934(s8 direction)
+static void StartBoxScrollArrowsSlide(s8 direction)
 {
     u16 i;
 
@@ -5730,7 +5594,7 @@ void sub_080CC934(s8 direction)
     sStorage->arrowSprites[1]->data[7] = 1;
 }
 
-void sub_080CC9D4(void)
+static void StopBoxScrollArrowsSlide(void)
 {
     u16 i;
 
@@ -5740,10 +5604,10 @@ void sub_080CC9D4(void)
         sStorage->arrowSprites[i]->x2 = 0;
         sStorage->arrowSprites[i]->invisible = FALSE;
     }
-    sub_080CCA24(TRUE);
+    AnimateBoxScrollArrows(TRUE);
 }
 
-void sub_080CCA24(bool8 animate)
+static void AnimateBoxScrollArrows(bool8 animate)
 {
     u16 i;
 
@@ -5764,7 +5628,7 @@ void sub_080CCA24(bool8 animate)
     }
 }
 
-void sub_080CCA8C(struct Sprite *sprite)
+static void SpriteCB_Arrow(struct Sprite *sprite)
 {
     switch (sprite->data[0])
     {
@@ -5803,7 +5667,7 @@ void sub_080CCA8C(struct Sprite *sprite)
     }
 }
 
-struct Sprite *sub_080CCB64(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority)
+static struct Sprite *CreateChooseBoxArrows(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_Arrow, x, y, subpriority);
 
@@ -5822,7 +5686,7 @@ struct Sprite *sub_080CCB64(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority
     }
 }
 
-void sub_080CCBE8(void)
+static void InitCursor(void)
 {
     if (sStorage->boxOption != OPTION_DEPOSIT)
         sCursorArea = CURSOR_AREA_IN_BOX;
@@ -5835,15 +5699,15 @@ void sub_080CCBE8(void)
     sMovingMonOrigBoxPos = 0;
     sAutoActionOn = FALSE;
     ClearSavedCursorPos();
-    sub_080CF490();
+    CreateCursorSprites();
     sStorage->cursorPrevHorizPos = 1;
     sStorage->inBoxMovingMode = 0;
     TryRefreshDisplayMon();
 }
 
-void sub_080CCC68(void)
+static void InitCursorOnReopen(void)
 {
-    sub_080CF490();
+    CreateCursorSprites();
     ReshowDisplayMon();
     sStorage->cursorPrevHorizPos = 1;
     sStorage->inBoxMovingMode = 0;
@@ -5854,7 +5718,7 @@ void sub_080CCC68(void)
     }
 }
 
-void sub_080CCCC0(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y)
+static void GetCursorCoordsByPos(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y)
 {
     switch (cursorArea)
     {
@@ -5894,7 +5758,7 @@ void sub_080CCCC0(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y)
     }
 }
 
-u16 sub_080CCD80(void)
+static u16 GetSpeciesAtCursorPosition(void)
 {
     switch (sCursorArea)
     {
@@ -5907,7 +5771,7 @@ u16 sub_080CCD80(void)
     }
 }
 
-bool8 sub_080CCDD0(void)
+static bool8 UpdateCursorPos(void)
 {
     s16 tmp;
 
@@ -5916,7 +5780,7 @@ bool8 sub_080CCDD0(void)
         if (sStorage->boxOption != OPTION_MOVE_ITEMS)
             return FALSE;
         else
-            return sub_080D0AB8();
+            return IsItemIconAnimActive();
     }
     else if (--sStorage->cursorMoveSteps != 0)
     {
@@ -5956,24 +5820,24 @@ bool8 sub_080CCDD0(void)
     {
         sStorage->cursorSprite->x = sStorage->cursorTargetX;
         sStorage->cursorSprite->y = sStorage->cursorTargetY;
-        sub_080CD2E4();
+        DoCursorNewPosUpdate();
     }
 
     return TRUE;
 }
 
-void sub_080CCF28(u8 newCursorArea, u8 newCursorPosition)
+static void InitNewCursorPos(u8 newCursorArea, u8 newCursorPosition)
 {
     u16 x, y;
 
-    sub_080CCCC0(newCursorArea, newCursorPosition, &x, &y);
+    GetCursorCoordsByPos(newCursorArea, newCursorPosition, &x, &y);
     sStorage->newCursorArea = newCursorArea;
     sStorage->newCursorPosition = newCursorPosition;
     sStorage->cursorTargetX = x;
     sStorage->cursorTargetY = y;
 }
 
-void sub_080CCF88(void)
+static void InitCursorMove(void)
 {
     int yDistance, xDistance;
 
@@ -6019,10 +5883,10 @@ void sub_080CCF88(void)
     sStorage->cursorNewY = sStorage->cursorSprite->y << 8;
 }
 
-void sub_080CD110(u8 newCursorArea, u8 newCursorPosition)
+static void SetCursorPosition(u8 newCursorArea, u8 newCursorPosition)
 {
-    sub_080CCF28(newCursorArea, newCursorPosition);
-    sub_080CCF88();
+    InitNewCursorPos(newCursorArea, newCursorPosition);
+    InitCursorMove();
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
     {
         if (sStorage->inBoxMovingMode == 0 && !sIsMonBeingMoved)
@@ -6030,21 +5894,21 @@ void sub_080CD110(u8 newCursorArea, u8 newCursorPosition)
     }
     else
     {
-        if (!IsActiveItemMoving())
+        if (!IsMovingItem())
             StartSpriteAnim(sStorage->cursorSprite, 1);
     }
 
     if (sStorage->boxOption == OPTION_MOVE_ITEMS)
     {
         if (sCursorArea == CURSOR_AREA_IN_BOX)
-            sub_080D06F0(CURSOR_AREA_IN_BOX, sCursorPosition);
+            TryHideItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition);
         else if (sCursorArea == CURSOR_AREA_IN_PARTY)
-            sub_080D06F0(CURSOR_AREA_IN_PARTY, sCursorPosition);
+            TryHideItemIconAtPos(CURSOR_AREA_IN_PARTY, sCursorPosition);
 
         if (newCursorArea == CURSOR_AREA_IN_BOX)
-            sub_080D062C(newCursorArea, newCursorPosition);
+            TryLoadItemIconAtPos(newCursorArea, newCursorPosition);
         else if (newCursorArea == CURSOR_AREA_IN_PARTY)
-            sub_080D062C(newCursorArea, newCursorPosition);
+            TryLoadItemIconAtPos(newCursorArea, newCursorPosition);
     }
 
     if (newCursorArea == CURSOR_AREA_IN_PARTY && sCursorArea != CURSOR_AREA_IN_PARTY)
@@ -6078,7 +5942,7 @@ void sub_080CD110(u8 newCursorArea, u8 newCursorPosition)
     }
 }
 
-void sub_080CD2E4(void)
+static void DoCursorNewPosUpdate(void)
 {
     sCursorArea = sStorage->newCursorArea;
     sCursorPosition = sStorage->newCursorPosition;
@@ -6089,7 +5953,7 @@ void sub_080CD2E4(void)
     }
     else
     {
-        if (!IsActiveItemMoving())
+        if (!IsMovingItem())
             StartSpriteAnim(sStorage->cursorSprite, 0);
     }
 
@@ -6100,7 +5964,7 @@ void sub_080CD2E4(void)
         SetMovingMonPriority(1);
         break;
     case CURSOR_AREA_BOX_TITLE:
-        sub_080CCA24(TRUE);
+        AnimateBoxScrollArrows(TRUE);
         break;
     case CURSOR_AREA_IN_PARTY:
         sStorage->cursorShadowSprite->subpriority = 13;
@@ -6119,7 +5983,7 @@ void sub_080CD2E4(void)
     }
 }
 
-void sub_080CD41C(void)
+static void SetCursorInParty(void)
 {
     u8 partyCount;
 
@@ -6136,30 +6000,30 @@ void sub_080CD41C(void)
 
     if (sStorage->cursorSprite->vFlip)
         sStorage->cursorFlipTimer = 1;
-    sub_080CD110(CURSOR_AREA_IN_PARTY, partyCount);
+    SetCursorPosition(CURSOR_AREA_IN_PARTY, partyCount);
 }
 
-void sub_080CD474(u8 cursorBoxPosition)
+static void SetCursorBoxPosition(u8 cursorBoxPosition)
 {
-    sub_080CD110(CURSOR_AREA_IN_BOX, cursorBoxPosition);
+    SetCursorPosition(CURSOR_AREA_IN_BOX, cursorBoxPosition);
 }
 
-void ClearSavedCursorPos(void)
+static void ClearSavedCursorPos(void)
 {
     sSavedCursorPosition = 0;
 }
 
-void SaveCursorPos(void)
+static void SaveCursorPos(void)
 {
     sSavedCursorPosition = sCursorPosition;
 }
 
-u8 GetSavedCursorPos(void)
+static u8 GetSavedCursorPos(void)
 {
     return sSavedCursorPosition;
 }
 
-void InitMonPlaceChange(u8 type)
+static void InitMonPlaceChange(u8 type)
 {
     static bool8 (*const placeChangeFuncs[])(void) =
     {
@@ -6182,7 +6046,7 @@ static const struct RestrictedReleaseMove sRestrictedReleaseMoves[] =
     {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_ROCK_SMASH},
 };
 
-void InitMultiMonPlaceChange(bool8 isMoving)
+static void InitMultiMonPlaceChange(bool8 isMoving)
 {
     if (!isMoving)
         sStorage->monPlaceChangeFunc = MultiMonPlaceChange_Down;
@@ -6192,12 +6056,12 @@ void InitMultiMonPlaceChange(bool8 isMoving)
     sStorage->monPlaceChangeState = 0;
 }
 
-bool8 DoMonPlaceChange(void)
+static bool8 DoMonPlaceChange(void)
 {
     return sStorage->monPlaceChangeFunc();
 }
 
-bool8 MonPlaceChange_Grab(void)
+static bool8 MonPlaceChange_Grab(void)
 {
     switch (sStorage->monPlaceChangeState)
     {
@@ -6226,7 +6090,7 @@ bool8 MonPlaceChange_Grab(void)
     return TRUE;
 }
 
-bool8 MonPlaceChange_Place(void)
+static bool8 MonPlaceChange_Place(void)
 {
     switch (sStorage->monPlaceChangeState)
     {
@@ -6252,7 +6116,7 @@ bool8 MonPlaceChange_Place(void)
     return TRUE;
 }
 
-bool8 MonPlaceChange_Shift(void)
+static bool8 MonPlaceChange_Shift(void)
 {
     switch (sStorage->monPlaceChangeState)
     {
@@ -6269,11 +6133,11 @@ bool8 MonPlaceChange_Shift(void)
             return FALSE;
         }
         StartSpriteAnim(sStorage->cursorSprite, 2);
-        sub_080CB5D0(sStorage->shiftBoxId, sCursorPosition);
+        SaveMonSpriteAtPos(sStorage->shiftBoxId, sCursorPosition);
         sStorage->monPlaceChangeState++;
         break;
     case 1:
-        if (!sub_080CB638())
+        if (!MoveShiftingMons())
         {
             StartSpriteAnim(sStorage->cursorSprite, 3);
             SetShiftedMonData(sStorage->shiftBoxId, sCursorPosition);
@@ -6287,17 +6151,17 @@ bool8 MonPlaceChange_Shift(void)
     return TRUE;
 }
 
-bool8 MultiMonPlaceChange_Down(void)
+static bool8 MultiMonPlaceChange_Down(void)
 {
     return MonPlaceChange_CursorDown();
 }
 
-bool8 MultiMonPlaceChange_Up(void)
+static bool8 MultiMonPlaceChange_Up(void)
 {
     return MonPlaceChange_CursorUp();
 }
 
-bool8 MonPlaceChange_CursorDown(void)
+static bool8 MonPlaceChange_CursorDown(void)
 {
     switch (sStorage->cursorSprite->y2)
     {
@@ -6314,7 +6178,7 @@ bool8 MonPlaceChange_CursorDown(void)
     return TRUE;
 }
 
-bool8 MonPlaceChange_CursorUp(void)
+static bool8 MonPlaceChange_CursorUp(void)
 {
     switch (sStorage->cursorSprite->y2)
     {
@@ -6328,19 +6192,19 @@ bool8 MonPlaceChange_CursorUp(void)
     return TRUE;
 }
 
-void MoveMon(void)
+static void MoveMon(void)
 {
     switch (sCursorArea)
     {
     case CURSOR_AREA_IN_PARTY:
-        SetMovedMonData(TOTAL_BOXES_COUNT, sCursorPosition);
-        sub_080CB488(0, sCursorPosition);
+        SetMovingMonData(TOTAL_BOXES_COUNT, sCursorPosition);
+        SetMovingMonSprite(0, sCursorPosition);
         break;
     case CURSOR_AREA_IN_BOX:
         if (sStorage->inBoxMovingMode == 0)
         {
-            SetMovedMonData(StorageGetCurrentBox(), sCursorPosition);
-            sub_080CB488(1, sCursorPosition);
+            SetMovingMonData(StorageGetCurrentBox(), sCursorPosition);
+            SetMovingMonSprite(1, sCursorPosition);
         }
         break;
     default:
@@ -6350,7 +6214,7 @@ void MoveMon(void)
     sIsMonBeingMoved = TRUE;
 }
 
-void PlaceMon(void)
+static void PlaceMon(void)
 {
     u8 boxId;
 
@@ -6358,12 +6222,12 @@ void PlaceMon(void)
     {
     case CURSOR_AREA_IN_PARTY:
         SetPlacedMonData(TOTAL_BOXES_COUNT, sCursorPosition);
-        sub_080CB520(TOTAL_BOXES_COUNT, sCursorPosition);
+        SetPlacedMonSprite(TOTAL_BOXES_COUNT, sCursorPosition);
         break;
     case CURSOR_AREA_IN_BOX:
         boxId = StorageGetCurrentBox();
         SetPlacedMonData(boxId, sCursorPosition);
-        sub_080CB520(boxId, sCursorPosition);
+        SetPlacedMonSprite(boxId, sCursorPosition);
         break;
     default:
         return;
@@ -6372,12 +6236,12 @@ void PlaceMon(void)
     sIsMonBeingMoved = FALSE;
 }
 
-void sub_080CD888(void)
+static void RefreshDisplayMon(void)
 {
     TryRefreshDisplayMon();
 }
 
-void SetMovedMonData(u8 boxId, u8 position)
+static void SetMovingMonData(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
         sStorage->movingMon = gPlayerParty[sCursorPosition];
@@ -6389,7 +6253,7 @@ void SetMovedMonData(u8 boxId, u8 position)
     sMovingMonOrigBoxPos = position;
 }
 
-void SetPlacedMonData(u8 boxId, u8 position)
+static void SetPlacedMonData(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
     {
@@ -6402,7 +6266,7 @@ void SetPlacedMonData(u8 boxId, u8 position)
     }
 }
 
-void PurgeMonOrBoxMon(u8 boxId, u8 position)
+static void PurgeMonOrBoxMon(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
         ZeroMonData(&gPlayerParty[position]);
@@ -6410,7 +6274,7 @@ void PurgeMonOrBoxMon(u8 boxId, u8 position)
         ZeroBoxMonAt(boxId, position);
 }
 
-void SetShiftedMonData(u8 boxId, u8 position)
+static void SetShiftedMonData(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
         sStorage->tempMon = gPlayerParty[position];
@@ -6419,12 +6283,12 @@ void SetShiftedMonData(u8 boxId, u8 position)
 
     SetPlacedMonData(boxId, position);
     sStorage->movingMon = sStorage->tempMon;
-    SetCursorMonData(&sStorage->movingMon, MODE_PARTY);
+    SetDisplayMonData(&sStorage->movingMon, MODE_PARTY);
     sMovingMonOrigBoxId = boxId;
     sMovingMonOrigBoxPos = position;
 }
 
-bool8 TryStorePartyMonInBox(u8 boxId)
+static bool8 TryStorePartyMonInBox(u8 boxId)
 {
     s16 boxPosition = GetFirstFreeBoxSpot(boxId);
 
@@ -6439,25 +6303,25 @@ bool8 TryStorePartyMonInBox(u8 boxId)
     }
     else
     {
-        SetMovedMonData(TOTAL_BOXES_COUNT, sCursorPosition);
+        SetMovingMonData(TOTAL_BOXES_COUNT, sCursorPosition);
         SetPlacedMonData(boxId, boxPosition);
         DestroyPartyMonIcon(sCursorPosition);
     }
 
     if (boxId == StorageGetCurrentBox())
-        sub_080CA9B4(boxPosition);
+        CreateBoxMonIconAtPos(boxPosition);
 
     StartSpriteAnim(sStorage->cursorSprite, 1);
     return TRUE;
 }
 
-void sub_080CDAA8(void)
+static void ResetSelectionAfterDeposit(void)
 {
     StartSpriteAnim(sStorage->cursorSprite, 0);
     TryRefreshDisplayMon();
 }
 
-void sub_080CDACC(void)
+static void InitReleaseMon(void)
 {
     u8 mode;
 
@@ -6468,13 +6332,13 @@ void sub_080CDACC(void)
     else
         mode = MODE_BOX;
 
-    sub_080CB788(mode, sCursorPosition);
+    SetReleaseMon(mode, sCursorPosition);
     StringCopy(sStorage->releaseMonName, sStorage->displayMonName);
 }
 
-bool8 sub_080CDB24(void)
+static bool8 TryHideReleaseMon(void)
 {
-    if (!sub_080CB84C())
+    if (!TryHideReleaseMonSprite())
     {
         StartSpriteAnim(sStorage->cursorSprite, 0);
         return FALSE;
@@ -6485,11 +6349,11 @@ bool8 sub_080CDB24(void)
     }
 }
 
-void ReleaseMon(void)
+static void ReleaseMon(void)
 {
     u8 boxId;
 
-    sub_080CB894();
+    DestroyReleaseMonIcon();
     if (sIsMonBeingMoved)
     {
         sIsMonBeingMoved = FALSE;
@@ -6506,13 +6370,13 @@ void ReleaseMon(void)
     TryRefreshDisplayMon();
 }
 
-void sub_080CDBA0(void)
+static void TrySetCursorFistAnim(void)
 {
     if (sIsMonBeingMoved)
         StartSpriteAnim(sStorage->cursorSprite, 3);
 }
 
-void sub_080CDBCC(u16 *moves)
+static void GetRestrictedReleaseMoves(u16 *moves)
 {
     s32 i;
 
@@ -6529,7 +6393,7 @@ void sub_080CDBCC(u16 *moves)
     *moves = MOVES_COUNT;
 }
 
-void InitCanRelaseMonVars(void)
+static void InitCanReleaseMonVars(void)
 {
     if (!AtLeastThreeUsableMons())
     {
@@ -6559,7 +6423,7 @@ void InitCanRelaseMonVars(void)
         sStorage->releaseBoxPos = sCursorPosition;
     }
 
-    sub_080CDBCC(sStorage->restrictedMoveList);
+    GetRestrictedReleaseMoves(sStorage->restrictedMoveList);
     sStorage->restrictedReleaseMonMoves = GetMonData(&sStorage->tempMon, MON_DATA_KNOWN_MOVES, (u8 *)sStorage->restrictedMoveList);
     if (sStorage->restrictedReleaseMonMoves != 0)
     {
@@ -6574,7 +6438,7 @@ void InitCanRelaseMonVars(void)
     sStorage->releaseCheckState = 0;
 }
 
-bool32 AtLeastThreeUsableMons(void)
+static bool32 AtLeastThreeUsableMons(void)
 {
     s32 i, j;
     s32 count = (sIsMonBeingMoved != FALSE);
@@ -6603,7 +6467,7 @@ bool32 AtLeastThreeUsableMons(void)
     return FALSE;
 }
 
-s8 RunCanReleaseMon(void)
+static s8 RunCanReleaseMon(void)
 {
     u16 i;
     u16 knownMoves;
@@ -6666,13 +6530,13 @@ s8 RunCanReleaseMon(void)
     return -1;
 }
 
-void sub_080CDFDC(void)
+static void SaveMovingMon(void)
 {
     if (sIsMonBeingMoved)
         sSavedMovingMon = sStorage->movingMon;
 }
 
-void sub_080CE00C(void)
+static void LoadSavedMovingMon(void)
 {
     if (sIsMonBeingMoved)
     {
@@ -6683,11 +6547,11 @@ void sub_080CE00C(void)
     }
 }
 
-void sub_080CE064(void)
+static void InitSummaryScreenData(void)
 {
     if (sIsMonBeingMoved)
     {
-        sub_080CDFDC();
+        SaveMovingMon();
         sStorage->summaryMon.mon = &sSavedMovingMon;
         sStorage->summaryStartPos = 0;
         sStorage->summaryMaxPos = 0;
@@ -6709,10 +6573,10 @@ void sub_080CE064(void)
     }
 }
 
-void sub_080CE160(void)
+static void SetSelectionAfterSummaryScreen(void)
 {
     if (sIsMonBeingMoved)
-        sub_080CE00C();
+        LoadSavedMovingMon();
     else
         sCursorPosition = gLastViewedMonIndex;
 }
@@ -6744,7 +6608,7 @@ s16 CompactPartySlots(void)
     return retVal;
 }
 
-void SetMonMarkings(u8 markings)
+static void SetMonMarkings(u8 markings)
 {
     sStorage->displayMonMarkings = markings;
     if (sIsMonBeingMoved)
@@ -6760,7 +6624,7 @@ void SetMonMarkings(u8 markings)
     }
 }
 
-bool8 CanMovePartyMon(void)
+static bool8 IsRemovingLastPartyMon(void)
 {
     if (sCursorArea == CURSOR_AREA_IN_PARTY
      && !sIsMonBeingMoved
@@ -6770,7 +6634,7 @@ bool8 CanMovePartyMon(void)
         return FALSE;
 }
 
-bool8 CanShiftMon(void)
+static bool8 CanShiftMon(void)
 {
     if (sIsMonBeingMoved)
     {
@@ -6787,27 +6651,27 @@ bool8 CanShiftMon(void)
     return FALSE;
 }
 
-bool8 IsMonBeingMoved(void)
+static bool8 IsMonBeingMoved(void)
 {
     return sIsMonBeingMoved;
 }
 
-bool8 IsCursorOnBoxTitle(void)
+static bool8 IsCursorOnBoxTitle(void)
 {
     return sCursorArea == CURSOR_AREA_BOX_TITLE;
 }
 
-bool8 IsCursorOnCloseBox(void)
+static bool8 IsCursorOnCloseBox(void)
 {
     return sCursorArea == CURSOR_AREA_BUTTONS && sCursorPosition == 1;
 }
 
-bool8 IsCursorInBox(void)
+static bool8 IsCursorInBox(void)
 {
     return sCursorArea == CURSOR_AREA_IN_BOX;
 }
 
-void TryRefreshDisplayMon(void)
+static void TryRefreshDisplayMon(void)
 {
     // If a Pokemon is currently being moved, don't start
     // mosaic or update display. Keep displaying the
@@ -6821,30 +6685,30 @@ void TryRefreshDisplayMon(void)
         case CURSOR_AREA_IN_PARTY:
             if (sCursorPosition < PARTY_SIZE)
             {
-                SetCursorMonData(&gPlayerParty[sCursorPosition], MODE_PARTY);
+                SetDisplayMonData(&gPlayerParty[sCursorPosition], MODE_PARTY);
                 break;
             }
             // fallthrough
         case CURSOR_AREA_BUTTONS:
         case CURSOR_AREA_BOX_TITLE:
-            SetCursorMonData(NULL, MODE_MOVE);
+            SetDisplayMonData(NULL, MODE_MOVE);
             break;
         case CURSOR_AREA_IN_BOX:
-            SetCursorMonData(GetBoxedMonPtr(StorageGetCurrentBox(), sCursorPosition), MODE_BOX);
+            SetDisplayMonData(GetBoxedMonPtr(StorageGetCurrentBox(), sCursorPosition), MODE_BOX);
             break;
         }
     }
 }
 
-void ReshowDisplayMon(void)
+static void ReshowDisplayMon(void)
 {
     if (sIsMonBeingMoved)
-        SetCursorMonData(&sSavedMovingMon, MODE_PARTY);
+        SetDisplayMonData(&sSavedMovingMon, MODE_PARTY);
     else
         TryRefreshDisplayMon();
 }
 
-void SetCursorMonData(const void *data, u8 mode)
+static void SetDisplayMonData(const void *data, u8 mode)
 {
     u8 *txtPtr;
     u16 gender;
@@ -6889,7 +6753,6 @@ void SetCursorMonData(const void *data, u8 mode)
                 sStorage->displayMonIsEgg = TRUE;
             else
                 sStorage->displayMonIsEgg = GetBoxMonData(boxMon, MON_DATA_IS_EGG);
-
 
             GetBoxMonData(boxMon, MON_DATA_NICKNAME, sStorage->displayMonName);
             StringGet_Nickname(sStorage->displayMonName);
@@ -6982,7 +6845,7 @@ void SetCursorMonData(const void *data, u8 mode)
     }
 }
 
-bool8 HandleInput_InBox(void)
+static bool8 HandleInput_InBox(void)
 {
     switch (sStorage->inBoxMovingMode)
     {
@@ -6990,13 +6853,13 @@ bool8 HandleInput_InBox(void)
     default:
         return InBoxInput_Normal();
     case 1:
-        return InBoxInput_GrabbingMultiple();
+        return InBoxInput_SelectingMultiple();
     case 2:
         return InBoxInput_MovingMultiple();
     }
 }
 
-bool8 InBoxInput_Normal(void)
+static bool8 InBoxInput_Normal(void)
 {
     u8 retVal;
     s8 cursorArea;
@@ -7081,7 +6944,7 @@ bool8 InBoxInput_Normal(void)
 
             if (sStorage->boxOption != OPTION_MOVE_MONS || sIsMonBeingMoved == TRUE)
             {
-                switch (sub_080CF814(0))
+                switch (GetMenuItemTextId(0))
                 {
                 case MENU_STORE:
                     return INPUT_DEPOSIT;
@@ -7121,7 +6984,7 @@ bool8 InBoxInput_Normal(void)
 
         if (JOY_NEW(SELECT_BUTTON))
         {
-            sub_080CF640();
+            ToggleCursorAutoAction();
             return INPUT_NONE;
         }
 
@@ -7130,12 +6993,12 @@ bool8 InBoxInput_Normal(void)
     } while (0);
 
     if (retVal)
-        sub_080CD110(cursorArea, cursorPosition);
+        SetCursorPosition(cursorArea, cursorPosition);
 
     return retVal;
 }
 
-bool8 InBoxInput_GrabbingMultiple(void)
+static bool8 InBoxInput_SelectingMultiple(void)
 {
     if (JOY_HELD(A_BUTTON))
     {
@@ -7143,7 +7006,7 @@ bool8 InBoxInput_GrabbingMultiple(void)
         {
             if (sCursorPosition / IN_BOX_COLUMNS != 0)
             {
-                sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition - IN_BOX_COLUMNS);
+                SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition - IN_BOX_COLUMNS);
                 return INPUT_MULTIMOVE_CHANGE_SELECTION;
             }
             else
@@ -7155,7 +7018,7 @@ bool8 InBoxInput_GrabbingMultiple(void)
         {
             if (sCursorPosition + IN_BOX_COLUMNS < IN_BOX_COUNT)
             {
-                sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition + IN_BOX_COLUMNS);
+                SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition + IN_BOX_COLUMNS);
                 return INPUT_MULTIMOVE_CHANGE_SELECTION;
             }
             else
@@ -7167,7 +7030,7 @@ bool8 InBoxInput_GrabbingMultiple(void)
         {
             if (sCursorPosition % IN_BOX_COLUMNS != 0)
             {
-                sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition - 1);
+                SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition - 1);
                 return INPUT_MULTIMOVE_CHANGE_SELECTION;
             }
             else
@@ -7179,7 +7042,7 @@ bool8 InBoxInput_GrabbingMultiple(void)
         {
             if ((sCursorPosition + 1) % IN_BOX_COLUMNS != 0)
             {
-                sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition + 1);
+                SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition + 1);
                 return INPUT_MULTIMOVE_CHANGE_SELECTION;
             }
             else
@@ -7194,7 +7057,7 @@ bool8 InBoxInput_GrabbingMultiple(void)
     }
     else
     {
-        if (sub_080D0444() == sCursorPosition)
+        if (MultiMove_GetOrigin() == sCursorPosition)
         {
             // Doing a multiple mon selection but only chose 1 mon
             sStorage->inBoxMovingMode = MOVE_MODE_NORMAL;
@@ -7211,13 +7074,13 @@ bool8 InBoxInput_GrabbingMultiple(void)
     }
 }
 
-bool8 InBoxInput_MovingMultiple(void)
+static bool8 InBoxInput_MovingMultiple(void)
 {
     if (JOY_REPEAT(DPAD_UP))
     {
-        if (sub_080CFE20(0))
+        if (MultiMove_TryMoveGroup(0))
         {
-            sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition - IN_BOX_COLUMNS);
+            SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition - IN_BOX_COLUMNS);
             return INPUT_MULTIMOVE_MOVE_MONS;
         }
         else
@@ -7227,9 +7090,9 @@ bool8 InBoxInput_MovingMultiple(void)
     }
     else if (JOY_REPEAT(DPAD_DOWN))
     {
-        if (sub_080CFE20(1))
+        if (MultiMove_TryMoveGroup(1))
         {
-            sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition + IN_BOX_COLUMNS);
+            SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition + IN_BOX_COLUMNS);
             return INPUT_MULTIMOVE_MOVE_MONS;
         }
         else
@@ -7239,9 +7102,9 @@ bool8 InBoxInput_MovingMultiple(void)
     }
     else if (JOY_REPEAT(DPAD_LEFT))
     {
-        if (sub_080CFE20(2))
+        if (MultiMove_TryMoveGroup(2))
         {
-            sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition - 1);
+            SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition - 1);
             return INPUT_MULTIMOVE_MOVE_MONS;
         }
         else
@@ -7251,9 +7114,9 @@ bool8 InBoxInput_MovingMultiple(void)
     }
     else if (JOY_REPEAT(DPAD_RIGHT))
     {
-        if (sub_080CFE20(3))
+        if (MultiMove_TryMoveGroup(3))
         {
-            sub_080CD110(CURSOR_AREA_IN_BOX, sCursorPosition + 1);
+            SetCursorPosition(CURSOR_AREA_IN_BOX, sCursorPosition + 1);
             return INPUT_MULTIMOVE_MOVE_MONS;
         }
         else
@@ -7263,7 +7126,7 @@ bool8 InBoxInput_MovingMultiple(void)
     }
     else if (JOY_NEW(A_BUTTON))
     {
-        if (sub_080D0460())
+        if (MultiMove_CanPlaceSelection())
         {
             sIsMonBeingMoved = FALSE;
             sStorage->inBoxMovingMode = MOVE_MODE_NORMAL;
@@ -7292,7 +7155,7 @@ bool8 InBoxInput_MovingMultiple(void)
     }
 }
 
-bool8 HandleInput_InParty(void)
+static bool8 HandleInput_InParty(void)
 {
     u8 retVal;
     bool8 gotoBox;
@@ -7362,7 +7225,7 @@ bool8 HandleInput_InParty(void)
                 if (!sAutoActionOn)
                     return INPUT_IN_MENU;
 
-                switch (sub_080CF814(0))
+                switch (GetMenuItemTextId(0))
                 {
                 case MENU_STORE:
                     return INPUT_DEPOSIT;
@@ -7400,7 +7263,7 @@ bool8 HandleInput_InParty(void)
         }
         else if (JOY_NEW(SELECT_BUTTON))
         {
-            sub_080CF640();
+            ToggleCursorAutoAction();
             return INPUT_NONE;
         }
 
@@ -7409,13 +7272,13 @@ bool8 HandleInput_InParty(void)
     if (retVal != INPUT_NONE)
     {
         if (retVal != INPUT_HIDE_PARTY)
-            sub_080CD110(cursorArea, cursorPosition);
+            SetCursorPosition(cursorArea, cursorPosition);
     }
 
     return retVal;
 }
 
-bool8 HandleInput_OnBox(void)
+static bool8 HandleInput_OnBox(void)
 {
     u8 retVal;
     s8 cursorArea;
@@ -7458,7 +7321,7 @@ bool8 HandleInput_OnBox(void)
 
         if (JOY_NEW(A_BUTTON))
         {
-            sub_080CCA24(FALSE);
+            AnimateBoxScrollArrows(FALSE);
             AddBoxOptionsMenu();
             return INPUT_BOX_OPTIONS;
         }
@@ -7468,7 +7331,7 @@ bool8 HandleInput_OnBox(void)
 
         if (JOY_NEW(SELECT_BUTTON))
         {
-            sub_080CF640();
+            ToggleCursorAutoAction();
             return INPUT_NONE;
         }
 
@@ -7479,14 +7342,14 @@ bool8 HandleInput_OnBox(void)
     if (retVal != INPUT_NONE)
     {
         if (cursorArea != CURSOR_AREA_BOX_TITLE)
-            sub_080CCA24(FALSE);
-        sub_080CD110(cursorArea, cursorPosition);
+            AnimateBoxScrollArrows(FALSE);
+        SetCursorPosition(cursorArea, cursorPosition);
     }
 
     return retVal;
 }
 
-bool8 HandleInput_OnButtons(void)
+static bool8 HandleInput_OnButtons(void)
 {
     u8 retVal;
     s8 cursorArea;
@@ -7546,7 +7409,7 @@ bool8 HandleInput_OnButtons(void)
 
         if (JOY_NEW(SELECT_BUTTON))
         {
-            sub_080CF640();
+            ToggleCursorAutoAction();
             return INPUT_NONE;
         }
 
@@ -7554,12 +7417,12 @@ bool8 HandleInput_OnButtons(void)
     } while (0);
 
     if (retVal != INPUT_NONE)
-        sub_080CD110(cursorArea, cursorPosition);
+        SetCursorPosition(cursorArea, cursorPosition);
 
     return retVal;
 }
 
-u8 sub_080CF268(void)
+static u8 HandleInput(void)
 {
     static const struct InputFunc inputFuncs[] =
     {
@@ -7582,7 +7445,7 @@ u8 sub_080CF268(void)
     return INPUT_NONE;
 }
 
-void AddBoxOptionsMenu(void)
+static void AddBoxOptionsMenu(void)
 {
     InitMenu();
     SetMenuText(MENU_JUMP);
@@ -7591,7 +7454,7 @@ void AddBoxOptionsMenu(void)
     SetMenuText(MENU_CANCEL);
 }
 
-u8 SetSelectionMenuTexts(void)
+static u8 SetSelectionMenuTexts(void)
 {
     InitMenu();
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
@@ -7600,9 +7463,9 @@ u8 SetSelectionMenuTexts(void)
         return SetMenuTexts_Item();
 }
 
-u8 SetMenuTexts_Mon(void)
+static u8 SetMenuTexts_Mon(void)
 {
-    u16 species = sub_080CCD80();
+    u16 species = GetSpeciesAtCursorPosition();
 
     switch (sStorage->boxOption)
     {
@@ -7654,12 +7517,12 @@ u8 SetMenuTexts_Mon(void)
     return TRUE;
 }
 
-u8 SetMenuTexts_Item(void)
+static u8 SetMenuTexts_Item(void)
 {
     if (sStorage->displayMonSpecies == SPECIES_EGG)
         return FALSE;
 
-    if (!IsActiveItemMoving())
+    if (!IsMovingItem())
     {
         if (sStorage->displayMonItemId == ITEM_NONE)
         {
@@ -7700,13 +7563,13 @@ u8 SetMenuTexts_Item(void)
     return TRUE;
 }
 
-void sub_080CF470(struct Sprite *sprite)
+static void SpriteCB_CursorShadow(struct Sprite *sprite)
 {
     sprite->x = sStorage->cursorSprite->x;
     sprite->y = sStorage->cursorSprite->y + 20;
 }
 
-void sub_080CF490(void)
+static void CreateCursorSprites(void)
 {
     u16 x;
     u16 y;
@@ -7792,7 +7655,7 @@ void sub_080CF490(void)
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = sub_080CF470,
+        .callback = SpriteCB_CursorShadow,
     };
 
     LoadSpriteSheets(spriteSheets);
@@ -7800,7 +7663,7 @@ void sub_080CF490(void)
     sStorage->cursorPalNums[0] = IndexOfSpritePaletteTag(0xDACA);
     sStorage->cursorPalNums[1] = IndexOfSpritePaletteTag(0xDAC7);
 
-    sub_080CCCC0(sCursorArea, sCursorPosition, &x, &y);
+    GetCursorCoordsByPos(sCursorArea, sCursorPosition, &x, &y);
     spriteId = CreateSprite(&sSpriteTemplate_Cursor, x, y, 6);
     if (spriteId != MAX_SPRITES)
     {
@@ -8001,18 +7864,18 @@ static const struct TilemapDimensions sTilemapDimensions[][4] =
     },
 };
 
-void sub_080CF640(void)
+static void ToggleCursorAutoAction(void)
 {
     sAutoActionOn = !sAutoActionOn;
     sStorage->cursorSprite->oam.paletteNum = sStorage->cursorPalNums[sAutoActionOn];
 }
 
-u8 GetCursorPosition(void)
+static u8 GetCursorPosition(void)
 {
     return sCursorPosition;
 }
 
-void sub_080CF690(u8 *column, u8 *row)
+static void GetCursorBoxColumnAndRow(u8 *column, u8 *row)
 {
     if (sCursorArea == CURSOR_AREA_IN_BOX)
     {
@@ -8026,34 +7889,34 @@ void sub_080CF690(u8 *column, u8 *row)
     }
 }
 
-void StartCursorAnim(u8 anim)
+static void StartCursorAnim(u8 anim)
 {
     StartSpriteAnim(sStorage->cursorSprite, anim);
 }
 
-u8 GetMovingMonOrigBoxId(void)
+static u8 GetMovingMonOriginalBoxId(void)
 {
     return sMovingMonOrigBoxId;
 }
 
-void SetCursorPriority(void)
+static void SetCursorPriorityTo1(void)
 {
     sStorage->cursorSprite->oam.priority = 1;
 }
 
-void sub_080CF724(void)
+static void TryHideItemAtCursor(void)
 {
     if (sCursorArea == CURSOR_AREA_IN_BOX)
-        sub_080D06F0(CURSOR_AREA_IN_BOX, sCursorPosition);
+        TryHideItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition);
 }
 
-void sub_080CF748(void)
+static void TryShowItemAtCursor(void)
 {
     if (sCursorArea == CURSOR_AREA_IN_BOX)
-        sub_080D062C(CURSOR_AREA_IN_BOX, sCursorPosition);
+        TryLoadItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition);
 }
 
-void InitMenu(void)
+static void InitMenu(void)
 {
     sStorage->menuItemsCount = 0;
     sStorage->menuWidth = 0;
@@ -8062,7 +7925,7 @@ void InitMenu(void)
     sStorage->menuWindow.baseBlock = 92;
 }
 
-void SetMenuText(u8 textId)
+static void SetMenuText(u8 textId)
 {
     if (sStorage->menuItemsCount < ARRAY_COUNT(sStorage->menuItems))
     {
@@ -8079,7 +7942,7 @@ void SetMenuText(u8 textId)
     }
 }
 
-s8 sub_080CF814(u8 menuIdx)
+static s8 GetMenuItemTextId(u8 menuIdx)
 {
     if (menuIdx >= sStorage->menuItemsCount)
         return -1;
@@ -8087,7 +7950,7 @@ s8 sub_080CF814(u8 menuIdx)
         return sStorage->menuItems[menuIdx].textId;
 }
 
-void AddMenu(void)
+static void AddMenu(void)
 {
     sStorage->menuWindow.width = sStorage->menuWidth + 2;
     sStorage->menuWindow.height = 2 * sStorage->menuItemsCount;
@@ -8102,12 +7965,12 @@ void AddMenu(void)
     sStorage->menuUnusedField = 0;
 }
 
-bool8 sub_080CF948(void)
+static bool8 IsMenuLoading(void)
 {
     return 0;
 }
 
-s16 sub_080CF94C(void)
+static s16 HandleMenuInput(void)
 {
     s32 input = MENU_NOTHING_CHOSEN;
 
@@ -8145,13 +8008,13 @@ s16 sub_080CF94C(void)
     return input;
 }
 
-void RemoveMenu(void)
+static void RemoveMenu(void)
 {
     ClearStdWindowAndFrameToTransparent(sStorage->menuWindowId, TRUE);
     RemoveWindow(sStorage->menuWindowId);
 }
 
-bool8 sub_080CFA04(void)
+static bool8 MultiMove_Init(void)
 {
     sMultiMove = Alloc(sizeof(*sMultiMove));
     if (sMultiMove != NULL)
@@ -8167,39 +8030,39 @@ bool8 sub_080CFA04(void)
     return FALSE;
 }
 
-void MultiMove_Free(void)
+static void MultiMove_Free(void)
 {
     if (sMultiMove != NULL)
         Free(sMultiMove);
 }
 
-void MultiMove_SetFunction(u8 id)
+static void MultiMove_SetFunction(u8 id)
 {
     sMultiMove->funcId = id;
     sMultiMove->state = 0;
 }
 
-bool8 sub_080CFA84(void)
+static bool8 MultiMove_RunFunction(void)
 {
     switch (sMultiMove->funcId)
     {
     case 0:
-        return sub_080CFAEC();
+        return MultiMove_Start();
     case 1:
-        return sub_080CFBE4();
+        return MultiMove_Cancel();
     case 2:
-        return sub_080CFC50();
+        return MultiMove_ChangeSelection();
     case 3:
-        return sub_080CFCC0();
+        return MultiMove_GrabSelection();
     case 4:
-        return sub_080CFD40();
+        return MultiMove_MoveMons();
     case 5:
-        return sub_080CFD68();
+        return MultiMove_PlaceMons();
     }
     return FALSE;
 }
 
-bool8 sub_080CFAEC(void)
+static bool8 MultiMove_Start(void)
 {
     switch (sMultiMove->state)
     {
@@ -8209,14 +8072,14 @@ bool8 sub_080CFAEC(void)
         sMultiMove->state++;
         break;
     case 1:
-        sub_080CF690(&sMultiMove->fromColumn, &sMultiMove->fromRow);
+        GetCursorBoxColumnAndRow(&sMultiMove->fromColumn, &sMultiMove->fromRow);
         sMultiMove->toColumn = sMultiMove->fromColumn;
         sMultiMove->toRow = sMultiMove->fromRow;
         ChangeBgX(0, -1024, BG_COORD_SET);
         ChangeBgY(0, -1024, BG_COORD_SET);
         FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 0x20, 0x20);
         FillWindowPixelBuffer8Bit(sStorage->multiMoveWindowId, PIXEL_FILL(0));
-        sub_080D0050(sMultiMove->fromColumn, sMultiMove->fromRow);
+        MultiMove_SetIconToBg(sMultiMove->fromColumn, sMultiMove->fromRow);
         SetBgAttribute(0, BG_ATTR_PALETTEMODE, 1);
         PutWindowTilemap(sStorage->multiMoveWindowId);
         CopyWindowToVram8Bit(sStorage->multiMoveWindowId, COPYWIN_FULL);
@@ -8237,7 +8100,7 @@ bool8 sub_080CFAEC(void)
     return TRUE;
 }
 
-bool8 sub_080CFBE4(void)
+static bool8 MultiMove_Cancel(void)
 {
     switch (sMultiMove->state)
     {
@@ -8246,14 +8109,14 @@ bool8 sub_080CFBE4(void)
         sMultiMove->state++;
         break;
     case 1:
-        sub_080D03FC();
+        MultiMove_ResetBg();
         StartCursorAnim(0);
         sMultiMove->state++;
         break;
     case 2:
         if (!IsDma3ManagerBusyWithBgCopy())
         {
-            SetCursorPriority();
+            SetCursorPriorityTo1();
             LoadPalette(GetTextWindowPalette(3), BG_PLTT_ID(13), PLTT_SIZE_4BPP);
             ShowBg(0);
             return FALSE;
@@ -8264,15 +8127,15 @@ bool8 sub_080CFBE4(void)
     return TRUE;
 }
 
-bool8 sub_080CFC50(void)
+static bool8 MultiMove_ChangeSelection(void)
 {
     switch (sMultiMove->state)
     {
     case 0:
-        if (!sub_080CCDD0())
+        if (!UpdateCursorPos())
         {
-            sub_080CF690(&sMultiMove->cursorColumn, &sMultiMove->cursorRow);
-            sub_080CFECC();
+            GetCursorBoxColumnAndRow(&sMultiMove->cursorColumn, &sMultiMove->cursorRow);
+            MultiMove_UpdateSelectedIcons();
             sMultiMove->toColumn = sMultiMove->cursorColumn;
             sMultiMove->toRow = sMultiMove->cursorRow;
             CopyWindowToVram8Bit(sStorage->multiMoveWindowId, COPYWIN_GFX);
@@ -8286,7 +8149,7 @@ bool8 sub_080CFC50(void)
     return TRUE;
 }
 
-bool8 sub_080CFCC0(void)
+static bool8 MultiMove_GrabSelection(void)
 {
     bool8 movingBg;
     bool8 movingMon;
@@ -8294,8 +8157,8 @@ bool8 sub_080CFCC0(void)
     switch (sMultiMove->state)
     {
     case 0:
-        sub_080D016C();
-        sub_080D0244();
+        MultiMove_GetMonsFromSelection();
+        MultiMove_RemoveMonsFromBox();
         InitMultiMonPlaceChange(FALSE);
         sMultiMove->state++;
         break;
@@ -8309,7 +8172,7 @@ bool8 sub_080CFCC0(void)
         }
         break;
     case 2:
-        movingBg = sub_080D0134();
+        movingBg = MultiMove_UpdateMove();
         movingMon = DoMonPlaceChange();
         if (!movingBg && !movingMon)
             return FALSE;
@@ -8319,10 +8182,10 @@ bool8 sub_080CFCC0(void)
     return TRUE;
 }
 
-bool8 sub_080CFD40(void)
+static bool8 MultiMove_MoveMons(void)
 {
-    bool8 movingCursor = sub_080CCDD0();
-    bool8 movingBg = sub_080D0134();
+    bool8 movingCursor = UpdateCursorPos();
+    bool8 movingBg = MultiMove_UpdateMove();
 
     if (!movingCursor && !movingBg)
         return FALSE;
@@ -8330,20 +8193,20 @@ bool8 sub_080CFD40(void)
         return TRUE;
 }
 
-bool8 sub_080CFD68(void)
+static bool8 MultiMove_PlaceMons(void)
 {
     switch (sMultiMove->state)
     {
     case 0:
-        sub_080D034C();
+        MultiMove_SetPlacedMonData();
         MultiMove_InitMove(0, Q_8_8(-1), 8);
         InitMultiMonPlaceChange(FALSE);
         sMultiMove->state++;
         break;
     case 1:
-        if (!DoMonPlaceChange() && !sub_080D0134())
+        if (!DoMonPlaceChange() && !MultiMove_UpdateMove())
         {
-            sub_080D02BC();
+            MultiMove_CreatePlacedMonIcons();
             StartCursorAnim(2);
             InitMultiMonPlaceChange(TRUE);
             HideBg(0);
@@ -8354,7 +8217,7 @@ bool8 sub_080CFD68(void)
         if (!DoMonPlaceChange())
         {
             StartCursorAnim(0);
-            sub_080D03FC();
+            MultiMove_ResetBg();
             sMultiMove->state++;
         }
         break;
@@ -8362,7 +8225,7 @@ bool8 sub_080CFD68(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             LoadPalette(GetTextWindowPalette(3), BG_PLTT_ID(13), PLTT_SIZE_4BPP);
-            SetCursorPriority();
+            SetCursorPriorityTo1();
             ShowBg(0);
             return FALSE;
         }
@@ -8371,7 +8234,7 @@ bool8 sub_080CFD68(void)
     return TRUE;
 }
 
-bool8 sub_080CFE20(u8 dir)
+static bool8 MultiMove_TryMoveGroup(u8 dir)
 {
     switch (dir)
     {
@@ -8403,31 +8266,31 @@ bool8 sub_080CFE20(u8 dir)
     return TRUE;
 }
 
-void sub_080CFECC(void)
+static void MultiMove_UpdateSelectedIcons(void)
 {
     s16 columnChange = (abs(sMultiMove->fromColumn - sMultiMove->cursorColumn)) - (abs(sMultiMove->fromColumn - sMultiMove->toColumn));
     s16 rowChange = (abs(sMultiMove->fromRow - sMultiMove->cursorRow)) - (abs(sMultiMove->fromRow - sMultiMove->toRow));
 
     if (columnChange > 0)
-        sub_080CFF70(sMultiMove->cursorColumn, sMultiMove->fromRow, sMultiMove->toRow);
+        MultiMove_SelectColumn(sMultiMove->cursorColumn, sMultiMove->fromRow, sMultiMove->toRow);
 
     if (columnChange < 0)
     {
-        sub_080CFFE0(sMultiMove->toColumn, sMultiMove->fromRow, sMultiMove->toRow);
-        sub_080CFF70(sMultiMove->cursorColumn, sMultiMove->fromRow, sMultiMove->toRow);
+        MultiMove_DeselectColumn(sMultiMove->toColumn, sMultiMove->fromRow, sMultiMove->toRow);
+        MultiMove_SelectColumn(sMultiMove->cursorColumn, sMultiMove->fromRow, sMultiMove->toRow);
     }
 
     if (rowChange > 0)
-        sub_080CFFA8(sMultiMove->cursorRow, sMultiMove->fromColumn, sMultiMove->toColumn);
+        MultiMove_SelectRow(sMultiMove->cursorRow, sMultiMove->fromColumn, sMultiMove->toColumn);
 
     if (rowChange < 0)
     {
-        sub_080D0018(sMultiMove->toRow, sMultiMove->fromColumn, sMultiMove->toColumn);
-        sub_080CFFA8(sMultiMove->cursorRow, sMultiMove->fromColumn, sMultiMove->toColumn);
+        MultiMove_DeselectRow(sMultiMove->toRow, sMultiMove->fromColumn, sMultiMove->toColumn);
+        MultiMove_SelectRow(sMultiMove->cursorRow, sMultiMove->fromColumn, sMultiMove->toColumn);
     }
 }
 
-void sub_080CFF70(u8 column, u8 minRow, u8 maxRow)
+static void MultiMove_SelectColumn(u8 column, u8 minRow, u8 maxRow)
 {
     if (minRow > maxRow)
     {
@@ -8436,10 +8299,10 @@ void sub_080CFF70(u8 column, u8 minRow, u8 maxRow)
     }
 
     while (minRow <= maxRow)
-        sub_080D0050(column, minRow++);
+        MultiMove_SetIconToBg(column, minRow++);
 }
 
-void sub_080CFFA8(u8 row, u8 minColumn, u8 maxColumn)
+static void MultiMove_SelectRow(u8 row, u8 minColumn, u8 maxColumn)
 {
     if (minColumn > maxColumn)
     {
@@ -8448,10 +8311,10 @@ void sub_080CFFA8(u8 row, u8 minColumn, u8 maxColumn)
     }
 
     while (minColumn <= maxColumn)
-        sub_080D0050(minColumn++, row);
+        MultiMove_SetIconToBg(minColumn++, row);
 }
 
-void sub_080CFFE0(u8 column, u8 minRow, u8 maxRow)
+static void MultiMove_DeselectColumn(u8 column, u8 minRow, u8 maxRow)
 {
     if (minRow > maxRow)
     {
@@ -8460,10 +8323,10 @@ void sub_080CFFE0(u8 column, u8 minRow, u8 maxRow)
     }
 
     while (minRow <= maxRow)
-        sub_080D00D4(column, minRow++);
+        MultiMove_ClearIconFromBg(column, minRow++);
 }
 
-void sub_080D0018(u8 row, u8 minColumn, u8 maxColumn)
+static void MultiMove_DeselectRow(u8 row, u8 minColumn, u8 maxColumn)
 {
     if (minColumn > maxColumn)
     {
@@ -8472,10 +8335,10 @@ void sub_080D0018(u8 row, u8 minColumn, u8 maxColumn)
     }
 
     while (minColumn <= maxColumn)
-        sub_080D00D4(minColumn++, row);
+        MultiMove_ClearIconFromBg(minColumn++, row);
 }
 
-void sub_080D0050(u8 x, u8 y)
+static void MultiMove_SetIconToBg(u8 x, u8 y)
 {
     u8 position = x + (IN_BOX_COLUMNS * y);
     u16 species = GetCurrentBoxMonData(position, MON_DATA_SPECIES_OR_EGG);
@@ -8500,7 +8363,7 @@ void sub_080D0050(u8 x, u8 y)
     }
 }
 
-void sub_080D00D4(u8 x, u8 y)
+static void MultiMove_ClearIconFromBg(u8 x, u8 y)
 {
     u8 position = x + (IN_BOX_COLUMNS * y);
     u16 species = GetCurrentBoxMonData(position, MON_DATA_SPECIES_OR_EGG);
@@ -8516,14 +8379,14 @@ void sub_080D00D4(u8 x, u8 y)
     }
 }
 
-void MultiMove_InitMove(u16 x, u16 y, u16 moveSteps)
+static void MultiMove_InitMove(u16 x, u16 y, u16 moveSteps)
 {
     sMultiMove->bgX = x;
     sMultiMove->bgY = y;
     sMultiMove->bgMoveSteps = moveSteps;
 }
 
-u8 sub_080D0134(void)
+static u8 MultiMove_UpdateMove(void)
 {
     if (sMultiMove->bgMoveSteps != 0)
     {
@@ -8535,7 +8398,7 @@ u8 sub_080D0134(void)
     return sMultiMove->bgMoveSteps;
 }
 
-void sub_080D016C(void)
+static void MultiMove_GetMonsFromSelection(void)
 {
     s32 i, j;
     s32 columnCount, rowCount;
@@ -8564,7 +8427,7 @@ void sub_080D016C(void)
     }
 }
 
-void sub_080D0244(void)
+static void MultiMove_RemoveMonsFromBox(void)
 {
     s32 i, j;
     s32 columnCount = sMultiMove->minColumn + sMultiMove->columnsTotal;
@@ -8583,7 +8446,7 @@ void sub_080D0244(void)
     }
 }
 
-void sub_080D02BC(void)
+static void MultiMove_CreatePlacedMonIcons(void)
 {
     s32 i, j;
     s32 columnCount = sMultiMove->minColumn + sMultiMove->columnsTotal;
@@ -8596,14 +8459,14 @@ void sub_080D02BC(void)
         for (j = sMultiMove->minColumn; j < columnCount; j++)
         {
             if (GetBoxMonData(&sMultiMove->boxMons[monArrayId], MON_DATA_SANITY_HAS_SPECIES))
-                sub_080CA9B4(boxPosition);
+                CreateBoxMonIconAtPos(boxPosition);
             monArrayId++;
             boxPosition++;
         }
     }
 }
 
-void sub_080D034C(void)
+static void MultiMove_SetPlacedMonData(void)
 {
     s32 i, j;
     s32 columnCount = sMultiMove->minColumn + sMultiMove->columnsTotal;
@@ -8624,7 +8487,7 @@ void sub_080D034C(void)
     }
 }
 
-void sub_080D03FC(void)
+static void MultiMove_ResetBg(void)
 {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
@@ -8634,12 +8497,12 @@ void sub_080D03FC(void)
     CopyBgTilemapBufferToVram(0);
 }
 
-u8 sub_080D0444(void)
+static u8 MultiMove_GetOrigin(void)
 {
     return (IN_BOX_COLUMNS * sMultiMove->fromRow) + sMultiMove->fromColumn;
 }
 
-bool8 sub_080D0460(void)
+static bool8 MultiMove_CanPlaceSelection(void)
 {
     s32 i, j;
     s32 columnCount = sMultiMove->minColumn + sMultiMove->columnsTotal;
@@ -8662,7 +8525,7 @@ bool8 sub_080D0460(void)
     return TRUE;
 }
 
-void sub_080D0500(void)
+static void CreateItemIconSprites(void)
 {
     s32 i;
     u8 spriteId;
@@ -8693,14 +8556,14 @@ void sub_080D0500(void)
     sStorage->movingItemId = ITEM_NONE;
 }
 
-void sub_080D062C(u8 cursorArea, u8 cursorPos)
+static void TryLoadItemIconAtPos(u8 cursorArea, u8 cursorPos)
 {
     u16 heldItem;
 
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         return;
 
-    if (sub_080D0BC4(cursorArea, cursorPos))
+    if (IsItemIconAtPosition(cursorArea, cursorPos))
         return;
 
     switch (cursorArea)
@@ -8723,28 +8586,28 @@ void sub_080D062C(u8 cursorArea, u8 cursorPos)
     {
         const u32 *tiles = GetItemIconPic(heldItem);
         const u32 *pal = GetItemIconPalette(heldItem);
-        u8 id = sub_080D0B88();
+        u8 id = GetNewItemIconIdx();
 
-        sub_080D0CAC(id, cursorArea, cursorPos);
-        sub_080D0DC4(id, tiles, pal);
-        sub_080D0E74(id, ITEM_ANIM_APPEAR);
-        sub_080D0FE0(id, TRUE);
+        SetItemIconPosition(id, cursorArea, cursorPos);
+        LoadItemIconGfx(id, tiles, pal);
+        SetItemIconAffineAnim(id, ITEM_ANIM_APPEAR);
+        SetItemIconActive(id, TRUE);
     }
 }
 
-void sub_080D06F0(u8 cursorArea, u8 cursorPos)
+static void TryHideItemIconAtPos(u8 cursorArea, u8 cursorPos)
 {
     u8 id;
 
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         return;
 
-    id = sub_080D0C10(cursorArea, cursorPos);
-    sub_080D0E74(id, ITEM_ANIM_DISAPPEAR);
-    sub_080D0EA4(id, ITEM_CB_WAIT_ANIM, cursorArea, cursorPos);
+    id = GetItemIconIdxByPosition(cursorArea, cursorPos);
+    SetItemIconAffineAnim(id, ITEM_ANIM_DISAPPEAR);
+    SetItemIconCallback(id, ITEM_CB_WAIT_ANIM, cursorArea, cursorPos);
 }
 
-void Item_FromMonToMoving(u8 cursorArea, u8 cursorPos)
+static void TakeItemFromMon(u8 cursorArea, u8 cursorPos)
 {
     u8 id;
     u16 itemId;
@@ -8752,11 +8615,11 @@ void Item_FromMonToMoving(u8 cursorArea, u8 cursorPos)
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         return;
 
-    id = sub_080D0C10(cursorArea, cursorPos);
+    id = GetItemIconIdxByPosition(cursorArea, cursorPos);
     itemId = ITEM_NONE;
-    sub_080D0E74(id, ITEM_ANIM_PICK_UP);
-    sub_080D0EA4(id, ITEM_CB_TO_HAND, cursorArea, cursorPos);
-    sub_080D0CAC(id, CURSOR_AREA_IN_HAND, 0);
+    SetItemIconAffineAnim(id, ITEM_ANIM_PICK_UP);
+    SetItemIconCallback(id, ITEM_CB_TO_HAND, cursorArea, cursorPos);
+    SetItemIconPosition(id, CURSOR_AREA_IN_HAND, 0);
     if (cursorArea == CURSOR_AREA_IN_BOX)
     {
         SetCurrentBoxMonData(cursorPos, MON_DATA_HELD_ITEM, &itemId);
@@ -8771,21 +8634,21 @@ void Item_FromMonToMoving(u8 cursorArea, u8 cursorPos)
     sStorage->movingItemId = sStorage->displayMonItemId;
 }
 
-void sub_080D07D8(u16 itemId)
+static void InitItemIconInCursor(u16 itemId)
 {
     const u32 *tiles = GetItemIconPic(itemId);
     const u32 *pal = GetItemIconPalette(itemId);
-    u8 id = sub_080D0B88();
+    u8 id = GetNewItemIconIdx();
 
-    sub_080D0DC4(id, tiles, pal);
-    sub_080D0E74(id, ITEM_ANIM_LARGE);
-    sub_080D0EA4(id, ITEM_CB_TO_HAND, CURSOR_AREA_IN_BOX, 0);
-    sub_080D0CAC(id, CURSOR_AREA_IN_HAND, 0);
-    sub_080D0FE0(id, TRUE);
+    LoadItemIconGfx(id, tiles, pal);
+    SetItemIconAffineAnim(id, ITEM_ANIM_LARGE);
+    SetItemIconCallback(id, ITEM_CB_TO_HAND, CURSOR_AREA_IN_BOX, 0);
+    SetItemIconPosition(id, CURSOR_AREA_IN_HAND, 0);
+    SetItemIconActive(id, TRUE);
     sStorage->movingItemId = itemId;
 }
 
-void Item_SwitchMonsWithMoving(u8 cursorArea, u8 cursorPos)
+static void SwapItemsWithMon(u8 cursorArea, u8 cursorPos)
 {
     u8 id;
     u16 itemId;
@@ -8793,9 +8656,9 @@ void Item_SwitchMonsWithMoving(u8 cursorArea, u8 cursorPos)
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         return;
 
-    id = sub_080D0C10(cursorArea, cursorPos);
-    sub_080D0E74(id, ITEM_ANIM_PICK_UP);
-    sub_080D0EA4(id, ITEM_CB_SWAP_TO_HAND, CURSOR_AREA_IN_HAND, 0);
+    id = GetItemIconIdxByPosition(cursorArea, cursorPos);
+    SetItemIconAffineAnim(id, ITEM_ANIM_PICK_UP);
+    SetItemIconCallback(id, ITEM_CB_SWAP_TO_HAND, CURSOR_AREA_IN_HAND, 0);
     if (cursorArea == CURSOR_AREA_IN_BOX)
     {
         itemId = GetCurrentBoxMonData(cursorPos, MON_DATA_HELD_ITEM);
@@ -8809,21 +8672,21 @@ void Item_SwitchMonsWithMoving(u8 cursorArea, u8 cursorPos)
         sStorage->movingItemId = itemId;
     }
 
-    id = sub_080D0C10(CURSOR_AREA_IN_HAND, 0);
-    sub_080D0E74(id, ITEM_ANIM_PUT_DOWN);
-    sub_080D0EA4(id, ITEM_CB_SWAP_TO_MON, cursorArea, cursorPos);
+    id = GetItemIconIdxByPosition(CURSOR_AREA_IN_HAND, 0);
+    SetItemIconAffineAnim(id, ITEM_ANIM_PUT_DOWN);
+    SetItemIconCallback(id, ITEM_CB_SWAP_TO_MON, cursorArea, cursorPos);
 }
 
-void Item_GiveMovingToMon(u8 cursorArea, u8 cursorPos)
+static void GiveItemToMon(u8 cursorArea, u8 cursorPos)
 {
     u8 id;
 
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         return;
 
-    id = sub_080D0C10(CURSOR_AREA_IN_HAND, 0);
-    sub_080D0E74(id, ITEM_ANIM_PUT_DOWN);
-    sub_080D0EA4(id, ITEM_CB_TO_MON, cursorArea, cursorPos);
+    id = GetItemIconIdxByPosition(CURSOR_AREA_IN_HAND, 0);
+    SetItemIconAffineAnim(id, ITEM_ANIM_PUT_DOWN);
+    SetItemIconCallback(id, ITEM_CB_TO_MON, cursorArea, cursorPos);
     if (cursorArea == CURSOR_AREA_IN_BOX)
     {
         SetCurrentBoxMonData(cursorPos, MON_DATA_HELD_ITEM, &sStorage->movingItemId);
@@ -8836,7 +8699,7 @@ void Item_GiveMovingToMon(u8 cursorArea, u8 cursorPos)
     }
 }
 
-void Item_TakeMons(u8 cursorArea, u8 cursorPos)
+static void MoveItemFromMonToBag(u8 cursorArea, u8 cursorPos)
 {
     u8 id;
     u16 itemId;
@@ -8845,9 +8708,9 @@ void Item_TakeMons(u8 cursorArea, u8 cursorPos)
         return;
 
     itemId = ITEM_NONE;
-    id = sub_080D0C10(cursorArea, cursorPos);
-    sub_080D0E74(id, ITEM_ANIM_DISAPPEAR);
-    sub_080D0EA4(id, ITEM_CB_WAIT_ANIM, cursorArea, cursorPos);
+    id = GetItemIconIdxByPosition(cursorArea, cursorPos);
+    SetItemIconAffineAnim(id, ITEM_ANIM_DISAPPEAR);
+    SetItemIconCallback(id, ITEM_CB_WAIT_ANIM, cursorArea, cursorPos);
     if (cursorArea == CURSOR_AREA_IN_BOX)
     {
         SetCurrentBoxMonData(cursorPos, MON_DATA_HELD_ITEM, &itemId);
@@ -8860,17 +8723,17 @@ void Item_TakeMons(u8 cursorArea, u8 cursorPos)
     }
 }
 
-void sub_080D0A34(void)
+static void MoveItemFromCursorToBag(void)
 {
     if (sStorage->boxOption == OPTION_MOVE_ITEMS)
     {
-        u8 id = sub_080D0C10(CURSOR_AREA_IN_HAND, 0);
-        sub_080D0E74(id, ITEM_ANIM_PUT_AWAY);
-        sub_080D0EA4(id, ITEM_CB_WAIT_ANIM, CURSOR_AREA_IN_HAND, 0);
+        u8 id = GetItemIconIdxByPosition(CURSOR_AREA_IN_HAND, 0);
+        SetItemIconAffineAnim(id, ITEM_ANIM_PUT_AWAY);
+        SetItemIconCallback(id, ITEM_CB_WAIT_ANIM, CURSOR_AREA_IN_HAND, 0);
     }
 }
 
-void sub_080D0A6C(void)
+static void MoveHeldItemWithPartyMenu(void)
 {
     s32 i;
 
@@ -8881,11 +8744,11 @@ void sub_080D0A6C(void)
     {
         if (sStorage->itemIcons[i].active
          && sStorage->itemIcons[i].area == CURSOR_AREA_IN_PARTY)
-            sub_080D0EA4(i, ITEM_CB_HIDE_PARTY, CURSOR_AREA_IN_HAND, 0);
+            SetItemIconCallback(i, ITEM_CB_HIDE_PARTY, CURSOR_AREA_IN_HAND, 0);
     }
 }
 
-bool8 sub_080D0AB8(void)
+static bool8 IsItemIconAnimActive(void)
 {
     s32 i;
 
@@ -8897,14 +8760,14 @@ bool8 sub_080D0AB8(void)
              && sStorage->itemIcons[i].sprite->affineAnimBeginning)
                 return TRUE;
             if (sStorage->itemIcons[i].sprite->callback != SpriteCallbackDummy
-             && sStorage->itemIcons[i].sprite->callback != sub_080D1378)
+             && sStorage->itemIcons[i].sprite->callback != SpriteCB_ItemIcon_SetPosToCursor)
                 return TRUE;
         }
     }
     return FALSE;
 }
 
-bool8 IsActiveItemMoving(void)
+static bool8 IsMovingItem(void)
 {
     s32 i;
 
@@ -8920,17 +8783,17 @@ bool8 IsActiveItemMoving(void)
     return FALSE;
 }
 
-const u8 *GetMovingItemName(void)
+static const u8 *GetMovingItemName(void)
 {
     return GetItemName(sStorage->movingItemId);
 }
 
-u16 GetMovingItemId(void)
+static u16 GetMovingItemId(void)
 {
     return sStorage->movingItemId;
 }
 
-u8 sub_080D0B88(void)
+static u8 GetNewItemIconIdx(void)
 {
     u8 i;
 
@@ -8945,7 +8808,7 @@ u8 sub_080D0B88(void)
     return MAX_ITEM_ICONS;
 }
 
-bool32 sub_080D0BC4(u8 cursorArea, u8 cursorPos)
+static bool32 IsItemIconAtPosition(u8 cursorArea, u8 cursorPos)
 {
     s32 i;
 
@@ -8959,7 +8822,7 @@ bool32 sub_080D0BC4(u8 cursorArea, u8 cursorPos)
     return FALSE;
 }
 
-u8 sub_080D0C10(u8 cursorArea, u8 cursorPos)
+static u8 GetItemIconIdxByPosition(u8 cursorArea, u8 cursorPos)
 {
     u8 i;
 
@@ -8973,7 +8836,7 @@ u8 sub_080D0C10(u8 cursorArea, u8 cursorPos)
     return MAX_ITEM_ICONS;
 }
 
-u8 sub_080D0C64(struct Sprite *sprite)
+static u8 GetItemIconIdxBySprite(struct Sprite *sprite)
 {
     u8 i;
 
@@ -8986,7 +8849,7 @@ u8 sub_080D0C64(struct Sprite *sprite)
     return MAX_ITEM_ICONS;
 }
 
-void sub_080D0CAC(u8 id, u8 cursorArea, u8 cursorPos)
+static void SetItemIconPosition(u8 id, u8 cursorArea, u8 cursorPos)
 {
     u8 x, y;
 
@@ -9021,7 +8884,7 @@ void sub_080D0CAC(u8 id, u8 cursorArea, u8 cursorPos)
     sStorage->itemIcons[id].pos = cursorPos;
 }
 
-void sub_080D0DC4(u8 id, const u32 *itemTiles, const u32 *itemPal)
+static void LoadItemIconGfx(u8 id, const u32 *itemTiles, const u32 *itemPal)
 {
     s32 i;
 
@@ -9038,7 +8901,7 @@ void sub_080D0DC4(u8 id, const u32 *itemTiles, const u32 *itemPal)
     LoadPalette(sStorage->itemIconBuffer, sStorage->itemIcons[id].palIndex, PLTT_SIZE_4BPP);
 }
 
-void sub_080D0E74(u8 id, u8 animNum)
+static void SetItemIconAffineAnim(u8 id, u8 animNum)
 {
     if (id >= MAX_ITEM_ICONS)
         return;
@@ -9046,7 +8909,8 @@ void sub_080D0E74(u8 id, u8 animNum)
     StartSpriteAffineAnim(sStorage->itemIcons[id].sprite, animNum);
 }
 
-__attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
+// The JP dispatcher retains callback cases 6 and 7.
+static __attribute__((naked)) void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -9098,7 +8962,7 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0F08: .4byte sStorage\n\t"
         "_080D0F0C: .4byte 0x00002204\n\t"
-        "_080D0F10: .4byte sub_080D12E8 + 1\n\t"
+        "_080D0F10: .4byte SpriteCB_ItemIcon_WaitAnim + 1\n\t"
         "_080D0F14:\n\t"
         "	ldr r0, _080D0F2C\n\t"
         "	ldr r0, [r0]\n\t"
@@ -9115,7 +8979,7 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0F2C: .4byte sStorage\n\t"
         "_080D0F30: .4byte 0x00002204\n\t"
-        "_080D0F34: .4byte sub_080D1314 + 1\n\t"
+        "_080D0F34: .4byte SpriteCB_ItemIcon_ToHand + 1\n\t"
         "_080D0F38:\n\t"
         "	ldr r0, _080D0F58\n\t"
         "	ldr r0, [r0]\n\t"
@@ -9136,7 +9000,7 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0F58: .4byte sStorage\n\t"
         "_080D0F5C: .4byte 0x00002204\n\t"
-        "_080D0F60: .4byte sub_080D13B4 + 1\n\t"
+        "_080D0F60: .4byte SpriteCB_ItemIcon_ToMon + 1\n\t"
         "_080D0F64:\n\t"
         "	ldr r0, _080D0F84\n\t"
         "	ldr r0, [r0]\n\t"
@@ -9157,7 +9021,7 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0F84: .4byte sStorage\n\t"
         "_080D0F88: .4byte 0x00002204\n\t"
-        "_080D0F8C: .4byte sub_080D1434 + 1\n\t"
+        "_080D0F8C: .4byte SpriteCB_ItemIcon_SwapToHand + 1\n\t"
         "_080D0F90:\n\t"
         "	ldr r0, _080D0FB0\n\t"
         "	ldr r0, [r0]\n\t"
@@ -9178,7 +9042,7 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0FB0: .4byte sStorage\n\t"
         "_080D0FB4: .4byte 0x00002204\n\t"
-        "_080D0FB8: .4byte sub_080D14D0 + 1\n\t"
+        "_080D0FB8: .4byte SpriteCB_ItemIcon_SwapToMon + 1\n\t"
         "_080D0FBC:\n\t"
         "	ldr r0, _080D0FD4\n\t"
         "	ldr r0, [r0]\n\t"
@@ -9197,12 +9061,12 @@ __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8
         "	.align 2, 0\n\t"
         "_080D0FD4: .4byte sStorage\n\t"
         "_080D0FD8: .4byte 0x00002204\n\t"
-        "_080D0FDC: .4byte sub_080D156C + 1\n\t"
+        "_080D0FDC: .4byte SpriteCB_ItemIcon_HideParty + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-void sub_080D0FE0(u8 id, bool8 active)
+static void SetItemIconActive(u8 id, bool8 active)
 {
     if (id >= MAX_ITEM_ICONS)
         return;
@@ -9211,21 +9075,21 @@ void sub_080D0FE0(u8 id, bool8 active)
     sStorage->itemIcons[id].sprite->invisible = (active == FALSE);
 }
 
-const void *GetItemIconPic(u16 itemId)
+static const void *GetItemIconPic(u16 itemId)
 {
     return GetItemIconPicOrPalette(itemId, 0);
 }
 
-const void *GetItemIconPalette(u16 itemId)
+static const void *GetItemIconPalette(u16 itemId)
 {
     return GetItemIconPicOrPalette(itemId, 1);
 }
 
-void Cb_HandleMovingMonFromParty(void)
+static void PrintItemDescription(void)
 {
     const u8 *description;
 
-    if (IsActiveItemMoving())
+    if (IsMovingItem())
         description = GetItemDescription(sStorage->movingItemId);
     else
         description = GetItemDescription(sStorage->displayMonItemId);
@@ -9234,14 +9098,14 @@ void Cb_HandleMovingMonFromParty(void)
     AddTextPrinterParameterized5(2, 1, description, 4, 0, 0, NULL, 0, 1);
 }
 
-void sub_080D10B8(void)
+static void InitItemInfoWindow(void)
 {
     sStorage->itemInfoWindowOffset = 21;
     LoadBgTiles(0, sItemInfoFrame_Gfx, 0x80, 0x13A);
-    sub_080D1254(0);
+    DrawItemInfoWindow(0);
 }
 
-bool8 sub_080D10EC(void)
+static bool8 UpdateItemInfoWindowSlideIn(void)
 {
     s32 i, pos;
 
@@ -9253,11 +9117,11 @@ bool8 sub_080D10EC(void)
     for (i = 0; i < pos; i++)
         WriteSequenceToBgTilemapBuffer(0, GetBgAttribute(0, BG_ATTR_BASETILE) + 0x14 + sStorage->itemInfoWindowOffset + i, i, 13, 1, 7, 15, 21);
 
-    sub_080D1254(pos);
+    DrawItemInfoWindow(pos);
     return (sStorage->itemInfoWindowOffset != 0);
 }
 
-bool8 sub_080D1184(void)
+static bool8 UpdateItemInfoWindowSlideOut(void)
 {
     s32 i, pos;
 
@@ -9275,14 +9139,14 @@ bool8 sub_080D1184(void)
     }
 
     if (pos >= 0)
-        sub_080D1254(pos);
+        DrawItemInfoWindow(pos);
 
     FillBgTilemapBufferRect(0, 0, pos + 1, 12, 1, 9, 17);
     ScheduleBgCopyTilemapToVram(0);
     return TRUE;
 }
 
-void sub_080D1254(u32 x)
+static void DrawItemInfoWindow(u32 x)
 {
     if (x != 0)
     {
@@ -9295,16 +9159,16 @@ void sub_080D1254(u32 x)
     ScheduleBgCopyTilemapToVram(0);
 }
 
-void sub_080D12E8(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_WaitAnim(struct Sprite *sprite)
 {
     if (sprite->affineAnimEnded)
     {
-        sub_080D0FE0(sprite->data[0], FALSE);
+        SetItemIconActive(sprite->data[0], FALSE);
         sprite->callback = SpriteCallbackDummy;
     }
 }
 
-void sub_080D1314(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_ToHand(struct Sprite *sprite)
 {
     switch (sprite->data[0])
     {
@@ -9321,19 +9185,19 @@ void sub_080D1314(struct Sprite *sprite)
         sprite->x = sprite->data[1] >> 4;
         sprite->y = sprite->data[2] >> 4;
         if (++sprite->data[5] > 11)
-            sprite->callback = sub_080D1378;
+            sprite->callback = SpriteCB_ItemIcon_SetPosToCursor;
         break;
     }
 }
 
-void sub_080D1378(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_SetPosToCursor(struct Sprite *sprite)
 {
     sprite->x = sStorage->cursorSprite->x + 4;
     sprite->y = sStorage->cursorSprite->y + sStorage->cursorSprite->y2 + 8;
     sprite->oam.priority = sStorage->cursorSprite->oam.priority;
 }
 
-void sub_080D13B4(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite)
 {
     switch (sprite->data[0])
     {
@@ -9351,14 +9215,14 @@ void sub_080D13B4(struct Sprite *sprite)
         sprite->y = sprite->data[2] >> 4;
         if (++sprite->data[5] > 11)
         {
-            sub_080D0CAC(sub_080D0C64(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
             sprite->callback = SpriteCallbackDummy;
         }
         break;
     }
 }
 
-void sub_080D1434(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite)
 {
     switch (sprite->data[0])
     {
@@ -9377,15 +9241,15 @@ void sub_080D1434(struct Sprite *sprite)
         sprite->x2 = gSineTable[sprite->data[5] * 8] >> 4;
         if (++sprite->data[5] > 11)
         {
-            sub_080D0CAC(sub_080D0C64(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
             sprite->x2 = 0;
-            sprite->callback = sub_080D1378;
+            sprite->callback = SpriteCB_ItemIcon_SetPosToCursor;
         }
         break;
     }
 }
 
-void sub_080D14D0(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_SwapToMon(struct Sprite *sprite)
 {
     switch (sprite->data[0])
     {
@@ -9404,7 +9268,7 @@ void sub_080D14D0(struct Sprite *sprite)
         sprite->x2 = -(gSineTable[sprite->data[5] * 8] >> 4);
         if (++sprite->data[5] > 11)
         {
-            sub_080D0CAC(sub_080D0C64(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
             sprite->callback = SpriteCallbackDummy;
             sprite->x2 = 0;
         }
@@ -9412,26 +9276,26 @@ void sub_080D14D0(struct Sprite *sprite)
     }
 }
 
-void sub_080D156C(struct Sprite *sprite)
+static void SpriteCB_ItemIcon_HideParty(struct Sprite *sprite)
 {
     sprite->y -= 8;
     if (sprite->y + sprite->y2 < -16)
     {
         sprite->callback = SpriteCallbackDummy;
-        sub_080D0FE0(sub_080D0C64(sprite), FALSE);
+        SetItemIconActive(GetItemIconIdxBySprite(sprite), FALSE);
     }
 }
 
-void nullsub_98(void) {}
+static void BackupPokemonStorage(void) {}
 
-void nullsub_pss(void) {}
+static void RestorePokemonStorage(void) {}
 
 u8 StorageGetCurrentBox(void)
 {
     return gPokemonStoragePtr->currentBox;
 }
 
-void SetCurrentBox(u8 boxId)
+static void SetCurrentBox(u8 boxId)
 {
     if (boxId < TOTAL_BOXES_COUNT)
         gPokemonStoragePtr->currentBox = boxId;
@@ -9547,7 +9411,7 @@ u8 *GetBoxNamePtr(u8 boxId)
         return NULL;
 }
 
-u8 GetBoxWallpaper(u8 boxId)
+static u8 GetBoxWallpaper(u8 boxId)
 {
     if (boxId < TOTAL_BOXES_COUNT)
         return gPokemonStoragePtr->boxWallpapers[boxId];
@@ -9555,13 +9419,13 @@ u8 GetBoxWallpaper(u8 boxId)
         return 0;
 }
 
-void SetBoxWallpaper(u8 boxId, u8 wallpaperId)
+static void SetBoxWallpaper(u8 boxId, u8 wallpaperId)
 {
     if (boxId < TOTAL_BOXES_COUNT && wallpaperId <= 16)
         gPokemonStoragePtr->boxWallpapers[boxId] = wallpaperId;
 }
 
-s16 sub_080D19EC(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode)
+s16 AdvanceStorageMonIndex(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode)
 {
     s16 i;
     s16 direction = -1;
@@ -9741,7 +9605,7 @@ bool32 IsWaldaPhraseEmpty(void)
     return gSaveBlock1Ptr->waldaPhrase.text[0] == EOS;
 }
 
-void sub_080D1E3C(u8 count)
+static void TilemapUtil_Init(u8 count)
 {
     u16 i;
 
@@ -9754,23 +9618,23 @@ void sub_080D1E3C(u8 count)
     }
 }
 
-void TilemapUtil_Free(void)
+static void TilemapUtil_Free(void)
 {
     Free(sTilemapUtil);
 }
 
-void sub_080D1EA4(void)
+static void TilemapUtil_UpdateAll(void)
 {
     s32 i;
 
     for (i = 0; i < sNumTilemapUtilIds; i++)
     {
         if (sTilemapUtil[i].active == TRUE)
-            sub_080D21B8(i);
+            TilemapUtil_Update(i);
     }
 }
 
-void sub_080D1EE4(u8 id, u8 bg, const void *tilemap, u16 width, u16 height)
+static void TilemapUtil_SetMap(u8 id, u8 bg, const void *tilemap, u16 width, u16 height)
 {
     u16 bgScreenSize, bgType;
 
@@ -9803,7 +9667,7 @@ void sub_080D1EE4(u8 id, u8 bg, const void *tilemap, u16 width, u16 height)
     sTilemapUtil[id].active = TRUE;
 }
 
-void sub_080D1FE0(u8 id, const void *tilemap)
+static void TilemapUtil_SetSavedMap(u8 id, const void *tilemap)
 {
     if (id >= sNumTilemapUtilIds)
         return;
@@ -9812,7 +9676,7 @@ void sub_080D1FE0(u8 id, const void *tilemap)
     sTilemapUtil[id].active = TRUE;
 }
 
-void sub_080D2010(u8 id, u16 x, u16 y)
+static void TilemapUtil_SetPos(u8 id, u16 x, u16 y)
 {
     if (id >= sNumTilemapUtilIds)
         return;
@@ -9822,7 +9686,7 @@ void sub_080D2010(u8 id, u16 x, u16 y)
     sTilemapUtil[id].active = TRUE;
 }
 
-void sub_080D204C(u8 id, u16 x, u16 y, u16 width, u16 height)
+static void TilemapUtil_SetRect(u8 id, u16 x, u16 y, u16 width, u16 height)
 {
     if (id >= sNumTilemapUtilIds)
         return;
@@ -9834,7 +9698,7 @@ void sub_080D204C(u8 id, u16 x, u16 y, u16 width, u16 height)
     sTilemapUtil[id].active = TRUE;
 }
 
-void sub_080D2094(u8 id, u8 mode, s8 val)
+static void TilemapUtil_Move(u8 id, u8 mode, s8 val)
 {
     if (id >= sNumTilemapUtilIds)
         return;
@@ -9868,19 +9732,19 @@ void sub_080D2094(u8 id, u8 mode, s8 val)
     sTilemapUtil[id].active = TRUE;
 }
 
-void sub_080D21B8(u8 id)
+static void TilemapUtil_Update(u8 id)
 {
     if (id >= sNumTilemapUtilIds)
         return;
 
     if (sTilemapUtil[id].savedTilemap != NULL)
-        sub_080D2200(id);
+        TilemapUtil_DrawPrev(id);
 
-    sub_080D2298(id);
+    TilemapUtil_Draw(id);
     sTilemapUtil[id].prev = sTilemapUtil[id].cur;
 }
 
-void sub_080D2200(u8 id)
+static void TilemapUtil_DrawPrev(u8 id)
 {
     s32 i;
     u32 adder = sTilemapUtil[id].tileSize * sTilemapUtil[id].altWidth;
@@ -9899,7 +9763,7 @@ void sub_080D2200(u8 id)
     }
 }
 
-void sub_080D2298(u8 id)
+static void TilemapUtil_Draw(u8 id)
 {
     s32 i;
     u32 adder = sTilemapUtil[id].tileSize * sTilemapUtil[id].width;
@@ -9918,7 +9782,7 @@ void sub_080D2298(u8 id)
     }
 }
 
-void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max)
+static void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max)
 {
     sUnkUtil = util;
     util->data = data;
@@ -9926,7 +9790,7 @@ void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max)
     util->numActive = 0;
 }
 
-void UnkUtil_Run(void)
+static void UnkUtil_Run(void)
 {
     u16 i;
 
@@ -9941,7 +9805,7 @@ void UnkUtil_Run(void)
     }
 }
 
-bool8 sub_080D238C(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg)
+static bool8 UnkUtil_CpuAdd(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg)
 {
     struct UnkUtilData *data;
 
@@ -9954,11 +9818,11 @@ bool8 sub_080D238C(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 
     data->src = src + 2 * (sTop * unkArg + sLeft);
     data->height = height;
     data->unk = unkArg;
-    data->func = sub_080D2428;
+    data->func = UnkUtil_CpuRun;
     return TRUE;
 }
 
-void sub_080D2428(struct UnkUtilData *data)
+static void UnkUtil_CpuRun(struct UnkUtilData *data)
 {
     u16 i;
 
@@ -9970,7 +9834,7 @@ void sub_080D2428(struct UnkUtilData *data)
     }
 }
 
-bool8 sub_080D2460(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
+static bool8 UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
 {
     struct UnkUtilData *data;
 
@@ -9981,11 +9845,11 @@ bool8 sub_080D2460(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
     data->size = width * 2;
     data->dest = dest + (dTop * 32 + dLeft) * 2;
     data->height = height;
-    data->func = sub_080D24BC;
+    data->func = UnkUtil_DmaRun;
     return TRUE;
 }
 
-void sub_080D24BC(struct UnkUtilData *data)
+static void UnkUtil_DmaRun(struct UnkUtilData *data)
 {
     u16 i;
 
