@@ -190,6 +190,7 @@ const u32 gNamingScreenPageSwapButton_Gfx[]      = INCGFX_U32("graphics/naming_s
 const u32 gNamingScreenPageSwapHiragana_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_hiragana.png", ".4bpp");
 const u32 gNamingScreenPageSwapKatakana_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_katakana.png", ".4bpp");
 const u32 gNamingScreenPageSwapAlphabet_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_alphabet.png", ".4bpp");
+// Each JP cursor occupies four tiles.
 const u32 gNamingScreenCursor_Gfx[]              = INCGFX_U32("graphics/naming_screen/cursor.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
 const u32 gNamingScreenCursorSquished_Gfx[]      = INCGFX_U32("graphics/naming_screen/cursor_squished.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
 const u32 gNamingScreenCursorFilled_Gfx[]        = INCGFX_U32("graphics/naming_screen/cursor_filled.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
@@ -235,15 +236,11 @@ const u8 gText_NamingScreenInstructions[] = _("{DPAD_NONE}いどう　　{R_BUTT
 
 static const u8 sText_AlphabetUpperLower[] = _("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!");
 const u8 gText_NamingScreenKeyboard_Katakana1[KBCOL_COUNT + 1] = _("アイウエオ　ナニヌネノ　ヤユヨ！？　　");
-const u8 gText_NamingScreenKeyboard_Katakana2[KBCOL_COUNT + 1] = __(
-    "カキクケコ　ハヒフヘホ　ワヲン　$\n"
-    "　$");
+const u8 gText_NamingScreenKeyboard_Katakana2[KBCOL_COUNT + 1] = __("カキクケコ　ハヒフヘホ　ワヲン　$\n　$");
 const u8 gText_NamingScreenKeyboard_Katakana3[KBCOL_COUNT + 1] = _("サシスセソ　マミムメモ　ャュョッー　　");
 const u8 gText_NamingScreenKeyboard_Katakana4[KBCOL_COUNT + 1] = _("タチツテト　ラリルレロ　ァィゥェォ　　");
 const u8 gText_NamingScreenKeyboard_Hiragana1[KBCOL_COUNT + 1] = _("あいうえお　なにぬねの　やゆよ！？　　");
-const u8 gText_NamingScreenKeyboard_Hiragana2[KBCOL_COUNT + 1] = __(
-    "かきくけこ　はひふへほ　わをん　$\n"
-    "　$");
+const u8 gText_NamingScreenKeyboard_Hiragana2[KBCOL_COUNT + 1] = __("かきくけこ　はひふへほ　わをん　$\n　$");
 const u8 gText_NamingScreenKeyboard_Hiragana3[KBCOL_COUNT + 1] = _("さしすせそ　まみむめも　ゃゅょっー　　");
 const u8 gText_NamingScreenKeyboard_Hiragana4[KBCOL_COUNT + 1] = _("たちつてと　らりるれろ　ぁぃぅぇぉ　　");
 const u8 gText_NamingScreenKeyboard_LatinUpper1[KBCOL_COUNT + 1] = _("ABCDEFGHIJKLMNOPQRS");
@@ -259,26 +256,26 @@ static const struct BgTemplate sBgTemplates[] =
         .bg = 0,
         .charBaseIndex = 0,
         .mapBaseIndex = 30,
-        .priority = 0,
+        .priority = 0
     },
     {
         .bg = 1,
         .charBaseIndex = 2,
         .mapBaseIndex = 29,
-        .priority = 1,
+        .priority = 1
     },
     {
         .bg = 2,
         .charBaseIndex = 2,
         .mapBaseIndex = 28,
-        .priority = 2,
+        .priority = 2
     },
     {
         .bg = 3,
         .charBaseIndex = 3,
         .mapBaseIndex = 31,
-        .priority = 3,
-    },
+        .priority = 3
+    }
 };
 
 static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
@@ -1522,12 +1519,7 @@ static bool8 IsCursorAnimFinished(void)
     return gSprites[sNamingScreen->cursorSpriteId].animEnded;
 }
 
-static const u8 sButtonKeyRoles[] =
-{
-    1,
-    2,
-    3,
-};
+static const u8 sButtonKeyRoles[] = {KEY_ROLE_PAGE, KEY_ROLE_BACKSPACE, KEY_ROLE_OK};
 
 static u8 GetKeyRoleAtCursorPos(void)
 {
@@ -1649,18 +1641,16 @@ static bool8 PageSwapSprite_SlideOn(struct Sprite *sprite)
     return FALSE;
 }
 
-static const u16 sPageSwapPalTags[] =
-{
-    PALTAG_PAGE_SWAP_HIRAGANA,
-    PALTAG_PAGE_SWAP_ALPHABET,
-    PALTAG_PAGE_SWAP_KATAKANA,
+static const u16 sPageSwapPalTags[] = {
+    [PAGE_SWAP_HIRAGANA] = PALTAG_PAGE_SWAP_HIRAGANA,
+    [PAGE_SWAP_ALPHABET] = PALTAG_PAGE_SWAP_ALPHABET,
+    [PAGE_SWAP_KATAKANA] = PALTAG_PAGE_SWAP_KATAKANA
 };
 
-static const u16 sPageSwapGfxTags[] =
-{
-    GFXTAG_PAGE_SWAP_HIRAGANA,
-    GFXTAG_PAGE_SWAP_ALPHABET,
-    GFXTAG_PAGE_SWAP_KATAKANA,
+static const u16 sPageSwapGfxTags[] = {
+    [PAGE_SWAP_HIRAGANA] = GFXTAG_PAGE_SWAP_HIRAGANA,
+    [PAGE_SWAP_ALPHABET] = GFXTAG_PAGE_SWAP_ALPHABET,
+    [PAGE_SWAP_KATAKANA] = GFXTAG_PAGE_SWAP_KATAKANA
 };
 
 static void SetPageSwapButtonGfx(u8 page, struct Sprite *text, struct Sprite *button)
@@ -2384,7 +2374,7 @@ static void DummyGenderIcon(void)
 static const u8 sGenderColors[2][3] =
 {
     { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_BLUE, TEXT_COLOR_BLUE },
-    { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_RED },
+    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_RED}
 };
 
 static void DrawGenderIcon(void)
@@ -3167,24 +3157,24 @@ struct TextColor   // Needed because of alignment
 static const struct TextColor sTextColorStruct =
 {
     {
-        { 0x0D, 1, 2, 0 },
-        { 0x0E, 1, 2, 0 },
-        { 0x0F, 1, 2, 0 },
-    },
+        {TEXT_DYNAMIC_COLOR_4, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY},
+        {TEXT_DYNAMIC_COLOR_5, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY},
+        {TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY}
+    }
 };
 
 static const u8 sFillValues[KBPAGE_COUNT] =
 {
-    0xEE,
-    0xDD,
-    0xFF,
+    [KEYBOARD_KATAKANA] = PIXEL_FILL(14),
+    [KEYBOARD_HIRAGANA] = PIXEL_FILL(13),
+    [KEYBOARD_ALPHABET] = PIXEL_FILL(15)
 };
 
 static const u8 *const sKeyboardTextColors[KBPAGE_COUNT] =
 {
-    sTextColorStruct.colors[1],
-    sTextColorStruct.colors[0],
-    sTextColorStruct.colors[2],
+    [KEYBOARD_KATAKANA] = sTextColorStruct.colors[1],
+    [KEYBOARD_HIRAGANA] = sTextColorStruct.colors[0],
+    [KEYBOARD_ALPHABET] = sTextColorStruct.colors[2]
 };
 
 static void PrintKeyboardKeys(u8 window, u8 page)

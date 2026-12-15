@@ -383,7 +383,7 @@ struct ChooseBoxMenu
     u32 unused1[3];
     struct Sprite *arrowSprites[2];
     u8 unused2[0x200];
-    u8 boxName[9];
+    u8 boxName[BOX_NAME_LENGTH + 1];
     u8 unused2a[0xB];
     bool32 loadedPalette;
     u16 tileTag;
@@ -401,14 +401,6 @@ struct ItemIcon
     u8 area;
     u8 pos;
     bool8 active;
-};
-
-#define STORAGE_MON_NAME_LENGTH 11 // Fixed US-style display buffer; JP kana names are shorter.
-
-struct InputFunc
-{
-    u8 (*func)(void);
-    s8 area;
 };
 
 struct PokemonStorageSystemData
@@ -516,7 +508,7 @@ struct PokemonStorageSystemData
     u8 displayMonMarkings;
     u8 displayMonLevel;
     bool8 displayMonIsEgg;
-    u8 displayMonName[STORAGE_MON_NAME_LENGTH];
+    u8 displayMonName[POKEMON_NAME_STORAGE_LENGTH + 1];
     u8 displayMonNameText[36];
     u8 displayMonSpeciesName[36];
     u8 displayMonGenderLvlText[36];
@@ -550,7 +542,7 @@ struct PokemonStorageSystemData
     } summaryMon;
     u8 messageText[40];
     u8 boxTitleText[40];
-    u8 releaseMonName[STORAGE_MON_NAME_LENGTH];
+    u8 releaseMonName[POKEMON_NAME_STORAGE_LENGTH + 1];
     u8 itemName[20];
     u8 inBoxMovingMode;
     u16 multiMoveWindowId;
@@ -726,8 +718,8 @@ static void MultiMove_DeselectColumn(u8 column, u8 minRow, u8 maxRow);
 
 // Move Items mode
 static bool32 IsItemIconAtPosition(u8 cursorArea, u8 cursorPos);
-static const void *GetItemIconPic(u16 itemId);
-static const void *GetItemIconPalette(u16 itemId);
+static const u32 *GetItemIconPic(u16);
+static const u32 *GetItemIconPalette(u16);
 static u8 GetNewItemIconIdx(void);
 static void SetItemIconPosition(u8 id, u8 cursorArea, u8 cursorPos);
 static void LoadItemIconGfx(u8, const u32 *, const u32 *);
@@ -952,6 +944,7 @@ static const union AffineAnimCmd sAffineAnim_ChooseBoxMenu[] =
     AFFINEANIMCMD_END
 };
 
+// Unused
 static const union AffineAnimCmd *const sAffineAnims_ChooseBoxMenu[] =
 {
     sAffineAnim_ChooseBoxMenu
@@ -968,13 +961,11 @@ static const u8 sChooseBoxMenuSides_Gfx[] = INCGFX_U8("graphics/pokemon_storage/
 static const u32 sScrollingBg_Gfx[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.png", ".4bpp.lz");
 
 static const u32 sScrollingBg_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.bin", ".lz");
-
-static const u16 sDisplayMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/display_menu.pal", ".gbapal");
-
+static const u16 sDisplayMenu_Pal[]          = INCGFX_U16("graphics/pokemon_storage/display_menu.pal", ".gbapal"); // Unused
 static const u32 sDisplayMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
 
 static const u16 sPkmnData_Tilemap[]         = INCBIN_U16("graphics/pokemon_storage/pkmn_data.bin");
-
+// sInterface_Pal - parts of the display frame, "PkmnData"'s normal color, Close Box
 static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
 
 static const u16 sPkmnDataGray_Pal[] = INCGFX_U16("graphics/pokemon_storage/pkmn_data_gray.pal", ".gbapal");
@@ -1279,8 +1270,7 @@ static const union AffineAnimCmd *const sAffineAnims_ReleaseMon[] =
 
 static const u16 sUnusedColor = RGB(26, 29, 8);
 
-static const struct SpriteSheet sSpriteSheet_Arrow =
-{sArrow_Gfx, 128, GFXTAG_ARROW};
+static const struct SpriteSheet sSpriteSheet_Arrow = {sArrow_Gfx, sizeof(sArrow_Gfx), GFXTAG_ARROW};
 
 static const struct OamData sOamData_BoxTitle =
 {
@@ -1354,14 +1344,10 @@ static const struct SpriteTemplate sSpriteTemplate_Arrow =
     .callback = SpriteCB_Arrow
 };
 
-static const u16 sHandCursor_Pal[] =
-INCGFX_U16("graphics/pokemon_storage/hand_cursor.png", ".gbapal");
+static const u16 sHandCursor_Pal[] = INCGFX_U16("graphics/pokemon_storage/hand_cursor.png", ".gbapal");
+static const u8 sHandCursor_Gfx[] = INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
+static const u8 sHandCursorShadow_Gfx[] = INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
 
-static const u8 sHandCursor_Gfx[] =
-INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
-
-static const u8 sHandCursorShadow_Gfx[] =
-INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
 
 static void DrawTextWindowWithDefaultColors(const u8 *string, void *dst, u8 zero1, u16 offset, u8 bgColor, void *buffer)
 {
@@ -3425,6 +3411,7 @@ static void Task_PrintCantStoreMail(u8 taskId)
     }
 }
 
+// Handle options menu that shows when the box title bar is selected
 static void Task_HandleBoxOptions(u8 taskId)
 {
     switch (sStorage->state)
@@ -4063,6 +4050,7 @@ static void PrintDisplayMonInfo(void)
     }
 }
 
+// Turn the wave animation on the sides of "Pkmn Data" on/off
 static void UpdateWaveformAnimation(void)
 {
     u16 i;
@@ -4539,6 +4527,11 @@ static void CreateBoxMonIconAtPos(u8 boxPosition)
     }
 }
 
+#define sDistance      data[1]
+#define sSpeed         data[2]
+#define sScrollInDestX data[3]
+#define sDelay         data[4]
+#define sScrollOutX    data[5]
 static void StartBoxMonIconsScrollOut(s16 speed)
 {
     u16 i;
@@ -4547,8 +4540,8 @@ static void StartBoxMonIconsScrollOut(s16 speed)
     {
         if (sStorage->boxMonsSprites[i] != NULL)
         {
-            sStorage->boxMonsSprites[i]->data[2] = speed;
-            sStorage->boxMonsSprites[i]->data[4] = 1;
+            sStorage->boxMonsSprites[i]->sSpeed = speed;
+            sStorage->boxMonsSprites[i]->sDelay = 1;
             sStorage->boxMonsSprites[i]->callback = SpriteCB_BoxMonIconScrollOut;
         }
     }
@@ -4556,35 +4549,41 @@ static void StartBoxMonIconsScrollOut(s16 speed)
 
 static void SpriteCB_BoxMonIconScrollIn(struct Sprite *sprite)
 {
-    if (sprite->data[1] != 0)
+    if (sprite->sDistance != 0)
     {
-        sprite->data[1]--;
-        sprite->x += sprite->data[2];
+        // Icon moving
+        sprite->sDistance--;
+        sprite->x += sprite->sSpeed;
     }
     else
     {
+        // Icon arrived
         sStorage->iconScrollNumIncoming--;
-        sprite->x = sprite->data[3];
+        sprite->x = sprite->sScrollInDestX;
         sprite->callback = SpriteCallbackDummy;
     }
 }
 
 static void SpriteCB_BoxMonIconScrollOut(struct Sprite *sprite)
 {
-    if (sprite->data[4] != 0)
+    if (sprite->sDelay != 0)
     {
-        sprite->data[4]--;
+        sprite->sDelay--;
     }
     else
     {
-        sprite->x += sprite->data[2];
-        sprite->data[5] = sprite->x + sprite->x2;
+        // Icon moving
+        sprite->x += sprite->sSpeed;
+        sprite->sScrollOutX = sprite->x + sprite->x2;
 
-        if (sprite->data[5] <= 68 || sprite->data[5] >= 252)
+        // Check if icon offscreen
+        if (sprite->sScrollOutX <= 68 || sprite->sScrollOutX >= 252)
             sprite->callback = SpriteCallbackDummy;
     }
 }
 
+// Sprites for Pokémon icons are destroyed during
+// the box scroll once they've gone offscreen
 static void DestroyBoxMonIconsInColumn(u8 column)
 {
     u16 row;
@@ -4601,6 +4600,7 @@ static void DestroyBoxMonIconsInColumn(u8 column)
     }
 }
 
+// Create the appearing icons for the incoming scrolling box
 static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
 {
     s32 i;
@@ -4622,9 +4622,9 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
                                                                      x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
                 {
-                    sStorage->boxMonsSprites[boxPosition]->data[1] = distance;
-                    sStorage->boxMonsSprites[boxPosition]->data[2] = speed;
-                    sStorage->boxMonsSprites[boxPosition]->data[3] = xDest;
+                    sStorage->boxMonsSprites[boxPosition]->sDistance = distance;
+                    sStorage->boxMonsSprites[boxPosition]->sSpeed = speed;
+                    sStorage->boxMonsSprites[boxPosition]->sScrollInDestX = xDest;
                     sStorage->boxMonsSprites[boxPosition]->callback = SpriteCB_BoxMonIconScrollIn;
                     iconsCreated++;
                 }
@@ -4635,6 +4635,8 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
     }
     else
     {
+        // Separate case for Move Items mode is used
+        // to create the icons with the proper blend
         for (i = 0; i < IN_BOX_ROWS; i++)
         {
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
@@ -4644,9 +4646,9 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
                                                                      x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
                 {
-                    sStorage->boxMonsSprites[boxPosition]->data[1] = distance;
-                    sStorage->boxMonsSprites[boxPosition]->data[2] = speed;
-                    sStorage->boxMonsSprites[boxPosition]->data[3] = xDest;
+                    sStorage->boxMonsSprites[boxPosition]->sDistance = distance;
+                    sStorage->boxMonsSprites[boxPosition]->sSpeed = speed;
+                    sStorage->boxMonsSprites[boxPosition]->sScrollInDestX = xDest;
                     sStorage->boxMonsSprites[boxPosition]->callback = SpriteCB_BoxMonIconScrollIn;
                     if (GetBoxMonDataAt(sStorage->incomingBoxId, boxPosition, MON_DATA_HELD_ITEM) == ITEM_NONE)
                         sStorage->boxMonsSprites[boxPosition]->oam.objMode = ST_OAM_OBJ_BLEND;
@@ -4660,6 +4662,11 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
 
     return iconsCreated;
 }
+#undef sDistance
+#undef sSpeed
+#undef sScrollInDestX
+#undef sDelay
+#undef sScrollOutX
 
 static void InitBoxMonIconScroll(u8 boxId, s8 direction)
 {
@@ -4830,37 +4837,43 @@ static u8 GetNumPartySpritesCompacting(void)
     return sStorage->numPartyToCompact;
 }
 
+#define sPartyId   data[1]
+#define sMonX      data[2]
+#define sMonY      data[3]
+#define sSpeedX    data[4]
+#define sSpeedY    data[5]
+#define sMoveSteps data[6]
 static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId)
 {
     s16 x, y;
 
-    sprite->data[1] = partyId;
+    sprite->sPartyId = partyId;
     if (partyId == 0)
         x = 104, y = 64;
     else
         x = 152, y = 8 * (3 * (partyId - 1)) + 16;
 
-    sprite->data[2] = (u16)(sprite->x) * 8;
-    sprite->data[3] = (u16)(sprite->y) * 8;
-    sprite->data[4] = ((x * 8) - sprite->data[2]) / 8;
-    sprite->data[5] = ((y * 8) - sprite->data[3]) / 8;
-    sprite->data[6] = 8;
+    sprite->sMonX = (u16)(sprite->x) * 8;
+    sprite->sMonY = (u16)(sprite->y) * 8;
+    sprite->sSpeedX = ((x * 8) - sprite->sMonX) / 8;
+    sprite->sSpeedY = ((y * 8) - sprite->sMonY) / 8;
+    sprite->sMoveSteps = 8;
     sprite->callback = SpriteCB_MovePartyMonToNextSlot;
 }
 
 static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
 {
-    if (sprite->data[6] != 0)
+    if (sprite->sMoveSteps != 0)
     {
-        s16 x = sprite->data[2] += sprite->data[4];
-        s16 y = sprite->data[3] += sprite->data[5];
+        s16 x = sprite->sMonX += sprite->sSpeedX;
+        s16 y = sprite->sMonY += sprite->sSpeedY;
         sprite->x = x / 8u;
         sprite->y = y / 8u;
-        sprite->data[6]--;
+        sprite->sMoveSteps--;
     }
     else
     {
-        if (sprite->data[1] == 0)
+        if (sprite->sPartyId == 0)
         {
             sprite->x = 104;
             sprite->y = 64;
@@ -4868,13 +4881,19 @@ static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
         else
         {
             sprite->x = 152;
-            sprite->y = 8 * (3 * (sprite->data[1] - 1)) + 16;
+            sprite->y = 8 * (3 * (sprite->sPartyId - 1)) + 16;
         }
         sprite->callback = SpriteCallbackDummy;
-        sStorage->partySprites[sprite->data[1]] = sprite;
+        sStorage->partySprites[sprite->sPartyId] = sprite;
         sStorage->numPartyToCompact--;
     }
 }
+#undef sPartyId
+#undef sMonX
+#undef sMonY
+#undef sSpeedX
+#undef sSpeedY
+#undef sMoveSteps
 
 static void DestroyMovingMonIcon(void)
 {
@@ -5187,11 +5206,14 @@ static void DestroyBoxMonIcon(struct Sprite *sprite)
 //------------------------------------------------------------------------------
 
 
+#define tState  data[0]
+#define tDmaIdx data[1]
+#define tBoxId  data[2]
 static void CreateInitBoxTask(u8 boxId)
 {
     u8 taskId = CreateTask(Task_InitBox, 2);
 
-    gTasks[taskId].data[2] = boxId;
+    gTasks[taskId].tBoxId = boxId;
 }
 
 static bool8 IsInitBoxActive(void)
@@ -5203,42 +5225,45 @@ static void Task_InitBox(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[0])
+    switch (task->tState)
     {
     case 0:
         sStorage->wallpaperOffset = 0;
         sStorage->bg2_X = 0;
-        task->data[1] = RequestDma3Fill(0, sStorage->wallpaperBgTilemapBuffer, sizeof(sStorage->wallpaperBgTilemapBuffer), 1);
+        task->tDmaIdx = RequestDma3Fill(0, sStorage->wallpaperBgTilemapBuffer, sizeof(sStorage->wallpaperBgTilemapBuffer), 1);
         break;
     case 1:
-        if (CheckForSpaceForDma3Request(task->data[1]) == -1)
+        if (CheckForSpaceForDma3Request(task->tDmaIdx) == -1)
             return;
 
         SetBgTilemapBuffer(2, sStorage->wallpaperBgTilemapBuffer);
         ShowBg(2);
         break;
     case 2:
-        LoadWallpaperGfx(task->data[2], 0);
+        LoadWallpaperGfx(task->tBoxId, 0);
         break;
     case 3:
         if (!WaitForWallpaperGfxLoad())
             return;
 
-        InitBoxTitle(task->data[2]);
+        InitBoxTitle(task->tBoxId);
         CreateBoxScrollArrows();
-        InitBoxMonSprites(task->data[2]);
-        SetGpuReg(REG_OFFSET_BG2CNT, 0x5B0A);
+        InitBoxMonSprites(task->tBoxId);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(2) | BGCNT_SCREENBASE(27) | BGCNT_TXT512x256);
         break;
     case 4:
         DestroyTask(taskId);
         break;
     default:
-        task->data[0] = 0;
+        task->tState = 0;
         return;
     }
 
-    task->data[0]++;
+    task->tState++;
 }
+#undef tState
+#undef tDmaIdx
+#undef tBoxId
 
 static void SetUpScrollToBox(u8 a)
 {
@@ -5511,6 +5536,13 @@ static void InitBoxTitle(u8 boxId)
     sStorage->boxTitleCycleId = 0;
 }
 
+// Sprite data for moving title text
+#define sSpeed data[0]
+// Flipped between incoming/outgoing for some reason
+#define sIncomingX     data[1]
+#define sIncomingDelay data[2]
+#define sOutgoingDelay data[1]
+#define sOutgoingX     data[2]
 static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
 {
     u16 palOffset;
@@ -5546,14 +5578,14 @@ static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
         u8 spriteId = CreateSprite(&template, i * 32 + adjustedX, 28, 24);
 
         sStorage->nextBoxTitleSprites[i] = &gSprites[spriteId];
-        sStorage->nextBoxTitleSprites[i]->data[0] = (-direction) * 6;
-        sStorage->nextBoxTitleSprites[i]->data[1] = i * 32 + x;
-        sStorage->nextBoxTitleSprites[i]->data[2] = 0;
+        sStorage->nextBoxTitleSprites[i]->sSpeed = (-direction) * 6;
+        sStorage->nextBoxTitleSprites[i]->sIncomingX = i * 32 + x;
+        sStorage->nextBoxTitleSprites[i]->sIncomingDelay = 0;
         sStorage->nextBoxTitleSprites[i]->callback = SpriteCB_IncomingBoxTitle;
         StartSpriteAnim(sStorage->nextBoxTitleSprites[i], i);
 
-        sStorage->curBoxTitleSprites[i]->data[0] = (-direction) * 6;
-        sStorage->curBoxTitleSprites[i]->data[1] = 1;
+        sStorage->curBoxTitleSprites[i]->sSpeed = (-direction) * 6;
+        sStorage->curBoxTitleSprites[i]->sOutgoingDelay = 1;
         sStorage->curBoxTitleSprites[i]->callback = SpriteCB_OutgoingBoxTitle;
     }
 }
@@ -5571,26 +5603,31 @@ static void CycleBoxTitleSprites(void)
 
 static void SpriteCB_IncomingBoxTitle(struct Sprite *sprite)
 {
-    if (sprite->data[2] != 0)
-        sprite->data[2]--;
-    else if ((sprite->x += sprite->data[0]) == sprite->data[1])
+    if (sprite->sIncomingDelay != 0)
+        sprite->sIncomingDelay--;
+    else if ((sprite->x += sprite->sSpeed) == sprite->sIncomingX)
         sprite->callback = SpriteCallbackDummy;
 }
 
 static void SpriteCB_OutgoingBoxTitle(struct Sprite *sprite)
 {
-    if (sprite->data[1] != 0)
+    if (sprite->sOutgoingDelay != 0)
     {
-        sprite->data[1]--;
+        sprite->sOutgoingDelay--;
     }
     else
     {
-        sprite->x += sprite->data[0];
-        sprite->data[2] = sprite->x + sprite->x2;
-        if (sprite->data[2] < 64 || sprite->data[2] > DISPLAY_WIDTH + 16)
+        sprite->x += sprite->sSpeed;
+        sprite->sOutgoingX = sprite->x + sprite->x2;
+        if (sprite->sOutgoingX < 64 || sprite->sOutgoingX > DISPLAY_WIDTH + 16)
             DestroySprite(sprite);
     }
 }
+#undef sSpeed
+#undef sIncomingX
+#undef sIncomingDelay
+#undef sOutgoingDelay
+#undef sOutgoingX
 
 static void CycleBoxTitleColor(void)
 {
@@ -5613,6 +5650,10 @@ static s16 GetBoxTitleBaseX(u16 len)
 //------------------------------------------------------------------------------
 
 
+// Sprite data for box scroll arrows
+#define sState data[0]
+#define sTimer data[1]
+#define sSpeed data[3]
 static void CreateBoxScrollArrows(void)
 {
     u16 i;
@@ -5625,7 +5666,7 @@ static void CreateBoxScrollArrows(void)
         {
             struct Sprite *sprite = &gSprites[spriteId];
             StartSpriteAnim(sprite, i);
-            sprite->data[3] = (i == 0) ? -1 : 1;
+            sprite->sSpeed = (i == 0) ? -1 : 1;
             sStorage->arrowSprites[i] = sprite;
         }
     }
@@ -5633,6 +5674,7 @@ static void CreateBoxScrollArrows(void)
         AnimateBoxScrollArrows(TRUE);
 }
 
+// Slide box scroll arrows horizontally for box change
 static void StartBoxScrollArrowsSlide(s8 direction)
 {
     u16 i;
@@ -5640,19 +5682,19 @@ static void StartBoxScrollArrowsSlide(s8 direction)
     for (i = 0; i < 2; i++)
     {
         sStorage->arrowSprites[i]->x2 = 0;
-        sStorage->arrowSprites[i]->data[0] = 2;
+        sStorage->arrowSprites[i]->sState = 2;
     }
     if (direction < 0)
     {
-        sStorage->arrowSprites[0]->data[1] = 29;
-        sStorage->arrowSprites[1]->data[1] = 5;
+        sStorage->arrowSprites[0]->sTimer = 29;
+        sStorage->arrowSprites[1]->sTimer = 5;
         sStorage->arrowSprites[0]->data[2] = 72;
         sStorage->arrowSprites[1]->data[2] = 72;
     }
     else
     {
-        sStorage->arrowSprites[0]->data[1] = 5;
-        sStorage->arrowSprites[1]->data[1] = 29;
+        sStorage->arrowSprites[0]->sTimer = 5;
+        sStorage->arrowSprites[1]->sTimer = 29;
         sStorage->arrowSprites[0]->data[2] = DISPLAY_WIDTH + 8;
         sStorage->arrowSprites[1]->data[2] = DISPLAY_WIDTH + 8;
     }
@@ -5660,6 +5702,7 @@ static void StartBoxScrollArrowsSlide(s8 direction)
     sStorage->arrowSprites[1]->data[7] = 1;
 }
 
+// New box's scroll arrows have entered, stop sliding and set their position
 static void StopBoxScrollArrowsSlide(void)
 {
     u16 i;
@@ -5673,39 +5716,42 @@ static void StopBoxScrollArrowsSlide(void)
     AnimateBoxScrollArrows(TRUE);
 }
 
+// Bounce scroll arrows while title is selected
 static void AnimateBoxScrollArrows(bool8 animate)
 {
     u16 i;
 
     if (animate)
     {
+        // Start arrows moving
         for (i = 0; i < 2; i++)
         {
-            sStorage->arrowSprites[i]->data[0] = 1;
-            sStorage->arrowSprites[i]->data[1] = 0;
+            sStorage->arrowSprites[i]->sState = 1;
+            sStorage->arrowSprites[i]->sTimer = 0;
             sStorage->arrowSprites[i]->data[2] = 0;
             sStorage->arrowSprites[i]->data[4] = 0;
         }
     }
     else
     {
+        // Stop arrows moving
         for (i = 0; i < 2; i++)
-            sStorage->arrowSprites[i]->data[0] = 0;
+            sStorage->arrowSprites[i]->sState = 0;
     }
 }
 
 static void SpriteCB_Arrow(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->x2 = 0;
         break;
     case 1:
-        if (++sprite->data[1] > 3)
+        if (++sprite->sTimer > 3)
         {
-            sprite->data[1] = 0;
-            sprite->x2 += sprite->data[3];
+            sprite->sTimer = 0;
+            sprite->x2 += sprite->sSpeed;
             if (++sprite->data[2] > 5)
             {
                 sprite->data[2] = 0;
@@ -5714,17 +5760,17 @@ static void SpriteCB_Arrow(struct Sprite *sprite)
         }
         break;
     case 2:
-        sprite->data[0] = 3;
+        sprite->sState = 3;
         break;
     case 3:
         sprite->x -= sStorage->scrollSpeed;
         if (sprite->x <= 72 || sprite->x >= DISPLAY_WIDTH + 8)
             sprite->invisible = TRUE;
-        if (--sprite->data[1] == 0)
+        if (--sprite->sTimer == 0)
         {
             sprite->x = sprite->data[2];
             sprite->invisible = FALSE;
-            sprite->data[0] = 4;
+            sprite->sState = 4;
         }
         break;
     case 4:
@@ -5733,6 +5779,12 @@ static void SpriteCB_Arrow(struct Sprite *sprite)
     }
 }
 
+#undef sState
+#undef sSpeed
+
+// Arrows for Deposit/Jump Box selection
+
+// Arrows for Deposit/Jump Box selection
 static struct Sprite *CreateChooseBoxArrows(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_Arrow, x, y, subpriority);
@@ -6962,7 +7014,7 @@ static void SetDisplayMonData(const void *data, u8 mode)
 //------------------------------------------------------------------------------
 
 
-static bool8 HandleInput_InBox(void)
+static u8 HandleInput_InBox(void)
 {
     switch (sStorage->inBoxMovingMode)
     {
@@ -7272,7 +7324,7 @@ static u8 InBoxInput_MovingMultiple(void)
     }
 }
 
-static bool8 HandleInput_InParty(void)
+static u8 HandleInput_InParty(void)
 {
     u8 retVal;
     bool8 gotoBox;
@@ -7395,7 +7447,7 @@ static bool8 HandleInput_InParty(void)
     return retVal;
 }
 
-static bool8 HandleInput_OnBox(void)
+static u8 HandleInput_OnBox(void)
 {
     u8 retVal;
     s8 cursorArea;
@@ -7466,7 +7518,7 @@ static bool8 HandleInput_OnBox(void)
     return retVal;
 }
 
-static bool8 HandleInput_OnButtons(void)
+static u8 HandleInput_OnButtons(void)
 {
     u8 retVal;
     s8 cursorArea;
@@ -7541,7 +7593,11 @@ static bool8 HandleInput_OnButtons(void)
 
 static u8 HandleInput(void)
 {
-    static const struct InputFunc inputFuncs[] =
+    struct
+    {
+        u8 (*func)(void);
+        s8 area;
+    } static const inputFuncs[] =
     {
         {HandleInput_InBox,     CURSOR_AREA_IN_BOX},
         {HandleInput_InParty,   CURSOR_AREA_IN_PARTY},
@@ -7858,7 +7914,7 @@ static void StartCursorAnim(u8 anim)
     StartSpriteAnim(sStorage->cursorSprite, anim);
 }
 
-static u8 GetMovingMonOriginalBoxId(void)
+static u8 UNUSED GetMovingMonOriginalBoxId(void)
 {
     return sMovingMonOrigBoxId;
 }
@@ -7981,6 +8037,9 @@ static void AddMenu(void)
     sStorage->menuUnusedField = 0;
 }
 
+// Called after AddMenu to determine whether or not the handler callback should
+// wait to move on to the next state. Evidently there was no need to wait, and
+// now it always returns FALSE
 static bool8 IsMenuLoading(void)
 {
     return 0;
@@ -8099,6 +8158,7 @@ static void MultiMove_SetFunction(u8 id)
     sMultiMove->state = 0;
 }
 
+// Returns TRUE if the called function has more to do, FALSE otherwise
 static bool8 MultiMove_RunFunction(void)
 {
     switch (sMultiMove->funcId)
@@ -8291,6 +8351,7 @@ static bool8 MultiMove_PlaceMons(void)
     return TRUE;
 }
 
+// Returns TRUE if the movement was successful, FALSE otherwise
 static bool8 MultiMove_TryMoveGroup(u8 dir)
 {
     switch (dir)
@@ -8455,6 +8516,7 @@ static u8 MultiMove_UpdateMove(void)
     return sMultiMove->bgMoveSteps;
 }
 
+// Store the Pokémon that the player is picking up
 static void MultiMove_GetMonsFromSelection(void)
 {
     s32 i, j;
@@ -8476,6 +8538,10 @@ static void MultiMove_GetMonsFromSelection(void)
         for (j = sMultiMove->minColumn; j < columnCount; j++)
         {
             struct BoxPokemon *boxMon = GetBoxedMonPtr(boxId, boxPosition);
+            // UB: possible null dereference
+#ifdef UBFIX
+            if (boxMon != NULL)
+#endif
             sMultiMove->boxMons[monArrayId] = *boxMon;
 
             monArrayId++;
@@ -8484,6 +8550,8 @@ static void MultiMove_GetMonsFromSelection(void)
     }
 }
 
+// The Pokémon the player has picked up have been stored, now delete
+// them from their original positions
 static void MultiMove_RemoveMonsFromBox(void)
 {
     s32 i, j;
@@ -8888,6 +8956,9 @@ static void MoveItemFromCursorToBag(void)
     }
 }
 
+// The party menu is being closed, if the cursor is on
+// a Pokémon that has a held item make sure it slides
+// up along with the closing menu.
 static void MoveHeldItemWithPartyMenu(void)
 {
     s32 i;
@@ -9065,6 +9136,10 @@ static void SetItemIconAffineAnim(u8 id, u8 animNum)
 }
 
 // The JP dispatcher retains callback cases 6 and 7.
+#define sItemIconId data[0]
+#define sState      data[0]
+#define sCursorArea data[6]
+#define sCursorPos  data[7]
 static __attribute__((naked)) void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
 {
     __asm__(".syntax unified\n\t"
@@ -9230,12 +9305,12 @@ static void SetItemIconActive(u8 id, bool8 active)
     sStorage->itemIcons[id].sprite->invisible = (active == FALSE);
 }
 
-static const void *GetItemIconPic(u16 itemId)
+static const u32 *GetItemIconPic(u16 itemId)
 {
     return GetItemIconPicOrPalette(itemId, 0);
 }
 
-static const void *GetItemIconPalette(u16 itemId)
+static const u32 *GetItemIconPalette(u16 itemId)
 {
     return GetItemIconPicOrPalette(itemId, 1);
 }
@@ -9249,8 +9324,8 @@ static void PrintItemDescription(void)
     else
         description = GetItemDescription(sStorage->displayMonItemId);
 
-    FillWindowPixelBuffer(2, PIXEL_FILL(1));
-    AddTextPrinterParameterized5(2, 1, description, 4, 0, 0, NULL, 0, 1);
+    FillWindowPixelBuffer(WIN_ITEM_DESC, PIXEL_FILL(1));
+    AddTextPrinterParameterized5(WIN_ITEM_DESC, FONT_NORMAL, description, 4, 0, 0, NULL, 0, 1);
 }
 
 static void InitItemInfoWindow(void)
@@ -9318,14 +9393,14 @@ static void SpriteCB_ItemIcon_WaitAnim(struct Sprite *sprite)
 {
     if (sprite->affineAnimEnded)
     {
-        SetItemIconActive(sprite->data[0], FALSE);
+        SetItemIconActive(sprite->sItemIconId, FALSE);
         sprite->callback = SpriteCallbackDummy;
     }
 }
 
 static void SpriteCB_ItemIcon_ToHand(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->data[1] = sprite->x << 4;
@@ -9333,7 +9408,7 @@ static void SpriteCB_ItemIcon_ToHand(struct Sprite *sprite)
         sprite->data[3] = 10;
         sprite->data[4] = 21;
         sprite->data[5] = 0;
-        sprite->data[0]++;
+        sprite->sState++;
     case 1:
         sprite->data[1] -= sprite->data[3];
         sprite->data[2] -= sprite->data[4];
@@ -9354,7 +9429,7 @@ static void SpriteCB_ItemIcon_SetPosToCursor(struct Sprite *sprite)
 
 static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->data[1] = sprite->x << 4;
@@ -9362,7 +9437,7 @@ static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite)
         sprite->data[3] = 10;
         sprite->data[4] = 21;
         sprite->data[5] = 0;
-        sprite->data[0]++;
+        sprite->sState++;
     case 1:
         sprite->data[1] += sprite->data[3];
         sprite->data[2] += sprite->data[4];
@@ -9370,7 +9445,7 @@ static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite)
         sprite->y = sprite->data[2] >> 4;
         if (++sprite->data[5] > 11)
         {
-            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->sCursorArea, sprite->sCursorPos);
             sprite->callback = SpriteCallbackDummy;
         }
         break;
@@ -9379,7 +9454,7 @@ static void SpriteCB_ItemIcon_ToMon(struct Sprite *sprite)
 
 static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->data[1] = sprite->x << 4;
@@ -9387,7 +9462,7 @@ static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite)
         sprite->data[3] = 10;
         sprite->data[4] = 21;
         sprite->data[5] = 0;
-        sprite->data[0]++;
+        sprite->sState++;
     case 1:
         sprite->data[1] -= sprite->data[3];
         sprite->data[2] -= sprite->data[4];
@@ -9396,7 +9471,7 @@ static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite)
         sprite->x2 = gSineTable[sprite->data[5] * 8] >> 4;
         if (++sprite->data[5] > 11)
         {
-            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->sCursorArea, sprite->sCursorPos);
             sprite->x2 = 0;
             sprite->callback = SpriteCB_ItemIcon_SetPosToCursor;
         }
@@ -9406,7 +9481,7 @@ static void SpriteCB_ItemIcon_SwapToHand(struct Sprite *sprite)
 
 static void SpriteCB_ItemIcon_SwapToMon(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         sprite->data[1] = sprite->x << 4;
@@ -9414,7 +9489,7 @@ static void SpriteCB_ItemIcon_SwapToMon(struct Sprite *sprite)
         sprite->data[3] = 10;
         sprite->data[4] = 21;
         sprite->data[5] = 0;
-        sprite->data[0]++;
+        sprite->sState++;
     case 1:
         sprite->data[1] += sprite->data[3];
         sprite->data[2] += sprite->data[4];
@@ -9423,7 +9498,7 @@ static void SpriteCB_ItemIcon_SwapToMon(struct Sprite *sprite)
         sprite->x2 = -(gSineTable[sprite->data[5] * 8] >> 4);
         if (++sprite->data[5] > 11)
         {
-            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->data[6], sprite->data[7]);
+            SetItemIconPosition(GetItemIconIdxBySprite(sprite), sprite->sCursorArea, sprite->sCursorPos);
             sprite->callback = SpriteCallbackDummy;
             sprite->x2 = 0;
         }
@@ -9440,6 +9515,10 @@ static void SpriteCB_ItemIcon_HideParty(struct Sprite *sprite)
         SetItemIconActive(GetItemIconIdxBySprite(sprite), FALSE);
     }
 }
+#undef sState
+#undef sItemIconId
+#undef sCursorArea
+#undef sCursorPos
 
 //------------------------------------------------------------------------------
 //  SECTION: General utility
@@ -9508,6 +9587,9 @@ u32 GetBoxMonLevelAt(u8 boxId, u8 boxPosition)
 
     if (boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT && GetBoxMonData(&gPokemonStoragePtr->boxes[boxId][boxPosition], MON_DATA_SANITY_HAS_SPECIES))
         lvl = GetLevelFromBoxMonExp(&gPokemonStoragePtr->boxes[boxId][boxPosition]);
+#ifdef BUGFIX
+    else
+#endif
     lvl = 0;
 
     return lvl;
@@ -9841,7 +9923,7 @@ static void TilemapUtil_Free(void)
     Free(sTilemapUtil);
 }
 
-static void TilemapUtil_UpdateAll(void)
+static void UNUSED TilemapUtil_UpdateAll(void)
 {
     s32 i;
 
@@ -9905,7 +9987,7 @@ static void TilemapUtil_SetMap(u8 id, u8 bg, const void *tilemap, u16 width, u16
     sTilemapUtil[id].active = TRUE;
 }
 
-static void TilemapUtil_SetSavedMap(u8 id, const void *tilemap)
+static void UNUSED TilemapUtil_SetSavedMap(u8 id, const void *tilemap)
 {
     if (id >= sNumTilemapUtilIds)
         return;
@@ -10055,7 +10137,7 @@ static void UnkUtil_Run(void)
     }
 }
 
-static bool8 UnkUtil_CpuAdd(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg)
+static bool8 UNUSED UnkUtil_CpuAdd(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg)
 {
     struct UnkUtilData *data;
 
@@ -10084,7 +10166,7 @@ static void UnkUtil_CpuRun(struct UnkUtilData *data)
     }
 }
 
-static bool8 UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
+static bool8 UNUSED UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
 {
     struct UnkUtilData *data;
 
