@@ -184,299 +184,71 @@ static void SetSrcLookupPointers(void)
     sBattleTowerSave_Duplicate = &gSaveBlock2Ptr->frontier.towerPlayer;
 }
 
-static __attribute__((naked)) void PrepareUnknownExchangePacket(struct PlayerRecordRS *dest)
+static void PrepareUnknownExchangePacket(struct PlayerRecordRS *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _080E6500\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r4, #0xc8\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r4, r5, r4\n\t"
-        "	ldr r0, _080E6504\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xe1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SanitizeTVShowLocationsForRuby\n\t"
-        "	ldr r1, _080E6508\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldr r1, _080E650C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, _080E6510\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	ldr r1, _080E6514\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r1, _080E6518\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldr r1, _080E651C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x28\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, _080E6520\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	bl GetRecordMixingDaycareMail\n\t"
-        "	ldr r0, _080E6524\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080E6528\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	bl EmeraldBattleTowerRecordToRuby\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E64F8\n\t"
-        "	bl GetRecordMixingGift\n\t"
-        "	ldr r2, _080E652C\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080E64F8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6500: .4byte sSecretBasesSave\n\t"
-        "_080E6504: .4byte sTvShowsSave\n\t"
-        "_080E6508: .4byte 0x00001004\n\t"
-        "_080E650C: .4byte sPokeNewsSave\n\t"
-        "_080E6510: .4byte 0x00001044\n\t"
-        "_080E6514: .4byte sOldManSave\n\t"
-        "_080E6518: .4byte 0x00001084\n\t"
-        "_080E651C: .4byte sDewfordTrendsSave\n\t"
-        "_080E6520: .4byte 0x000010AC\n\t"
-        "_080E6524: .4byte sBattleTowerSave\n\t"
-        "_080E6528: .4byte 0x00001124\n\t"
-        "_080E652C: .4byte 0x000011C8\n\t"
-        ".syntax divided\n\t"
-    );
+    memcpy(dest->secretBases, sSecretBasesSave, sizeof(dest->secretBases));
+    memcpy(dest->tvShows, sTvShowsSave, sizeof(dest->tvShows));
+    SanitizeTVShowLocationsForRuby(dest->tvShows);
+    memcpy(dest->pokeNews, sPokeNewsSave, sizeof(dest->pokeNews));
+    memcpy(&dest->oldMan, sOldManSave, sizeof(dest->oldMan));
+    memcpy(dest->dewfordTrends, sDewfordTrendsSave, sizeof(dest->dewfordTrends));
+    GetRecordMixingDaycareMail(&dest->daycareMail);
+    EmeraldBattleTowerRecordToRuby(sBattleTowerSave, &dest->battleTowerRecord);
+
+    if (GetMultiplayerId() == 0)
+        dest->giftItem = GetRecordMixingGift();
 }
 
-static __attribute__((naked)) void PrepareExchangePacketForRubySapphire(struct PlayerRecordRS *dest)
+static void PrepareExchangePacketForRubySapphire(struct PlayerRecordRS *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _080E65D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r4, #0xc8\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearNonJapaneseSecretBases\n\t"
-        "	adds r4, r5, r4\n\t"
-        "	ldr r0, _080E65D8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xe1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl TranslateShowNames\n\t"
-        "	ldr r1, _080E65DC\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldr r1, _080E65E0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, _080E65E4\n\t"
-        "	adds r4, r5, r2\n\t"
-        "	ldr r0, _080E65E8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SanitizeMauvilleOldManForRuby\n\t"
-        "	ldr r1, _080E65EC\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldr r1, _080E65F0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x28\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, _080E65F4\n\t"
-        "	adds r4, r5, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetRecordMixingDaycareMail\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SanitizeDaycareMailForRuby\n\t"
-        "	ldr r0, _080E65F8\n\t"
-        "	adds r4, r5, r0\n\t"
-        "	ldr r0, _080E65FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl EmeraldBattleTowerRecordToRuby\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SanitizeRubyBattleTowerRecord\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E65CC\n\t"
-        "	bl GetRecordMixingGift\n\t"
-        "	ldr r2, _080E6600\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080E65CC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E65D4: .4byte sSecretBasesSave\n\t"
-        "_080E65D8: .4byte sTvShowsSave\n\t"
-        "_080E65DC: .4byte 0x00001004\n\t"
-        "_080E65E0: .4byte sPokeNewsSave\n\t"
-        "_080E65E4: .4byte 0x00001044\n\t"
-        "_080E65E8: .4byte sOldManSave\n\t"
-        "_080E65EC: .4byte 0x00001084\n\t"
-        "_080E65F0: .4byte sDewfordTrendsSave\n\t"
-        "_080E65F4: .4byte 0x000010AC\n\t"
-        "_080E65F8: .4byte 0x00001124\n\t"
-        "_080E65FC: .4byte sBattleTowerSave\n\t"
-        "_080E6600: .4byte 0x000011C8\n\t"
-        ".syntax divided\n\t"
-    );
+    memcpy(dest->secretBases, sSecretBasesSave, sizeof(dest->secretBases));
+    ClearNonJapaneseSecretBases(dest->secretBases);
+    memcpy(dest->tvShows, sTvShowsSave, sizeof(dest->tvShows));
+    TranslateShowNames(dest->tvShows, LANGUAGE_ENGLISH);
+    memcpy(dest->pokeNews, sPokeNewsSave, sizeof(dest->pokeNews));
+    memcpy(&dest->oldMan, sOldManSave, sizeof(dest->oldMan));
+    SanitizeMauvilleOldManForRuby(&dest->oldMan);
+    memcpy(dest->dewfordTrends, sDewfordTrendsSave, sizeof(dest->dewfordTrends));
+    GetRecordMixingDaycareMail(&dest->daycareMail);
+    SanitizeDaycareMailForRuby(&dest->daycareMail);
+    // BUG: JP swaps the source and destination when a non-Japanese player is present.
+    EmeraldBattleTowerRecordToRuby((struct EmeraldBattleTowerRecord *)&dest->battleTowerRecord, (struct RSBattleTowerRecord *)sBattleTowerSave);
+    SanitizeRubyBattleTowerRecord(&dest->battleTowerRecord);
+
+    if (GetMultiplayerId() == 0)
+        dest->giftItem = GetRecordMixingGift();
 }
 
-static __attribute__((naked)) void PrepareExchangePacket(void)
+static void PrepareExchangePacket(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl SetPlayerSecretBaseParty\n\t"
-        "	bl DeactivateAllNormalTVShows\n\t"
-        "	bl SetSrcLookupPointers\n\t"
-        "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E6640\n\t"
-        "	bl AreAnyLinkPlayersNotJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6630\n\t"
-        "	ldr r0, _080E662C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl PrepareUnknownExchangePacket\n\t"
-        "	b _080E66EA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E662C: .4byte sSentRecord\n\t"
-        "_080E6630:\n\t"
-        "	ldr r0, _080E663C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl PrepareExchangePacketForRubySapphire\n\t"
-        "	b _080E66EA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E663C: .4byte sSentRecord\n\t"
-        "_080E6640:\n\t"
-        "	ldr r5, _080E66F0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E66F4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r4, #0xc8\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080E66F8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0xe1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E66FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080E6700\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080E6704\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080E6708\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E670C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080E6710\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080E6714\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080E6718\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x28\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E671C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetRecordMixingDaycareMail\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080E6720\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080E6724\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0xec\n\t"
-        "	bl memcpy\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E66D2\n\t"
-        "	bl GetRecordMixingGift\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _080E6728\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080E66D2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E672C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080E6730\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl GetSavedApprentices\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080E6734\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl GetPlayerHallRecords\n\t"
-        "_080E66EA:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E66F0: .4byte sSentRecord\n\t"
-        "_080E66F4: .4byte sSecretBasesSave\n\t"
-        "_080E66F8: .4byte sTvShowsSave\n\t"
-        "_080E66FC: .4byte 0x00001004\n\t"
-        "_080E6700: .4byte sPokeNewsSave\n\t"
-        "_080E6704: .4byte 0x00001044\n\t"
-        "_080E6708: .4byte sOldManSave\n\t"
-        "_080E670C: .4byte 0x00001214\n\t"
-        "_080E6710: .4byte sLilycoveLadySave\n\t"
-        "_080E6714: .4byte 0x00001084\n\t"
-        "_080E6718: .4byte sDewfordTrendsSave\n\t"
-        "_080E671C: .4byte 0x000010AC\n\t"
-        "_080E6720: .4byte 0x00001124\n\t"
-        "_080E6724: .4byte sBattleTowerSave\n\t"
-        "_080E6728: .4byte 0x00001210\n\t"
-        "_080E672C: .4byte 0x00001254\n\t"
-        "_080E6730: .4byte sApprenticesSave\n\t"
-        "_080E6734: .4byte 0x000012DC\n\t"
-        ".syntax divided\n\t"
-    );
+    SetPlayerSecretBaseParty();
+    DeactivateAllNormalTVShows();
+    SetSrcLookupPointers();
+
+    if (Link_AnyPartnersPlayingRubyOrSapphire())
+    {
+        if (!AreAnyLinkPlayersNotJapanese())
+            PrepareUnknownExchangePacket(&sSentRecord->ruby);
+        else
+            PrepareExchangePacketForRubySapphire(&sSentRecord->ruby);
+    }
+    else
+    {
+        memcpy(sSentRecord->emerald.secretBases, sSecretBasesSave, sizeof(sSentRecord->emerald.secretBases));
+        memcpy(sSentRecord->emerald.tvShows, sTvShowsSave, sizeof(sSentRecord->emerald.tvShows));
+        memcpy(sSentRecord->emerald.pokeNews, sPokeNewsSave, sizeof(sSentRecord->emerald.pokeNews));
+        memcpy(&sSentRecord->emerald.oldMan, sOldManSave, sizeof(sSentRecord->emerald.oldMan));
+        memcpy(&sSentRecord->emerald.lilycoveLady, sLilycoveLadySave, sizeof(sSentRecord->emerald.lilycoveLady));
+        memcpy(sSentRecord->emerald.dewfordTrends, sDewfordTrendsSave, sizeof(sSentRecord->emerald.dewfordTrends));
+        GetRecordMixingDaycareMail(&sSentRecord->emerald.daycareMail);
+        memcpy(&sSentRecord->emerald.battleTowerRecord, sBattleTowerSave, sizeof(sSentRecord->emerald.battleTowerRecord));
+
+        if (GetMultiplayerId() == 0)
+            sSentRecord->emerald.giftItem = GetRecordMixingGift();
+
+        GetSavedApprentices(sSentRecord->emerald.apprentices, sApprenticesSave);
+        GetPlayerHallRecords(&sSentRecord->emerald.hallRecords);
+    }
 }
 
 static void ReceiveExchangePacket(u32 multiplayerId)
@@ -855,178 +627,57 @@ static void ShufflePlayerIndices(u32 *data)
     }
 }
 
-static __attribute__((naked)) void ReceiveOldManData(OldMan *records, size_t recordSize, u8 multiplayerId)
+static void ReceiveOldManData(OldMan *records, size_t recordSize, u8 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ShufflePlayerIndices\n\t"
-        "	ldr r1, _080E70E4\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080E70F8\n\t"
-        "	ldrh r0, [r1, #0x1a]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E70E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r3, [r1, #0x1a]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SetMauvilleOldManLanguage\n\t"
-        "	b _080E70F8\n\t"
-        "	.align 2, 0\n\t"
-        "_080E70E4: .4byte gLinkPlayers\n\t"
-        "_080E70E8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r3, [r1, #0x1a]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	bl SetMauvilleOldManLanguage\n\t"
-        "_080E70F8:\n\t"
-        "	ldr r0, _080E7118\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	add r1, sp\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	bl ResetMauvilleOldManFlag\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7118: .4byte sOldManSave\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 mixIndices[MAX_LINK_PLAYERS];
+
+    ShufflePlayerIndices(mixIndices);
+    if ((gLinkPlayers[mixIndices[multiplayerId]].version & 0xFF) == VERSION_RUBY
+     || (gLinkPlayers[mixIndices[multiplayerId]].version & 0xFF) == VERSION_SAPPHIRE)
+    {
+        if (gLinkPlayers[mixIndices[multiplayerId]].language == LANGUAGE_JAPANESE)
+            SetMauvilleOldManLanguage((void *)records + recordSize * mixIndices[multiplayerId], LANGUAGE_JAPANESE, LANGUAGE_ENGLISH, gLinkPlayers[mixIndices[multiplayerId]].language);
+        else
+            SetMauvilleOldManLanguage((void *)records + recordSize * mixIndices[multiplayerId], LANGUAGE_JAPANESE, gLinkPlayers[mixIndices[multiplayerId]].language, gLinkPlayers[mixIndices[multiplayerId]].language);
+    }
+
+    memcpy(sOldManSave, (void *)records + recordSize * mixIndices[multiplayerId], sizeof(OldMan));
+    ResetMauvilleOldManFlag();
 }
 
-static __attribute__((naked)) void ReceiveBattleTowerData(void *records, size_t recordSize, u8 multiplayerId)
+static void ReceiveBattleTowerData(void *records, size_t recordSize, u8 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ShufflePlayerIndices\n\t"
-        "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E71B4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	add r0, r8\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r5, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r5, r1, r4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl RubyBattleTowerRecordToEmerald\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	mov sb, r4\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _080E71CE\n\t"
-        "	ldr r4, _080E7184\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #0x1a]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E7188\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E7192\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xe4\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080E71AC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7184: .4byte gLinkPlayers\n\t"
-        "_080E7188:\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E719A\n\t"
-        "_080E7192:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0xe4\n\t"
-        "	strb r6, [r0]\n\t"
-        "	b _080E71AC\n\t"
-        "_080E719A:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0, #0x1a]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0xe4\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080E71AC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CalcEmeraldBattleTowerChecksum\n\t"
-        "	b _080E71CE\n\t"
-        "_080E71B4:\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r5, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	add r1, sp\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	add r1, r8\n\t"
-        "	movs r2, #0xec\n\t"
-        "	bl memcpy\n\t"
-        "	mov sb, r4\n\t"
-        "_080E71CE:\n\t"
-        "	mov r0, r8\n\t"
-        "	add r0, sb\n\t"
-        "	bl PutNewBattleTowerRecord\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct EmeraldBattleTowerRecord *battleTowerRecord;
+    u32 mixIndices[MAX_LINK_PLAYERS];
+
+    ShufflePlayerIndices(mixIndices);
+    if (Link_AnyPartnersPlayingRubyOrSapphire())
+    {
+        if (RubyBattleTowerRecordToEmerald((void *)records + recordSize * mixIndices[multiplayerId], (void *)records + recordSize * multiplayerId) == TRUE)
+        {
+            battleTowerRecord = (void *)records + recordSize * multiplayerId;
+            if (gLinkPlayers[mixIndices[multiplayerId]].language == LANGUAGE_JAPANESE)
+            {
+                if (IsStringJapanese(battleTowerRecord->name))
+                    battleTowerRecord->language = LANGUAGE_JAPANESE;
+                else
+                    battleTowerRecord->language = LANGUAGE_ENGLISH;
+            }
+            else
+            {
+                if (IsStringJapanese(battleTowerRecord->name))
+                    battleTowerRecord->language = LANGUAGE_JAPANESE;
+                else
+                    battleTowerRecord->language = gLinkPlayers[mixIndices[multiplayerId]].language;
+            }
+            CalcEmeraldBattleTowerChecksum(battleTowerRecord);
+        }
+    }
+    else
+    {
+        memcpy((void *)records + recordSize * multiplayerId, (void *)records + recordSize * mixIndices[multiplayerId], sizeof(struct EmeraldBattleTowerRecord));
+    }
+    PutNewBattleTowerRecord((void *)records + recordSize * multiplayerId);
 }
 
 static void ReceiveLilycoveLadyData(LilycoveLady *records, size_t recordSize, u8 multiplayerId)
@@ -1071,77 +722,21 @@ enum {
     DAYCARE_SLOT,
 };
 
-static __attribute__((naked)) void SwapDaycareMail(struct RecordMixingDaycareMail *records, size_t recordSize, u8 (*idxs)[2], u8 playerSlot1, u8 playerSlot2)
+static void SwapDaycareMail(struct RecordMixingDaycareMail *records, size_t recordSize, u8 (*idxs)[2], u8 playerSlot1, u8 playerSlot2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	sub sp, #0x38\n\t"
-        "	mov r8, r0\n\t"
-        "	mov sl, r1\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	ldr r5, [sp, #0x54]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsrs r4, r4, #0x17\n\t"
-        "	add r4, sb\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	mov r6, sl\n\t"
-        "	muls r6, r0, r6\n\t"
-        "	add r6, r8\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	add r5, sb\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	mov r1, sl\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	add r8, r0\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r6, r6, r0\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	add r1, r8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	add sp, #0x38\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct DaycareMail temp;
+    struct RecordMixingDaycareMail *mixMail1, *mixMail2;
+
+    // 1st player's daycare mail --> temp
+    mixMail1 = (void *)records + recordSize * idxs[playerSlot1][MULTIPLAYER_ID];
+    memcpy(&temp, &mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]], sizeof(struct DaycareMail));
+
+    // 2nd player's daycare mail --> 1st player's daycare mail
+    mixMail2 = (void *)records + recordSize * idxs[playerSlot2][MULTIPLAYER_ID];
+    memcpy(&mixMail1->mail[idxs[playerSlot1][DAYCARE_SLOT]], &mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]], sizeof(struct DaycareMail));
+
+    // temp --> 2nd player's daycare mail
+    memcpy(&mixMail2->mail[idxs[playerSlot2][DAYCARE_SLOT]], &temp, sizeof(struct DaycareMail));
 }
 
 // This sum is used to determine which players will swap daycare mail if there are more than 2 players who can.
@@ -1163,554 +758,182 @@ static u8 GetDaycareMailRandSum(void)
     return sDaycareMailRandSum;
 }
 
-static __attribute__((naked)) void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size_t recordSize, u8 multiplayerId, TVShow *shows)
+static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size_t recordSize, u8 multiplayerId, TVShow *shows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x50\n\t"
-        "	str r0, [sp, #0x2c]\n\t"
-        "	str r1, [sp, #0x30]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov sb, r2\n\t"
-        "	bl Random2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "	ldr r0, _080E73BC\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	bl SeedRng2\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	str r1, [sp, #0x48]\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x1d\n\t"
-        "	str r2, [sp, #0x4c]\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0xc\n\t"
-        "	str r3, [sp, #0x44]\n\t"
-        "	movs r7, #0xff\n\t"
-        "	add r3, sp, #8\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r5, [sp, #0x4c]\n\t"
-        "_080E7380:\n\t"
-        "	mov r1, sp\n\t"
-        "	add r1, r8\n\t"
-        "	adds r1, #4\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	strb r2, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _080E7380\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	str r4, [sp, #0x3c]\n\t"
-        "	ldr r0, [sp, #0x30]\n\t"
-        "	mov r3, sb\n\t"
-        "	muls r3, r0, r3\n\t"
-        "	str r3, [sp, #0x40]\n\t"
-        "	b _080E74EC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E73BC: .4byte gLinkPlayers\n\t"
-        "_080E73C0:\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	ldr r1, _080E7408\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1, #0x1a]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E7458\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "_080E73E4:\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	subs r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x24\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E740C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x37\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r2, #1\n\t"
-        "	b _080E7418\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7408: .4byte gLinkPlayers\n\t"
-        "_080E740C:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x37\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r3, sb\n\t"
-        "	ands r1, r3\n\t"
-        "	movs r2, #2\n\t"
-        "_080E7418:\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	subs r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r7, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E743C\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x37\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x10\n\t"
-        "	b _080E7448\n\t"
-        "_080E743C:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x37\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "_080E7448:\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _080E73E4\n\t"
-        "	b _080E74E2\n\t"
-        "_080E7458:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r0, #0xf\n\t"
-        "	mov sl, r0\n\t"
-        "_080E7460:\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	subs r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x24\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E7488\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x37\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080E74A0\n\t"
-        "_080E7488:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldrb r0, [r3, #0x1a]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x37\n\t"
-        "	mov r1, sl\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r3, #0x10\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080E74A0:\n\t"
-        "	subs r0, r4, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r7, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E74C4\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x37\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080E74D8\n\t"
-        "_080E74C4:\n\t"
-        "	mov r0, sb\n\t"
-        "	ldrb r1, [r0, #0x1a]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x37\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_080E74D8:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _080E7460\n\t"
-        "_080E74E2:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "_080E74EC:\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r8, r0\n\t"
-        "	bhs _080E74FA\n\t"
-        "	b _080E73C0\n\t"
-        "_080E74FA:\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0x34]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	lsrs r0, r2, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhs _080E7556\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_080E750A:\n\t"
-        "	ldr r3, [sp, #0x30]\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	ldr r0, [r7, #0x70]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E7548\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _080E7548\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r3, #0x74\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	movs r4, #1\n\t"
-        "_080E752C:\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E753C\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	strb r4, [r0]\n\t"
-        "_080E753C:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, [r7, #0x70]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _080E752C\n\t"
-        "_080E7548:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r8, r5\n\t"
-        "	blo _080E750A\n\t"
-        "_080E7556:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r8, r6\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E764A\n\t"
-        "	add r2, sp, #0x24\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r3, #0x25\n\t"
-        "	add r3, sp\n\t"
-        "	mov sb, r3\n\t"
-        "_080E756A:\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E758C\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E7596\n\t"
-        "_080E758C:\n\t"
-        "	ldr r0, [sp, #0x34]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "_080E7596:\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E75BA\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080E75BA\n\t"
-        "_080E75AA:\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	mov r3, r8\n\t"
-        "	strb r3, [r0]\n\t"
-        "	add r1, sb\n\t"
-        "	strb r2, [r1]\n\t"
-        "	b _080E7634\n\t"
-        "_080E75BA:\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E75CE\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _080E75AA\n\t"
-        "_080E75CE:\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E763A\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E763A\n\t"
-        "	lsls r5, r6, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	mov r2, r8\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl GetDaycareMailItemId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	bl GetDaycareMailItemId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080E7616\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E761A\n\t"
-        "	mov r3, sb\n\t"
-        "	adds r1, r3, r5\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080E7634\n\t"
-        "_080E7616:\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E762E\n\t"
-        "_080E761A:\n\t"
-        "	bl Random2\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080E7634\n\t"
-        "_080E762E:\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080E7634:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_080E763A:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	cmp r0, r1\n\t"
-        "	blo _080E756A\n\t"
-        "_080E764A:\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r3, [sp, #0x40]\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	ldr r1, [sp, #0x44]\n\t"
-        "_080E765C:\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	str r7, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _080E765C\n\t"
-        "	bl GetDaycareMailRandSum\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	cmp r3, #3\n\t"
-        "	beq _080E76AE\n\t"
-        "	cmp r3, #3\n\t"
-        "	bgt _080E7694\n\t"
-        "	cmp r3, #2\n\t"
-        "	beq _080E769C\n\t"
-        "	b _080E7704\n\t"
-        "_080E7694:\n\t"
-        "	ldr r0, [sp, #0x34]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080E76D0\n\t"
-        "	b _080E7704\n\t"
-        "_080E769C:\n\t"
-        "	add r2, sp, #0x24\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SwapDaycareMail\n\t"
-        "	b _080E7704\n\t"
-        "_080E76AE:\n\t"
-        "	ldr r0, _080E76CC\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	add r2, sp, #0x24\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	bl SwapDaycareMail\n\t"
-        "	b _080E7704\n\t"
-        "	.align 2, 0\n\t"
-        "_080E76CC: .4byte sDaycareMailSwapIds_3Player\n\t"
-        "_080E76D0:\n\t"
-        "	add r6, sp, #0x24\n\t"
-        "	ldr r4, _080E7744\n\t"
-        "	lsls r5, r1, #2\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SwapDaycareMail\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r4, #3\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SwapDaycareMail\n\t"
-        "_080E7704:\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	ldr r2, [sp, #0x40]\n\t"
-        "	adds r7, r1, r2\n\t"
-        "	ldr r4, _080E7748\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r3, #0xc2\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080E774C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0x38\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [sp, #0x38]\n\t"
-        "	bl SeedRng\n\t"
-        "	add sp, #0x50\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7744: .4byte sDaycareMailSwapIds_4Player\n\t"
-        "_080E7748: .4byte gSaveBlock1Ptr\n\t"
-        "_080E774C: .4byte 0x0000310C\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i, j;
+    u8 linkPlayerCount;
+    u8 tableId;
+    struct RecordMixingDaycareMail *mixMail;
+    u8 playerSlot1, playerSlot2;
+    void *ptr;
+    u8 unusedArr1[MAX_LINK_PLAYERS];
+    u8 unusedArr2[MAX_LINK_PLAYERS];
+    struct RecordMixingDaycareMail *unusedMixMail[MAX_LINK_PLAYERS];
+    bool8 canHoldItem[MAX_LINK_PLAYERS][DAYCARE_MON_COUNT];
+    u8 idxs[MAX_LINK_PLAYERS][2];
+    u8 numDaycareCanHold;
+    u16 oldSeed;
+
+    // Seed RNG to the first player's trainer id so that
+    // every player has the same random swap occur
+    // (see the other use of Random2 in this function)
+    oldSeed = Random2();
+    SeedRng2(gLinkPlayers[0].trainerId);
+    linkPlayerCount = GetLinkPlayerCount();
+    for (i = 0; i < MAX_LINK_PLAYERS; i++)
+    {
+        unusedArr1[i] = 0xFF;
+        unusedArr2[i] = 0;
+        canHoldItem[i][0] = FALSE;
+        canHoldItem[i][1] = FALSE;
+    }
+
+    for (i = 0; i < GetLinkPlayerCount(); i++)
+    {
+        mixMail = (void *)records + i * recordSize;
+        if (gLinkPlayers[i].language == LANGUAGE_JAPANESE)
+        {
+            for (j = 0; j < DAYCARE_MON_COUNT; j++)
+            {
+                if (IsStringJapanese(mixMail->mail[j].otName))
+                    mixMail->mail[j].gameLanguage = LANGUAGE_JAPANESE;
+                else
+                    mixMail->mail[j].gameLanguage = LANGUAGE_ENGLISH;
+
+                if (IsStringJapanese(mixMail->mail[j].monName))
+                    mixMail->mail[j].monLanguage = LANGUAGE_JAPANESE;
+                else
+                    mixMail->mail[j].monLanguage = LANGUAGE_ENGLISH;
+            }
+        }
+        else
+        {
+            for (j = 0; j < DAYCARE_MON_COUNT; j++)
+            {
+                if (IsStringJapanese(mixMail->mail[j].otName))
+                    mixMail->mail[j].gameLanguage = LANGUAGE_JAPANESE;
+                else
+                    mixMail->mail[j].gameLanguage = gLinkPlayers[i].language;
+
+                if (IsStringJapanese(mixMail->mail[j].monName))
+                    mixMail->mail[j].monLanguage = LANGUAGE_JAPANESE;
+                else
+                    mixMail->mail[j].monLanguage = gLinkPlayers[i].language;
+            }
+        }
+    }
+
+    // For each player, get which of their daycare Pokémon can hold items
+    // (can't hold items if already holding one, or if daycare slot is empty).
+    // Note that when deposited in the daycare, Pokémon have their mail taken
+    // from them and returned upon withdrawal, which means daycare Pokémon that
+    // have associated mail do not have a held item.
+    // Because not holding an item is the only determination for a swap, this also
+    // means that a "swap" can occur even if neither Pokémon has associated mail.
+    numDaycareCanHold = 0;
+    for (i = 0; i < linkPlayerCount; i++)
+    {
+        mixMail = (void *)records + i * recordSize;
+        if (mixMail->numDaycareMons == 0)
+            continue;
+
+        for (j = 0; j < mixMail->numDaycareMons; j++)
+        {
+            if (!mixMail->cantHoldItem[j])
+                canHoldItem[i][j] = TRUE;
+        }
+    }
+
+    // Fill the idxs array with data about which players
+    // and which daycare slots should swap mail.
+    j = 0;
+    for (i = 0; i < linkPlayerCount; i++)
+    {
+        mixMail = (void *)records + i * recordSize;
+
+        // Count number of players that have at least
+        // one daycare Pokémon with no held item
+        if (canHoldItem[i][0] == TRUE || canHoldItem[i][1] == TRUE)
+            numDaycareCanHold++;
+
+        if (canHoldItem[i][0] == TRUE && canHoldItem[i][1] == FALSE)
+        {
+            // Only daycare slot 0 can hold an item for this player, record it
+            idxs[j][MULTIPLAYER_ID] = i;
+            idxs[j][DAYCARE_SLOT] = 0;
+            j++;
+        }
+        else if (canHoldItem[i][0] == FALSE && canHoldItem[i][1] == TRUE)
+        {
+            // Only daycare slot 1 can hold an item for this player, record it
+            idxs[j][MULTIPLAYER_ID] = i;
+            idxs[j][DAYCARE_SLOT] = 1;
+            j++;
+        }
+        else if (canHoldItem[i][0] == TRUE && canHoldItem[i][1] == TRUE)
+        {
+            // Both daycare slots can hold an item, choose which one to use.
+            // If either one is the only one to have associated mail, use that one.
+            // If both do or don't have associated mail, choose one randomly.
+            u32 itemId1, itemId2;
+            idxs[j][MULTIPLAYER_ID] = i;
+            itemId1 = GetDaycareMailItemId(&mixMail->mail[0]);
+            itemId2 = GetDaycareMailItemId(&mixMail->mail[1]);
+
+            if ((!itemId1 && !itemId2) || (itemId1 && itemId2))
+                idxs[j][DAYCARE_SLOT] = Random2() % 2;
+            else if (itemId1 && !itemId2)
+                idxs[j][DAYCARE_SLOT] = 0;
+            else if (!itemId1 && itemId2)
+                 idxs[j][DAYCARE_SLOT] = 1;
+
+            j++;
+        }
+    }
+
+    // Copy the player's record mix mail 4 times to an array that's never read.
+    for (i = 0; i < MAX_LINK_PLAYERS; i++)
+    {
+        mixMail = &records[multiplayerId * recordSize];
+        unusedMixMail[i] = mixMail;
+    }
+
+    // Choose a random table id to determine who will
+    // swap if there are more than 2 candidate players.
+    tableId = GetDaycareMailRandSum() % NUM_SWAP_COMBOS;
+    switch (numDaycareCanHold)
+    {
+    case 2:
+        // 2 players can swap, just perform swap.
+        SwapDaycareMail(records, recordSize, idxs, 0, 1);
+        break;
+    case 3:
+        // 3 players can swap, select 2 and leave the 3rd out
+        playerSlot1 = sDaycareMailSwapIds_3Player[tableId][0];
+        playerSlot2 = sDaycareMailSwapIds_3Player[tableId][1];
+        SwapDaycareMail(records, recordSize, idxs, playerSlot1, playerSlot2);
+        break;
+    case 4:
+        // 4 players can swap, select which 2 pairings will swap
+        ptr = idxs;
+
+        // Swap pair 1
+        playerSlot1 = sDaycareMailSwapIds_4Player[tableId][0];
+        playerSlot2 = sDaycareMailSwapIds_4Player[tableId][1];
+        SwapDaycareMail(records, recordSize, ptr, playerSlot1, playerSlot2);
+
+        // Swap pair 2
+        playerSlot1 = sDaycareMailSwapIds_4Player[tableId][2];
+        playerSlot2 = sDaycareMailSwapIds_4Player[tableId][3];
+        SwapDaycareMail(records, recordSize, ptr, playerSlot1, playerSlot2);
+        break;
+    }
+
+    // Save player's record mixed mail to the daycare (in case it has changed)
+    mixMail = (void *)records + multiplayerId * recordSize;
+    memcpy(&gSaveBlock1Ptr->daycare.mons[0].mail, &mixMail->mail[0], sizeof(struct DaycareMail));
+    memcpy(&gSaveBlock1Ptr->daycare.mons[1].mail, &mixMail->mail[1], sizeof(struct DaycareMail));
+    SeedRng(oldSeed);
 }
 
 
