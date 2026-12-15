@@ -82,17 +82,15 @@ OBJ_DIR := $(BUILD_DIR)/$(BUILD_NAME)
 ASSETS_DIR_NAME := $(BUILD_DIR)/assets
 
 # Commonly used directories
-C_SUBDIR := src
-ASM_SUBDIR := asm
+C_SUBDIR = src
+ASM_SUBDIR = asm
 DATA_SRC_SUBDIR = src/data
-DATA_ASM_SUBDIR := data
-SONG_SUBDIR := sound/songs
-MID_SUBDIR := $(SONG_SUBDIR)/midi
+DATA_ASM_SUBDIR = data
+MID_SUBDIR = sound/songs/midi
 
 C_BUILDDIR = $(OBJ_DIR)/$(C_SUBDIR)
 ASM_BUILDDIR = $(OBJ_DIR)/$(ASM_SUBDIR)
 DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
-SONG_BUILDDIR = $(OBJ_DIR)/$(SONG_SUBDIR)
 MID_BUILDDIR = $(OBJ_DIR)/$(MID_SUBDIR)
 
 # Collect sources
@@ -109,17 +107,21 @@ ASM_OBJS := $(patsubst $(ASM_SUBDIR)/%.s,$(ASM_BUILDDIR)/%.o,$(ASM_SRCS))
 DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
 DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DATA_ASM_SRCS))
 
-SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
-SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(SONG_BUILDDIR)/%.o,$(SONG_SRCS))
-
 MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
 MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
+
+# The Japanese ROM ends before the English Bard songs.
+PHONEME_OBJS := $(filter $(MID_BUILDDIR)/ph_%.o,$(MID_OBJS))
+MID_OBJS := $(filter-out $(PHONEME_OBJS),$(MID_OBJS))
 
 C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJS))
 C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJS))
 
-OBJS     := $(C_DEFAULT_CPP_OBJECTS) $(C_ASM_OBJS) $(ASM_OBJS) $(DATA_ASM_OBJS) $(SONG_OBJS) $(MID_OBJS)
+OBJS     := $(C_DEFAULT_CPP_OBJECTS) $(C_ASM_OBJS) $(ASM_OBJS) $(DATA_ASM_OBJS) $(MID_OBJS)
 OBJS_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJS))
+
+SUBDIRS  := $(sort $(dir $(OBJS)))
+$(shell mkdir -p $(SUBDIRS))
 
 C_DEPFILES := $(C_OBJS:.o=.d)
 C_SDK_HEADERS := $(wildcard tools/agbcc/include/*.h tools/agbcc/include/*/*.h)
@@ -170,7 +172,7 @@ clean: clean-tools clean-generated
 	@$(MAKE) clean -C libagbsyscall
 	rm -rf build $(ROM) $(ELF) $(MAP)
 	rm -f $(MID_SRCS:.mid=.s)
-	rm -f $(JP_DIRECT_SOUND_ASSETS)
+	rm -f $(JP_DIRECT_SOUND_ASSETS) $(PHONEME_SAMPLES)
 	rm -f $(foreach dir,$(patsubst %/,%,$(GFX_DIRS)),$(dir)/*.4bpp $(dir)/*.gbapal)
 	rm -f data/tilesets/secondary/sootopolis/anim/stormy_water/*.4bpp
 	rm -f graphics/dodrio_berry_picking/*.lz $(UNUSEDGFXDIR)/redyellowgreen_frame.bin
@@ -272,7 +274,6 @@ $(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.s Makefile $(SCANINC) | tools
 ASM_DEPFILES := $(ASM_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d)
 ifneq ($(NODEP),1)
 -include $(filter-out $(MAKEFILE_LIST),$(ASM_DEPFILES))
--include $(wildcard $(SONG_OBJS:.o=.d) $(MID_OBJS:.o=.d))
 endif
 
 # Ordinary data assembly follows the same preprocessing and dependency
@@ -295,6 +296,34 @@ include graphics_file_rules.mk
 include map_data_rules.mk
 include json_data_rules.mk
 include audio_rules.mk
+
+JP_DIRECT_SOUND_WAVS := $(wildcard sound/direct_sound_samples/*.wav sound/direct_sound_samples/cries/*.wav)
+JP_DIRECT_SOUND_ASSETS := $(patsubst %.wav,%.bin,$(JP_DIRECT_SOUND_WAVS))
+
+$(OBJ_DIR)/data/sound_data.o: sound/direct_sound_data.inc $(JP_DIRECT_SOUND_ASSETS) audio_rules.mk
+
+JP_VOICEGROUP_INCLUDES := $(wildcard sound/voicegroups/*.inc sound/voicegroups/drumsets/*.inc sound/voicegroups/keysplits/*.inc)
+JP_PROGRAMMABLE_WAVES := $(wildcard sound/programmable_wave_samples/*.pcm)
+
+$(OBJ_DIR)/data/sound_data.o: asm/macros/m4a.inc asm/macros/music_voice.inc sound/voice_groups.inc sound/cry_tables.inc sound/keysplit_tables.inc sound/programmable_wave_data.inc sound/music_player_table.inc sound/song_table.inc $(JP_VOICEGROUP_INCLUDES) $(JP_PROGRAMMABLE_WAVES)
+
+$(MID_SRCS:.mid=.s): audio_rules.mk $(MID) | tools
+$(MID_OBJS) $(PHONEME_OBJS): sound/MPlayDef.s audio_rules.mk Makefile $(AS) | tools
+
+# Build the English Bard bank separately in US song order.
+PHONEME_SAMPLES := $(patsubst %.wav,%.bin,$(wildcard sound/direct_sound_samples/phonemes/*.wav))
+
+$(JP_DIRECT_SOUND_ASSETS) $(PHONEME_SAMPLES): audio_rules.mk $(WAV2AGB) | tools
+
+.PHONY: phonemes
+phonemes: $(BUILD_DIR)/phonemes.o
+
+$(BUILD_DIR)/phonemes.o: $(BUILD_DIR)/phoneme_data.o $(PHONEME_OBJS) $(LD)
+	$(LD) -r -o $@ $< $$(awk '/^[[:space:]]*song ph_/ { sub(/,/, "", $$2); print "$(MID_BUILDDIR)/" $$2 ".o" }' sound/phonemes.s)
+
+$(BUILD_DIR)/phoneme_data.o: sound/phonemes.s sound/voicegroups/bard.inc asm/macros/m4a.inc asm/macros/music_voice.inc $(PHONEME_SAMPLES) audio_rules.mk charmap.txt $(AS) $(PREPROC) | tools
+	@mkdir -p $(dir $@)
+	@set -o pipefail; $(PREPROC) $< charmap.txt | $(CPP) $(CPPFLAGS) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@ -
 
 # Allow a direct 'make generated' before any host executables exist.
 $(AUTO_GEN_TARGETS): | tools
