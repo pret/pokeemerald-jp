@@ -112,8 +112,11 @@
 #define WONDER_CARD_BODY_TEXT_LINES 4
 #define WONDER_NEWS_BODY_TEXT_LINES 10
 #define TYPE_NAME_LENGTH 4 // JP type names are 4 kana + EOS (5 bytes); US is 6 + EOS.
-#define ABILITY_NAME_LENGTH 12
-#define TRAINER_NAME_LENGTH 10
+#define ABILITY_NAME_LENGTH 7
+#define ABILITY_DESCRIPTION_LENGTH 18
+#define TRAINER_NAME_LENGTH 5
+#define TRAINER_NAME_STORAGE_LENGTH 10 // In-game trades retain the full OT name field.
+#define TRAINER_CLASS_NAME_LENGTH 10
 
 #define MAX_STAMP_CARD_STAMPS 7
 

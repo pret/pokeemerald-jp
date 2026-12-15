@@ -72,7 +72,7 @@ struct GFRomHeader
     const struct SpeciesInfo *speciesInfo;
     const u8 (*abilityNames)[];
     // JP stores the descriptions inline in fixed-width rows.
-    const u8 (*abilityDescriptions)[19];
+    const u8 (*abilityDescriptions)[ABILITY_DESCRIPTION_LENGTH + 1];
     const struct Item *items;
     const struct BattleMove *moves;
     const struct CompressedSpriteSheet *ballGfx;
@@ -121,8 +121,8 @@ static const struct GFRomHeader sGFRomHeader = {
     .mysteryEventFlag = FLAG_SYS_MYSTERY_EVENT_ENABLE,
     .pokedexCount = NATIONAL_DEX_COUNT,
     .playerNameLength = PLAYER_NAME_LENGTH,
-    .trainerNameLength = 5,
-    .pokemonNameLength1 = 10,
+    .trainerNameLength = TRAINER_NAME_LENGTH,
+    .pokemonNameLength1 = POKEMON_NAME_STORAGE_LENGTH,
     .pokemonNameLength2 = POKEMON_NAME_LENGTH,
     // These public metadata lengths retain the JP ROM's original values.
     .unk5 = 7,

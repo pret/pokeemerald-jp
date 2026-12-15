@@ -83,7 +83,7 @@ struct Trainer
     /*0x01*/ u8 trainerClass;
     /*0x02*/ u8 encounterMusic_gender; // last bit is gender
     /*0x03*/ u8 trainerPic;
-    /*0x04*/ u8 trainerName[6]; // JP names occupy six bytes; US uses twelve.
+    /*0x04*/ u8 trainerName[TRAINER_NAME_LENGTH + 1];
     /*0x0A*/ u16 items[MAX_TRAINER_ITEMS];
     /*0x12*/ bool8 doubleBattle;
     /*0x14*/ u32 aiFlags;
@@ -135,7 +135,7 @@ extern const union AnimCmd *const *const gMonFrontAnimsPtrTable[];
 extern const struct CompressedSpriteSheet gMonFrontPicTable[];
 
 extern const struct Trainer gTrainers[];
-extern const u8 gTrainerClassNames[][11];
+extern const u8 gTrainerClassNames[][TRAINER_CLASS_NAME_LENGTH + 1];
 extern const u8 gSpeciesNames[][POKEMON_NAME_LENGTH + 1];
 extern const u8 gMoveNames[MOVES_COUNT][MOVE_NAME_LENGTH + 1];
 
