@@ -19,87 +19,18 @@ static void UpdateObjectReflectionSprite(struct Sprite *);
 static void LoadObjectReflectionPalette(struct ObjectEvent *objectEvent, struct Sprite *sprite);
 static void LoadObjectHighBridgeReflectionPalette(struct ObjectEvent *, u8);
 static void LoadObjectRegularReflectionPalette(struct ObjectEvent *, u8);
-void UpdateGrassFieldEffectSubpriority(struct Sprite *, u8, u8);
+static void UpdateGrassFieldEffectSubpriority(struct Sprite *, u8, u8);
 static void FadeFootprintsTireTracks_Step0(struct Sprite *);
 static void FadeFootprintsTireTracks_Step1(struct Sprite *);
 static void UpdateFeetInFlowingWaterFieldEffect(struct Sprite *);
 static void UpdateAshFieldEffect_Wait(struct Sprite *);
 static void UpdateAshFieldEffect_Show(struct Sprite *);
 static void UpdateAshFieldEffect_End(struct Sprite *);
-
-const u16 sBridgeReflectionVerticalOffsets[] =
-{
-    12, 28, 44,
-};
-
-static const u8 sShadowEffectTemplateIds[] =
-{
-    FLDEFFOBJ_SHADOW_S,
-    FLDEFFOBJ_SHADOW_M,
-    FLDEFFOBJ_SHADOW_L,
-    FLDEFFOBJ_SHADOW_XL,
-};
-
-const u16 gShadowVerticalOffsets[] =
-{
-    4, 4, 4, 16,
-};
-
-// JP ROM aligns the following callback table to four bytes.
-const u16 sShadowVerticalOffsetsPadding = 0;
-
-void (*const gFadeFootprintsTireTracksFuncs[])(struct Sprite *) =
-{
-    FadeFootprintsTireTracks_Step0,
-    FadeFootprintsTireTracks_Step1,
-};
-
-void (*const gAshFieldEffectFuncs[])(struct Sprite *) =
-{
-    UpdateAshFieldEffect_Wait,
-    UpdateAshFieldEffect_Show,
-    UpdateAshFieldEffect_End,
-};
-
-const u8 sSurfBlobDirectionAnims[] =
-{
-    0, 0, 1, 2, 3, 0, 0, 1, 1,
-};
-
-// JP ROM aligns the following u16 table to two bytes.
-const u8 sSurfBlobDirectionAnimsPadding = 0;
-
-const u16 sBobbingIntervals[] =
-{
-    3, 7,
-};
-
-// The JP ROM retains this unused duplicate of event_object_movement's tables.
-static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] __attribute__((used)) =
-{
-    1, 2, 2, 2, 2, 2, 2, 2,
-    2, 2, 2, 1, 2, 2, 1, 2,
-    2, 1, 2, 2, 1, 2, 1, 1,
-    2, 1, 1, 2, 1, 1, 2, 1,
-    1, 2, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1,
-    0, 1, 1, 1, 0, 1, 1, 0,
-    1, 0, 1, 0, 1, 0, 0, 0,
-    0, 1, 0, 0, 0, 0, 0, 0,
-};
-
-static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] __attribute__((used)) =
-{
-     0,  0,  1,  0,  0,  1,  0,  0,
-     1,  0,  1,  1,  0,  1,  1,  0,
-     1,  1,  0,  1,  1,  0,  1,  1,
-     0,  0,  1,  0,  0,  1,  0,  0,
-     1,  0,  0,  0,  0,  0,  0,  0,
-     0,  0,  0,  0,  0,  0,  0,  0,
-     0,  0, -1,  0,  0, -1,  0,  0,
-    -1,  0, -1, -1,  0, -1, -1,  0,
-    -1, -1, -1, -1, -1, -1, -1, -2,
-};
+static void SynchronizeSurfAnim(struct ObjectEvent *, struct Sprite *);
+static void SynchronizeSurfPosition(struct ObjectEvent *, struct Sprite *);
+static void UpdateBobbingEffect(struct ObjectEvent *, struct Sprite *, struct Sprite *);
+static void SpriteCB_UnderwaterSurfBlob(struct Sprite *);
+static u32 ShowDisguiseFieldEffect(u8, u8, u8);
 
 // Data used by all the field effects that share UpdateJumpImpactEffect
 #define sJumpElevation  data[0]
@@ -144,10 +75,11 @@ static s16 GetReflectionVerticalOffset(struct ObjectEvent *objectEvent)
 static void LoadObjectReflectionPalette(struct ObjectEvent *objectEvent, struct Sprite *reflectionSprite)
 {
     u8 bridgeType;
-    u16 bridgeReflectionVerticalOffsets[3];
-    // JP ROM data at 0x085ACA40
-    extern const u16 sBridgeReflectionVerticalOffsets[3];
-    memcpy(bridgeReflectionVerticalOffsets, sBridgeReflectionVerticalOffsets, sizeof(bridgeReflectionVerticalOffsets));
+    u16 bridgeReflectionVerticalOffsets[] = {
+        [BRIDGE_TYPE_POND_LOW - 1] = 12,
+        [BRIDGE_TYPE_POND_MED - 1] = 28,
+        [BRIDGE_TYPE_POND_HIGH - 1] = 44
+    };
     reflectionSprite->sReflectionVerticalOffset = 0;
     if (!GetObjectEventGraphicsInfo(objectEvent->graphicsId)->disableReflectionPaletteLoad
      && ((bridgeType = MetatileBehavior_GetBridgeType(objectEvent->previousMetatileBehavior))
@@ -278,7 +210,19 @@ void ShowWarpArrowSprite(u8 spriteId, u8 direction, s16 x, s16 y)
 #undef sPrevX
 #undef sPrevY
 
-extern const u16 gShadowVerticalOffsets[4];
+static const u8 sShadowEffectTemplateIds[] = {
+    FLDEFFOBJ_SHADOW_S,
+    FLDEFFOBJ_SHADOW_M,
+    FLDEFFOBJ_SHADOW_L,
+    FLDEFFOBJ_SHADOW_XL
+};
+
+const u16 gShadowVerticalOffsets[] = {
+    4,
+    4,
+    4,
+    16
+};
 
 // Sprite data for FLDEFF_SHADOW
 #define sLocalId  data[0]
@@ -658,7 +602,10 @@ u32 FldEff_BikeTireTracks(void)
     return spriteId;
 }
 
-extern void (*const gFadeFootprintsTireTracksFuncs[])(struct Sprite *);
+void (*const gFadeFootprintsTireTracksFuncs[])(struct Sprite *) = {
+    FadeFootprintsTireTracks_Step0,
+    FadeFootprintsTireTracks_Step1
+};
 
 void UpdateFootprintsTireTracksFieldEffect(struct Sprite *sprite)
 {
@@ -997,7 +944,11 @@ u32 FldEff_Ash(void)
     return 0;
 }
 
-extern void (*const gAshFieldEffectFuncs[])(struct Sprite *);
+void (*const gAshFieldEffectFuncs[])(struct Sprite *) = {
+    UpdateAshFieldEffect_Wait,
+    UpdateAshFieldEffect_Show,
+    UpdateAshFieldEffect_End
+};
 
 void UpdateAshFieldEffect(struct Sprite *sprite)
 {
@@ -1081,58 +1032,23 @@ void SetSurfBlob_PlayerOffset(u8 spriteId, bool8 hasOffset, s16 offset)
     gSprites[spriteId].sBitfield = (gSprites[spriteId].sBitfield & ~0xF00) | ((hasOffset & 0xF) << 8);
     gSprites[spriteId].sPlayerOffset = offset;
 }
-u8 GetSurfBlob_BobState(struct Sprite *sprite)
+
+static u8 GetSurfBlob_BobState(struct Sprite *sprite)
 {
     return sprite->sBitfield & 0xF;
 }
 
 // Never TRUE
-u8 GetSurfBlob_DontSyncAnim(struct Sprite *sprite)
+static u8 GetSurfBlob_DontSyncAnim(struct Sprite *sprite)
 {
     return (sprite->sBitfield & 0xF0) >> 4;
 }
 
-u8 GetSurfBlob_HasPlayerOffset(struct Sprite *sprite)
+static u8 GetSurfBlob_HasPlayerOffset(struct Sprite *sprite)
 {
     return (sprite->sBitfield & 0xF00) >> 8;
 }
-#define OBJ_EVENT_PAL_TAG_NONE 0x11FF // duplicate of define in event_object_movement.c
 
-static void UpdateObjectReflectionSprite(struct Sprite *);
-static void LoadObjectReflectionPalette(struct ObjectEvent *objectEvent, struct Sprite *sprite);
-static void LoadObjectHighBridgeReflectionPalette(struct ObjectEvent *, u8);
-static void LoadObjectRegularReflectionPalette(struct ObjectEvent *, u8);
-void UpdateGrassFieldEffectSubpriority(struct Sprite *, u8, u8);
-static void FadeFootprintsTireTracks_Step0(struct Sprite *);
-static void FadeFootprintsTireTracks_Step1(struct Sprite *);
-static void UpdateFeetInFlowingWaterFieldEffect(struct Sprite *);
-
-static void SynchronizeSurfAnim(struct ObjectEvent *, struct Sprite *);
-static void SynchronizeSurfPosition(struct ObjectEvent *, struct Sprite *);
-static void UpdateBobbingEffect(struct ObjectEvent *, struct Sprite *, struct Sprite *);
-static void SpriteCB_UnderwaterSurfBlob(struct Sprite *);
-static u32 ShowDisguiseFieldEffect(u8, u8, u8);
-
-// Data used by all the field effects that share UpdateJumpImpactEffect
-#define sJumpElevation  data[0]
-#define sJumpFldEff     data[1]
-
-// Data used by all the field effects that share WaitFieldEffectSpriteAnim
-#define sWaitFldEff  data[0]
-
-// Sprite data for FLDEFF_SURF_BLOB
-#define sBitfield     data[0]
-#define sPlayerOffset data[1]
-#define sPlayerObjId  data[2]
-#define sVelocity     data[3]
-#define sTimer        data[4]
-#define sIntervalIdx  data[5]
-#define sPrevX        data[6]
-#define sPrevY        data[7]
-
-u8 GetSurfBlob_BobState(struct Sprite *);
-u8 GetSurfBlob_DontSyncAnim(struct Sprite *);
-u8 GetSurfBlob_HasPlayerOffset(struct Sprite *);
 void UpdateSurfBlobFieldEffect(struct Sprite *sprite)
 {
     struct ObjectEvent *playerObj = &gObjectEvents[sprite->sPlayerObjId];
@@ -1146,10 +1062,17 @@ void UpdateSurfBlobFieldEffect(struct Sprite *sprite)
 static void SynchronizeSurfAnim(struct ObjectEvent *playerObj, struct Sprite *sprite)
 {
     // Indexes into sAnimTable_SurfBlob
-    u8 surfBlobDirectionAnims[9];
-    // JP ROM data at 0x085ACA68
-    extern const u8 sSurfBlobDirectionAnims[9];
-    memcpy(surfBlobDirectionAnims, sSurfBlobDirectionAnims, sizeof(surfBlobDirectionAnims));
+    u8 surfBlobDirectionAnims[] = {
+        [DIR_NONE] = 0,
+        [DIR_SOUTH] = 0,
+        [DIR_NORTH] = 1,
+        [DIR_WEST] = 2,
+        [DIR_EAST] = 3,
+        [DIR_SOUTHWEST] = 0,
+        [DIR_SOUTHEAST] = 0,
+        [DIR_NORTHWEST] = 1,
+        [DIR_NORTHEAST] = 1,
+    };
 
     if (!GetSurfBlob_DontSyncAnim(sprite))
         StartSpriteAnimIfDifferent(sprite, surfBlobDirectionAnims[playerObj->movementDirection]);
@@ -1185,13 +1108,9 @@ static void UpdateBobbingEffect(struct ObjectEvent *playerObj, struct Sprite *pl
 {
     // The frame interval at which to update the blob's y movement.
     // Normally every 4th frame, but every 8th frame while dismounting.
-    u16 intervals[2];
-    u8 bobState;
-    // JP ROM data at 0x085ACA72
-    extern const u16 sBobbingIntervals[2];
-    memcpy(intervals, sBobbingIntervals, sizeof(intervals));
+    u16 intervals[] = {0x3, 0x7};
 
-    bobState = GetSurfBlob_BobState(sprite);
+    u8 bobState = GetSurfBlob_BobState(sprite);
     if (bobState != BOB_NONE)
     {
         // Update vertical position of surf blob
@@ -1740,7 +1659,7 @@ void WaitFieldEffectSpriteAnim(struct Sprite *sprite)
         UpdateObjectEventSpriteInvisibility(sprite, FALSE);
 }
 
-void UpdateGrassFieldEffectSubpriority(struct Sprite *sprite, u8 elevation, u8 subpriority)
+static void UpdateGrassFieldEffectSubpriority(struct Sprite *sprite, u8 elevation, u8 subpriority)
 {
     u8 i;
     s16 var, xhi, lyhi, yhi, ylo;
@@ -1771,3 +1690,28 @@ void UpdateGrassFieldEffectSubpriority(struct Sprite *sprite, u8 elevation, u8 s
         }
     }
 }
+
+// Unused, duplicates of data in event_object_movement.c
+static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] = {
+    1, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 1, 2, 2, 1, 2,
+    2, 1, 2, 2, 1, 2, 1, 1,
+    2, 1, 1, 2, 1, 1, 2, 1,
+    1, 2, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1,
+    0, 1, 1, 1, 0, 1, 1, 0,
+    1, 0, 1, 0, 1, 0, 0, 0,
+    0, 1, 0, 0, 0, 0, 0, 0,
+};
+
+static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] = {
+     0,  0,  1,  0,  0,  1,  0,  0,
+     1,  0,  1,  1,  0,  1,  1,  0,
+     1,  1,  0,  1,  1,  0,  1,  1,
+     0,  0,  1,  0,  0,  1,  0,  0,
+     1,  0,  0,  0,  0,  0,  0,  0,
+     0,  0,  0,  0,  0,  0,  0,  0,
+     0,  0, -1,  0,  0, -1,  0,  0,
+    -1,  0, -1, -1,  0, -1, -1,  0,
+    -1, -1, -1, -1, -1, -1, -1, -2,
+};
