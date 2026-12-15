@@ -1,5 +1,4 @@
-// Multichoice lists. JP omits the later Tag Match list absent from this ROM.
-
+// multichoice lists
 static const struct MenuAction MultichoiceList_BrineyOnDewford[] =
 {
     {gText_Petalburg},
@@ -891,8 +890,6 @@ static const struct MultichoiceListStruct sMultichoiceLists[] =
     [MULTI_FALLARBOR_TENT_RULES]       = MULTICHOICE(MultichoiceList_FallarborTentRules),
 };
 
-// Standard strings used by script commands and TV reports.
-
 const u8 *const gStdStrings[] =
 {
     [STDSTRING_COOL] = gText_Cool,
@@ -927,8 +924,6 @@ const u8 *const gStdStrings[] =
     [STDSTRING_BATTLE_PYRAMID] = gText_BattlePyramid,
 };
 
-// Link-service menus used by cable, wireless, and S.S. Tidal script commands.
-
 static const u8 sLinkServicesMultichoiceIds[] =
 {
     MULTI_CABLE_CLUB_NO_RECORD_MIX,
@@ -936,7 +931,7 @@ static const u8 sLinkServicesMultichoiceIds[] =
     MULTI_CABLE_CLUB_WITH_RECORD_MIX,
     MULTI_WIRELESS_NO_BERRY,
     MULTI_WIRELESS_NO_RECORD,
-    MULTI_WIRELESS_ALL_SERVICES,
+    MULTI_WIRELESS_ALL_SERVICES
 };
 
 static const u8 *const sLilycoveSSTidalDestinations[SSTIDAL_SELECTION_COUNT] =
@@ -957,7 +952,6 @@ static const u8 *const sCableClubOptions_WithRecordMix[] =
     CableClub_Text_RecordCornerUsingLinkCable,
     CableClub_Text_CancelSelectedItem,
 };
-
 static const u8 *const sWirelessOptionsNoBerryCrush[] =
 {
     CableClub_Text_YouMayTradeHere,
@@ -965,7 +959,6 @@ static const u8 *const sWirelessOptionsNoBerryCrush[] =
     CableClub_Text_CanMixRecords,
     CableClub_Text_CancelSelectedItem,
 };
-
 static const u8 *const sWirelessOptions_NoRecordMix[] =
 {
     CableClub_Text_YouMayTradeHere,
@@ -973,7 +966,6 @@ static const u8 *const sWirelessOptions_NoRecordMix[] =
     CableClub_Text_CanMakeBerryPowder,
     CableClub_Text_CancelSelectedItem,
 };
-
 static const u8 *const sWirelessOptions_AllServices[] =
 {
     CableClub_Text_YouMayTradeHere,
@@ -982,14 +974,12 @@ static const u8 *const sWirelessOptions_AllServices[] =
     CableClub_Text_CanMakeBerryPowder,
     CableClub_Text_CancelSelectedItem,
 };
-
 static const u8 *const sCableClubOptions_NoRecordMix[] =
 {
     CableClub_Text_TradeUsingLinkCable,
     CableClub_Text_BattleUsingLinkCable,
     CableClub_Text_CancelSelectedItem,
 };
-
 static const u8 *const sWirelessOptions_NoRecordMixBerryCrush[] =
 {
     CableClub_Text_YouMayTradeHere,

@@ -24,6 +24,7 @@ static u8 CalcBerryYield(struct BerryTree *tree);
 static u8 GetBerryCountByBerryTreeId(u8 id);
 static u16 GetStageDurationByBerryType(u8);
 
+//.rodata
 static const u8 sBerryDescriptionPart1_Cheri[] = _("とても　かわいい　はなが　さく。");
 static const u8 sBerryDescriptionPart2_Cheri[] = _("まっかな　みは　とても　からい。");
 static const u8 sBerryDescriptionPart1_Chesto[] = _("そとの　かわの　ぶぶんも　なかみも　すべてが");
@@ -110,8 +111,6 @@ static const u8 sBerryDescriptionPart1_Starf[] = _("あまりにも　ちから�
 static const u8 sBerryDescriptionPart2_Starf[] = _("せかいの　はてに　すてた　まぼろしのみ。");
 static const u8 sBerryDescriptionPart1_Enigma[] = _("しょうたい　ふめいの　きのみ。");
 static const u8 sBerryDescriptionPart2_Enigma[] = _("ほしの　ちからを　もっている　らしい。");
-
-
 
 // JP name fields are FF-filled; __() preserves their explicit EOS padding.
 const struct Berry gBerries[] =

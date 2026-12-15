@@ -158,20 +158,20 @@ static void BuyMenuPrintPriceInList(u8 windowId, u32 itemId, u8 y);
 static const struct YesNoFuncTable sShopPurchaseYesNoFuncs =
 {
     BuyMenuTryMakePurchase,
-    BuyMenuReturnToItemList,
+    BuyMenuReturnToItemList
 };
 
 static const struct MenuAction sShopMenuActions_BuySellQuit[] =
 {
-    { gText_ShopBuy,  {.void_u8 = Task_HandleShopMenuBuy} },
-    { gText_ShopSell, {.void_u8 = Task_HandleShopMenuSell} },
-    { gText_ShopQuit, {.void_u8 = Task_HandleShopMenuQuit} },
+    { gText_ShopBuy, {.void_u8=Task_HandleShopMenuBuy} },
+    { gText_ShopSell, {.void_u8=Task_HandleShopMenuSell} },
+    { gText_ShopQuit, {.void_u8=Task_HandleShopMenuQuit} }
 };
 
 static const struct MenuAction sShopMenuActions_BuyQuit[] =
 {
-    { gText_ShopBuy,  {.void_u8 = Task_HandleShopMenuBuy} },
-    { gText_ShopQuit, {.void_u8 = Task_HandleShopMenuQuit} },
+    { gText_ShopBuy, {.void_u8=Task_HandleShopMenuBuy} },
+    { gText_ShopQuit, {.void_u8=Task_HandleShopMenuQuit} }
 };
 
 static const struct WindowTemplate sShopMenuWindowTemplates[] =
@@ -185,6 +185,7 @@ static const struct WindowTemplate sShopMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 0x0008,
     },
+    // Separate shop menu window for decorations, which can't be sold
     [WIN_BUY_QUIT] = {
         .bg = 0,
         .tilemapLeft = 2,
@@ -193,7 +194,7 @@ static const struct WindowTemplate sShopMenuWindowTemplates[] =
         .height = 4,
         .paletteNum = 15,
         .baseBlock = 0x0008,
-    },
+    }
 };
 
 static const struct ListMenuTemplate sShopBuyMenuListTemplate =
@@ -215,7 +216,7 @@ static const struct ListMenuTemplate sShopBuyMenuListTemplate =
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct BgTemplate sShopBuyMenuBgTemplates[] =
@@ -227,7 +228,7 @@ static const struct BgTemplate sShopBuyMenuBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -236,7 +237,7 @@ static const struct BgTemplate sShopBuyMenuBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 2,
@@ -245,7 +246,7 @@ static const struct BgTemplate sShopBuyMenuBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -254,8 +255,8 @@ static const struct BgTemplate sShopBuyMenuBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct WindowTemplate sShopBuyMenuWindowTemplates[] =
@@ -314,7 +315,7 @@ static const struct WindowTemplate sShopBuyMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 0x019C,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sShopBuyMenuYesNoWindowTemplates =
@@ -330,8 +331,8 @@ static const struct WindowTemplate sShopBuyMenuYesNoWindowTemplates =
 
 static const u8 sShopBuyMenuTextColors[][3] =
 {
-    [COLORID_NORMAL] = {1, 2, 3},
-    [COLORID_ITEM_LIST] = {0, 2, 3},
+    [COLORID_NORMAL]      = {1, 2, 3},
+    [COLORID_ITEM_LIST]   = {0, 2, 3},
     [COLORID_GRAY_CURSOR] = {0, 3, 2},
 };
 

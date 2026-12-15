@@ -14,19 +14,19 @@
 #include "task.h"
 #include "text.h"
 #include "constants/field_specials.h"
-#include "constants/flags.h"
 #include "constants/items.h"
+#include "constants/script_menu.h"
 #include "constants/songs.h"
 
 #include "data/script_menu.h"
 
 static EWRAM_DATA u8 sProcessInputDelay = 0;
+
 static u8 sLilycoveSSTidalSelections[SSTIDAL_SELECTION_COUNT];
 
 static void Task_HandleMultichoiceInput(u8 taskId);
 static void Task_HandleYesNoInput(u8 taskId);
 static void Task_HandleMultichoiceGridInput(u8 taskId);
-static void Task_PokemonPicWindow(u8 taskId);
 static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos);
 static void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId);
 static void DrawLinkServicesMultichoiceMenu(u8 multichoiceId);
@@ -35,15 +35,6 @@ static void CreateLilycoveSSTidalMultichoice(void);
 static bool8 IsPicboxClosed(void);
 static void CreateStartMenuForPokenavTutorial(void);
 static void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId);
-
-#define tLeft data[0]
-#define tTop data[1]
-#define tRight data[2]
-#define tBottom data[3]
-#define tIgnoreBPress data[4]
-#define tDoWrap data[5]
-#define tWindowId data[6]
-#define tMultichoiceId data[7]
 
 bool8 ScriptMenu_Multichoice(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress)
 {
@@ -131,6 +122,15 @@ static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreB
     ScheduleBgCopyTilemapToVram(0);
     InitMultichoiceCheckWrap(ignoreBPress, count, windowId, multichoiceId);
 }
+
+#define tLeft           data[0]
+#define tTop            data[1]
+#define tRight          data[2]
+#define tBottom         data[3]
+#define tIgnoreBPress   data[4]
+#define tDoWrap         data[5]
+#define tWindowId       data[6]
+#define tMultichoiceId  data[7]
 
 static void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId)
 {
@@ -305,6 +305,8 @@ static void Task_HandleMultichoiceGridInput(u8 taskId)
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
+
+#undef tWindowId
 
 bool16 ScriptMenu_CreatePCMultichoice(void)
 {
@@ -524,13 +526,12 @@ void GetLilycoveSSTidalSelection(void)
     }
 }
 
-#undef tWindowId
-#define tState data[0]
-#define tMonSpecies data[1]
+#define tState       data[0]
+#define tMonSpecies  data[1]
 #define tMonSpriteId data[2]
-#define tWindowX data[3]
-#define tWindowY data[4]
-#define tWindowId data[5]
+#define tWindowX     data[3]
+#define tWindowY     data[4]
+#define tWindowId    data[5]
 
 static void Task_PokemonPicWindow(u8 taskId)
 {
@@ -598,8 +599,12 @@ static bool8 IsPicboxClosed(void)
         return FALSE;
 }
 
+#undef tState
+#undef tMonSpecies
+#undef tMonSpriteId
+#undef tWindowX
+#undef tWindowY
 #undef tWindowId
-#define tWindowId data[6]
 
 u8 CreateWindowFromRect(u8 x, u8 y, u8 width, u8 height)
 {
@@ -685,6 +690,8 @@ static void CreateStartMenuForPokenavTutorial(void)
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
+#define tWindowId       data[6]
+
 static void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId)
 {
     u8 taskId;
@@ -695,3 +702,12 @@ static void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowI
     gTasks[taskId].tWindowId = windowId;
     gTasks[taskId].tMultichoiceId = multichoiceId;
 }
+
+#undef tLeft
+#undef tTop
+#undef tRight
+#undef tBottom
+#undef tIgnoreBPress
+#undef tDoWrap
+#undef tWindowId
+#undef tMultichoiceId
