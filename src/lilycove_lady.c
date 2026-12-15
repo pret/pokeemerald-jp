@@ -1,2351 +1,762 @@
 #include "global.h"
-#include "strings.h"
+#include "main.h"
+#include "overworld.h"
+#include "fldeff.h"
+#include "field_specials.h"
+#include "pokeblock.h"
+#include "event_data.h"
+#include "script.h"
+#include "random.h"
+#include "string_util.h"
+#include "item.h"
+#include "constants/items.h"
+#include "item_menu.h"
+#include "text.h"
+#include "easy_chat.h"
 #include "lilycove_lady.h"
+#include "contest.h"
+#include "strings.h"
+#include "constants/lilycove_lady.h"
+
 #include "data/lilycove_lady.h"
+
+static void InitLilycoveQuizLady(void);
+static void InitLilycoveFavorLady(void);
+static void InitLilycoveContestLady(void);
+static void ResetQuizLadyForRecordMix(void);
+static void ResetFavorLadyForRecordMix(void);
+static void ResetContestLadyForRecordMix(void);
+static u8 BufferQuizAuthorName(void);
+static bool8 IsQuizTrainerIdNotPlayer(void);
+static u8 GetPlayerNameLength(const u8 *);
 
 static EWRAM_DATA struct LilycoveLadyFavor *sFavorLadyPtr = NULL;
 static EWRAM_DATA struct LilycoveLadyQuiz *sQuizLadyPtr = NULL;
 static EWRAM_DATA struct LilycoveLadyContest *sContestLadyPtr = NULL;
 
-__attribute__((naked)) u8 GetLilycoveLadyId()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0818D6E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818D6E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D6E4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D6E8: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetLilycoveLadyGfx(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0818D730\n\t"
-        "	ldr r4, _0818D734\n\t"
-        "	bl GetLilycoveLadyId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	bl GetLilycoveLadyId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0818D74C\n\t"
-        "	ldr r0, _0818D738\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0818D73C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0818D740\n\t"
-        "	ldr r2, _0818D744\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, _0818D748\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0818D750\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D730: .4byte 0x00004010\n\t"
-        "_0818D734: .4byte sLilycoveLadyGfxId\n\t"
-        "_0818D738: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D73C: .4byte 0x00003B58\n\t"
-        "_0818D740: .4byte 0x00004011\n\t"
-        "_0818D744: .4byte sContestLadyMonGfxId\n\t"
-        "_0818D748: .4byte gSpecialVar_Result\n\t"
-        "_0818D74C:\n\t"
-        "	ldr r1, _0818D758\n\t"
-        "	movs r0, #0\n\t"
-        "_0818D750:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D758: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitLilycoveLady()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818D784\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0xb]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818D794\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0818D788\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818D78E\n\t"
-        "	b _0818D79E\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D784: .4byte gSaveBlock2Ptr\n\t"
-        "_0818D788:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0818D79A\n\t"
-        "	b _0818D79E\n\t"
-        "_0818D78E:\n\t"
-        "	bl SetLilycoveQuizLady\n\t"
-        "	b _0818D79E\n\t"
-        "_0818D794:\n\t"
-        "	bl SetLilycoveFavourLady\n\t"
-        "	b _0818D79E\n\t"
-        "_0818D79A:\n\t"
-        "	bl SetLilycoveContestLady\n\t"
-        "_0818D79E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetLilycoveLadyForRecordMix(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetLilycoveLadyId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818D7C8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0818D7BC\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818D7C2\n\t"
-        "	b _0818D7D2\n\t"
-        "_0818D7BC:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0818D7CE\n\t"
-        "	b _0818D7D2\n\t"
-        "_0818D7C2:\n\t"
-        "	bl sub_0818DD10\n\t"
-        "	b _0818D7D2\n\t"
-        "_0818D7C8:\n\t"
-        "	bl sub_0818D8F0\n\t"
-        "	b _0818D7D2\n\t"
-        "_0818D7CE:\n\t"
-        "	bl sub_0818E2D0\n\t"
-        "_0818D7D2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitLilycoveLadyRandomly(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818D808\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0818D7FC\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818D802\n\t"
-        "	b _0818D812\n\t"
-        "_0818D7FC:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0818D80E\n\t"
-        "	b _0818D812\n\t"
-        "_0818D802:\n\t"
-        "	bl SetLilycoveQuizLady\n\t"
-        "	b _0818D812\n\t"
-        "_0818D808:\n\t"
-        "	bl SetLilycoveFavourLady\n\t"
-        "	b _0818D812\n\t"
-        "_0818D80E:\n\t"
-        "	bl SetLilycoveContestLady\n\t"
-        "_0818D812:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_GetLilycoveLadyId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818D82C\n\t"
-        "	bl GetLilycoveLadyId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D82C: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818D830(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	b _0818D840\n\t"
-        "_0818D838:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r1, #2\n\t"
-        "_0818D840:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818D838\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818D84C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl Random\n\t"
-        "	ldr r5, _0818D8A0\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #6\n\t"
-        "	bl __umodsi3\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	ldr r6, _0818D8A4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl sub_0818D830\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2, #0x10]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D8A0: .4byte sFavorLadyPtr\n\t"
-        "_0818D8A4: .4byte sFavorLadyAcceptedItemLists\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetLilycoveFavourLady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0818D8E0\n\t"
-        "	ldr r0, _0818D8E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818D8E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r3, [r0, #1]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r3, [r0, #2]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r3, [r0, #3]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	strh r3, [r1, #0xe]\n\t"
-        "	ldr r0, _0818D8EC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #0x12]\n\t"
-        "	bl sub_0818D84C\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D8E0: .4byte sFavorLadyPtr\n\t"
-        "_0818D8E4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D8E8: .4byte 0x00003B58\n\t"
-        "_0818D8EC: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818D8F0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _0818D908\n\t"
-        "	ldr r0, _0818D90C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818D910\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D908: .4byte sFavorLadyPtr\n\t"
-        "_0818D90C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D910: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetFavorLadyState(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818D92C\n\t"
-        "	ldr r0, _0818D930\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818D934\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0818D938\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0818D942\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D92C: .4byte sFavorLadyPtr\n\t"
-        "_0818D930: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D934: .4byte 0x00003B58\n\t"
-        "_0818D938:\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818D940\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818D942\n\t"
-        "_0818D940:\n\t"
-        "	movs r0, #1\n\t"
-        "_0818D942:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818D948(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _0818D954\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D954: .4byte sFavorLadyRequests\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferFavorLadyRequest(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r1, _0818D97C\n\t"
-        "	ldr r0, _0818D980\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818D984\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r4, _0818D988\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	bl sub_0818D948\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D97C: .4byte sFavorLadyPtr\n\t"
-        "_0818D980: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D984: .4byte 0x00003B58\n\t"
-        "_0818D988: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HasAnotherPlayerGivenFavorLadyItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818D9A4\n\t"
-        "	ldr r0, _0818D9A8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _0818D9AC\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0818D9B0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818D9BC\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D9A4: .4byte sFavorLadyPtr\n\t"
-        "_0818D9A8: .4byte gSaveBlock1Ptr\n\t"
-        "_0818D9AC: .4byte 0x00003B58\n\t"
-        "_0818D9B0:\n\t"
-        "	ldr r0, _0818D9C0\n\t"
-        "	ldr r3, _0818D9C4\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	movs r0, #1\n\t"
-        "_0818D9BC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818D9C0: .4byte gStringVar3\n\t"
-        "_0818D9C4: .4byte 0x00003B5C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818D9C8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferFavorLadyItemName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0818DA00\n\t"
-        "	ldr r0, _0818DA04\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0818DA08\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r0, _0818DA0C\n\t"
-        "	ldrh r1, [r1, #0xe]\n\t"
-        "	bl sub_0818D9C8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DA00: .4byte sFavorLadyPtr\n\t"
-        "_0818DA04: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DA08: .4byte 0x00003B58\n\t"
-        "_0818DA0C: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DA10(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferFavorLadyPlayerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0818DA4C\n\t"
-        "	ldr r0, _0818DA50\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818DA54\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _0818DA58\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0818DA5C\n\t"
-        "	bl sub_0818DA10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DA4C: .4byte sFavorLadyPtr\n\t"
-        "_0818DA50: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DA54: .4byte 0x00003B58\n\t"
-        "_0818DA58: .4byte 0x00003B5C\n\t"
-        "_0818DA5C: .4byte gStringVar3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DidFavorLadyLikeItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818DA78\n\t"
-        "	ldr r0, _0818DA7C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818DA80\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DA78: .4byte sFavorLadyPtr\n\t"
-        "_0818DA7C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DA80: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_FavorLadyOpenBagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_081AA9C8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DA90(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r4, _0818DB18\n\t"
-        "	ldr r0, _0818DB1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DB20\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, _0818DB24\n\t"
-        "	mov r8, r1\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl sub_0818D830\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, _0818DB28\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_0818D9C8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r5, [r1, #0xe]\n\t"
-        "	ldr r0, _0818DB2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	bl sub_0818DA10\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0818DB30\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #0x12]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	cmp r7, r6\n\t"
-        "	bhs _0818DB42\n\t"
-        "	mov ip, r8\n\t"
-        "_0818DAE8:\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #0xc]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _0818DB34\n\t"
-        "	movs r7, #1\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r7, [r0, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1, #0x10]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _0818DB42\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	b _0818DB42\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DB18: .4byte sFavorLadyPtr\n\t"
-        "_0818DB1C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DB20: .4byte 0x00003B58\n\t"
-        "_0818DB24: .4byte sFavorLadyAcceptedItemLists\n\t"
-        "_0818DB28: .4byte gStringVar2\n\t"
-        "_0818DB2C: .4byte gSaveBlock2Ptr\n\t"
-        "_0818DB30: .4byte gGameLanguage\n\t"
-        "_0818DB34:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, r6\n\t"
-        "	blo _0818DAE8\n\t"
-        "_0818DB42:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_DoesFavorLadyLikeItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818DB64\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_0818DA90\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DB64: .4byte gSpecialVar_ItemId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IsFavorLadyThresholdMet(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818DB88\n\t"
-        "	ldr r0, _0818DB8C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818DB90\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0818DB80\n\t"
-        "	movs r1, #1\n\t"
-        "_0818DB80:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DB88: .4byte sFavorLadyPtr\n\t"
-        "_0818DB8C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DB90: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DB94(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, _0818DBA8\n\t"
-        "	bl sub_0818D9C8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DBA8: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void FavorLadyGetPrize(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0818DBD8\n\t"
-        "	ldr r0, _0818DBDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DBE0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r1, _0818DBE4\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0818DB94\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DBD8: .4byte sFavorLadyPtr\n\t"
-        "_0818DBDC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DBE0: .4byte 0x00003B58\n\t"
-        "_0818DBE4: .4byte sFavorLadyPrizes\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetFavorLadyState_Complete(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetLilycoveFavourLady\n\t"
-        "	ldr r0, _0818DBFC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DBFC: .4byte sFavorLadyPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DC00(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DC0C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r4, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _0818DC64\n\t"
-        "	ldr r1, _0818DC68\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	adds r7, r5, #0\n\t"
-        "_0818DC26:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #8\n\t"
-        "	bls _0818DC26\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	ldr r0, _0818DC6C\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2, #0x14]\n\t"
-        "	ldr r0, _0818DC70\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r2, #0x28]\n\t"
-        "	adds r2, #0x2b\n\t"
-        "	strb r4, [r2]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #0x18]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DC64: .4byte sQuizLadyPtr\n\t"
-        "_0818DC68: .4byte sQuizLadyQuizQuestions\n\t"
-        "_0818DC6C: .4byte sQuizLadyQuizAnswers\n\t"
-        "_0818DC70: .4byte sQuizLadyPrizes\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetLilycoveQuizLady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _0818DCFC\n\t"
-        "	ldr r0, _0818DD00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DD04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r6, _0818DD08\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	ldr r0, _0818DD0C\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_0818DC96:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #8\n\t"
-        "	bls _0818DC96\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0818DD0C\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strh r1, [r0, #0x16]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "_0818DCC0:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r0, #0x20\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _0818DCC0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x28]\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	movs r1, #0x10\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl sub_0818DC0C\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DCFC: .4byte sQuizLadyPtr\n\t"
-        "_0818DD00: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DD04: .4byte 0x00003B58\n\t"
-        "_0818DD08: .4byte gGameLanguage\n\t"
-        "_0818DD0C: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DD10(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _0818DD34\n\t"
-        "	ldr r0, _0818DD38\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DD3C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, _0818DD40\n\t"
-        "	strh r0, [r1, #0x16]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DD34: .4byte sQuizLadyPtr\n\t"
-        "_0818DD38: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DD3C: .4byte 0x00003B58\n\t"
-        "_0818DD40: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetQuizLadyState(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818DD5C\n\t"
-        "	ldr r0, _0818DD60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818DD64\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0818DD68\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0818DD72\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DD5C: .4byte sQuizLadyPtr\n\t"
-        "_0818DD60: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DD64: .4byte 0x00003B58\n\t"
-        "_0818DD68:\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818DD70\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818DD72\n\t"
-        "_0818DD70:\n\t"
-        "	movs r0, #1\n\t"
-        "_0818DD72:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetQuizAuthor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_0818DDA4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818DD8A\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0818DD9E\n\t"
-        "_0818DD8A:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0818DD98\n\t"
-        "	bl sub_0818DE50\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818DD9C\n\t"
-        "_0818DD98:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0818DD9E\n\t"
-        "_0818DD9C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0818DD9E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DDA4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r7, #1\n\t"
-        "	ldr r5, _0818DDC8\n\t"
-        "	ldr r0, _0818DDCC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _0818DDD0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0x18]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0818DDDC\n\t"
-        "	ldr r0, _0818DDD4\n\t"
-        "	ldr r1, _0818DDD8\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	movs r7, #0\n\t"
-        "	b _0818DE36\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DDC8: .4byte sQuizLadyPtr\n\t"
-        "_0818DDCC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DDD0: .4byte 0x00003B58\n\t"
-        "_0818DDD4: .4byte gStringVar1\n\t"
-        "_0818DDD8: .4byte gText_QuizLady_Lady\n\t"
-        "_0818DDDC:\n\t"
-        "	ldr r0, _0818DE40\n\t"
-        "	ldr r2, _0818DE44\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x18\n\t"
-        "	bl sub_0818DEB4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r6, _0818DE48\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	bl sub_0818DEB4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0818DE36\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r4\n\t"
-        "	bhs _0818DE36\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r0, #0x18]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0818DE34\n\t"
-        "_0818DE14:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, r4\n\t"
-        "	bhs _0818DE36\n\t"
-        "	ldr r0, _0818DE4C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x18\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _0818DE48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0818DE14\n\t"
-        "_0818DE34:\n\t"
-        "	movs r7, #2\n\t"
-        "_0818DE36:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DE40: .4byte gStringVar1\n\t"
-        "_0818DE44: .4byte 0x00003B70\n\t"
-        "_0818DE48: .4byte gSaveBlock2Ptr\n\t"
-        "_0818DE4C: .4byte sQuizLadyPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DE50(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r3, _0818DEA0\n\t"
-        "	ldr r0, _0818DEA4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _0818DEA8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _0818DEAC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0818DEB0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrb r2, [r2, #0xa]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bne _0818DE96\n\t"
-        "_0818DE76:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bhi _0818DE98\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r1, #0x20\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0818DE76\n\t"
-        "_0818DE96:\n\t"
-        "	movs r5, #1\n\t"
-        "_0818DE98:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DEA0: .4byte sQuizLadyPtr\n\t"
-        "_0818DEA4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DEA8: .4byte 0x00003B58\n\t"
-        "_0818DEAC: .4byte 0x00003B78\n\t"
-        "_0818DEB0: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818DEB4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _0818DEC4\n\t"
-        "_0818DEBC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r1, #1\n\t"
-        "_0818DEC4:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0818DEBC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferQuizPrizeName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818DEEC\n\t"
-        "	ldr r0, _0818DEF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #0x28]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DEEC: .4byte gStringVar1\n\t"
-        "_0818DEF0: .4byte sQuizLadyPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferQuizAuthorNameAndCheckIfLady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818DF10\n\t"
-        "	ldr r0, _0818DF14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DF18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "	bl sub_0818DDA4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818DF1C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818DF28\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DF10: .4byte sQuizLadyPtr\n\t"
-        "_0818DF14: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DF18: .4byte 0x00003B58\n\t"
-        "_0818DF1C:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0818DF30\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "_0818DF28:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DF30: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IsQuizLadyWaitingForChallenger(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _0818DF48\n\t"
-        "	ldr r0, _0818DF4C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818DF50\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _0818DF54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DF48: .4byte sQuizLadyPtr\n\t"
-        "_0818DF4C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DF50: .4byte 0x00003B58\n\t"
-        "_0818DF54: .4byte 0x00003B82\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadyGetPlayerAnswer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ShowEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IsQuizAnswerCorrect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _0818DFA0\n\t"
-        "	ldr r0, _0818DFA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818DFA8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r6, _0818DFAC\n\t"
-        "	ldrh r1, [r0, #0x14]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r4, _0818DFB0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r1, [r0, #0x16]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringCompare\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818DF98\n\t"
-        "	movs r1, #1\n\t"
-        "_0818DF98:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DFA0: .4byte sQuizLadyPtr\n\t"
-        "_0818DFA4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DFA8: .4byte 0x00003B58\n\t"
-        "_0818DFAC: .4byte gStringVar1\n\t"
-        "_0818DFB0: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferQuizPrizeItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818DFC8\n\t"
-        "	ldr r0, _0818DFCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818DFD0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0818DFD4\n\t"
-        "	ldrh r0, [r0, #0x28]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DFC8: .4byte sQuizLadyPtr\n\t"
-        "_0818DFCC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DFD0: .4byte 0x00003B58\n\t"
-        "_0818DFD4: .4byte gSpecialVar_0x8005\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetQuizLadyState_Complete(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818DFEC\n\t"
-        "	ldr r0, _0818DFF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818DFF4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818DFEC: .4byte sQuizLadyPtr\n\t"
-        "_0818DFF0: .4byte gSaveBlock1Ptr\n\t"
-        "_0818DFF4: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetQuizLadyState_GivePrize(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818E00C\n\t"
-        "	ldr r0, _0818E010\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E014\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E00C: .4byte sQuizLadyPtr\n\t"
-        "_0818E010: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E014: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearQuizLadyPlayerAnswer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818E02C\n\t"
-        "	ldr r0, _0818E030\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E034\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0818E038\n\t"
-        "	strh r1, [r0, #0x16]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E02C: .4byte sQuizLadyPtr\n\t"
-        "_0818E030: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E034: .4byte 0x00003B58\n\t"
-        "_0818E038: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_QuizLadyOpenBagMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_081AA9E8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadyPickNewQuestion(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818E06C\n\t"
-        "	ldr r0, _0818E070\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E074\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "	bl BufferQuizAuthorNameAndCheckIfLady\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818E078\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x2b\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	b _0818E07E\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E06C: .4byte sQuizLadyPtr\n\t"
-        "_0818E070: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E074: .4byte 0x00003B58\n\t"
-        "_0818E078:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	movs r1, #0x10\n\t"
-        "_0818E07E:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl sub_0818DC0C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearQuizLadyQuestionAndAnswer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r1, _0818E0C8\n\t"
-        "	ldr r0, _0818E0CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E0D0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	ldr r0, _0818E0D4\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_0818E0A4:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #8\n\t"
-        "	bls _0818E0A4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0818E0D4\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E0C8: .4byte sQuizLadyPtr\n\t"
-        "_0818E0CC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E0D0: .4byte 0x00003B58\n\t"
-        "_0818E0D4: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadySetCustomQuestion(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818E0E8\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl ShowEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E0E8: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadyTakePrizeForCustomQuiz(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818E0FC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl RemoveBagItem\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E0FC: .4byte gSpecialVar_ItemId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadyRecordCustomQuizData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _0818E154\n\t"
-        "	ldr r0, _0818E158\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E15C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r1, _0818E160\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strh r1, [r0, #0x28]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r6, _0818E164\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "_0818E11E:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r1, #0x20\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _0818E11E\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x18\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0818E168\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E154: .4byte sQuizLadyPtr\n\t"
-        "_0818E158: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E15C: .4byte 0x00003B58\n\t"
-        "_0818E160: .4byte gSpecialVar_ItemId\n\t"
-        "_0818E164: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E168: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadySetWaitingForChallenger(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _0818E184\n\t"
-        "	ldr r0, _0818E188\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E18C\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _0818E190\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E184: .4byte sQuizLadyPtr\n\t"
-        "_0818E188: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E18C: .4byte 0x00003B58\n\t"
-        "_0818E190: .4byte 0x00003B82\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferQuizCorrectAnswer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0818E1B0\n\t"
-        "	ldr r0, _0818E1B4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0818E1B8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r0, _0818E1BC\n\t"
-        "	ldrh r1, [r1, #0x14]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E1B0: .4byte sQuizLadyPtr\n\t"
-        "_0818E1B4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E1B8: .4byte 0x00003B58\n\t"
-        "_0818E1BC: .4byte gStringVar3\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818E1C0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void QuizLadyClearQuestionForRecordMix(const LilycoveLady *lilycoveLady)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _0818E250\n\t"
-        "	ldr r1, _0818E254\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r4, _0818E258\n\t"
-        "	adds r3, r1, r4\n\t"
-        "	str r3, [r2]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r6, #0x2c\n\t"
-        "	ldrb r4, [r6]\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bhi _0818E248\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0818E248\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _0818E25C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0818E240\n\t"
-        "	adds r4, r7, #0\n\t"
-        "_0818E1FA:\n\t"
-        "	bl Random\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r2, #0x2b\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bhi _0818E222\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x2b\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0818E1FA\n\t"
-        "_0818E222:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x2b\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r7, _0818E250\n\t"
-        "	ldrb r4, [r2]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0818E240\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r3, r1, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	subs r0, r3, r0\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0818E240:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0818E248:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E250: .4byte sQuizLadyPtr\n\t"
-        "_0818E254: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E258: .4byte 0x00003B58\n\t"
-        "_0818E25C: .4byte 0x00003B83\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818E260(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818E290\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xc]\n\t"
-        "	bl Random\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __umodsi3\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E290: .4byte sContestLadyPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetLilycoveContestLady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0818E2C0\n\t"
-        "	ldr r0, _0818E2C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E2C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	bl sub_0818E260\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0818E2CC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E2C0: .4byte sContestLadyPtr\n\t"
-        "_0818E2C4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E2C8: .4byte 0x00003B58\n\t"
-        "_0818E2CC: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818E2D0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0818E300\n\t"
-        "	ldr r0, _0818E304\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0818E308\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r3, [r0, #1]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _0818E2F6\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _0818E2FA\n\t"
-        "_0818E2F6:\n\t"
-        "	bl sub_0818E260\n\t"
-        "_0818E2FA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E300: .4byte sContestLadyPtr\n\t"
-        "_0818E304: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E308: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818E30C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r4, _0818E34C\n\t"
-        "	ldr r0, _0818E350\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0818E354\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _0818E346\n\t"
-        "	strb r2, [r1, #0xc]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0818E358\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldm r0!, {r2, r3}\n\t"
-        "	stm r1!, {r2, r3}\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0818E35C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "_0818E346:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E34C: .4byte sContestLadyPtr\n\t"
-        "_0818E350: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E354: .4byte 0x00003B58\n\t"
-        "_0818E358: .4byte gSaveBlock2Ptr\n\t"
-        "_0818E35C: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 GivePokeblockToContestLady(struct Pokeblock *pokeblock)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _0818E388\n\t"
-        "	ldr r0, _0818E38C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r5, _0818E390\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0818E3C6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0818E394\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E388: .4byte sContestLadyPtr\n\t"
-        "_0818E38C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E390: .4byte 0x00003B58\n\t"
-        "_0818E394: .4byte _0818E398\n\t"
-        "_0818E398:\n\t"
-        "	.4byte _0818E3AC\n\t"
-        "	.4byte _0818E3B0\n\t"
-        "	.4byte _0818E3B4\n\t"
-        "	.4byte _0818E3B8\n\t"
-        "	.4byte _0818E3BC\n\t"
-        "_0818E3AC:\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	b _0818E3BE\n\t"
-        "_0818E3B0:\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	b _0818E3BE\n\t"
-        "_0818E3B4:\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	b _0818E3BE\n\t"
-        "_0818E3B8:\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	b _0818E3BE\n\t"
-        "_0818E3BC:\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "_0818E3BE:\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818E3C6\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r4, #1\n\t"
-        "_0818E3C6:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0818E3E0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl sub_0818E30C\n\t"
-        "	ldr r0, _0818E3DC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	b _0818E3E8\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E3DC: .4byte sContestLadyPtr\n\t"
-        "_0818E3E0:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "_0818E3E8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0818E3F0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r4, _0818E428\n\t"
-        "	ldr r1, _0818E42C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _0818E430\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r2, _0818E434\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _0818E438\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E428: .4byte sContestLadyPtr\n\t"
-        "_0818E42C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E430: .4byte 0x00003B58\n\t"
-        "_0818E434: .4byte sContestLadyCategoryNames\n\t"
-        "_0818E438: .4byte sContestLadyMonNames\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferContestLadyMonName(u8 *category, u8 *nickname)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	ldr r2, _0818E468\n\t"
-        "	ldr r1, _0818E46C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r4, _0818E470\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r2, _0818E474\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E468: .4byte sContestLadyPtr\n\t"
-        "_0818E46C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E470: .4byte 0x00003B58\n\t"
-        "_0818E474: .4byte sContestLadyMonNames\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferContestLadyPlayerName(u8 *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r3, _0818E494\n\t"
-        "	ldr r1, _0818E498\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r4, _0818E49C\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	str r2, [r3]\n\t"
-        "	ldr r2, _0818E4A0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E494: .4byte sContestLadyPtr\n\t"
-        "_0818E498: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E49C: .4byte 0x00003B58\n\t"
-        "_0818E4A0: .4byte 0x00003B5C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferContestLadyLanguage(u8 *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _0818E4B8\n\t"
-        "	ldr r1, _0818E4BC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, _0818E4C0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldrb r1, [r1, #0xe]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E4B8: .4byte sContestLadyPtr\n\t"
-        "_0818E4BC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E4C0: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferContestName(u8 *dest, u8 category)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	ldr r2, _0818E4D8\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E4D8: .4byte sContestLadyCategoryNames\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 GetContestLadyPokeblockState(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818E4F4\n\t"
-        "	ldr r0, _0818E4F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E4FC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0818E500\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0818E50A\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E4F4: .4byte sContestLadyPtr\n\t"
-        "_0818E4F8: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E4FC: .4byte 0x00003B58\n\t"
-        "_0818E500:\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0818E508\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818E50A\n\t"
-        "_0818E508:\n\t"
-        "	movs r0, #2\n\t"
-        "_0818E50A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HasPlayerGivenContestLadyPokeblock(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818E528\n\t"
-        "	ldr r0, _0818E52C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E530\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0818E534\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0818E536\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E528: .4byte sContestLadyPtr\n\t"
-        "_0818E52C: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E530: .4byte 0x00003B58\n\t"
-        "_0818E534:\n\t"
-        "	movs r0, #1\n\t"
-        "_0818E536:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShouldContestLadyShowGoOnAir(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, _0818E564\n\t"
-        "	ldr r0, _0818E568\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _0818E56C\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	str r2, [r1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0818E558\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0818E55A\n\t"
-        "_0818E558:\n\t"
-        "	movs r3, #1\n\t"
-        "_0818E55A:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E564: .4byte sContestLadyPtr\n\t"
-        "_0818E568: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E56C: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_BufferContestLadyCategoryAndMonName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0818E580\n\t"
-        "	ldr r1, _0818E584\n\t"
-        "	bl sub_0818E3F0\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E580: .4byte gStringVar2\n\t"
-        "_0818E584: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpenPokeblockCaseForContestLady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0818E598\n\t"
-        "	movs r0, #3\n\t"
-        "	bl OpenPokeblockCase\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E598: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetContestLadyGivenPokeblock(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818E5B0\n\t"
-        "	ldr r0, _0818E5B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E5B8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E5B0: .4byte sContestLadyPtr\n\t"
-        "_0818E5B4: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E5B8: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetContestLadyMonSpecies(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818E5D8\n\t"
-        "	ldr r0, _0818E5DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E5E0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r2, _0818E5E4\n\t"
-        "	ldr r1, _0818E5E8\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E5D8: .4byte sContestLadyPtr\n\t"
-        "_0818E5DC: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E5E0: .4byte 0x00003B58\n\t"
-        "_0818E5E4: .4byte gSpecialVar_0x8005\n\t"
-        "_0818E5E8: .4byte sContestLadyMonSpecies\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetContestLadyCategory(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0818E5FC\n\t"
-        "	ldr r0, _0818E600\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0818E604\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0818E5FC: .4byte sContestLadyPtr\n\t"
-        "_0818E600: .4byte gSaveBlock1Ptr\n\t"
-        "_0818E604: .4byte 0x00003B58\n\t"
-        ".syntax divided\n\t"
-    );
+extern EWRAM_DATA u16 gSpecialVar_ItemId;
+
+u8 GetLilycoveLadyId(void)
+{
+    return gSaveBlock1Ptr->lilycoveLady.id;
+}
+
+void SetLilycoveLadyGfx(void)
+{
+    LilycoveLady *lilycoveLady;
+
+    VarSet(VAR_OBJ_GFX_ID_0, sLilycoveLadyGfxId[GetLilycoveLadyId()]);
+    if (GetLilycoveLadyId() == LILYCOVE_LADY_CONTEST)
+    {
+        lilycoveLady = &gSaveBlock1Ptr->lilycoveLady;
+        VarSet(VAR_OBJ_GFX_ID_1, sContestLadyMonGfxId[lilycoveLady->contest.category]);
+        gSpecialVar_Result = TRUE;
+    }
+    else
+    {
+        gSpecialVar_Result = FALSE;
+    }
+}
+
+void InitLilycoveLady(void)
+{
+    u16 id = ((gSaveBlock2Ptr->playerTrainerId[1] << 8) | gSaveBlock2Ptr->playerTrainerId[0]);
+    id %= 6;
+    id >>= 1;
+    switch (id)
+    {
+    case LILYCOVE_LADY_QUIZ:
+        InitLilycoveQuizLady();
+        break;
+    case LILYCOVE_LADY_FAVOR:
+        InitLilycoveFavorLady();
+        break;
+    case LILYCOVE_LADY_CONTEST:
+        InitLilycoveContestLady();
+        break;
+    }
+}
+
+void ResetLilycoveLadyForRecordMix(void)
+{
+    switch (GetLilycoveLadyId())
+    {
+    case LILYCOVE_LADY_QUIZ:
+        ResetQuizLadyForRecordMix();
+        break;
+    case LILYCOVE_LADY_FAVOR:
+        ResetFavorLadyForRecordMix();
+        break;
+    case LILYCOVE_LADY_CONTEST:
+        ResetContestLadyForRecordMix();
+        break;
+    }
+}
+
+// Unused
+void InitLilycoveLadyRandomly(void)
+{
+    u8 lady = Random() % LILYCOVE_LADY_COUNT;
+
+    switch (lady)
+    {
+    case LILYCOVE_LADY_QUIZ:
+        InitLilycoveQuizLady();
+        break;
+    case LILYCOVE_LADY_FAVOR:
+        InitLilycoveFavorLady();
+        break;
+    case LILYCOVE_LADY_CONTEST:
+        InitLilycoveContestLady();
+        break;
+    }
+}
+
+void Script_GetLilycoveLadyId(void)
+{
+    gSpecialVar_Result = GetLilycoveLadyId();
+}
+
+static u8 GetNumAcceptedItems(const u16 *itemsArray)
+{
+    u8 numItems;
+
+    for (numItems = 0; *itemsArray != ITEM_NONE; numItems++, itemsArray++);
+    return numItems;
+}
+
+static void FavorLadyPickFavorAndBestItem(void)
+{
+    u8 numItems;
+    u8 bestItem;
+
+    sFavorLadyPtr->favorId = Random() % ARRAY_COUNT(sFavorLadyRequests);
+    numItems = GetNumAcceptedItems(sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId]);
+    bestItem = Random() % numItems;
+    sFavorLadyPtr->bestItem = sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId][bestItem];
+}
+
+static void InitLilycoveFavorLady(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    sFavorLadyPtr->id = LILYCOVE_LADY_FAVOR;
+    sFavorLadyPtr->state = LILYCOVE_LADY_STATE_READY;
+    sFavorLadyPtr->playerName[0] = EOS;
+    sFavorLadyPtr->likedItem = FALSE;
+    sFavorLadyPtr->numItemsGiven = 0;
+    sFavorLadyPtr->itemId = ITEM_NONE;
+    sFavorLadyPtr->language = gGameLanguage;
+    FavorLadyPickFavorAndBestItem();
+}
+
+static void ResetFavorLadyForRecordMix(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    sFavorLadyPtr->id = LILYCOVE_LADY_FAVOR;
+    sFavorLadyPtr->state = LILYCOVE_LADY_STATE_READY;
+}
+
+u8 GetFavorLadyState(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    if (sFavorLadyPtr->state == LILYCOVE_LADY_STATE_PRIZE)
+        return LILYCOVE_LADY_STATE_PRIZE;
+    else if (sFavorLadyPtr->state == LILYCOVE_LADY_STATE_COMPLETED)
+        return LILYCOVE_LADY_STATE_COMPLETED;
+    else
+        return LILYCOVE_LADY_STATE_READY;
+}
+
+static const u8 *GetFavorLadyRequest(u8 idx)
+{
+    return sFavorLadyRequests[idx];
+}
+
+void BufferFavorLadyRequest(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    StringCopy(gStringVar1, GetFavorLadyRequest(sFavorLadyPtr->favorId));
+}
+
+bool8 HasAnotherPlayerGivenFavorLadyItem(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    if (sFavorLadyPtr->playerName[0] != EOS)
+    {
+        StringCopy_PlayerName(gStringVar3, sFavorLadyPtr->playerName);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void BufferItemName(u8 *dest, u16 itemId)
+{
+    StringCopy(dest, GetItemName(itemId));
+}
+
+void BufferFavorLadyItemName(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    BufferItemName(gStringVar2, sFavorLadyPtr->itemId);
+}
+
+static void SetFavorLadyPlayerName(const u8 *src, u8 *dest)
+{
+    memset(dest, EOS, PLAYER_NAME_LENGTH + 1);
+    StringCopy_PlayerName(dest, src);
+}
+
+void BufferFavorLadyPlayerName(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    SetFavorLadyPlayerName(sFavorLadyPtr->playerName, gStringVar3);
+}
+
+// Only used to determine if a record-mixed player had given her an item she liked
+bool8 DidFavorLadyLikeItem(void)
+{
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    return sFavorLadyPtr->likedItem ? TRUE : FALSE;
+}
+
+void Script_FavorLadyOpenBagMenu(void)
+{
+    FavorLadyOpenBagMenu();
+}
+
+static bool8 DoesFavorLadyLikeItem(u16 itemId)
+{
+    u8 numItems;
+    u8 i;
+    bool8 likedItem;
+
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    numItems = GetNumAcceptedItems(sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId]);
+    sFavorLadyPtr->state = LILYCOVE_LADY_STATE_COMPLETED;
+    BufferItemName(gStringVar2, itemId);
+    sFavorLadyPtr->itemId = itemId;
+    SetFavorLadyPlayerName(gSaveBlock2Ptr->playerName, sFavorLadyPtr->playerName);
+    sFavorLadyPtr->language = gGameLanguage;
+    likedItem = FALSE;
+    for (i = 0; i < numItems; i ++)
+    {
+        if (sFavorLadyAcceptedItemLists[sFavorLadyPtr->favorId][i] == itemId)
+        {
+            likedItem = TRUE;
+            sFavorLadyPtr->numItemsGiven++;
+            sFavorLadyPtr->likedItem = TRUE;
+            if (sFavorLadyPtr->bestItem == itemId)
+                sFavorLadyPtr->numItemsGiven = LILYCOVE_LADY_GIFT_THRESHOLD;
+            break;
+        }
+        sFavorLadyPtr->likedItem = FALSE;
+    }
+    return likedItem;
+}
+
+bool8 Script_DoesFavorLadyLikeItem(void)
+{
+    return DoesFavorLadyLikeItem(gSpecialVar_ItemId);
+}
+
+bool8 IsFavorLadyThresholdMet(void)
+{
+    u8 numItemsGiven;
+
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    numItemsGiven = sFavorLadyPtr->numItemsGiven;
+    return numItemsGiven < LILYCOVE_LADY_GIFT_THRESHOLD ? FALSE : TRUE;
+}
+
+static void FavorLadyBufferPrizeName(u16 prize)
+{
+    BufferItemName(gStringVar2, prize);
+}
+
+u16 FavorLadyGetPrize(void)
+{
+    u16 prize;
+
+    sFavorLadyPtr = &gSaveBlock1Ptr->lilycoveLady.favor;
+    prize = sFavorLadyPrizes[sFavorLadyPtr->favorId];
+    FavorLadyBufferPrizeName(prize);
+    sFavorLadyPtr->state = LILYCOVE_LADY_STATE_PRIZE;
+    return prize;
+}
+
+void SetFavorLadyState_Complete(void)
+{
+    InitLilycoveFavorLady();
+    sFavorLadyPtr->state = LILYCOVE_LADY_STATE_COMPLETED;
+}
+
+void FieldCallback_FavorLadyEnableScriptContexts(void)
+{
+    ScriptContext_Enable();
+}
+
+static void QuizLadyPickQuestion(void)
+{
+    u8 questionId;
+    u8 i;
+
+    questionId = Random() % ARRAY_COUNT(sQuizLadyQuizQuestions);
+    for (i = 0; i < QUIZ_QUESTION_LEN; i ++)
+        sQuizLadyPtr->question[i] = sQuizLadyQuizQuestions[questionId][i];
+    sQuizLadyPtr->correctAnswer = sQuizLadyQuizAnswers[questionId];
+    sQuizLadyPtr->prize = sQuizLadyPrizes[questionId];
+    sQuizLadyPtr->questionId = questionId;
+    sQuizLadyPtr->playerName[0] = EOS;
+}
+
+static void InitLilycoveQuizLady(void)
+{
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->id = LILYCOVE_LADY_QUIZ;
+    sQuizLadyPtr->state = LILYCOVE_LADY_STATE_READY;
+
+    for (i = 0; i < QUIZ_QUESTION_LEN; i ++)
+        sQuizLadyPtr->question[i] = EC_EMPTY_WORD;
+
+    sQuizLadyPtr->correctAnswer = EC_EMPTY_WORD;
+    sQuizLadyPtr->playerAnswer = EC_EMPTY_WORD;
+
+    for (i = 0; i < TRAINER_ID_LENGTH; i ++)
+        sQuizLadyPtr->playerTrainerId[i] = 0;
+
+    sQuizLadyPtr->prize = ITEM_NONE;
+    sQuizLadyPtr->waitingForChallenger = FALSE;
+    sQuizLadyPtr->prevQuestionId = ARRAY_COUNT(sQuizLadyQuizQuestions);
+    sQuizLadyPtr->language = gGameLanguage;
+    QuizLadyPickQuestion();
+}
+
+static void ResetQuizLadyForRecordMix(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->id = LILYCOVE_LADY_QUIZ;
+    sQuizLadyPtr->state = LILYCOVE_LADY_STATE_READY;
+    sQuizLadyPtr->waitingForChallenger = FALSE;
+    sQuizLadyPtr->playerAnswer = EC_EMPTY_WORD;
+}
+
+u8 GetQuizLadyState(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    if (sQuizLadyPtr->state == LILYCOVE_LADY_STATE_PRIZE)
+        return LILYCOVE_LADY_STATE_PRIZE;
+    else if (sQuizLadyPtr->state == LILYCOVE_LADY_STATE_COMPLETED)
+        return LILYCOVE_LADY_STATE_COMPLETED;
+    else
+        return LILYCOVE_LADY_STATE_READY;
+}
+
+u8 GetQuizAuthor(void)
+{
+    u8 authorNameId = BufferQuizAuthorName();
+    if (authorNameId == QUIZ_AUTHOR_NAME_LADY)
+        return QUIZ_AUTHOR_LADY;
+    else if (authorNameId == QUIZ_AUTHOR_NAME_OTHER_PLAYER || IsQuizTrainerIdNotPlayer())
+        return QUIZ_AUTHOR_OTHER_PLAYER;
+    else
+        return QUIZ_AUTHOR_PLAYER;
+}
+
+static u8 BufferQuizAuthorName(void)
+{
+    u8 authorNameId;
+    u8 nameLen;
+    u8 i;
+
+    authorNameId = QUIZ_AUTHOR_NAME_PLAYER;
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    if (sQuizLadyPtr->playerName[0] == EOS)
+    {
+        StringCopy_PlayerName(gStringVar1, gText_QuizLady_Lady);
+        authorNameId = QUIZ_AUTHOR_NAME_LADY;
+    }
+    else
+    {
+        StringCopy_PlayerName(gStringVar1, sQuizLadyPtr->playerName);
+        nameLen = GetPlayerNameLength(sQuizLadyPtr->playerName);
+        if (nameLen == GetPlayerNameLength(gSaveBlock2Ptr->playerName))
+        {
+            u8 *name = sQuizLadyPtr->playerName;
+            for (i = 0; i < nameLen; i++)
+            {
+                name = sQuizLadyPtr->playerName;
+                if (name[i] != gSaveBlock2Ptr->playerName[i])
+                {
+                    authorNameId = QUIZ_AUTHOR_NAME_OTHER_PLAYER;
+                    break;
+                }
+            }
+        }
+
+    }
+    return authorNameId;
+}
+
+static bool8 IsQuizTrainerIdNotPlayer(void)
+{
+    bool8 notPlayer;
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    notPlayer = FALSE;
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+    {
+        if (sQuizLadyPtr->playerTrainerId[i] != gSaveBlock2Ptr->playerTrainerId[i])
+        {
+            notPlayer = TRUE;
+            break;
+        }
+    }
+    return notPlayer;
+}
+
+static u8 GetPlayerNameLength(const u8 *playerName)
+{
+    u8 len;
+    const u8 *ptr;
+
+    for (len = 0, ptr = playerName; *ptr != EOS; len++, ptr++);
+    return len;
+}
+
+void BufferQuizPrizeName(void)
+{
+    StringCopy(gStringVar1, GetItemName(sQuizLadyPtr->prize));
+}
+
+bool8 BufferQuizAuthorNameAndCheckIfLady(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    if (BufferQuizAuthorName() == QUIZ_AUTHOR_NAME_LADY)
+    {
+        sQuizLadyPtr->language = gGameLanguage;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+bool8 IsQuizLadyWaitingForChallenger(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    return sQuizLadyPtr->waitingForChallenger;
+}
+
+void QuizLadyGetPlayerAnswer(void)
+{
+    ShowEasyChatScreen();
+}
+
+bool8 IsQuizAnswerCorrect(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    CopyEasyChatWord(gStringVar1, sQuizLadyPtr->correctAnswer);
+    CopyEasyChatWord(gStringVar2, sQuizLadyPtr->playerAnswer);
+    return StringCompare(gStringVar1, gStringVar2) ? FALSE : TRUE;
+}
+
+void BufferQuizPrizeItem(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    gSpecialVar_0x8005 = sQuizLadyPtr->prize;
+}
+
+void SetQuizLadyState_Complete(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->state = LILYCOVE_LADY_STATE_COMPLETED;
+}
+
+void SetQuizLadyState_GivePrize(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->state = LILYCOVE_LADY_STATE_PRIZE;
+}
+
+void ClearQuizLadyPlayerAnswer(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->playerAnswer = EC_EMPTY_WORD;
+}
+
+void Script_QuizLadyOpenBagMenu(void)
+{
+    QuizLadyOpenBagMenu();
+}
+
+void QuizLadyPickNewQuestion(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    if (BufferQuizAuthorNameAndCheckIfLady())
+        sQuizLadyPtr->prevQuestionId = sQuizLadyPtr->questionId;
+    else
+        sQuizLadyPtr->prevQuestionId = ARRAY_COUNT(sQuizLadyQuizQuestions);
+    QuizLadyPickQuestion();
+}
+
+void ClearQuizLadyQuestionAndAnswer(void)
+{
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    for (i = 0; i < QUIZ_QUESTION_LEN; i++)
+        sQuizLadyPtr->question[i] = EC_EMPTY_WORD;
+    sQuizLadyPtr->correctAnswer = EC_EMPTY_WORD;
+}
+
+void QuizLadySetCustomQuestion(void)
+{
+    gSpecialVar_0x8004 = EASY_CHAT_TYPE_QUIZ_SET_QUESTION;
+    ShowEasyChatScreen();
+}
+
+void QuizLadyTakePrizeForCustomQuiz(void)
+{
+    RemoveBagItem(gSpecialVar_ItemId, 1);
+}
+
+void QuizLadyRecordCustomQuizData(void)
+{
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->prize = gSpecialVar_ItemId;
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+        sQuizLadyPtr->playerTrainerId[i] = gSaveBlock2Ptr->playerTrainerId[i];
+    StringCopy_PlayerName(sQuizLadyPtr->playerName, gSaveBlock2Ptr->playerName);
+    sQuizLadyPtr->language = gGameLanguage;
+}
+
+void QuizLadySetWaitingForChallenger(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    sQuizLadyPtr->waitingForChallenger = TRUE;
+}
+
+void BufferQuizCorrectAnswer(void)
+{
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    CopyEasyChatWord(gStringVar3, sQuizLadyPtr->correctAnswer);
+}
+
+
+void FieldCallback_QuizLadyEnableScriptContexts(void)
+{
+    ScriptContext_Enable();
+}
+
+void QuizLadyClearQuestionForRecordMix(const LilycoveLady *lilycoveLady)
+{
+    u8 i;
+
+    sQuizLadyPtr = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    if (lilycoveLady->quiz.prevQuestionId < ARRAY_COUNT(sQuizLadyQuizQuestions)
+        && sQuizLadyPtr->id == LILYCOVE_LADY_QUIZ)
+    {
+        for (i = 0; i < 4; i++)
+        {
+            if (lilycoveLady->quiz.prevQuestionId != sQuizLadyPtr->questionId)
+                break;
+            sQuizLadyPtr->questionId = Random() % ARRAY_COUNT(sQuizLadyQuizQuestions);
+        }
+        if (lilycoveLady->quiz.prevQuestionId == sQuizLadyPtr->questionId)
+            sQuizLadyPtr->questionId = (sQuizLadyPtr->questionId + 1) % (int)ARRAY_COUNT(sQuizLadyQuizQuestions);
+
+        sQuizLadyPtr->prevQuestionId = lilycoveLady->quiz.prevQuestionId;
+    }
+}
+
+static void ResetContestLadyContestData(void)
+{
+    sContestLadyPtr->playerName[0] = EOS;
+    sContestLadyPtr->numGoodPokeblocksGiven = 0;
+    sContestLadyPtr->numOtherPokeblocksGiven = 0;
+    sContestLadyPtr->maxSheen = 0;
+    sContestLadyPtr->category = Random() % CONTEST_CATEGORIES_COUNT;
+}
+
+static void InitLilycoveContestLady(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->id = LILYCOVE_LADY_CONTEST;
+    sContestLadyPtr->givenPokeblock = FALSE;
+    ResetContestLadyContestData();
+    sContestLadyPtr->language = gGameLanguage;
+}
+
+static void ResetContestLadyForRecordMix(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->id = LILYCOVE_LADY_CONTEST;
+    sContestLadyPtr->givenPokeblock = FALSE;
+
+    if (sContestLadyPtr->numGoodPokeblocksGiven == LILYCOVE_LADY_GIFT_THRESHOLD
+     || sContestLadyPtr->numOtherPokeblocksGiven == LILYCOVE_LADY_GIFT_THRESHOLD)
+        ResetContestLadyContestData();
+}
+
+static void ContestLadySavePlayerNameIfHighSheen(u8 sheen)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    if (sContestLadyPtr->maxSheen <= sheen)
+    {
+        sContestLadyPtr->maxSheen = sheen;
+        memset(sContestLadyPtr->playerName, EOS, sizeof(sContestLadyPtr->playerName));
+        memcpy(sContestLadyPtr->playerName, gSaveBlock2Ptr->playerName, sizeof(sContestLadyPtr->playerName));
+        sContestLadyPtr->language = gGameLanguage;
+    }
+}
+
+bool8 GivePokeblockToContestLady(struct Pokeblock *pokeblock)
+{
+    u8 sheen = 0;
+    bool8 correctFlavor = FALSE;
+
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    switch (sContestLadyPtr->category)
+    {
+    case CONTEST_CATEGORY_COOL:
+        if (pokeblock->spicy != 0)
+        {
+            sheen = pokeblock->spicy;
+            correctFlavor = TRUE;
+        }
+        break;
+    case CONTEST_CATEGORY_BEAUTY:
+        if (pokeblock->dry != 0)
+        {
+            sheen = pokeblock->dry;
+            correctFlavor = TRUE;
+        }
+        break;
+    case CONTEST_CATEGORY_CUTE:
+        if (pokeblock->sweet != 0)
+        {
+            sheen = pokeblock->sweet;
+            correctFlavor = TRUE;
+        }
+        break;
+    case CONTEST_CATEGORY_SMART:
+        if (pokeblock->bitter != 0)
+        {
+            sheen = pokeblock->bitter;
+            correctFlavor = TRUE;
+        }
+        break;
+    case CONTEST_CATEGORY_TOUGH:
+        if (pokeblock->sour != 0)
+        {
+            sheen = pokeblock->sour;
+            correctFlavor = TRUE;
+        }
+        break;
+    }
+    if (correctFlavor == TRUE)
+    {
+        ContestLadySavePlayerNameIfHighSheen(sheen);
+        sContestLadyPtr->numGoodPokeblocksGiven++;
+    }
+    else
+    {
+        sContestLadyPtr->numOtherPokeblocksGiven++;
+    }
+    return correctFlavor;
+}
+
+static void BufferContestLadyCategoryAndMonName(u8 *category, u8 *nickname)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    StringCopy(category, sContestLadyCategoryNames[sContestLadyPtr->category]);
+    StringCopy_Nickname(nickname, sContestLadyMonNames[sContestLadyPtr->category]);
+}
+
+void BufferContestLadyMonName(u8 *category, u8 *nickname)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    *category = sContestLadyPtr->category;
+    StringCopy(nickname, sContestLadyMonNames[sContestLadyPtr->category]);
+}
+
+void BufferContestLadyPlayerName(u8 *dest)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    StringCopy(dest, sContestLadyPtr->playerName);
+}
+
+void BufferContestLadyLanguage(u8 *dest)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    *dest = sContestLadyPtr->language;
+}
+
+void BufferContestName(u8 *dest, u8 category)
+{
+    StringCopy(dest, sContestLadyCategoryNames[category]);
+}
+
+// Used by the Contest Lady's TV show to determine how well she performed
+u8 GetContestLadyPokeblockState(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    if (sContestLadyPtr->numGoodPokeblocksGiven >= LILYCOVE_LADY_GIFT_THRESHOLD)
+        return CONTEST_LADY_GOOD;
+    else if (sContestLadyPtr->numGoodPokeblocksGiven == 0)
+        return CONTEST_LADY_BAD;
+    else
+        return CONTEST_LADY_NORMAL;
+}
+
+
+bool8 HasPlayerGivenContestLadyPokeblock(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    if (sContestLadyPtr->givenPokeblock == TRUE)
+        return TRUE;
+    return FALSE;
+}
+
+bool8 ShouldContestLadyShowGoOnAir(void)
+{
+    bool8 putOnAir = FALSE;
+
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    if (sContestLadyPtr->numGoodPokeblocksGiven >= LILYCOVE_LADY_GIFT_THRESHOLD
+     || sContestLadyPtr->numOtherPokeblocksGiven >= LILYCOVE_LADY_GIFT_THRESHOLD)
+        putOnAir = TRUE;
+
+    return putOnAir;
+}
+
+void Script_BufferContestLadyCategoryAndMonName(void)
+{
+    BufferContestLadyCategoryAndMonName(gStringVar2, gStringVar1);
+}
+
+void OpenPokeblockCaseForContestLady(void)
+{
+    OpenPokeblockCase(PBLOCK_CASE_GIVE, CB2_ReturnToField);
+}
+
+void SetContestLadyGivenPokeblock(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    sContestLadyPtr->givenPokeblock = TRUE;
+}
+
+void GetContestLadyMonSpecies(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    gSpecialVar_0x8005 = sContestLadyMonSpecies[sContestLadyPtr->category];
+}
+
+u8 GetContestLadyCategory(void)
+{
+    sContestLadyPtr = &gSaveBlock1Ptr->lilycoveLady.contest;
+    return sContestLadyPtr->category;
 }

@@ -2,6 +2,9 @@
 #include "item_menu.h"
 #include "berry_tag_screen.h"
 #include "bg.h"
+#include "event_data.h"
+#include "lilycove_lady.h"
+#include "overworld.h"
 #include "list_menu.h"
 #include "menu.h"
 #include "menu_helpers.h"
@@ -10,6 +13,9 @@
 #include "text.h"
 #include "window.h"
 #include "constants/characters.h"
+
+static void CB2_FavorLadyExitBagMenu(void);
+static void CB2_QuizLadyExitBagMenu(void);
 
 EWRAM_DATA struct BagMenu *gBagMenu = 0;
 EWRAM_DATA struct BagPosition gBagPosition = {0};
@@ -181,46 +187,16 @@ __attribute__((naked)) void sub_081AA9A0(void)
     );
 }
 
-__attribute__((naked)) void sub_081AA9C8(void)
+void FavorLadyOpenBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AA9E0\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	ldr r1, _081AA9E4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AA9E0: .4byte sub_081ADCC8 + 1\n\t"
-        "_081AA9E4: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    GoToBagMenu(ITEMMENULOCATION_FAVOR_LADY, POCKETS_COUNT, CB2_FavorLadyExitBagMenu);
+    gSpecialVar_Result = FALSE;
 }
 
-__attribute__((naked)) void sub_081AA9E8(void)
+void QuizLadyOpenBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _081AAA00\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GoToBagMenu\n\t"
-        "	ldr r1, _081AAA04\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AAA00: .4byte sub_081ADD0C + 1\n\t"
-        "_081AAA04: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    GoToBagMenu(ITEMMENULOCATION_QUIZ_LADY, POCKETS_COUNT, CB2_QuizLadyExitBagMenu);
+    gSpecialVar_Result = FALSE;
 }
 
 __attribute__((naked)) void GoToBagMenu(u8 location, u8 pocket, MainCallback exitCallback)
@@ -6752,24 +6728,10 @@ __attribute__((naked)) void unknown_ItemMenu_Give2(void)
     );
 }
 
-__attribute__((naked)) void sub_081ADCC8(void)
+static void CB2_FavorLadyExitBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ADCDC\n\t"
-        "	ldr r1, _081ADCE0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _081ADCE4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADCDC: .4byte gFieldCallback\n\t"
-        "_081ADCE0: .4byte sub_0818DC00 + 1\n\t"
-        "_081ADCE4: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gFieldCallback = FieldCallback_FavorLadyEnableScriptContexts;
+    SetMainCallback2(CB2_ReturnToField);
 }
 
 __attribute__((naked)) void unknown_ItemMenu_Confirm2(void)
@@ -6795,24 +6757,10 @@ __attribute__((naked)) void unknown_ItemMenu_Confirm2(void)
     );
 }
 
-__attribute__((naked)) void sub_081ADD0C(void)
+static void CB2_QuizLadyExitBagMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081ADD20\n\t"
-        "	ldr r1, _081ADD24\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _081ADD28\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081ADD20: .4byte gFieldCallback\n\t"
-        "_081ADD24: .4byte sub_0818E1C0 + 1\n\t"
-        "_081ADD28: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gFieldCallback = FieldCallback_QuizLadyEnableScriptContexts;
+    SetMainCallback2(CB2_ReturnToField);
 }
 
 __attribute__((naked)) void SetupBagMenu_Textboxes(void)

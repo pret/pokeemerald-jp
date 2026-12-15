@@ -477,5 +477,3 @@ static const u16 sContestLadyMonSpecies[] =
     [CONTEST_CATEGORY_SMART]  = SPECIES_KECLEON,
     [CONTEST_CATEGORY_TOUGH]  = SPECIES_PIKACHU
 };
-
-static const u8 sLilycoveLadyDataPadding[2] = {0};
