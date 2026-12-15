@@ -3,6 +3,10 @@
 #include "palette_util.h"
 #include "util.h"
 
+// "RouletteFlash" is more accurately a general flashing/fading util
+// this file handles fading the palettes for the color/icon selections on the Roulette wheel
+// but it also handles the "pulse blend" effect of Mirage Tower
+
 void RouletteFlash_Reset(struct RouletteFlashUtil *flash)
 {
     flash->enabled = 0;
@@ -35,7 +39,7 @@ u8 RouletteFlash_Add(struct RouletteFlashUtil *flash, u8 id, const struct Roulet
     return id;
 }
 
-u8 RouletteFlash_Remove(struct RouletteFlashUtil *flash, u8 id)
+static u8 UNUSED RouletteFlash_Remove(struct RouletteFlashUtil *flash, u8 id)
 {
     if (id >= ARRAY_COUNT(flash->palettes))
         return 0xFF;
@@ -46,7 +50,7 @@ u8 RouletteFlash_Remove(struct RouletteFlashUtil *flash, u8 id)
     return id;
 }
 
-u8 RouletteFlash_FadePalette(struct RouletteFlashPalette *pal)
+static u8 RouletteFlash_FadePalette(struct RouletteFlashPalette *pal)
 {
     u8 i;
     u8 returnval;
@@ -107,7 +111,7 @@ u8 RouletteFlash_FadePalette(struct RouletteFlashPalette *pal)
     return returnval;
 }
 
-u8 RouletteFlash_FlashPalette(struct RouletteFlashPalette *pal)
+static u8 RouletteFlash_FlashPalette(struct RouletteFlashPalette *pal)
 {
     u8 i = 0;
     switch (pal->state)
@@ -144,6 +148,7 @@ void RouletteFlash_Run(struct RouletteFlashUtil *flash)
                         RouletteFlash_FadePalette(&flash->palettes[i]);
                     else
                         RouletteFlash_FlashPalette(&flash->palettes[i]);
+
                     flash->palettes[i].delayCounter = flash->palettes[i].settings.delay;
                 }
             }
@@ -212,7 +217,6 @@ void RouletteFlash_Stop(struct RouletteFlashUtil *flash, u16 flags)
 void InitPulseBlend(struct PulseBlend *pulseBlend)
 {
     u8 i = 0;
-
     pulseBlend->usedPulseBlendPalettes = 0;
     memset(&pulseBlend->pulseBlendPalettes, 0, sizeof(pulseBlend->pulseBlendPalettes));
     for (; i < 16; i++)
@@ -253,7 +257,7 @@ int InitPulseBlendPaletteSettings(struct PulseBlend *pulseBlend, const struct Pu
     return i;
 }
 
-void ClearPulseBlendPalettesSettings(struct PulseBlendPalette *pulseBlendPalette)
+static void ClearPulseBlendPalettesSettings(struct PulseBlendPalette *pulseBlendPalette)
 {
     u16 i;
 
@@ -384,6 +388,9 @@ void UpdatePulseBlend(struct PulseBlend *pulseBlend)
                     switch (pulseBlendPalette->pulseBlendSettings.fadeType)
                     {
                     case 0: // Fade all the way to the max blend amount, then wrap around
+                        // BUG: This comparison will never be true for maxBlendCoeff values that are >= 8. This is because
+                        // maxBlendCoeff is a signed 4-bit field, but blendCoeff is an unsigned 4-bit field. This code is never
+                        // reached, anyway, so the bug is not observable in vanilla gameplay.
                         if (pulseBlendPalette->blendCoeff++ == pulseBlendPalette->pulseBlendSettings.maxBlendCoeff)
                         {
                             pulseBlendPalette->fadeCycleCounter++;
@@ -410,6 +417,7 @@ void UpdatePulseBlend(struct PulseBlend *pulseBlend)
                         }
                         break;
                     case 2: // Flip back and forth
+                        // This code is never reached in vanilla
                         if (pulseBlendPalette->fadeDirection)
                             pulseBlendPalette->blendCoeff = 0;
                         else
@@ -429,12 +437,12 @@ void UpdatePulseBlend(struct PulseBlend *pulseBlend)
     }
 }
 
+// Below used for the Roulette grid
 void FillTilemapRect(u16 *dest, u16 value, u8 left, u8 top, u8 width, u8 height)
 {
     u16 *_dest;
     u8 i;
     u8 j;
-
     i = 0;
     dest = &dest[top * 32 + left];
     for (; i < height; i++)
@@ -451,7 +459,6 @@ void SetTilemapRect(u16 *dest, u16 *src, u8 left, u8 top, u8 width, u8 height)
     u16 *_src = src;
     u8 i;
     u8 j;
-
     i = 0;
     dest = &dest[top * 32 + left];
     for (; i < height; i++)
@@ -462,7 +469,7 @@ void SetTilemapRect(u16 *dest, u16 *src, u8 left, u8 top, u8 width, u8 height)
     }
 }
 
-void sub_08152084(void *dest, u16 value, u8 left, u8 top, u8 width, u8 height)
+static void UNUSED FillTilemapRect_Unused(void *dest, u16 value, u8 left, u8 top, u8 width, u8 height)
 {
     u8 i, j;
     u8 x, y;
@@ -471,14 +478,14 @@ void sub_08152084(void *dest, u16 value, u8 left, u8 top, u8 width, u8 height)
     {
         for (x = left, j = 0; j < width; j++)
         {
-            *(u16 *)(dest + (y * 64 + x * 2)) = value;
+            *(u16 *)((dest) + (y * 64 + x * 2)) = value;
             x = (x + 1) % 32;
         }
         y = (y + 1) % 32;
     }
 }
 
-void sub_08152110(void *dest, const u16 *src, u8 left, u8 top, u8 width, u8 height)
+static void UNUSED SetTilemapRect_Unused(void *dest, const u16 *src, u8 left, u8 top, u8 width, u8 height)
 {
     u8 i, j;
     u8 x, y;
@@ -488,7 +495,7 @@ void sub_08152110(void *dest, const u16 *src, u8 left, u8 top, u8 width, u8 heig
     {
         for (x = left, j = 0; j < width; j++)
         {
-            *(u16 *)(dest + (y * 64 + x * 2)) = *(_src++);
+            *(u16 *)((dest) + (y * 64 + x * 2)) = *(_src++);
             x = (x + 1) % 32;
         }
         y = (y + 1) % 32;

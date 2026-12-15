@@ -4,13 +4,11 @@
 #include "main.h"
 #include "digit_obj_util.h"
 
-struct ConfettiUtilWork
+static EWRAM_DATA struct
 {
     u8 count;
     struct ConfettiUtil *array;
-};
-
-static EWRAM_DATA struct ConfettiUtilWork *sWork = NULL;
+} *sWork = NULL;
 
 bool32 ConfettiUtil_Init(u8 count)
 {
@@ -181,11 +179,3 @@ u8 ConfettiUtil_Remove(u8 id)
     memcpy(&gMain.oamBuffer[id + 64], &gDummyOamData, sizeof(struct OamData));
     return id;
 }
-
-bool32 sub_0815219C(u8 count) __attribute__((alias("ConfettiUtil_Init")));
-bool32 sub_08152230(void) __attribute__((alias("ConfettiUtil_Free")));
-bool32 sub_081522B0(void) __attribute__((alias("ConfettiUtil_Update")));
-u8 sub_08152414(u8 id, void (*func)(struct ConfettiUtil *)) __attribute__((alias("ConfettiUtil_SetCallback")));
-u8 sub_08152450(u8 id, u8 dataArrayId, s16 dataValue) __attribute__((alias("ConfettiUtil_SetData")));
-u8 sub_081524A0(const struct OamData *oam, u16 tileTag, u16 palTag, s16 x, s16 y, u8 animNum, u8 priority) __attribute__((alias("ConfettiUtil_AddNew")));
-u8 sub_081525AC(u8 id) __attribute__((alias("ConfettiUtil_Remove")));
