@@ -116,9 +116,7 @@ static const struct WindowTemplate sInputTimeWindow = {
 };
 
 const u8 gText_Day[] = _("にち");
-
 const u8 gText_Colon3[] = _(":");
-
 const u8 gText_Confirm2[] = _("けってい");
 
 static const struct ResetRtcInputMap sInputMap[] =

@@ -137,56 +137,35 @@ static void Task_WaitForBattleTowerLinkSave(u8 taskId);
 static bool8 FieldCB_ReturnToFieldStartMenu(void);
 
 const u8 gText_MenuPokedex[] = _("ずかん");
-
 const u8 gText_MenuPokemon[] = _("ポケモン");
-
 const u8 gText_MenuBag[] = _("バッグ");
-
 const u8 gText_MenuPokenav[] = _("ポケナビ");
-
 const u8 gText_MenuPlayer[] = _("{PLAYER}");
-
 const u8 gText_MenuSave[] = _("レポート");
-
 const u8 gText_MenuOption[] = _("せってい");
-
 const u8 gText_MenuExit[] = _("とじる");
-
 const u8 gText_MenuRetire[] = _("リタイア");
-
 const u8 gText_MenuRest[] = _("やすむ");
+const u8 gText_SafariBallStock[] = _("サファリボール\nのこり　{STR_VAR_1}コ");
 
-const u8 gText_SafariBallStock[] = _(
-    "サファリボール\n"
-    "のこり　{STR_VAR_1}コ");
-
-static const struct WindowTemplate sWindowTemplate_SafariBalls =
-{
+static const struct WindowTemplate sWindowTemplate_SafariBalls = {
     .bg = 0,
     .tilemapLeft = 1,
     .tilemapTop = 1,
     .width = 8,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x8,
+    .baseBlock = 0x8
 };
 
 const u8 gText_BattlePyramidFloor[] = _("バトルピラミッド\n{STR_VAR_1}");
-
 const u8 gText_Floor1[] = _("げんざい　1だんめ");
-
 const u8 gText_Floor2[] = _("げんざい　2だんめ");
-
 const u8 gText_Floor3[] = _("げんざい　3だんめ");
-
 const u8 gText_Floor4[] = _("げんざい　4だんめ");
-
 const u8 gText_Floor5[] = _("げんざい　5だんめ");
-
 const u8 gText_Floor6[] = _("げんざい　6だんめ");
-
 const u8 gText_Floor7[] = _("げんざい　7だんめ");
-
 const u8 gText_Peak[] = _("げんざい　ちょうじょう");
 
 static const u8 *const sPyramidFloorNames[FRONTIER_STAGES_PER_CHALLENGE + 1] =
@@ -198,29 +177,27 @@ static const u8 *const sPyramidFloorNames[FRONTIER_STAGES_PER_CHALLENGE + 1] =
     gText_Floor5,
     gText_Floor6,
     gText_Floor7,
-    gText_Peak,
+    gText_Peak
 };
 
-static const struct WindowTemplate sWindowTemplate_PyramidFloor =
-{
+static const struct WindowTemplate sWindowTemplate_PyramidFloor = {
     .bg = 0,
     .tilemapLeft = 1,
     .tilemapTop = 1,
     .width = 10,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x8,
+    .baseBlock = 0x8
 };
 
-static const struct WindowTemplate sWindowTemplate_PyramidPeak =
-{
+static const struct WindowTemplate sWindowTemplate_PyramidPeak = {
     .bg = 0,
     .tilemapLeft = 1,
     .tilemapTop = 1,
     .width = 12,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x8,
+    .baseBlock = 0x8
 };
 
 static const struct MenuAction sStartMenuItems[] =
@@ -249,8 +226,8 @@ static const struct BgTemplate sBgTemplates_LinkBattleSave[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct WindowTemplate sWindowTemplates_LinkBattleSave[] =
@@ -262,28 +239,24 @@ static const struct WindowTemplate sWindowTemplates_LinkBattleSave[] =
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 0x1a8,
+        .baseBlock = 0x1A8
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
-static const struct WindowTemplate sSaveInfoWindowTemplate =
-{
+static const struct WindowTemplate sSaveInfoWindowTemplate = {
     .bg = 0,
     .tilemapLeft = 1,
     .tilemapTop = 1,
     .width = 14,
     .height = 9,
     .paletteNum = 15,
-    .baseBlock = 0x8,
+    .baseBlock = 8
 };
 
 const u8 gText_SavingPlayer[] = _("しゅじんこう");
-
 const u8 gText_SavingBadges[] = _("もっているバッジ");
-
 const u8 gText_SavingPokedex[] = _("ポケモンずかん");
-
 const u8 gText_SavingTime[8] = _("プレイじかん");
 
 // Local functions
