@@ -21,7 +21,7 @@ run the one-shot setup script (installs host tools, links the system
 The setup script checks the reference ROM. Assembly inputs use project
 assets directly, including the two multiboot programs
 (`data/mb_ereader.gba` and `data/mb_berry_fix.gba`). The Japanese data
-block at `0x08F00000` is recorded in `src/unused_rom_data.c`. Its original
+block at `0x08F00000` is recorded in `src/ewram/lib.c`. Its original
 purpose is unknown.
 
 To verify the output matches the official ROM byte for byte:

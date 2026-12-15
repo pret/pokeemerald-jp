@@ -24,6 +24,11 @@ SECTIONS {
         *libc.a:mallocr.o(.data);
     } > EWRAM
 
+    unused_rom_data 0x8f00000 :
+    {
+        src/ewram/lib.o(.rodata);
+    }
+
     iwram 0x3000000 (NOLOAD) :
     ALIGN(4)
     {
@@ -1258,11 +1263,6 @@ SECTIONS {
     ALIGN(4)
     {
         src/graphics.o(.rodata);
-    } > ROM =0
-
-    unused_rom_data 0x8f00000 :
-    {
-        src/unused_rom_data.o(.rodata);
     } > ROM =0
 
     extra :
