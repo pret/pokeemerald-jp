@@ -1,8 +1,8 @@
-CaveHole_CheckFallDownHole:: @ 0x0826432F
+CaveHole_CheckFallDownHole:
 	map_script_2 VAR_ICE_STEP_COUNT, 0, EventScript_FallDownHole
 	.2byte 0
 
-CaveHole_FixCrackedGround:: @ 0x08264339
+CaveHole_FixCrackedGround:
 #ifdef UBFIX
 	setvar VAR_ICE_STEP_COUNT, 1
 #else
@@ -10,7 +10,7 @@ CaveHole_FixCrackedGround:: @ 0x08264339
 #endif
 	end
 
-EventScript_FallDownHole:: @ 0x0826433F
+EventScript_FallDownHole::
 	lockall
 	delay 20
 	applywaitmovement LOCALID_PLAYER, Movement_SetInvisible
@@ -20,7 +20,7 @@ EventScript_FallDownHole:: @ 0x0826433F
 	waitstate
 	end
 
-EventScript_FallDownHoleMtPyre:: @ 0x08264358
+EventScript_FallDownHoleMtPyre::
 	lockall
 	delay 20
 	applywaitmovement LOCALID_PLAYER, Movement_SetInvisible
@@ -29,6 +29,6 @@ EventScript_FallDownHoleMtPyre:: @ 0x08264358
 	special DoFallWarp
 	end
 
-Movement_SetInvisible: @ 0x08264371
+Movement_SetInvisible:
 	set_invisible
 	step_end

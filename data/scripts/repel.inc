@@ -1,6 +1,6 @@
-EventScript_RepelWoreOff:: @ 0x08262393
+EventScript_RepelWoreOff::
 	msgbox Text_RepelWoreOff, MSGBOX_SIGN
 	end
 
-Text_RepelWoreOff:: @ 0x0826239C
+Text_RepelWoreOff:
 	.string "スプレーのこうかが　きれた$"

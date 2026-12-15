@@ -1,4 +1,4 @@
-Roulette_EventScript_Table1:: @ 0x08262C92
+Roulette_EventScript_Table1::
 	checkitem ITEM_COIN_CASE
 	goto_if_eq VAR_RESULT, FALSE, MauvilleCity_GameCorner_EventScript_NoCoinCase
 	setvar VAR_0x8004, 0
@@ -8,7 +8,7 @@ Roulette_EventScript_Table1:: @ 0x08262C92
 	goto Roulette_EventScript_Play
 	end
 
-Roulette_EventScript_Table2:: @ 0x08262CC0
+Roulette_EventScript_Table2::
 	checkitem ITEM_COIN_CASE
 	goto_if_eq VAR_RESULT, FALSE, MauvilleCity_GameCorner_EventScript_NoCoinCase
 	setvar VAR_0x8004, 1
@@ -18,52 +18,52 @@ Roulette_EventScript_Table2:: @ 0x08262CC0
 	goto Roulette_EventScript_Play
 	end
 
-Roulette_EventScript_Play:: @ 0x08262CEE
+Roulette_EventScript_Play::
 	special PlayRoulette
 	end
 
-Roulette_Text_PlayMinimumWagerIsX:: @ 0x08262CF3
+Roulette_Text_PlayMinimumWagerIsX::
 	.string "ここは　レート{STR_VAR_1}の　ルーレットだい　です\n"
 	.string "ルーレットで　あそびますか？$"
 
-Roulette_Text_NotEnoughCoins:: @ 0x08262D18
+Roulette_Text_NotEnoughCoins::
 	.string "コインが　たりません$"
 
-Roulette_Text_SpecialRateTable:: @ 0x08262D23
+Roulette_Text_SpecialRateTable::
 	.string "ほんじつ　このだいでは\n"
 	.string "レート　アップ　じっしちゅう！$"
 
-Roulette_Text_ControlsInstruction:: @ 0x08262D3F
+Roulette_Text_ControlsInstruction::
 	.string "ベットする　わくを　じゅうじボタンで　えらんで\n"
 	.string "Aボタンで　けってい　します$"
 
-Roulette_Text_ItsAHit:: @ 0x08262D66
+Roulette_Text_ItsAHit::
 	.string "あたりー！$"
 
-Roulette_Text_Jackpot:: @ 0x08262D6C
+Roulette_Text_Jackpot::
 	.string "おおあたり！！$"
 
-Roulette_Text_NothingDoing:: @ 0x08262D74
+Roulette_Text_NothingDoing::
 	.string "はずれー$"
 
-Roulette_Text_YouveWonXCoins:: @ 0x08262D79
+Roulette_Text_YouveWonXCoins::
 	.string "おめでとう　ございます！\n"
 	.string "コイン　{STR_VAR_1}まい　はいります！$"
 
-Roulette_Text_NoCoinsLeft:: @ 0x08262D96
+Roulette_Text_NoCoinsLeft::
 	.string "コインが　なくなりました$"
 
-Roulette_Text_KeepPlaying:: @ 0x08262DA3
+Roulette_Text_KeepPlaying::
 	.string "つづけて　あそびますか？$"
 
-Roulette_Text_BoardWillBeCleared:: @ 0x08262DB0
+Roulette_Text_BoardWillBeCleared::
 	.string "だいの　うえの　たまを\n"
 	.string "クリア　します$"
 
 @ Unused
-Roulette_Text_YouDontHaveACoinCase:: @ 0x08262DC4
+Roulette_Text_YouDontHaveACoinCase::
 	.string "コインケースを　もっていません！$"
 
-Roulette_Text_CoinCaseIsFull:: @ 0x08262DD5
+Roulette_Text_CoinCaseIsFull::
 	.string "コインが　いっぱいです！\n"
 	.string "けいひんと　こうかん　して　ください$"

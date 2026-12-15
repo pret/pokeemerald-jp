@@ -78,6 +78,6 @@ EventScript_DoInSearchOfTrainers::
 	special DoTVShowInSearchOfTrainers
 	waitmessage
 	waitbuttonpress
-	goto_if_eq VAR_RESULT, FALSE, EventScript_DoInSearchOfTrainers
+	goto_if_eq VAR_RESULT, 0, EventScript_DoInSearchOfTrainers
 	goto EventScript_TurnOffTV
 	end

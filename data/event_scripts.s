@@ -825,44 +825,39 @@ Common_EventScript_PlayerHandedOverTheItem::
 	.include "data/scripts/movement.inc"
 	.include "data/scripts/check_furniture.inc"
 
-	@ 0x08243690
 	.include "data/text/record_mix.inc"
-	@ 0x082436B8
 	.include "data/text/pc.inc"
-	@ 0x0824373C
 	.include "data/text/pkmn_center_nurse.inc"
 
-	@ 0x0824390F
 	.include "data/text/mart_clerk.inc"
-	@ 0x0824393C
 	.include "data/text/obtain_item.inc"
 
-gText_PokemartSign:: @ 0x082439D6
+gText_PokemartSign::
 	.string "べんりなどうぐ　いろいろ　あります\n"
 	.string "‘フレンドリィショップ'$"
 
-gText_PokemonCenterSign:: @ 0x082439F5
+gText_PokemonCenterSign::
 	.string "つかれた　ポケモンも　ひとやすみ！\n"
 	.string "‘ポケモンセンター'$"
 
-gText_MomOrDadMightLikeThisProgram:: @ 0x08243A12
+gText_MomOrDadMightLikeThisProgram::
 	.string "{STR_VAR_1}が　すきそうな　ばんぐみをやってる！\n"
 	.string "⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯\p"
 	.string "さきを　いそがなきゃ！$"
 
-gText_WhichFloorWouldYouLike:: @ 0x08243A47
+gText_WhichFloorWouldYouLike::
 	.string "ミナモ　デパートへ　ようこそ！\p"
 	.string "なんかいへ　いきますか？$"
 
-gText_SandstormIsVicious:: @ 0x08243A64
+gText_SandstormIsVicious::
 	.string "さばくの　すなあらしが　ひどくて\n"
 	.string "さきに　すすめない！$"
 
-gText_SelectWithoutRegisteredItem:: @ 0x08243A80
+gText_SelectWithoutRegisteredItem::
 	.string "バッグに　いれてある　どうぐを\n"
 	.string "べんりボタンに　とうろく　できます$"
 
-gText_PokemonTrainerSchoolEmail:: @ 0x08243AA2
+gText_PokemonTrainerSchoolEmail::
 	.string "パソコンに\n"
 	.string "ポケモン　トレーナー　こうざの\l"
 	.string "メールが　きている！\p"
@@ -872,28 +867,28 @@ gText_PokemonTrainerSchoolEmail:: @ 0x08243AA2
 	.string "トレーナーの　じつりょくが　とわれます！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-gText_PlayerHouseBootPC:: @ 0x08243B10
+gText_PlayerHouseBootPC::
 	.string "{PLAYER}は　パソコンの\n"
 	.string "スイッチを　いれた！$"
 
-gText_PokeblockLinkCanceled:: @ 0x08243B25
+gText_PokeblockLinkCanceled::
 	.string "つうしんは　キャンセルされました$"
 
-gText_UnusedNicknameReceivedPokemon:: @ 0x08243B36
+gText_UnusedNicknameReceivedPokemon::
 	.string "もらった　{STR_VAR_2}に\n"
 	.string "ニックネームを　つけますか？$"
 
-gText_PlayerWhitedOut:: @ 0x08243B4E
+gText_PlayerWhitedOut::
 	.string "{PLAYER}の　てもとには\n"
 	.string "たたかえるポケモンが　もういない！\p"
 	.string "{PLAYER}は\n"
 	.string "めのまえが　まっくらに　なった！$"
 
-gText_RegisteredTrainerinPokeNav:: @ 0x08243B7F
+gText_RegisteredTrainerinPokeNav::
 	.string "{STR_VAR_1}の　{STR_VAR_2}を\n"
 	.string "ポケナビに　とうろく　した！$"
 
-gText_ComeBackWithSecretPower:: @ 0x08243B96
+gText_ComeBackWithSecretPower::
 	.string "‘ひみつのちから'って\n"
 	.string "わざマシン　しってる？\p"
 	.string "おれら　わざマシン　‘ひみつのちから'が\n"
@@ -903,7 +898,7 @@ gText_ComeBackWithSecretPower:: @ 0x08243B96
 	.string "きみも　メンバーとして\n"
 	.string "ひみつで　いいものを　うってあげるよ$"
 
-gText_PokerusExplanation:: @ 0x08243C13
+gText_PokerusExplanation::
 	.string "おあずかりした　ポケモンに\n"
 	.string "ポケルスが　ついて　いるようです\p"
 	.string "くわしいことは　わかって　いないのですが\n"
@@ -912,67 +907,63 @@ gText_PokerusExplanation:: @ 0x08243C13
 	.string "これが　ついている　あいだ\l"
 	.string "ポケモンが　よく　そだつ　みたいです$"
 
-	@ 0x08243C8B
 	.include "data/text/surf.inc"
 
-gText_DoorOpenedFarAway:: @ 0x08243CBE
+gText_DoorOpenedFarAway::
 	.string "どこか　とおくの　とびらが\n"
 	.string "ひらいたような　おとだ⋯⋯$"
 
-gText_BigHoleInTheWall:: @ 0x08243CDA
+gText_BigHoleInTheWall::
 	.string "かべに　おおきな　あなが　あいている！$"
 
-gText_SorryWirelessClubAdjustments:: @ 0x08243CEE
+gText_SorryWirelessClubAdjustments::
 	.string "もうしわけ　ございません\n"
 	.string "ポケモン　ワイヤレス　クラブは\l"
 	.string "ただいま　ちょうせいちゅう　です$"
 
-gText_UndergoingAdjustments:: @ 0x08243D1C
+gText_UndergoingAdjustments::
 	.string "ちょうせいちゅうの　ようだ$"
 
 @ Unused
-gText_SorryTradeCenterInspections:: @ 0x08243D2A
+gText_SorryTradeCenterInspections::
 	.string "もうしわけ　ございません\n"
 	.string "ただいま　こちらの　トレードセンターは\l"
 	.string "てんけんちゅう　です$"
 
 @ Unused
-gText_SorryRecordCornerPreparation:: @ 0x08243D56
+gText_SorryRecordCornerPreparation::
 	.string "もうしわけ　ございません\n"
 	.string "ただいま　こちらの　レコードコーナーは\l"
 	.string "じゅんびちゅう　です$"
 
-gText_PlayerHandedOverTheItem:: @ 0x08243D82
+gText_PlayerHandedOverTheItem::
 	.string "{PLAYER}は\n"
 	.string "{STR_VAR_1}を　わたした！$"
 
-gText_ThankYouForAccessingMysteryGift:: @ 0x08243D90
+gText_ThankYouForAccessingMysteryGift::
 	.string "ふしぎな　おくりものを　ごりよう\n"
 	.string "いただき　ありがとう　ございます！$"
 
-gText_PlayerFoundOneTMHM:: @ 0x08243DB3
+gText_PlayerFoundOneTMHM::
 	.string "{PLAYER}は　{STR_VAR_1}\n"
 	.string "‘{STR_VAR_2}'を　みつけた！$"
 
-gText_Sudowoodo_Attacked:: @ 0x08243DC6
+gText_Sudowoodo_Attacked::
 	.string "おかしな　きは\n"
 	.string "ホエルコじょうろを　いやがっている！\p"
 	.string "おかしな　きが　おそいかかってきた！$"
 
-gText_LegendaryFlewAway:: @ 0x08243DF4
+gText_LegendaryFlewAway::
 	.string "{STR_VAR_1}は\n"
 	.string "どこかへ　とびさって　いった！$"
 
-	@ 0x08243E08
 	.include "data/text/pc_transfer.inc"
 
-	@ 0x08243EEE
 	.include "data/text/questionnaire.inc"
 
-	@ 0x082440BC
 	.include "data/text/abnormal_weather.inc"
 
-EventScript_SelectWithoutRegisteredItem:: @ 0x082440DD
+EventScript_SelectWithoutRegisteredItem::
 	msgbox gText_SelectWithoutRegisteredItem, MSGBOX_SIGN
 	end
 
@@ -983,11 +974,11 @@ Common_EventScript_NopReturn::
 
 @ Unused
 EventScript_CableClub_SetVarResult1::
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	return
 
 EventScript_CableClub_SetVarResult0::
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	return
 
 Common_EventScript_UnionRoomAttendant::
@@ -1018,45 +1009,33 @@ Common_EventScript_LegendaryFlewAway::
 	release
 	end
 
-	@ 0x082441B5
 	.include "data/scripts/pc_transfer.inc"
 
-	@ 0x08244245
 	.include "data/scripts/questionnaire.inc"
 
-	@ 0x0824433D
 	.include "data/scripts/abnormal_weather.inc"
 
 	.include "data/scripts/trainer_script.inc"
 
 	.include "data/scripts/berry_tree.inc"
 
-	@ 0x0824506B
 	.include "data/scripts/secret_base.inc"
 
-	@ 0x082467CD
 	.include "data/scripts/cable_club.inc"
 
-	@ 0x08247B80
 	.include "data/text/cable_club.inc"
 
-@ 0x08248AF4
 	.include "data/scripts/contest_hall.inc"
 
 	.include "data/text/contest_strings.inc"
 
-@ 0x0824C13C
 	.include "data/text/contest_link.inc"
 
-@ 0x0824C1F5
 	.include "data/text/contest_painting.inc"
 
-@ 0x0824C395
 	.include "data/text/trick_house_mechadolls.inc"
-@ 0x0824C47B
 	.include "data/scripts/tv.inc"
 
-@ 0x0824C585
 	.include "data/text/tv/contest_interview.inc"
 	.include "data/text/tv/battle_tower_broadcast.inc"
 	.include "data/text/tv/pokemon_fan_club.inc"
@@ -1071,7 +1050,6 @@ Common_EventScript_LegendaryFlewAway::
 	.include "data/text/tv/world_of_masters.inc"
 	.include "data/text/tv/todays_rival_trainer.inc"
 
-@ 0x0824F86A
 	.include "data/text/tv/trend_watcher.inc"
 	.include "data/text/tv/hoenn_treasure_investigators.inc"
 	.include "data/text/tv/find_that_gamer.inc"
@@ -1144,4 +1122,3 @@ Common_EventScript_LegendaryFlewAway::
 	.include "data/text/frontier_brain.inc"
 	.include "data/text/save.inc"
 	.include "data/text/birch_speech.inc"
-	.byte 0 @ Padding before the next script_data object.

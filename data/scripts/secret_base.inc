@@ -267,7 +267,7 @@ SecretBase_EventScript_PutAwayDecoration::
 
 SecretBase_EventScript_PutAwayDecorationLoop::
 	special PutAwayDecorationIteration
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_PutAwayDecorationEnd
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_PutAwayDecorationEnd
 	addvar VAR_0x8004, 1
 	goto_if_eq VAR_0x8005, 0, SecretBase_EventScript_PutAwayDecorationLoop
 	removeobject VAR_0x8006
@@ -297,13 +297,13 @@ SecretBase_EventScript_Trainer0::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer0PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer0PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer0PostBattle
 	msgbox SecretBase_Text_Trainer0Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer0DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer0DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer0DeclineBattle
 	msgbox SecretBase_Text_Trainer0AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -315,7 +315,7 @@ SecretBase_EventScript_Trainer0PreChampion::
 
 SecretBase_EventScript_Trainer0DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer0DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -331,13 +331,13 @@ SecretBase_EventScript_Trainer1::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer1PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer1PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer1PostBattle
 	msgbox SecretBase_Text_Trainer1Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer1DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer1DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer1DeclineBattle
 	msgbox SecretBase_Text_Trainer1AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -349,7 +349,7 @@ SecretBase_EventScript_Trainer1PreChampion::
 
 SecretBase_EventScript_Trainer1DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer1DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -365,13 +365,13 @@ SecretBase_EventScript_Trainer2::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer2PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer2PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer2PostBattle
 	msgbox SecretBase_Text_Trainer2Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer2DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer2DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer2DeclineBattle
 	msgbox SecretBase_Text_Trainer2AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -383,7 +383,7 @@ SecretBase_EventScript_Trainer2PreChampion::
 
 SecretBase_EventScript_Trainer2DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer2DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -399,13 +399,13 @@ SecretBase_EventScript_Trainer3::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer3PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer3PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer3PostBattle
 	msgbox SecretBase_Text_Trainer3Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer3DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer3DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer3DeclineBattle
 	msgbox SecretBase_Text_Trainer3AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -417,7 +417,7 @@ SecretBase_EventScript_Trainer3PreChampion::
 
 SecretBase_EventScript_Trainer3DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer3DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -433,13 +433,13 @@ SecretBase_EventScript_Trainer4::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer4PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer4PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer4PostBattle
 	msgbox SecretBase_Text_Trainer4Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer4DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer4DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer4DeclineBattle
 	msgbox SecretBase_Text_Trainer4AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -451,7 +451,7 @@ SecretBase_EventScript_Trainer4PreChampion::
 
 SecretBase_EventScript_Trainer4DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer4DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -467,13 +467,13 @@ SecretBase_EventScript_Trainer5::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer5PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer5PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer5PostBattle
 	msgbox SecretBase_Text_Trainer5Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer5DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer5DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer5DeclineBattle
 	msgbox SecretBase_Text_Trainer5AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -485,7 +485,7 @@ SecretBase_EventScript_Trainer5PreChampion::
 
 SecretBase_EventScript_Trainer5DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer5DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -501,13 +501,13 @@ SecretBase_EventScript_Trainer6::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer6PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer6PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer6PostBattle
 	msgbox SecretBase_Text_Trainer6Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer6DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer6DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer6DeclineBattle
 	msgbox SecretBase_Text_Trainer6AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -519,7 +519,7 @@ SecretBase_EventScript_Trainer6PreChampion::
 
 SecretBase_EventScript_Trainer6DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer6DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -535,13 +535,13 @@ SecretBase_EventScript_Trainer7::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer7PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer7PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer7PostBattle
 	msgbox SecretBase_Text_Trainer7Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer7DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer7DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer7DeclineBattle
 	msgbox SecretBase_Text_Trainer7AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -553,7 +553,7 @@ SecretBase_EventScript_Trainer7PreChampion::
 
 SecretBase_EventScript_Trainer7DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer7DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -569,13 +569,13 @@ SecretBase_EventScript_Trainer8::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer8PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer8PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer8PostBattle
 	msgbox SecretBase_Text_Trainer8Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer8DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer8DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer8DeclineBattle
 	msgbox SecretBase_Text_Trainer8AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -587,7 +587,7 @@ SecretBase_EventScript_Trainer8PreChampion::
 
 SecretBase_EventScript_Trainer8DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer8DeclineBattle, MSGBOX_DEFAULT
 	release
@@ -603,13 +603,13 @@ SecretBase_EventScript_Trainer9::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SecretBase_EventScript_Trainer9PreChampion
-	goto_if_eq VAR_RESULT, TRUE, SecretBase_EventScript_Trainer9PostBattle
+	goto_if_eq VAR_RESULT, 1, SecretBase_EventScript_Trainer9PostBattle
 	msgbox SecretBase_Text_Trainer9Intro, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SecretBase_EventScript_Trainer9DeclineBattle
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	special SetBattledOwnerFromResult
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, SecretBase_EventScript_Trainer9DeclineBattle
+	goto_if_eq VAR_RESULT, 0, SecretBase_EventScript_Trainer9DeclineBattle
 	msgbox SecretBase_Text_Trainer9AcceptBattle, MSGBOX_DEFAULT
 	goto SecretBase_EventScript_BattleTrainer
 	end
@@ -621,7 +621,7 @@ SecretBase_EventScript_Trainer9PreChampion::
 
 SecretBase_EventScript_Trainer9DeclineBattle::
 	special DeclinedSecretBaseBattle
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	special SetBattledOwnerFromResult
 	msgbox SecretBase_Text_Trainer9DeclineBattle, MSGBOX_DEFAULT
 	release

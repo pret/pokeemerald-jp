@@ -101,5 +101,3 @@ gText_BrandonWonGold::
 gText_BrandonDefeatGold::
 	.string "よおしっ！　よく　やったぞ！\n"
 	.string "がんばった！　がんばった　じゃないか！！$"
-
-	.align 2
