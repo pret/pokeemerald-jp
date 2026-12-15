@@ -16,25 +16,70 @@ struct RotatingTileObject
 {
     u8 prevPuzzleTileNum;
     u8 eventTemplateId;
-    // JP ROM uses a 4-byte stride per object (two padding bytes).
-    u8 padding[2];
 };
 
 struct RotatingTilePuzzle
 {
     struct RotatingTileObject objects[OBJECT_EVENTS_COUNT];
-    u8 numObjects;      /*0x40*/
-    bool8 isTrickHouse; /*0x41*/
+    u8 numObjects;
+    bool8 isTrickHouse;
 };
 
-static const u8 sMovement_ShiftRight[] = {0x94, 0x0B, 0x95, 0xFE};
-static const u8 sMovement_ShiftDown[] = {0x94, 0x08, 0x95, 0xFE};
-static const u8 sMovement_ShiftLeft[] = {0x94, 0x0A, 0x95, 0xFE};
-static const u8 sMovement_ShiftUp[] = {0x94, 0x09, 0x95, 0xFE};
-static const u8 sMovement_FaceRight[] = {0x03, 0xFE};
-static const u8 sMovement_FaceDown[] = {0x00, 0xFE};
-static const u8 sMovement_FaceLeft[] = {0x02, 0xFE};
-static const u8 sMovement_FaceUp[] = {0x01, 0xFE};
+static const u8 sMovement_ShiftRight[] =
+{
+    MOVEMENT_ACTION_LOCK_ANIM,
+    MOVEMENT_ACTION_WALK_NORMAL_RIGHT,
+    MOVEMENT_ACTION_UNLOCK_ANIM,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_ShiftDown[] =
+{
+    MOVEMENT_ACTION_LOCK_ANIM,
+    MOVEMENT_ACTION_WALK_NORMAL_DOWN,
+    MOVEMENT_ACTION_UNLOCK_ANIM,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_ShiftLeft[] =
+{
+    MOVEMENT_ACTION_LOCK_ANIM,
+    MOVEMENT_ACTION_WALK_NORMAL_LEFT,
+    MOVEMENT_ACTION_UNLOCK_ANIM,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_ShiftUp[] =
+{
+    MOVEMENT_ACTION_LOCK_ANIM,
+    MOVEMENT_ACTION_WALK_NORMAL_UP,
+    MOVEMENT_ACTION_UNLOCK_ANIM,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_FaceRight[] =
+{
+    MOVEMENT_ACTION_FACE_RIGHT,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_FaceDown[] =
+{
+    MOVEMENT_ACTION_FACE_DOWN,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_FaceLeft[] =
+{
+    MOVEMENT_ACTION_FACE_LEFT,
+    MOVEMENT_ACTION_STEP_END
+};
+
+static const u8 sMovement_FaceUp[] =
+{
+    MOVEMENT_ACTION_FACE_UP,
+    MOVEMENT_ACTION_STEP_END
+};
 
 static void SaveRotatingTileObject(u8, u8);
 static void TurnUnsavedRotatingTileObject(u8, u8);
@@ -80,10 +125,11 @@ u16 MoveRotatingTileObjects(u8 puzzleNumber)
             puzzleTileStart = METATILE_TrickHousePuzzle_Arrow_YellowOnWhite_Right;
 
         // Object is on a metatile before the puzzle tile section
+        // UB: Because this is not if (metatile < puzzleTileStart), for the trick house (metatile - puzzleTileStart) below can result in casting a negative value to u8
         if (metatile < METATILE_MossdeepGym_YellowArrow_Right)
             continue;
 
-        // Object is on a metatile after the puzzle tile section (never occurs)
+        // Object is on a metatile after the puzzle tile section (never occurs, in both cases the puzzle tiles are last)
         if ((u8)((metatile - puzzleTileStart) / METATILE_ROW_WIDTH) >= 5)
             continue;
 
@@ -165,11 +211,19 @@ void TurnRotatingTileObjects(void)
         s16 y = objectEvents[sRotatingTilePuzzle->objects[i].eventTemplateId].y + MAP_OFFSET;
         u16 metatile = MapGridGetMetatileIdAt(x, y);
 
+        // NOTE: The following 2 assignments and if else could all be replaced with rotation = ROTATE_COUNTERCLOCKWISE
+        // For an object to be saved in sRotatingTilePuzzle->objects, it must have been on a colored arrow tile
+        // After the first assignment, tileDifference will always be a number [0-3] representing which arrow tile the object is on now (0: right, 1: down, 2: left, 3: up)
+        // prevPuzzleTileNum will similarly be a number [0-3] representing the arrow tile the object just moved from
+        // All the puzzles are oriented counter-clockwise and can only move 1 step at a time, so the difference between the current tile and the previous tile will always either be -1 or 3 (0-1, 1-2, 2-3, 3-0)
+        // Which means tileDifference will always either be -1 or 3 after the below subtraction, and rotation will always be ROTATE_COUNTERCLOCKWISE after the following conditionals
         tileDifference = (u8)((metatile - puzzleTileStart) % METATILE_ROW_WIDTH);
         tileDifference -= (sRotatingTilePuzzle->objects[i].prevPuzzleTileNum);
 
+        // Always true, see above
         if (tileDifference < 0 || tileDifference == 3)
         {
+            // Always false, see above
             if (tileDifference == -3)
                 rotation = ROTATE_CLOCKWISE;
             else
@@ -216,6 +270,7 @@ void TurnRotatingTileObjects(void)
                                                          gSaveBlock1Ptr->location.mapGroup,
                                                          movementScript);
             }
+            // Never reached
             else if (rotation == ROTATE_CLOCKWISE)
             {
                 switch (direction)
