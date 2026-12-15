@@ -3143,42 +3143,20 @@ static void GetRandomWordFromShow(TVShow *show)
     CopyEasyChatWord(gStringVar3, show->fanclubLetter.words[i]);
 }
 
-static __attribute__((naked)) u8 GetRandomNameRaterStateFromName(TVShow *show)
+static u8 GetRandomNameRaterStateFromName(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080F06C0\n\t"
-        "	adds r2, #4\n\t"
-        "_080F06A4:\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xa\n\t"
-        "	bhi _080F06C0\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080F06A4\n\t"
-        "_080F06C0:\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r3, r0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 nameSum;
+
+    nameSum = 0;
+    for (i = 0; i < POKEMON_NAME_STORAGE_LENGTH + 1; i++)
+    {
+        if (show->nameRaterShow.pokemonName[i] == EOS)
+            break;
+
+        nameSum += show->nameRaterShow.pokemonName[i];
+    }
+    return nameSum & 7;
 }
 
 static void GetNicknameSubstring(u8 varIdx, u8 whichPosition, u8 charParam, u16 whichString, u16 species, TVShow *show)
@@ -4419,594 +4397,163 @@ static void DoTVShowTodaysSmartShopper(void)
     ShowFieldMessage(sTVTodaysSmartShopperTextGroup[state]);
 }
 
-static __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
+static void DoTVShowTheNameRaterShow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r2, _080F2654\n\t"
-        "	ldr r0, _080F2658\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F265C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F2660\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2664\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0x12\n\t"
-        "	bls _080F264A\n\t"
-        "	b _080F28E0\n\t"
-        "_080F264A:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F2668\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2654: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2658: .4byte gSpecialVar_0x8004\n\t"
-        "_080F265C: .4byte 0x000027CC\n\t"
-        "_080F2660: .4byte gSpecialVar_Result\n\t"
-        "_080F2664: .4byte sTVShowState\n\t"
-        "_080F2668: .4byte _080F266C\n\t"
-        "_080F266C: @ jump table\n\t"
-        "	.4byte _080F26B8 @ case 0\n\t"
-        "	.4byte _080F2700 @ case 1\n\t"
-        "	.4byte _080F2722 @ case 2\n\t"
-        "	.4byte _080F2700 @ case 3\n\t"
-        "	.4byte _080F2700 @ case 4\n\t"
-        "	.4byte _080F2700 @ case 5\n\t"
-        "	.4byte _080F2700 @ case 6\n\t"
-        "	.4byte _080F2700 @ case 7\n\t"
-        "	.4byte _080F2700 @ case 8\n\t"
-        "	.4byte _080F2768 @ case 9\n\t"
-        "	.4byte _080F2768 @ case 10\n\t"
-        "	.4byte _080F2768 @ case 11\n\t"
-        "	.4byte _080F27A4 @ case 12\n\t"
-        "	.4byte _080F27B6 @ case 13\n\t"
-        "	.4byte _080F27F4 @ case 14\n\t"
-        "	.4byte _080F2814 @ case 15\n\t"
-        "	.4byte _080F285C @ case 16\n\t"
-        "	.4byte _080F288C @ case 17\n\t"
-        "	.4byte _080F28D4 @ case 18\n\t"
-        "_080F26B8:\n\t"
-        "	ldr r0, _080F26EC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xf\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F26F0\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F26F4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F26F8\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldr r4, _080F26FC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetRandomNameRaterStateFromName\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F26EC: .4byte gStringVar1\n\t"
-        "_080F26F0: .4byte gStringVar2\n\t"
-        "_080F26F4: .4byte gSpeciesNames\n\t"
-        "_080F26F8: .4byte gStringVar3\n\t"
-        "_080F26FC: .4byte sTVShowState\n\t"
-        "_080F2700:\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F270C\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F28E0\n\t"
-        "_080F270C:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F2716\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F28E0\n\t"
-        "_080F2716:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F271C\n\t"
-        "	b _080F28E0\n\t"
-        "_080F271C:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F28E0\n\t"
-        "_080F2722:\n\t"
-        "	ldr r0, _080F273C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xf\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F2744\n\t"
-        "	ldr r1, _080F2740\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F273C: .4byte gStringVar1\n\t"
-        "_080F2740: .4byte sTVShowState\n\t"
-        "_080F2744:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F2754\n\t"
-        "	ldr r1, _080F2750\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2750: .4byte sTVShowState\n\t"
-        "_080F2754:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F275A\n\t"
-        "	b _080F28E0\n\t"
-        "_080F275A:\n\t"
-        "	ldr r1, _080F2764\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2764: .4byte sTVShowState\n\t"
-        "_080F2768:\n\t"
-        "	ldr r0, _080F279C\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r1, _080F27A0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F279C: .4byte gStringVar1\n\t"
-        "_080F27A0: .4byte sTVShowState\n\t"
-        "_080F27A4:\n\t"
-        "	ldrb r0, [r5, #0x1b]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F27B0\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F28E0\n\t"
-        "_080F27B0:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F28E0\n\t"
-        "_080F27B6:\n\t"
-        "	ldr r0, _080F27EC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xf\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #0\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r1, _080F27F0\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F27EC: .4byte gStringVar1\n\t"
-        "_080F27F0: .4byte sTVShowState\n\t"
-        "_080F27F4:\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #0\n\t"
-        "	b _080F28BC\n\t"
-        "_080F2814:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r0, _080F2850\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2854\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r1, _080F2858\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2850: .4byte gStringVar2\n\t"
-        "_080F2854: .4byte gSpeciesNames\n\t"
-        "_080F2858: .4byte sTVShowState\n\t"
-        "_080F285C:\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r1, _080F2888\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2888: .4byte sTVShowState\n\t"
-        "_080F288C:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r0, _080F28C8\n\t"
-        "	ldrh r2, [r5, #0x1c]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F28CC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r0, [r5, #0x1c]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "_080F28BC:\n\t"
-        "	bl GetNicknameSubstring\n\t"
-        "	ldr r1, _080F28D0\n\t"
-        "	movs r0, #0x12\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F28E0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F28C8: .4byte gStringVar2\n\t"
-        "_080F28CC: .4byte gSpeciesNames\n\t"
-        "_080F28D0: .4byte sTVShowState\n\t"
-        "_080F28D4:\n\t"
-        "	ldr r0, _080F28F4\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F28E0:\n\t"
-        "	ldr r0, _080F28F8\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F28F4: .4byte gStringVar1\n\t"
-        "_080F28F8: .4byte sTVNameRaterTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->nameRaterShow.trainerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->nameRaterShow.species]);
+        StringCopy_Nickname(gStringVar3, show->nameRaterShow.pokemonName);
+        sTVShowState = GetRandomNameRaterStateFromName(show) + 1;
+        break;
+    case 1:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+        if (show->nameRaterShow.random == 0)
+            sTVShowState = 9;
+        else if (show->nameRaterShow.random == 1)
+            sTVShowState = 10;
+        else if (show->nameRaterShow.random == 2)
+            sTVShowState = 11;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->nameRaterShow.trainerName);
+        if (show->nameRaterShow.random == 0)
+            sTVShowState = 9;
+        else if (show->nameRaterShow.random == 1)
+            sTVShowState = 10;
+        else if (show->nameRaterShow.random == 2)
+            sTVShowState = 11;
+        break;
+    case 9:
+    case 10:
+    case 11:
+        StringCopy_Nickname(gStringVar1, show->nameRaterShow.pokemonName);
+        GetNicknameSubstring(1, 0, 0, 1, 0, show);
+        GetNicknameSubstring(2, 1, 0, 1, 0, show);
+        sTVShowState = 12;
+        break;
+    case 12:
+        if (show->nameRaterShow.random2 == 0)
+            sTVShowState = 13;
+        else
+            sTVShowState = 15;
+        break;
+    case 13:
+        StringCopy(gStringVar1, show->nameRaterShow.trainerName);
+        GetNicknameSubstring(1, 0, 2, 0, 0, show);
+        GetNicknameSubstring(2, 0, 3, 1, 0, show);
+        sTVShowState = 14;
+        break;
+    case 14:
+        GetNicknameSubstring(1, 0, 2, 1, 0, show);
+        GetNicknameSubstring(2, 0, 3, 0, 0, show);
+        sTVShowState = 18;
+        break;
+    case 15:
+        GetNicknameSubstring(0, 0, 2, 1, 0, show);
+        StringCopy(gStringVar2, gSpeciesNames[show->nameRaterShow.species]);
+        GetNicknameSubstring(2, 0, 3, 2, show->nameRaterShow.species, show);
+        sTVShowState = 16;
+        break;
+    case 16:
+        GetNicknameSubstring(0, 0, 2, 2, show->nameRaterShow.species, show);
+        GetNicknameSubstring(2, 0, 3, 1, 0, show);
+        sTVShowState = 17;
+        break;
+    case 17:
+        GetNicknameSubstring(0, 0, 2, 1, 0, show);
+        StringCopy(gStringVar2, gSpeciesNames[show->nameRaterShow.randomSpecies]);
+        GetNicknameSubstring(2, 0, 3, 2, show->nameRaterShow.randomSpecies, show);
+        sTVShowState = 18;
+        break;
+    case 18:
+        StringCopy_Nickname(gStringVar1, show->nameRaterShow.pokemonName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVNameRaterTextGroup[state]);
 }
 
-static __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
+static void DoTVShowPokemonTodaySuccessfulCapture(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F2930\n\t"
-        "	ldr r0, _080F2934\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F2938\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F293C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2940\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0xb\n\t"
-        "	bls _080F2924\n\t"
-        "	b _080F2B38\n\t"
-        "_080F2924:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F2944\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2930: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2934: .4byte gSpecialVar_0x8004\n\t"
-        "_080F2938: .4byte 0x000027CC\n\t"
-        "_080F293C: .4byte gSpecialVar_Result\n\t"
-        "_080F2940: .4byte sTVShowState\n\t"
-        "_080F2944: .4byte _080F2948\n\t"
-        "_080F2948: @ jump table\n\t"
-        "	.4byte _080F2978 @ case 0\n\t"
-        "	.4byte _080F29CC @ case 1\n\t"
-        "	.4byte _080F29D2 @ case 2\n\t"
-        "	.4byte _080F2A0C @ case 3\n\t"
-        "	.4byte _080F2A44 @ case 4\n\t"
-        "	.4byte _080F2A4A @ case 5\n\t"
-        "	.4byte _080F2A80 @ case 6\n\t"
-        "	.4byte _080F2AD0 @ case 7\n\t"
-        "	.4byte _080F2AD0 @ case 8\n\t"
-        "	.4byte _080F2B00 @ case 9\n\t"
-        "	.4byte _080F2B00 @ case 10\n\t"
-        "	.4byte _080F2B34 @ case 11\n\t"
-        "_080F2978:\n\t"
-        "	ldr r0, _080F29AC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F29B0\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F29B4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F29B8\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldrb r0, [r5, #0xf]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F29C0\n\t"
-        "	ldr r1, _080F29BC\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F29AC: .4byte gStringVar1\n\t"
-        "_080F29B0: .4byte gStringVar2\n\t"
-        "_080F29B4: .4byte gSpeciesNames\n\t"
-        "_080F29B8: .4byte gStringVar3\n\t"
-        "_080F29BC: .4byte sTVShowState\n\t"
-        "_080F29C0:\n\t"
-        "	ldr r1, _080F29C8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F29C8: .4byte sTVShowState\n\t"
-        "_080F29CC:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2B38\n\t"
-        "_080F29D2:\n\t"
-        "	ldr r4, _080F29F8\n\t"
-        "	ldrb r0, [r5, #0xf]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #0x12]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ConvertIntToDecimalString\n\t"
-        "	ldrb r0, [r5, #0x12]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080F2A00\n\t"
-        "	ldr r1, _080F29FC\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F29F8: .4byte gStringVar2\n\t"
-        "_080F29FC: .4byte sTVShowState\n\t"
-        "_080F2A00:\n\t"
-        "	ldr r1, _080F2A08\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2A08: .4byte sTVShowState\n\t"
-        "_080F2A0C:\n\t"
-        "	ldr r0, _080F2A34\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2A38\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2A3C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2A40\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	b _080F2A66\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2A34: .4byte gStringVar1\n\t"
-        "_080F2A38: .4byte gStringVar2\n\t"
-        "_080F2A3C: .4byte gSpeciesNames\n\t"
-        "_080F2A40: .4byte gStringVar3\n\t"
-        "_080F2A44:\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2B38\n\t"
-        "_080F2A4A:\n\t"
-        "	ldr r0, _080F2A70\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2A74\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2A78\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "_080F2A66:\n\t"
-        "	ldr r1, _080F2A7C\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2A70: .4byte gStringVar1\n\t"
-        "_080F2A74: .4byte gStringVar2\n\t"
-        "_080F2A78: .4byte gSpeciesNames\n\t"
-        "_080F2A7C: .4byte sTVShowState\n\t"
-        "_080F2A80:\n\t"
-        "	ldr r0, _080F2ABC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2AC0\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2AC4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2AC8\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldr r4, _080F2ACC\n\t"
-        "	bl Random\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	adds r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2ABC: .4byte gStringVar1\n\t"
-        "_080F2AC0: .4byte gStringVar2\n\t"
-        "_080F2AC4: .4byte gSpeciesNames\n\t"
-        "_080F2AC8: .4byte gStringVar3\n\t"
-        "_080F2ACC: .4byte sTVShowState\n\t"
-        "_080F2AD0:\n\t"
-        "	ldr r0, _080F2AF4\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2AF8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2AFC\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldrh r1, [r5, #0x10]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetRandomDifferentSpeciesAndNameSeenByPlayer\n\t"
-        "	b _080F2B1A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2AF4: .4byte gStringVar1\n\t"
-        "_080F2AF8: .4byte gSpeciesNames\n\t"
-        "_080F2AFC: .4byte gStringVar2\n\t"
-        "_080F2B00:\n\t"
-        "	ldr r0, _080F2B24\n\t"
-        "	ldrh r2, [r5, #0x10]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2B28\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2B2C\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "_080F2B1A:\n\t"
-        "	ldr r1, _080F2B30\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2B38\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2B24: .4byte gStringVar1\n\t"
-        "_080F2B28: .4byte gSpeciesNames\n\t"
-        "_080F2B2C: .4byte gStringVar2\n\t"
-        "_080F2B30: .4byte sTVShowState\n\t"
-        "_080F2B34:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F2B38:\n\t"
-        "	ldr r0, _080F2B4C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2B4C: .4byte sTVPokemonTodaySuccessfulTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->pokemonToday.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonToday.species]);
+        StringCopy_Nickname(gStringVar3, show->pokemonToday.nickname);
+        if (show->pokemonToday.ball == ITEM_MASTER_BALL)
+            sTVShowState = 5;
+        else
+            sTVShowState = 1;
+        break;
+    case 1:
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar2, GetItemName(show->pokemonToday.ball));
+        ConvertIntToDecimalString(2, show->pokemonToday.nBallsUsed);
+        if (show->pokemonToday.nBallsUsed < 4)
+            sTVShowState = 3;
+        else
+            sTVShowState = 4;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->pokemonToday.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonToday.species]);
+        StringCopy_Nickname(gStringVar3, show->pokemonToday.nickname);
+        sTVShowState = 6;
+        break;
+    case 4:
+        sTVShowState = 6;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->pokemonToday.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonToday.species]);
+        sTVShowState = 6;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->pokemonToday.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonToday.species]);
+        StringCopy_Nickname(gStringVar3, show->pokemonToday.nickname);
+        sTVShowState += 1 + (Random() % 4);
+        break;
+    case 7:
+    case 8:
+        StringCopy(gStringVar1, gSpeciesNames[show->pokemonToday.species]);
+        StringCopy_Nickname(gStringVar2, show->pokemonToday.nickname);
+        GetRandomDifferentSpeciesAndNameSeenByPlayer(2, show->pokemonToday.species);
+        sTVShowState = 11;
+        break;
+    case 9:
+    case 10:
+        StringCopy(gStringVar1, gSpeciesNames[show->pokemonToday.species]);
+        StringCopy_Nickname(gStringVar2, show->pokemonToday.nickname);
+        sTVShowState = 11;
+        break;
+    case 11:
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVPokemonTodaySuccessfulTextGroup[state]);
 }
 
 static void DoTVShowPokemonTodayFailedCapture(void)
@@ -5199,947 +4746,363 @@ static void DoTVShowPokemonNewsMassOutbreak(void)
 // Each state buffers any needed data for a message to print from sTVContestLiveUpdatesTextGroup
 // Many cases in this function are identical, and its size can be reduced a good deal by collapsing them
 // Can't get this to match while collapsing them though
-static __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
+static void DoTVShowPokemonContestLiveUpdates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F321C\n\t"
-        "	ldr r0, _080F3220\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3224\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F3228\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F322C\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0x20\n\t"
-        "	bls _080F3212\n\t"
-        "	bl _080F39A8\n\t"
-        "_080F3212:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F3230\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F321C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3220: .4byte gSpecialVar_0x8004\n\t"
-        "_080F3224: .4byte 0x000027CC\n\t"
-        "_080F3228: .4byte gSpecialVar_Result\n\t"
-        "_080F322C: .4byte sTVShowState\n\t"
-        "_080F3230: .4byte _080F3234\n\t"
-        "_080F3234: @ jump table\n\t"
-        "	.4byte _080F32B8 @ case 0\n\t"
-        "	.4byte _080F33A8 @ case 1\n\t"
-        "	.4byte _080F33F6 @ case 2\n\t"
-        "	.4byte _080F3420 @ case 3\n\t"
-        "	.4byte _080F3448 @ case 4\n\t"
-        "	.4byte _080F3584 @ case 5\n\t"
-        "	.4byte _080F359C @ case 6\n\t"
-        "	.4byte _080F35B4 @ case 7\n\t"
-        "	.4byte _080F35CC @ case 8\n\t"
-        "	.4byte _080F364C @ case 9\n\t"
-        "	.4byte _080F3664 @ case 10\n\t"
-        "	.4byte _080F367C @ case 11\n\t"
-        "	.4byte _080F3694 @ case 12\n\t"
-        "	.4byte _080F36AC @ case 13\n\t"
-        "	.4byte _080F36C4 @ case 14\n\t"
-        "	.4byte _080F3744 @ case 15\n\t"
-        "	.4byte _080F375C @ case 16\n\t"
-        "	.4byte _080F3774 @ case 17\n\t"
-        "	.4byte _080F378C @ case 18\n\t"
-        "	.4byte _080F37A4 @ case 19\n\t"
-        "	.4byte _080F37BC @ case 20\n\t"
-        "	.4byte _080F37D4 @ case 21\n\t"
-        "	.4byte _080F37EC @ case 22\n\t"
-        "	.4byte _080F3828 @ case 23\n\t"
-        "	.4byte _080F38FC @ case 24\n\t"
-        "	.4byte _080F3914 @ case 25\n\t"
-        "	.4byte _080F3970 @ case 26\n\t"
-        "	.4byte _080F3970 @ case 27\n\t"
-        "	.4byte _080F3938 @ case 28\n\t"
-        "	.4byte _080F393E @ case 29\n\t"
-        "	.4byte _080F3970 @ case 30\n\t"
-        "	.4byte _080F3970 @ case 31\n\t"
-        "	.4byte _080F3988 @ case 32\n\t"
-        "_080F32B8:\n\t"
-        "	ldrb r0, [r5, #0x1c]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080F3338\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F32C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F32C8: .4byte _080F32CC\n\t"
-        "_080F32CC: @ jump table\n\t"
-        "	.4byte _080F32E0 @ case 0\n\t"
-        "	.4byte _080F32F4 @ case 1\n\t"
-        "	.4byte _080F3308 @ case 2\n\t"
-        "	.4byte _080F331C @ case 3\n\t"
-        "	.4byte _080F3330 @ case 4\n\t"
-        "_080F32E0:\n\t"
-        "	ldr r0, _080F32EC\n\t"
-        "	ldr r1, _080F32F0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3338\n\t"
-        "	.align 2, 0\n\t"
-        "_080F32EC: .4byte gStringVar1\n\t"
-        "_080F32F0: .4byte gText_Cool\n\t"
-        "_080F32F4:\n\t"
-        "	ldr r0, _080F3300\n\t"
-        "	ldr r1, _080F3304\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3338\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3300: .4byte gStringVar1\n\t"
-        "_080F3304: .4byte gText_Beauty\n\t"
-        "_080F3308:\n\t"
-        "	ldr r0, _080F3314\n\t"
-        "	ldr r1, _080F3318\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3338\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3314: .4byte gStringVar1\n\t"
-        "_080F3318: .4byte gText_Cute\n\t"
-        "_080F331C:\n\t"
-        "	ldr r0, _080F3328\n\t"
-        "	ldr r1, _080F332C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3338\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3328: .4byte gStringVar1\n\t"
-        "_080F332C: .4byte gText_Smart\n\t"
-        "_080F3330:\n\t"
-        "	ldr r0, _080F3368\n\t"
-        "	ldr r1, _080F336C\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3338:\n\t"
-        "	ldr r0, _080F3370\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3374\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3378\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x14\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0xd]\n\t"
-        "	ldrb r1, [r5, #0xe]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F338C\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F3380\n\t"
-        "	ldr r1, _080F337C\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3368: .4byte gStringVar1\n\t"
-        "_080F336C: .4byte gText_Tough\n\t"
-        "_080F3370: .4byte gStringVar2\n\t"
-        "_080F3374: .4byte gSpeciesNames\n\t"
-        "_080F3378: .4byte gStringVar3\n\t"
-        "_080F337C: .4byte sTVShowState\n\t"
-        "_080F3380:\n\t"
-        "	ldr r1, _080F3388\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3388: .4byte sTVShowState\n\t"
-        "_080F338C:\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _080F339C\n\t"
-        "	ldr r1, _080F3398\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3398: .4byte sTVShowState\n\t"
-        "_080F339C:\n\t"
-        "	ldr r1, _080F33A4\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F33A4: .4byte sTVShowState\n\t"
-        "_080F33A8:\n\t"
-        "	ldr r0, _080F33D4\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F33D8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #0xf]\n\t"
-        "	cmp r1, #8\n\t"
-        "	bne _080F33C2\n\t"
-        "	b _080F3548\n\t"
-        "_080F33C2:\n\t"
-        "	cmp r1, #8\n\t"
-        "	bgt _080F33DC\n\t"
-        "_080F33C6:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _080F33CC\n\t"
-        "	b _080F3530\n\t"
-        "_080F33CC:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _080F33D2\n\t"
-        "	b _080F34EC\n\t"
-        "_080F33D2:\n\t"
-        "	b _080F3504\n\t"
-        "	.align 2, 0\n\t"
-        "_080F33D4: .4byte gStringVar2\n\t"
-        "_080F33D8: .4byte gSpeciesNames\n\t"
-        "_080F33DC:\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	bne _080F33E2\n\t"
-        "	b _080F3560\n\t"
-        "_080F33E2:\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	bgt _080F33E8\n\t"
-        "	b _080F3512\n\t"
-        "_080F33E8:\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _080F33EE\n\t"
-        "	b _080F356C\n\t"
-        "_080F33EE:\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	beq _080F33F4\n\t"
-        "	b _080F39A8\n\t"
-        "_080F33F4:\n\t"
-        "	b _080F3578\n\t"
-        "_080F33F6:\n\t"
-        "	ldr r0, _080F3418\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F341C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080F3404:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #0xf]\n\t"
-        "	cmp r1, #8\n\t"
-        "	bne _080F3410\n\t"
-        "	b _080F3548\n\t"
-        "_080F3410:\n\t"
-        "	cmp r1, #8\n\t"
-        "	ble _080F33C6\n\t"
-        "	b _080F33DC\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3418: .4byte gStringVar2\n\t"
-        "_080F341C: .4byte gSpeciesNames\n\t"
-        "_080F3420:\n\t"
-        "	ldr r0, _080F343C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3440\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3444\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x14\n\t"
-        "	b _080F3404\n\t"
-        "	.align 2, 0\n\t"
-        "_080F343C: .4byte gStringVar2\n\t"
-        "_080F3440: .4byte gSpeciesNames\n\t"
-        "_080F3444: .4byte gStringVar3\n\t"
-        "_080F3448:\n\t"
-        "	ldrb r0, [r5, #0x1c]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080F34C8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3458\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3458: .4byte _080F345C\n\t"
-        "_080F345C: @ jump table\n\t"
-        "	.4byte _080F3470 @ case 0\n\t"
-        "	.4byte _080F3484 @ case 1\n\t"
-        "	.4byte _080F3498 @ case 2\n\t"
-        "	.4byte _080F34AC @ case 3\n\t"
-        "	.4byte _080F34C0 @ case 4\n\t"
-        "_080F3470:\n\t"
-        "	ldr r0, _080F347C\n\t"
-        "	ldr r1, _080F3480\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F34C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F347C: .4byte gStringVar1\n\t"
-        "_080F3480: .4byte gText_Cool\n\t"
-        "_080F3484:\n\t"
-        "	ldr r0, _080F3490\n\t"
-        "	ldr r1, _080F3494\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F34C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3490: .4byte gStringVar1\n\t"
-        "_080F3494: .4byte gText_Beauty\n\t"
-        "_080F3498:\n\t"
-        "	ldr r0, _080F34A4\n\t"
-        "	ldr r1, _080F34A8\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F34C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F34A4: .4byte gStringVar1\n\t"
-        "_080F34A8: .4byte gText_Cute\n\t"
-        "_080F34AC:\n\t"
-        "	ldr r0, _080F34B8\n\t"
-        "	ldr r1, _080F34BC\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F34C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F34B8: .4byte gStringVar1\n\t"
-        "_080F34BC: .4byte gText_Smart\n\t"
-        "_080F34C0:\n\t"
-        "	ldr r0, _080F34F4\n\t"
-        "	ldr r1, _080F34F8\n\t"
-        "	bl StringCopy\n\t"
-        "_080F34C8:\n\t"
-        "	ldr r0, _080F34FC\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3500\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #0xf]\n\t"
-        "	cmp r1, #8\n\t"
-        "	beq _080F3548\n\t"
-        "	cmp r1, #8\n\t"
-        "	bgt _080F350A\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080F3530\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _080F3504\n\t"
-        "_080F34EC:\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080F3522\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F34F4: .4byte gStringVar1\n\t"
-        "_080F34F8: .4byte gText_Tough\n\t"
-        "_080F34FC: .4byte gStringVar2\n\t"
-        "_080F3500: .4byte gSpeciesNames\n\t"
-        "_080F3504:\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _080F353C\n\t"
-        "	b _080F39A8\n\t"
-        "_080F350A:\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	beq _080F3560\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	bgt _080F3518\n\t"
-        "_080F3512:\n\t"
-        "	cmp r1, #0x10\n\t"
-        "	beq _080F3554\n\t"
-        "	b _080F39A8\n\t"
-        "_080F3518:\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _080F356C\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	beq _080F3578\n\t"
-        "	b _080F39A8\n\t"
-        "_080F3522:\n\t"
-        "	ldr r1, _080F352C\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F352C: .4byte sTVShowState\n\t"
-        "_080F3530:\n\t"
-        "	ldr r1, _080F3538\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3538: .4byte sTVShowState\n\t"
-        "_080F353C:\n\t"
-        "	ldr r1, _080F3544\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3544: .4byte sTVShowState\n\t"
-        "_080F3548:\n\t"
-        "	ldr r1, _080F3550\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3550: .4byte sTVShowState\n\t"
-        "_080F3554:\n\t"
-        "	ldr r1, _080F355C\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F355C: .4byte sTVShowState\n\t"
-        "_080F3560:\n\t"
-        "	ldr r1, _080F3568\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3568: .4byte sTVShowState\n\t"
-        "_080F356C:\n\t"
-        "	ldr r1, _080F3574\n\t"
-        "	movs r0, #0x15\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3574: .4byte sTVShowState\n\t"
-        "_080F3578:\n\t"
-        "	ldr r1, _080F3580\n\t"
-        "	movs r0, #0x16\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3580: .4byte sTVShowState\n\t"
-        "_080F3584:\n\t"
-        "	ldr r0, _080F3594\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3598\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3594: .4byte gStringVar2\n\t"
-        "_080F3598: .4byte gSpeciesNames\n\t"
-        "_080F359C:\n\t"
-        "	ldr r0, _080F35AC\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F35B0\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F35AC: .4byte gStringVar2\n\t"
-        "_080F35B0: .4byte gSpeciesNames\n\t"
-        "_080F35B4:\n\t"
-        "	ldr r0, _080F35C4\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F35C8\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F35C4: .4byte gStringVar2\n\t"
-        "_080F35C8: .4byte gSpeciesNames\n\t"
-        "_080F35CC:\n\t"
-        "	ldr r0, _080F35F0\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F35F4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0x1c]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080F35E6\n\t"
-        "	b _080F39A8\n\t"
-        "_080F35E6:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F35F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F35F0: .4byte gStringVar2\n\t"
-        "_080F35F4: .4byte gSpeciesNames\n\t"
-        "_080F35F8: .4byte _080F35FC\n\t"
-        "_080F35FC: @ jump table\n\t"
-        "	.4byte _080F3610 @ case 0\n\t"
-        "	.4byte _080F361C @ case 1\n\t"
-        "	.4byte _080F3628 @ case 2\n\t"
-        "	.4byte _080F3634 @ case 3\n\t"
-        "	.4byte _080F3640 @ case 4\n\t"
-        "_080F3610:\n\t"
-        "	ldr r1, _080F3618\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3618: .4byte sTVShowState\n\t"
-        "_080F361C:\n\t"
-        "	ldr r1, _080F3624\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3624: .4byte sTVShowState\n\t"
-        "_080F3628:\n\t"
-        "	ldr r1, _080F3630\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3630: .4byte sTVShowState\n\t"
-        "_080F3634:\n\t"
-        "	ldr r1, _080F363C\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F363C: .4byte sTVShowState\n\t"
-        "_080F3640:\n\t"
-        "	ldr r1, _080F3648\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3648: .4byte sTVShowState\n\t"
-        "_080F364C:\n\t"
-        "	ldr r0, _080F365C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3660\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F365C: .4byte gStringVar2\n\t"
-        "_080F3660: .4byte gSpeciesNames\n\t"
-        "_080F3664:\n\t"
-        "	ldr r0, _080F3674\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3678\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3674: .4byte gStringVar2\n\t"
-        "_080F3678: .4byte gSpeciesNames\n\t"
-        "_080F367C:\n\t"
-        "	ldr r0, _080F368C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3690\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F368C: .4byte gStringVar2\n\t"
-        "_080F3690: .4byte gSpeciesNames\n\t"
-        "_080F3694:\n\t"
-        "	ldr r0, _080F36A4\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F36A8\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F36A4: .4byte gStringVar2\n\t"
-        "_080F36A8: .4byte gSpeciesNames\n\t"
-        "_080F36AC:\n\t"
-        "	ldr r0, _080F36BC\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F36C0\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F36BC: .4byte gStringVar2\n\t"
-        "_080F36C0: .4byte gSpeciesNames\n\t"
-        "_080F36C4:\n\t"
-        "	ldr r0, _080F36E8\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F36EC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0x1c]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080F36DE\n\t"
-        "	b _080F39A8\n\t"
-        "_080F36DE:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F36F0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F36E8: .4byte gStringVar2\n\t"
-        "_080F36EC: .4byte gSpeciesNames\n\t"
-        "_080F36F0: .4byte _080F36F4\n\t"
-        "_080F36F4: @ jump table\n\t"
-        "	.4byte _080F3708 @ case 0\n\t"
-        "	.4byte _080F3714 @ case 1\n\t"
-        "	.4byte _080F3720 @ case 2\n\t"
-        "	.4byte _080F372C @ case 3\n\t"
-        "	.4byte _080F3738 @ case 4\n\t"
-        "_080F3708:\n\t"
-        "	ldr r1, _080F3710\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3710: .4byte sTVShowState\n\t"
-        "_080F3714:\n\t"
-        "	ldr r1, _080F371C\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F371C: .4byte sTVShowState\n\t"
-        "_080F3720:\n\t"
-        "	ldr r1, _080F3728\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3728: .4byte sTVShowState\n\t"
-        "_080F372C:\n\t"
-        "	ldr r1, _080F3734\n\t"
-        "	movs r0, #0x12\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3734: .4byte sTVShowState\n\t"
-        "_080F3738:\n\t"
-        "	ldr r1, _080F3740\n\t"
-        "	movs r0, #0x13\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3740: .4byte sTVShowState\n\t"
-        "_080F3744:\n\t"
-        "	ldr r0, _080F3754\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3758\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3754: .4byte gStringVar2\n\t"
-        "_080F3758: .4byte gSpeciesNames\n\t"
-        "_080F375C:\n\t"
-        "	ldr r0, _080F376C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3770\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F376C: .4byte gStringVar2\n\t"
-        "_080F3770: .4byte gSpeciesNames\n\t"
-        "_080F3774:\n\t"
-        "	ldr r0, _080F3784\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3788\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3784: .4byte gStringVar2\n\t"
-        "_080F3788: .4byte gSpeciesNames\n\t"
-        "_080F378C:\n\t"
-        "	ldr r0, _080F379C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F37A0\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F379C: .4byte gStringVar2\n\t"
-        "_080F37A0: .4byte gSpeciesNames\n\t"
-        "_080F37A4:\n\t"
-        "	ldr r0, _080F37B4\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F37B8\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F37B4: .4byte gStringVar2\n\t"
-        "_080F37B8: .4byte gSpeciesNames\n\t"
-        "_080F37BC:\n\t"
-        "	ldr r0, _080F37CC\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F37D0\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F37CC: .4byte gStringVar2\n\t"
-        "_080F37D0: .4byte gSpeciesNames\n\t"
-        "_080F37D4:\n\t"
-        "	ldr r0, _080F37E4\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F37E8\n\t"
-        "	b _080F3806\n\t"
-        "	.align 2, 0\n\t"
-        "_080F37E4: .4byte gStringVar2\n\t"
-        "_080F37E8: .4byte gSpeciesNames\n\t"
-        "_080F37EC:\n\t"
-        "	ldr r0, _080F3814\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3818\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F381C\n\t"
-        "	ldrh r1, [r5, #0x10]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F3820\n\t"
-        "_080F3806:\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3824\n\t"
-        "	movs r0, #0x17\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3814: .4byte gStringVar2\n\t"
-        "_080F3818: .4byte gSpeciesNames\n\t"
-        "_080F381C: .4byte gStringVar3\n\t"
-        "_080F3820: .4byte gMoveNames\n\t"
-        "_080F3824: .4byte sTVShowState\n\t"
-        "_080F3828:\n\t"
-        "	ldr r0, _080F386C\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F3870\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3874\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3878\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0xc]\n\t"
-        "	cmp r0, #8\n\t"
-        "	beq _080F38C0\n\t"
-        "	cmp r0, #8\n\t"
-        "	bgt _080F3882\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F38A8\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _080F387C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F389A\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F386C: .4byte gStringVar1\n\t"
-        "_080F3870: .4byte gSpeciesNames\n\t"
-        "_080F3874: .4byte gStringVar2\n\t"
-        "_080F3878: .4byte gStringVar3\n\t"
-        "_080F387C:\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080F38B4\n\t"
-        "	b _080F39A8\n\t"
-        "_080F3882:\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	beq _080F38D8\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bgt _080F3890\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _080F38CC\n\t"
-        "	b _080F39A8\n\t"
-        "_080F3890:\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _080F38E4\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	beq _080F38F0\n\t"
-        "	b _080F39A8\n\t"
-        "_080F389A:\n\t"
-        "	ldr r1, _080F38A4\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38A4: .4byte sTVShowState\n\t"
-        "_080F38A8:\n\t"
-        "	ldr r1, _080F38B0\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38B0: .4byte sTVShowState\n\t"
-        "_080F38B4:\n\t"
-        "	ldr r1, _080F38BC\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38BC: .4byte sTVShowState\n\t"
-        "_080F38C0:\n\t"
-        "	ldr r1, _080F38C8\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38C8: .4byte sTVShowState\n\t"
-        "_080F38CC:\n\t"
-        "	ldr r1, _080F38D4\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38D4: .4byte sTVShowState\n\t"
-        "_080F38D8:\n\t"
-        "	ldr r1, _080F38E0\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38E0: .4byte sTVShowState\n\t"
-        "_080F38E4:\n\t"
-        "	ldr r1, _080F38EC\n\t"
-        "	movs r0, #0x19\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38EC: .4byte sTVShowState\n\t"
-        "_080F38F0:\n\t"
-        "	ldr r1, _080F38F8\n\t"
-        "	movs r0, #0x18\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F38F8: .4byte sTVShowState\n\t"
-        "_080F38FC:\n\t"
-        "	ldr r0, _080F390C\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3910\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _080F3974\n\t"
-        "	.align 2, 0\n\t"
-        "_080F390C: .4byte gStringVar1\n\t"
-        "_080F3910: .4byte gSpeciesNames\n\t"
-        "_080F3914:\n\t"
-        "	ldr r0, _080F392C\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3930\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3934\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _080F3974\n\t"
-        "	.align 2, 0\n\t"
-        "_080F392C: .4byte gStringVar1\n\t"
-        "_080F3930: .4byte gStringVar2\n\t"
-        "_080F3934: .4byte gSpeciesNames\n\t"
-        "_080F3938:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F39A8\n\t"
-        "_080F393E:\n\t"
-        "	ldr r0, _080F3960\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x14\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3964\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3968\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F396C\n\t"
-        "	b _080F3972\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3960: .4byte gStringVar1\n\t"
-        "_080F3964: .4byte gStringVar2\n\t"
-        "_080F3968: .4byte gSpeciesNames\n\t"
-        "_080F396C: .4byte gStringVar3\n\t"
-        "_080F3970:\n\t"
-        "	ldr r0, _080F3980\n\t"
-        "_080F3972:\n\t"
-        "	adds r1, r5, #4\n\t"
-        "_080F3974:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3984\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F39A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3980: .4byte gStringVar1\n\t"
-        "_080F3984: .4byte sTVShowState\n\t"
-        "_080F3988:\n\t"
-        "	ldr r0, _080F39BC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x14\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F39C0\n\t"
-        "	ldrh r2, [r5, #0x12]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F39C4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F39A8:\n\t"
-        "	ldr r0, _080F39C8\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F39BC: .4byte gStringVar1\n\t"
-        "_080F39C0: .4byte gStringVar2\n\t"
-        "_080F39C4: .4byte gSpeciesNames\n\t"
-        "_080F39C8: .4byte sTVContestLiveUpdatesTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case CONTESTLIVE_STATE_INTRO:
+        switch (show->contestLiveUpdates.category)
+        {
+        case CONTEST_CATEGORY_COOL:
+            StringCopy(gStringVar1, gText_Cool);
+            break;
+        case CONTEST_CATEGORY_BEAUTY:
+            StringCopy(gStringVar1, gText_Beauty);
+            break;
+        case CONTEST_CATEGORY_CUTE:
+            StringCopy(gStringVar1, gText_Cute);
+            break;
+        case CONTEST_CATEGORY_SMART:
+            StringCopy(gStringVar1, gText_Smart);
+            break;
+        case CONTEST_CATEGORY_TOUGH:
+            StringCopy(gStringVar1, gText_Tough);
+            break;
+        }
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        StringCopy(gStringVar3, show->contestLiveUpdates.winningTrainerName);
+        if (show->contestLiveUpdates.round1Placing == show->contestLiveUpdates.round2Placing)
+        {
+            if (show->contestLiveUpdates.round1Placing == 0)
+                sTVShowState = CONTESTLIVE_STATE_WON_BOTH_ROUNDS;
+            else
+                sTVShowState = CONTESTLIVE_STATE_EQUAL_ROUNDS;
+        }
+        else if (show->contestLiveUpdates.round1Placing > show->contestLiveUpdates.round2Placing)
+        {
+            sTVShowState = CONTESTLIVE_STATE_BETTER_ROUND2;
+        }
+        else
+        {
+            sTVShowState = CONTESTLIVE_STATE_BETTER_ROUND1;
+        }
+        break;
+    case CONTESTLIVE_STATE_WON_BOTH_ROUNDS:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        switch (show->contestLiveUpdates.winnerAppealFlag)
+        {
+        case CONTESTLIVE_FLAG_EXCITING_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_GOT_NERVOUS:
+            sTVShowState = CONTESTLIVE_STATE_GOT_NERVOUS;
+            break;
+        case CONTESTLIVE_FLAG_MAXED_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_VERY_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_USED_COMBO:
+            sTVShowState = CONTESTLIVE_STATE_USED_COMBO;
+            break;
+        case CONTESTLIVE_FLAG_STARTLED_OTHER:
+            sTVShowState = CONTESTLIVE_STATE_STARTLED_OTHER;
+            break;
+        case CONTESTLIVE_FLAG_SKIPPED_TURN:
+            sTVShowState = CONTESTLIVE_STATE_TOOK_BREAK;
+            break;
+        case CONTESTLIVE_FLAG_GOT_STARTLED:
+            sTVShowState = CONTESTLIVE_STATE_GOT_STARTLED;
+            break;
+        case CONTESTLIVE_FLAG_MADE_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_USED_MOVE;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_BETTER_ROUND2:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        switch (show->contestLiveUpdates.winnerAppealFlag)
+        {
+        case CONTESTLIVE_FLAG_EXCITING_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_GOT_NERVOUS:
+            sTVShowState = CONTESTLIVE_STATE_GOT_NERVOUS;
+            break;
+        case CONTESTLIVE_FLAG_MAXED_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_VERY_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_USED_COMBO:
+            sTVShowState = CONTESTLIVE_STATE_USED_COMBO;
+            break;
+        case CONTESTLIVE_FLAG_STARTLED_OTHER:
+            sTVShowState = CONTESTLIVE_STATE_STARTLED_OTHER;
+            break;
+        case CONTESTLIVE_FLAG_SKIPPED_TURN:
+            sTVShowState = CONTESTLIVE_STATE_TOOK_BREAK;
+            break;
+        case CONTESTLIVE_FLAG_GOT_STARTLED:
+            sTVShowState = CONTESTLIVE_STATE_GOT_STARTLED;
+            break;
+        case CONTESTLIVE_FLAG_MADE_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_USED_MOVE;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_EQUAL_ROUNDS:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        StringCopy(gStringVar3, show->contestLiveUpdates.winningTrainerName);
+        switch (show->contestLiveUpdates.winnerAppealFlag)
+        {
+        case CONTESTLIVE_FLAG_EXCITING_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_GOT_NERVOUS:
+            sTVShowState = CONTESTLIVE_STATE_GOT_NERVOUS;
+            break;
+        case CONTESTLIVE_FLAG_MAXED_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_VERY_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_USED_COMBO:
+            sTVShowState = CONTESTLIVE_STATE_USED_COMBO;
+            break;
+        case CONTESTLIVE_FLAG_STARTLED_OTHER:
+            sTVShowState = CONTESTLIVE_STATE_STARTLED_OTHER;
+            break;
+        case CONTESTLIVE_FLAG_SKIPPED_TURN:
+            sTVShowState = CONTESTLIVE_STATE_TOOK_BREAK;
+            break;
+        case CONTESTLIVE_FLAG_GOT_STARTLED:
+            sTVShowState = CONTESTLIVE_STATE_GOT_STARTLED;
+            break;
+        case CONTESTLIVE_FLAG_MADE_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_USED_MOVE;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_BETTER_ROUND1:
+        switch (show->contestLiveUpdates.category)
+        {
+        case CONTEST_CATEGORY_COOL:
+            StringCopy(gStringVar1, gText_Cool);
+            break;
+        case CONTEST_CATEGORY_BEAUTY:
+            StringCopy(gStringVar1, gText_Beauty);
+            break;
+        case CONTEST_CATEGORY_CUTE:
+            StringCopy(gStringVar1, gText_Cute);
+            break;
+        case CONTEST_CATEGORY_SMART:
+            StringCopy(gStringVar1, gText_Smart);
+            break;
+        case CONTEST_CATEGORY_TOUGH:
+            StringCopy(gStringVar1, gText_Tough);
+            break;
+        }
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        switch (show->contestLiveUpdates.winnerAppealFlag)
+        {
+        case CONTESTLIVE_FLAG_EXCITING_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_GOT_NERVOUS:
+            sTVShowState = CONTESTLIVE_STATE_GOT_NERVOUS;
+            break;
+        case CONTESTLIVE_FLAG_MAXED_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_VERY_EXCITING_APPEAL;
+            break;
+        case CONTESTLIVE_FLAG_USED_COMBO:
+            sTVShowState = CONTESTLIVE_STATE_USED_COMBO;
+            break;
+        case CONTESTLIVE_FLAG_STARTLED_OTHER:
+            sTVShowState = CONTESTLIVE_STATE_STARTLED_OTHER;
+            break;
+        case CONTESTLIVE_FLAG_SKIPPED_TURN:
+            sTVShowState = CONTESTLIVE_STATE_TOOK_BREAK;
+            break;
+        case CONTESTLIVE_FLAG_GOT_STARTLED:
+            sTVShowState = CONTESTLIVE_STATE_GOT_STARTLED;
+            break;
+        case CONTESTLIVE_FLAG_MADE_APPEAL:
+            sTVShowState = CONTESTLIVE_STATE_USED_MOVE;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_GOT_NERVOUS:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_STARTLED_OTHER:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_USED_COMBO:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_EXCITING_APPEAL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        switch (show->contestLiveUpdates.category)
+        {
+        case CONTEST_CATEGORY_COOL:
+            sTVShowState = CONTESTLIVE_STATE_COOL;
+            break;
+        case CONTEST_CATEGORY_BEAUTY:
+            sTVShowState = CONTESTLIVE_STATE_BEAUTIFUL;
+            break;
+        case CONTEST_CATEGORY_CUTE:
+            sTVShowState = CONTESTLIVE_STATE_CUTE;
+            break;
+        case CONTEST_CATEGORY_SMART:
+            sTVShowState = CONTESTLIVE_STATE_SMART;
+            break;
+        case CONTEST_CATEGORY_TOUGH:
+            sTVShowState = CONTESTLIVE_STATE_TOUGH;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_COOL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_BEAUTIFUL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_CUTE:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_SMART:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_TOUGH:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_VERY_EXCITING_APPEAL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        switch (show->contestLiveUpdates.category)
+        {
+        case CONTEST_CATEGORY_COOL:
+            sTVShowState = CONTESTLIVE_STATE_VERY_COOL;
+            break;
+        case CONTEST_CATEGORY_BEAUTY:
+            sTVShowState = CONTESTLIVE_STATE_VERY_BEAUTIFUL;
+            break;
+        case CONTEST_CATEGORY_CUTE:
+            sTVShowState = CONTESTLIVE_STATE_VERY_CUTE;
+            break;
+        case CONTEST_CATEGORY_SMART:
+            sTVShowState = CONTESTLIVE_STATE_VERY_SMART;
+            break;
+        case CONTEST_CATEGORY_TOUGH:
+            sTVShowState = CONTESTLIVE_STATE_VERY_TOUGH;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_VERY_COOL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_VERY_BEAUTIFUL:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_VERY_CUTE:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_VERY_SMART:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_VERY_TOUGH:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_TOOK_BREAK:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_GOT_STARTLED:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_USED_MOVE:
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        StringCopy(gStringVar3, gMoveNames[show->contestLiveUpdates.move]);
+        sTVShowState = CONTESTLIVE_STATE_TALK_ABOUT_LOSER;
+        break;
+    case CONTESTLIVE_STATE_TALK_ABOUT_LOSER:
+        StringCopy(gStringVar1, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        StringCopy(gStringVar2, show->contestLiveUpdates.losingTrainerName);
+        StringCopy(gStringVar3, gSpeciesNames[show->contestLiveUpdates.losingSpecies]);
+        switch (show->contestLiveUpdates.loserAppealFlag)
+        {
+        case CONTESTLIVE_FLAG_LOST:
+            sTVShowState = CONTESTLIVE_STATE_LOST;
+            break;
+        case CONTESTLIVE_FLAG_REPEATED_MOVE:
+            sTVShowState = CONTESTLIVE_STATE_REPEATED_APPEALS;
+            break;
+        case CONTESTLIVE_FLAG_LOST_SMALL_MARGIN:
+            sTVShowState = CONTESTLIVE_STATE_LOST_SMALL_MARGIN;
+            break;
+        case CONTESTLIVE_FLAG_NO_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_NO_EXCITING_APPEALS;
+            break;
+        case CONTESTLIVE_FLAG_BLEW_LEAD:
+            sTVShowState = CONTESTLIVE_STATE_LOST_AFTER_ROUND1_WIN;
+            break;
+        case CONTESTLIVE_FLAG_MISSED_EXCITEMENT:
+            sTVShowState = CONTESTLIVE_STATE_NOT_EXCITING_ENOUGH;
+            break;
+        case CONTESTLIVE_FLAG_LAST_BOTH_ROUNDS:
+            sTVShowState = CONTESTLIVE_STATE_LAST_BOTH;
+            break;
+        case CONTESTLIVE_FLAG_NO_APPEALS:
+            sTVShowState = CONTESTLIVE_STATE_NO_APPEALS;
+            break;
+        }
+        break;
+    case CONTESTLIVE_STATE_NO_APPEALS:
+        StringCopy(gStringVar1, gSpeciesNames[show->contestLiveUpdates.losingSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_OUTRO;
+        break;
+    case CONTESTLIVE_STATE_LAST_BOTH:
+        StringCopy(gStringVar1, show->contestLiveUpdates.losingTrainerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.losingSpecies]);
+        sTVShowState = CONTESTLIVE_STATE_OUTRO;
+        break;
+    case CONTESTLIVE_STATE_NO_EXCITING_APPEALS:
+        sTVShowState = CONTESTLIVE_STATE_OUTRO;
+        break;
+    case CONTESTLIVE_STATE_LOST_SMALL_MARGIN:
+        StringCopy(gStringVar1, show->contestLiveUpdates.winningTrainerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        StringCopy(gStringVar3, show->contestLiveUpdates.losingTrainerName);
+        sTVShowState = CONTESTLIVE_STATE_OUTRO;
+        break;
+    case CONTESTLIVE_STATE_NOT_EXCITING_ENOUGH:
+    case CONTESTLIVE_STATE_LOST_AFTER_ROUND1_WIN:
+    case CONTESTLIVE_STATE_REPEATED_APPEALS:
+    case CONTESTLIVE_STATE_LOST:
+        StringCopy(gStringVar1, show->contestLiveUpdates.losingTrainerName);
+        sTVShowState = CONTESTLIVE_STATE_OUTRO;
+        break;
+    case CONTESTLIVE_STATE_OUTRO:
+        StringCopy(gStringVar1, show->contestLiveUpdates.winningTrainerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->contestLiveUpdates.winningSpecies]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVContestLiveUpdatesTextGroup[state]);
 }
 
 static void DoTVShowPokemonBattleUpdate(void)
