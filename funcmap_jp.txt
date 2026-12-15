@@ -9592,15 +9592,15 @@ src/mon_markings.c
 src/mauville_old_man.c
 081205c0 SetupBard SetupBard
 08120618 SetupHipster SetupHipster
-0812063c ResetStorytellerFlag SetupStoryteller
+0812063c SetupStoryteller SetupStoryteller
 08120648 SetupGiddy SetupGiddy
-08120674 mauville_old_man.s ResetTraderFlag
+08120674 SetupTrader SetupTrader
 08120680 SetMauvilleOldMan SetMauvilleOldMan
 081206e8 GetCurrentMauvilleOldMan GetCurrentMauvilleOldMan
 081206fc Script_GetCurrentMauvilleMan Script_GetCurrentMauvilleMan
 08120714 HasBardSongBeenChanged HasBardSongBeenChanged
 08120730 SaveBardSongLyrics SaveBardSongLyrics
-081207a0 mauville_old_man.s sub_081207A0_jp
+081207a0 PrepareSongText PrepareSongText
 08120820 PlayBardSong PlayBardSong
 08120838 HasHipsterTaughtWord HasHipsterTaughtWord
 08120854 SetHipsterTaughtWord SetHipsterTaughtWord
@@ -9610,14 +9610,14 @@ src/mauville_old_man.c
 081209bc InitGiddyTaleList InitGiddyTaleList
 08120b08 ResetBardFlag ResetBardFlag
 08120b20 ResetHipsterFlag ResetHipsterFlag
-08120b38 SetupStoryteller ResetTraderFlag
-08120b44 SetupTrader ResetStorytellerFlag
+08120b38 ResetTraderFlag ResetTraderFlag
+08120b44 ResetStorytellerFlag ResetStorytellerFlag
 08120b50 ResetMauvilleOldManFlag ResetMauvilleOldManFlag
 08120ba0 StartBardSong StartBardSong
-08120bd0 mauville_old_man.s sub_08120BD0
-08120bdc mauville_old_man.s BardSong_TextSubPrinter
+08120bd0 EnableTextPrinters EnableTextPrinters
+08120bdc DisableTextPrinters DisableTextPrinters
 08120be8 DrawSongTextWindow DrawSongTextWindow
-08120c2c mauville_old_man.s Task_BardSong
+08120c2c Task_BardSong Task_BardSong
 08120e18 SetMauvilleOldManObjEventGfx SetMauvilleOldManObjEventGfx
 08120e2c SanitizeMauvilleOldManForRuby SanitizeMauvilleOldManForRuby
 08120e90 SetMauvilleOldManLanguage SetMauvilleOldManLanguage
@@ -9638,7 +9638,7 @@ src/mauville_old_man.c
 081211b0 ScrambleStatList ScrambleStatList
 08121204 StorytellerInitializeRandomStat StorytellerInitializeRandomStat
 081212c4 StorytellerDisplayStory StorytellerDisplayStory
-08121320 mauville_old_man.s PrintStoryList
+08121320 PrintStoryList PrintStoryList
 081213ec Task_StoryListMenu Task_StoryListMenu
 08121478 StorytellerStoryListMenu StorytellerStoryListMenu
 0812148c Script_StorytellerDisplayStory Script_StorytellerDisplayStory

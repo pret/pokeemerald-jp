@@ -10,16 +10,6 @@ struct WordPhoneme
     u16 song;
 };
 
-struct WordInfo
-{
-    u8 pad0[0x14];
-    u16 field14; // song/volume
-    s16 field16; // pitch index
-    s16 field18; // sound table row
-    s16 field1A; // sound table column
-    s16 field1C; // retry counter
-};
-
 #define PITCH_END 0x1800
 
 static const s16 sPitch1_0[] = { -0x300, PITCH_END };
@@ -108,12 +98,12 @@ const struct WordPhoneme sWordPhonemes[] =
     { 26, 0x0100 }, { 27, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { -2, 0x0100 },
 };
 
-void CalcWordPitch(struct WordInfo *word, u16 pitch, u16 volume)
+void CalcWordPitch(struct WordInfo *word, u16 wordLen, u16 pitchTableIndex)
 {
-    word->field16 = 0;
-    word->field18 = pitch - 1;
-    word->field1A = volume;
-    word->field1C = 0;
+    word->pitchIndex = 0;
+    word->pitchTableRow = wordLen - 1;
+    word->pitchTableColumn = pitchTableIndex;
+    word->skipPlayback = 0;
 }
 
 // JP byte-exact: agbcc folds `phoneme < -2 || phoneme > 0` into a u16
@@ -169,19 +159,19 @@ __attribute__((naked)) void GetWordPhonemes(struct WordInfo *word, u8 phonemeId)
 
 void GetWordSounds(struct WordInfo *word)
 {
-    if (word->field1C != 0)
+    if (word->skipPlayback != 0)
     {
-        word->field1C = 0;
+        word->skipPlayback = 0;
     }
     else
     {
         s16 pitch;
         const s16 *soundData;
 
-        m4aMPlayVolumeControl(&gMPlayInfo_SE1, TRACKS_ALL, word->field14);
-        soundData = sPitchTables[word->field18 * NUM_BARD_PITCH_TABLES_PER_SIZE + word->field1A];
-        pitch = soundData[word->field16];
+        m4aMPlayVolumeControl(&gMPlayInfo_SE1, TRACKS_ALL, word->volume);
+        soundData = sPitchTables[word->pitchTableRow * NUM_BARD_PITCH_TABLES_PER_SIZE + word->pitchTableColumn];
+        pitch = soundData[word->pitchIndex];
         m4aMPlayPitchControl(&gMPlayInfo_SE1, TRACKS_ALL, pitch);
     }
-    word->field16++;
+    word->pitchIndex++;
 }

@@ -1,27 +1,39 @@
 #include "global.h"
-#include "strings.h"
-#include "event_scripts.h"
+#include "main.h"
+#include "constants/songs.h"
+#include "constants/event_objects.h"
 #include "mauville_old_man.h"
-#include "constants/easy_chat.h"
-#include "constants/game_stat.h"
+#include "event_data.h"
+#include "string_util.h"
+#include "text.h"
+#include "easy_chat.h"
+#include "script.h"
+#include "random.h"
+#include "event_scripts.h"
+#include "task.h"
+#include "menu.h"
+#include "m4a.h"
+#include "bard_music.h"
+#include "sound.h"
+#include "strings.h"
+#include "overworld.h"
+#include "field_message_box.h"
+#include "script_menu.h"
+#include "trader.h"
+#include "constants/mauville_old_man.h"
 #include "constants/moves.h"
 
-static EWRAM_DATA u16 sUnusedPitchTableIndex = 0;
-static EWRAM_DATA struct MauvilleManStoryteller *sStorytellerPtr = NULL;
-static EWRAM_DATA u8 sStorytellerWindowId = 0;
+static void InitGiddyTaleList(void);
+static void StartBardSong(bool8 useNewSongLyrics);
+static void Task_BardSong(u8 taskId);
+static void StorytellerSetup(void);
+static void Storyteller_ResetFlag(void);
 
 static u8 sSelectedStory;
 
-struct Story
-{
-    u8 stat;
-    u8 minVal;
-    const u8 *title;
-    const u8 *action;
-    const u8 *fullText;
-};
-
-// JP keeps these tables in their original order next to the mail-reader data.
+static EWRAM_DATA u16 sPitchTableIndex = 0;
+static EWRAM_DATA struct MauvilleManStoryteller *sStorytellerPtr = NULL;
+static EWRAM_DATA u8 sStorytellerWindowId = 0;
 
 // The Japanese default song uses a different set of Easy Chat words.
 static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] =
@@ -34,7 +46,7 @@ static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] =
     EC_MOVE2(STRUGGLE)
 };
 
-static const u8 *const sGiddyAdjectives[8] = {
+static const u8 *const sGiddyAdjectives[] = {
     GiddyText_SoPretty,
     GiddyText_SoDarling,
     GiddyText_SoRelaxed,
@@ -45,7 +57,7 @@ static const u8 *const sGiddyAdjectives[8] = {
     GiddyText_SoMagical
 };
 
-static const u8 *const sGiddyQuestions[8] = {
+static const u8 *const sGiddyQuestions[GIDDY_MAX_QUESTIONS] = {
     GiddyText_ISoWantToGoOnAVacation,
     GiddyText_IBoughtCrayonsWith120Colors,
     GiddyText_WouldntItBeNiceIfWeCouldFloat,
@@ -56,15 +68,598 @@ static const u8 *const sGiddyQuestions[8] = {
     GiddyText_SecretBasesAreSoWonderful
 };
 
-// JP copies these Easy Chat groups from ROM rather than initializing them on the stack.
-static const u32 sGiddyEasyChatGroups[6] =
+static void SetupBard(void)
 {
-    EC_GROUP_POKEMON,
-    EC_GROUP_LIFESTYLE,
-    EC_GROUP_HOBBIES,
-    EC_GROUP_MOVE_1,
-    EC_GROUP_MOVE_2,
-    EC_GROUP_POKEMON_NATIONAL
+    u16 i;
+    struct MauvilleManBard *bard = &gSaveBlock1Ptr->oldMan.bard;
+
+    bard->id = MAUVILLE_MAN_BARD;
+    bard->hasChangedSong = FALSE;
+    bard->language = gGameLanguage;
+    for (i = 0; i < NUM_BARD_SONG_WORDS; i++)
+        bard->songLyrics[i] = sDefaultBardSongLyrics[i];
+}
+
+static void SetupHipster(void)
+{
+    struct MauvilleManHipster *hipster = &gSaveBlock1Ptr->oldMan.hipster;
+
+    hipster->id = MAUVILLE_MAN_HIPSTER;
+    hipster->taughtWord = FALSE;
+    hipster->language = gGameLanguage;
+}
+
+static void SetupStoryteller(void)
+{
+    StorytellerSetup();
+}
+
+static void SetupGiddy(void)
+{
+    struct MauvilleManGiddy *giddy = &gSaveBlock1Ptr->oldMan.giddy;
+
+    giddy->id = MAUVILLE_MAN_GIDDY;
+    giddy->taleCounter = 0;
+    giddy->language = gGameLanguage;
+}
+
+static void SetupTrader(void)
+{
+    TraderSetup();
+}
+
+void SetMauvilleOldMan(void)
+{
+    u16 trainerId = (gSaveBlock2Ptr->playerTrainerId[1] << 8) | gSaveBlock2Ptr->playerTrainerId[0];
+
+
+    // Determine man based on the last digit of the player's trainer ID.
+    switch ((trainerId % 10) / 2)
+    {
+    case MAUVILLE_MAN_BARD:
+        SetupBard();
+        break;
+    case MAUVILLE_MAN_HIPSTER:
+        SetupHipster();
+        break;
+    case MAUVILLE_MAN_TRADER:
+        SetupTrader();
+        break;
+    case MAUVILLE_MAN_STORYTELLER:
+        SetupStoryteller();
+        break;
+    case MAUVILLE_MAN_GIDDY:
+        SetupGiddy();
+        break;
+    }
+    SetMauvilleOldManObjEventGfx();
+}
+
+u8 GetCurrentMauvilleOldMan(void)
+{
+    return gSaveBlock1Ptr->oldMan.common.id;
+}
+
+void Script_GetCurrentMauvilleMan(void)
+{
+    gSpecialVar_Result = GetCurrentMauvilleOldMan();
+}
+
+void HasBardSongBeenChanged(void)
+{
+    gSpecialVar_Result = (&gSaveBlock1Ptr->oldMan.bard)->hasChangedSong;
+}
+
+void SaveBardSongLyrics(void)
+{
+    u16 i;
+    struct MauvilleManBard *bard = &gSaveBlock1Ptr->oldMan.bard;
+
+    StringCopy(bard->playerName, gSaveBlock2Ptr->playerName);
+
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+        bard->playerTrainerId[i] = gSaveBlock2Ptr->playerTrainerId[i];
+
+    for (i = 0; i < NUM_BARD_SONG_WORDS; i++)
+        bard->songLyrics[i] = bard->newSongLyrics[i];
+
+    bard->hasChangedSong = TRUE;
+}
+
+static void PrepareSongText(void)
+{
+    struct MauvilleManBard *bard = &gSaveBlock1Ptr->oldMan.bard;
+    u16 *lyrics = !gSpecialVar_0x8004 ? bard->songLyrics : bard->newSongLyrics;
+    u8 *wordEnd = gStringVar4;
+    u16 paragraphNum;
+
+    // The song text will be displayed in two paragraphs, each containing 3 easy chat words (2 on the first line and 1 on the second).
+    for (paragraphNum = 0; paragraphNum < 2; paragraphNum++)
+    {
+        // Line 1, 1st word
+        wordEnd = CopyEasyChatWord(wordEnd, *(lyrics++));
+        *(wordEnd++) = CHAR_SPACE;
+
+        // Line 1, 2nd word
+        wordEnd = CopyEasyChatWord(wordEnd, *(lyrics++));
+        *(wordEnd++) = CHAR_NEWLINE;
+
+        // Line 2, 1st word
+        wordEnd = CopyEasyChatWord(wordEnd, *(lyrics++));
+
+        if (paragraphNum == 0)
+        {
+            // Erase the 1st paragraph for displaying the 2nd.
+            // The == 0 check assumes there are only 2 paragraphs.
+            *(wordEnd++) = EXT_CTRL_CODE_BEGIN;
+            *(wordEnd++) = EXT_CTRL_CODE_FILL_WINDOW;
+        }
+    }
+}
+
+void PlayBardSong(void)
+{
+    StartBardSong(gSpecialVar_0x8004);
+    ScriptContext_Stop();
+}
+
+void HasHipsterTaughtWord(void)
+{
+    gSpecialVar_Result = (&gSaveBlock1Ptr->oldMan.hipster)->taughtWord;
+}
+
+void SetHipsterTaughtWord(void)
+{
+    (&gSaveBlock1Ptr->oldMan.hipster)->taughtWord = TRUE;
+}
+
+void HipsterTryTeachWord(void)
+{
+    u16 word = UnlockRandomTrendySaying();
+
+    if (word == EC_EMPTY_WORD)
+    {
+        // All words already unlocked
+        gSpecialVar_Result = FALSE;
+    }
+    else
+    {
+        CopyEasyChatWord(gStringVar1, word);
+        gSpecialVar_Result = TRUE;
+    }
+}
+
+void GiddyShouldTellAnotherTale(void)
+{
+    struct MauvilleManGiddy *giddy = &gSaveBlock1Ptr->oldMan.giddy;
+
+    if (giddy->taleCounter == GIDDY_MAX_TALES)
+    {
+        gSpecialVar_Result = FALSE;
+        giddy->taleCounter = 0;
+    }
+    else
+    {
+        gSpecialVar_Result = TRUE;
+    }
+}
+
+void GenerateGiddyLine(void)
+{
+    struct MauvilleManGiddy *giddy = &gSaveBlock1Ptr->oldMan.giddy;
+
+    if (giddy->taleCounter == 0)
+        InitGiddyTaleList();
+
+    // A line from Giddy is either a line following this format:
+    // "{random word} is so {adjective}! Don't you agree?",
+    // or one of the texts in sGiddyQuestions.
+    if (giddy->randomWords[giddy->taleCounter] != EC_EMPTY_WORD)
+    {
+        u8 *stringPtr;
+        u32 adjective = Random();
+        adjective %= ARRAY_COUNT(sGiddyAdjectives);
+
+        stringPtr = CopyEasyChatWord(gStringVar4, giddy->randomWords[giddy->taleCounter]);
+        stringPtr = StringCopy(stringPtr, GiddyText_Is);
+        stringPtr = StringCopy(stringPtr, sGiddyAdjectives[adjective]);
+        StringCopy(stringPtr, GiddyText_DontYouAgree);
+    }
+    else
+    {
+        StringCopy(gStringVar4, sGiddyQuestions[giddy->questionList[giddy->questionNum++]]);
+    }
+
+    // 10% chance for Giddy to stop telling tales.
+    if (!(Random() % 10))
+        giddy->taleCounter = GIDDY_MAX_TALES;
+    else
+        giddy->taleCounter++;
+
+    gSpecialVar_Result = TRUE;
+}
+
+static void InitGiddyTaleList(void)
+{
+    struct MauvilleManGiddy *giddy = &gSaveBlock1Ptr->oldMan.giddy;
+    u16 wordGroupsAndCount[][2] = {
+        {EC_GROUP_POKEMON,   0},
+        {EC_GROUP_LIFESTYLE, 0},
+        {EC_GROUP_HOBBIES,   0},
+        {EC_GROUP_MOVE_1,    0},
+        {EC_GROUP_MOVE_2,    0},
+        {EC_GROUP_POKEMON_NATIONAL, 0}
+    };
+    u16 i;
+    u16 totalWords;
+    u16 temp;
+    u16 var; // re-used
+
+    // Shuffle question list
+    for (i = 0; i < GIDDY_MAX_QUESTIONS; i++)
+        giddy->questionList[i] = i;
+    for (i = 0; i < GIDDY_MAX_QUESTIONS; i++)
+    {
+        var = Random() % (i + 1);
+        SWAP(giddy->questionList[i], giddy->questionList[var], temp);
+    }
+
+    // Count total number of words in above word groups
+    totalWords = 0;
+    for (i = 0; i < ARRAY_COUNT(wordGroupsAndCount); i++)
+    {
+        wordGroupsAndCount[i][1] = EasyChat_GetNumWordsInGroup(wordGroupsAndCount[i][0]);
+        totalWords += wordGroupsAndCount[i][1];
+    }
+
+    giddy->questionNum = 0;
+    temp = 0;
+    for (i = 0; i < GIDDY_MAX_TALES; i++)
+    {
+        var = Random() % 10;
+        if (var < 3 && temp < GIDDY_MAX_QUESTIONS)
+        {
+            // 30% chance for word to be empty (in which case Giddy
+            // will say one of his non-random questions), unless
+            // the limit for questions has been reached already.
+            giddy->randomWords[i] = EC_EMPTY_WORD;
+            temp++;
+        }
+        else
+        {
+            // Pick a random word id, then advance through the word
+            // groups until the group where that id landed.
+            s16 randWord = Random() % totalWords;
+            for (var = 0; i < ARRAY_COUNT(wordGroupsAndCount); var++)
+                if ((randWord -= wordGroupsAndCount[var][1]) <= 0)
+                    break;
+            if (var == ARRAY_COUNT(wordGroupsAndCount))
+                var = 0;
+
+            // Save the randomly selected word
+            giddy->randomWords[i] = GetRandomEasyChatWordFromUnlockedGroup(wordGroupsAndCount[var][0]);
+        }
+    }
+}
+
+static void ResetBardFlag(void)
+{
+    (&gSaveBlock1Ptr->oldMan.bard)->hasChangedSong = FALSE;
+}
+
+static void ResetHipsterFlag(void)
+{
+    (&gSaveBlock1Ptr->oldMan.hipster)->taughtWord = FALSE;
+}
+
+static void ResetTraderFlag(void)
+{
+    Trader_ResetFlag();
+}
+
+static void ResetStorytellerFlag(void)
+{
+    Storyteller_ResetFlag();
+}
+
+void ResetMauvilleOldManFlag(void)
+{
+    switch (GetCurrentMauvilleOldMan())
+    {
+    case MAUVILLE_MAN_BARD:
+        ResetBardFlag();
+        break;
+    case MAUVILLE_MAN_HIPSTER:
+        ResetHipsterFlag();
+        break;
+    case MAUVILLE_MAN_STORYTELLER:
+        ResetStorytellerFlag();
+        break;
+    case MAUVILLE_MAN_TRADER:
+        ResetTraderFlag();
+        break;
+    case MAUVILLE_MAN_GIDDY:
+        break;
+    }
+    SetMauvilleOldManObjEventGfx();
+}
+
+enum {
+    BARD_STATE_INIT,
+    BARD_STATE_WAIT_BGM,
+    BARD_STATE_GET_WORD,
+    BARD_STATE_HANDLE_WORD,
+    BARD_STATE_WAIT_WORD,
+    BARD_STATE_PAUSE,
+};
+
+#define tState              data[0]
+#define tWordState          data[1]
+#define tDelay              data[2]
+#define tCharIndex          data[3]
+#define tLyricsIndex        data[4]
+#define tUseNewSongLyrics   data[5]
+#define WORD_TO_PITCH_TABLE_INDEX(a) (MOD(a, (NUM_BARD_PITCH_TABLES_PER_SIZE - 1)) + (((a) >> 3) & 1))
+
+static void StartBardSong(bool8 useNewSongLyrics)
+{
+    u8 taskId = CreateTask(Task_BardSong, 80);
+
+    gTasks[taskId].tUseNewSongLyrics = useNewSongLyrics;
+}
+
+static void EnableTextPrinters(void)
+{
+    gDisableTextPrinters = FALSE;
+}
+
+static void DisableTextPrinters(struct TextPrinterTemplate *printer, u16 renderCmd)
+{
+    gDisableTextPrinters = TRUE;
+}
+
+static void DrawSongTextWindow(const u8 *str)
+{
+    DrawDialogueFrame(0, FALSE);
+    AddTextPrinterParameterized(0, FONT_NORMAL, str, 0, 2, 1, DisableTextPrinters);
+    gDisableTextPrinters = TRUE;
+    CopyWindowToVram(0, COPYWIN_FULL);
+}
+
+static void Task_BardSong(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    switch (task->tState)
+    {
+    case BARD_STATE_INIT:
+        PrepareSongText();
+        DrawSongTextWindow(gStringVar4);
+        task->tWordState = 0;
+        task->tDelay = 0;
+        task->tCharIndex = 0;
+        task->tLyricsIndex = 0;
+        FadeOutBGMTemporarily(4);
+        task->tState = BARD_STATE_WAIT_BGM;
+        break;
+    case BARD_STATE_WAIT_BGM:
+        if (IsBGMPausedOrStopped())
+            task->tState = BARD_STATE_GET_WORD;
+        break;
+    case BARD_STATE_GET_WORD:
+    {
+        struct MauvilleManBard *bard = &gSaveBlock1Ptr->oldMan.bard;
+        u8 *str = &gStringVar4[task->tCharIndex];
+        u16 wordLen = 0;
+
+        // Read letters until delimiter
+        while (*str != CHAR_SPACE
+            && *str != CHAR_NEWLINE
+            && *str != EXT_CTRL_CODE_BEGIN
+            && *str != EOS)
+        {
+            str++;
+            wordLen++;
+        }
+
+        if (!task->tUseNewSongLyrics)
+            sPitchTableIndex = WORD_TO_PITCH_TABLE_INDEX(bard->songLyrics[task->tLyricsIndex]);
+        else
+            sPitchTableIndex = WORD_TO_PITCH_TABLE_INDEX(bard->newSongLyrics[task->tLyricsIndex]);
+
+        CalcWordPitch((struct WordInfo *)task->data, wordLen, sPitchTableIndex);
+        task->tLyricsIndex++;
+
+        if (task->tDelay == 0)
+        {
+            task->tState = BARD_STATE_HANDLE_WORD;
+            task->tWordState = 0;
+        }
+        else
+        {
+            task->tState = BARD_STATE_PAUSE;
+            task->tWordState = 0;
+        }
+    }
+        break;
+    case BARD_STATE_PAUSE:
+        // Wait before singing next word
+        if (task->tDelay == 0)
+            task->tState = BARD_STATE_HANDLE_WORD;
+        else
+            task->tDelay--;
+        break;
+    case BARD_STATE_HANDLE_WORD:
+        if (gStringVar4[task->tCharIndex] == EOS)
+        {
+            // End song
+            FadeInBGM(6);
+            ScriptContext_Enable();
+            DestroyTask(taskId);
+        }
+        else if (gStringVar4[task->tCharIndex] == CHAR_SPACE)
+        {
+            // End of easy chat word, move on to the next one.
+            EnableTextPrinters();
+            task->tCharIndex++;
+            task->tState = BARD_STATE_GET_WORD;
+            task->tDelay = 0;
+        }
+        else if (gStringVar4[task->tCharIndex] == CHAR_NEWLINE)
+        {
+            // Handle newline
+            task->tCharIndex++;
+            task->tState = BARD_STATE_GET_WORD;
+            task->tDelay = 0;
+        }
+        else if (gStringVar4[task->tCharIndex] == EXT_CTRL_CODE_BEGIN)
+        {
+            // Handle ctrl code
+            // The only expected ctrl codes are those for clearing the end of the paragraph,
+            // so this assumes there's a new word coming and does a short delay before the next paragraph.
+            task->tCharIndex += 2;  // skip over control codes
+            task->tState = BARD_STATE_GET_WORD;
+            task->tDelay = 8;
+        }
+        else
+        {
+            // Handle regular word
+            switch (task->tWordState)
+            {
+            case 0:
+                EnableTextPrinters();
+                task->tWordState++;
+                break;
+            case 1:
+                GetWordPhonemes((struct WordInfo *)task->data, gStringVar4[task->tCharIndex]);
+                task->tWordState++;
+                break;
+            case 2:
+                GetWordSounds((struct WordInfo *)task->data);
+                task->tCharIndex++;
+                task->tWordState = 0;
+                task->tDelay = 16;
+                task->tState = BARD_STATE_WAIT_WORD;
+                break;
+            }
+        }
+        break;
+    case BARD_STATE_WAIT_WORD:
+        // Wait for word to finish being sung.
+        task->tDelay--;
+        if (task->tDelay == 0)
+            task->tState = BARD_STATE_HANDLE_WORD;
+        break;
+    }
+    RunTextPrintersAndIsPrinter0Active();
+}
+
+void SetMauvilleOldManObjEventGfx(void)
+{
+    VarSet(VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_BARD);
+}
+
+void SanitizeMauvilleOldManForRuby(union OldMan *oldMan)
+{
+    s32 i;
+
+    switch (oldMan->common.id)
+    {
+    case MAUVILLE_MAN_TRADER:
+    {
+        struct MauvilleOldManTrader *trader = &oldMan->trader;
+        for (i = 0; i < NUM_TRADER_ITEMS; i++)
+        {
+            if (IsStringJapanese(trader->playerNames[i]))
+                StringCopy(trader->playerNames[i], gText_Friend);
+        }
+        break;
+    }
+    case MAUVILLE_MAN_STORYTELLER:
+    {
+        struct MauvilleManStoryteller *storyteller = &oldMan->storyteller;
+        for (i = 0; i < NUM_STORYTELLER_TALES; i++)
+        {
+            if (IsStringJapanese(storyteller->trainerNames[i]))
+                StringCopyN(storyteller->trainerNames[i], gText_Friend, PLAYER_NAME_LENGTH);
+        }
+        break;
+    }
+    }
+}
+
+void SetMauvilleOldManLanguage(union OldMan *oldMan, u32 language1, u32 language2, u32 language3)
+{
+    s32 i;
+
+    switch (oldMan->common.id)
+    {
+    case MAUVILLE_MAN_TRADER:
+    {
+        struct MauvilleOldManTrader *trader = &oldMan->trader;
+
+        for (i = 0; i < NUM_TRADER_ITEMS; i++)
+        {
+            if (IsStringJapanese(trader->playerNames[i]))
+                trader->language[i] = language1;
+            else
+                trader->language[i] = language2;
+        }
+    }
+    break;
+    case MAUVILLE_MAN_STORYTELLER:
+    {
+        struct MauvilleManStoryteller *storyteller = &oldMan->storyteller;
+
+        for (i = 0; i < NUM_STORYTELLER_TALES; i++)
+        {
+            if (IsStringJapanese(storyteller->trainerNames[i]))
+                storyteller->language[i] = language1;
+            else
+                storyteller->language[i] = language2;
+        }
+    }
+    break;
+    case MAUVILLE_MAN_BARD:
+    {
+        struct MauvilleManBard *bard = &oldMan->bard;
+
+        if (language3 == LANGUAGE_JAPANESE)
+            bard->language = language1;
+        else
+            bard->language = language2;
+    }
+    break;
+    case MAUVILLE_MAN_HIPSTER:
+    {
+        struct MauvilleManHipster *hipster = &oldMan->hipster;
+
+        if (language3 == LANGUAGE_JAPANESE)
+            hipster->language = language1;
+        else
+            hipster->language = language2;
+    }
+    break;
+    case MAUVILLE_MAN_GIDDY:
+    {
+        struct MauvilleManGiddy *giddy = &oldMan->giddy;
+
+        if (language3 == LANGUAGE_JAPANESE)
+            giddy->language = language1;
+        else
+            giddy->language = language2;
+    }
+    break;
+    }
+}
+
+struct Story
+{
+    u8 stat;
+    u8 minVal;
+    const u8 *title;
+    const u8 *action;
+    const u8 *fullText;
 };
 
 static const struct Story sStorytellerStories[] = {
@@ -290,2282 +885,268 @@ static const struct Story sStorytellerStories[] = {
 static const s32 sNumStories = ARRAY_COUNT(sStorytellerStories);
 static const u32 sUnused = 8;
 
-__attribute__((naked)) void SetupBard(void)
+static void StorytellerSetup(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08120600\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _08120604\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r3, _08120608\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0812060C\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _08120610\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r4, _08120614\n\t"
-        "_081205E6:\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #5\n\t"
-        "	bls _081205E6\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120600: .4byte gSaveBlock1Ptr\n\t"
-        "_08120604: .4byte 0x00002E28\n\t"
-        "_08120608: .4byte 0x00002E51\n\t"
-        "_0812060C: .4byte gGameLanguage\n\t"
-        "_08120610: .4byte 0x00002E2A\n\t"
-        "_08120614: .4byte sDefaultBardSongLyrics\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+
+    sStorytellerPtr->id = MAUVILLE_MAN_STORYTELLER;
+    sStorytellerPtr->alreadyRecorded = FALSE;
+    for (i = 0; i < NUM_STORYTELLER_TALES; i++)
+    {
+        sStorytellerPtr->gameStatIDs[i] = 0;
+        sStorytellerPtr->trainerNames[0][i] = EOS;  // Maybe they meant storyteller->trainerNames[i][0] instead?
+    }
 }
 
-__attribute__((naked)) void SetupHipster(void)
+static void Storyteller_ResetFlag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08120630\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08120634\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strb r2, [r1, #1]\n\t"
-        "	ldr r0, _08120638\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120630: .4byte gSaveBlock1Ptr\n\t"
-        "_08120634: .4byte 0x00002E28\n\t"
-        "_08120638: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+
+    sStorytellerPtr->id = MAUVILLE_MAN_STORYTELLER;
+    sStorytellerPtr->alreadyRecorded = FALSE;
 }
 
-__attribute__((naked)) void ResetStorytellerFlag(void)
+static u32 StorytellerGetGameStat(u8 stat)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl StorytellerSetup\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetupGiddy(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08120664\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08120668\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r3, [r2, #1]\n\t"
-        "	ldr r0, _0812066C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _08120670\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120664: .4byte gSaveBlock1Ptr\n\t"
-        "_08120668: .4byte 0x00002E28\n\t"
-        "_0812066C: .4byte gGameLanguage\n\t"
-        "_08120670: .4byte 0x00002E48\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetTraderFlag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl TraderSetup\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetMauvilleOldMan()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081206A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0xb]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _081206E0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081206AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081206A8: .4byte gSaveBlock2Ptr\n\t"
-        "_081206AC: .4byte _081206B0\n\t"
-        "_081206B0:\n\t"
-        "	.4byte _081206C4\n\t"
-        "	.4byte _081206CA\n\t"
-        "	.4byte _081206D0\n\t"
-        "	.4byte _081206D6\n\t"
-        "	.4byte _081206DC\n\t"
-        "_081206C4:\n\t"
-        "	bl SetupBard\n\t"
-        "	b _081206E0\n\t"
-        "_081206CA:\n\t"
-        "	bl SetupHipster\n\t"
-        "	b _081206E0\n\t"
-        "_081206D0:\n\t"
-        "	bl ResetTraderFlag\n\t"
-        "	b _081206E0\n\t"
-        "_081206D6:\n\t"
-        "	bl ResetStorytellerFlag\n\t"
-        "	b _081206E0\n\t"
-        "_081206DC:\n\t"
-        "	bl SetupGiddy\n\t"
-        "_081206E0:\n\t"
-        "	bl SetMauvilleOldManObjEventGfx\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 GetCurrentMauvilleOldMan()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081206F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081206F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081206F4: .4byte gSaveBlock1Ptr\n\t"
-        "_081206F8: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_GetCurrentMauvilleMan(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08120710\n\t"
-        "	bl GetCurrentMauvilleOldMan\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120710: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HasBardSongBeenChanged(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08120724\n\t"
-        "	ldr r0, _08120728\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0812072C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120724: .4byte gSpecialVar_Result\n\t"
-        "_08120728: .4byte gSaveBlock1Ptr\n\t"
-        "_0812072C: .4byte 0x00002E51\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveBardSongLyrics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0812078C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _08120790\n\t"
-        "	adds r6, r4, r0\n\t"
-        "	ldr r1, _08120794\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldr r5, _08120798\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0812079C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "_0812074C:\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _0812074C\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	adds r5, #0x29\n\t"
-        "	adds r3, r6, #2\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	adds r4, #0xe\n\t"
-        "_0812076E:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #5\n\t"
-        "	bls _0812076E\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812078C: .4byte gSaveBlock1Ptr\n\t"
-        "_08120790: .4byte 0x00002E28\n\t"
-        "_08120794: .4byte 0x00002E42\n\t"
-        "_08120798: .4byte gSaveBlock2Ptr\n\t"
-        "_0812079C: .4byte 0x00002E4D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrepareSongText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0812080C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08120810\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r2, _08120814\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081207B6\n\t"
-        "	ldr r0, _08120818\n\t"
-        "	adds r4, r1, r0\n\t"
-        "_081207B6:\n\t"
-        "	ldr r2, _0812081C\n\t"
-        "	movs r5, #0\n\t"
-        "_081207BA:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0xfe\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081207FA\n\t"
-        "	movs r0, #0xfc\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "_081207FA:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _081207BA\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812080C: .4byte gSaveBlock1Ptr\n\t"
-        "_08120810: .4byte gSpecialVar_0x8004\n\t"
-        "_08120814: .4byte 0x00002E36\n\t"
-        "_08120818: .4byte 0x00002E2A\n\t"
-        "_0812081C: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayBardSong(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08120834\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl StartBardSong\n\t"
-        "	bl ScriptContext_Stop\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120834: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HasHipsterTaughtWord(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08120848\n\t"
-        "	ldr r0, _0812084C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08120850\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120848: .4byte gSpecialVar_Result\n\t"
-        "_0812084C: .4byte gSaveBlock1Ptr\n\t"
-        "_08120850: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetHipsterTaughtWord(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08120864\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08120868\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120864: .4byte gSaveBlock1Ptr\n\t"
-        "_08120868: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HipsterTryTeachWord(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl UnlockRandomTrendySaying\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _08120884\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0812088C\n\t"
-        "	ldr r1, _08120888\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08120896\n\t"
-        "	.align 2, 0\n\t"
-        "_08120884: .4byte 0x0000FFFF\n\t"
-        "_08120888: .4byte gSpecialVar_Result\n\t"
-        "_0812088C:\n\t"
-        "	ldr r0, _0812089C\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r1, _081208A0\n\t"
-        "	movs r0, #1\n\t"
-        "_08120896:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812089C: .4byte gStringVar1\n\t"
-        "_081208A0: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GiddyShouldTellAnotherTale(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081208C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081208C4\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bne _081208CC\n\t"
-        "	ldr r1, _081208C8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	b _081208D2\n\t"
-        "	.align 2, 0\n\t"
-        "_081208C0: .4byte gSaveBlock1Ptr\n\t"
-        "_081208C4: .4byte 0x00002E28\n\t"
-        "_081208C8: .4byte gSpecialVar_Result\n\t"
-        "_081208CC:\n\t"
-        "	ldr r1, _081208D8\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081208D2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081208D8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GenerateGiddyLine(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08120940\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _08120944\n\t"
-        "	adds r5, r4, r0\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081208F0\n\t"
-        "	bl InitGiddyTaleList\n\t"
-        "_081208F0:\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _08120948\n\t"
-        "	adds r6, r4, r1\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _0812094C\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08120960\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r4, r0\n\t"
-        "	ldr r0, _08120950\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r1, _08120954\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _08120958\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r1, _0812095C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _08120982\n\t"
-        "	.align 2, 0\n\t"
-        "_08120940: .4byte gSaveBlock1Ptr\n\t"
-        "_08120944: .4byte 0x00002E28\n\t"
-        "_08120948: .4byte 0x00002E2C\n\t"
-        "_0812094C: .4byte 0x0000FFFF\n\t"
-        "_08120950: .4byte gStringVar4\n\t"
-        "_08120954: .4byte GiddyText_Is\n\t"
-        "_08120958: .4byte sGiddyAdjectives\n\t"
-        "_0812095C: .4byte GiddyText_DontYouAgree\n\t"
-        "_08120960:\n\t"
-        "	ldr r0, _0812099C\n\t"
-        "	ldr r3, _081209A0\n\t"
-        "	ldrb r2, [r5, #2]\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	strb r1, [r5, #2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r6, #0xb9\n\t"
-        "	lsls r6, r6, #6\n\t"
-        "	adds r1, r4, r6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "_08120982:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081209A4\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _081209A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0812099C: .4byte gStringVar4\n\t"
-        "_081209A0: .4byte sGiddyQuestions\n\t"
-        "_081209A4:\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "_081209A8:\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	ldr r1, _081209B8\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081209B8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitGiddyTaleList(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	ldr r0, _08120A8C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _08120A90\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r1, _08120A94\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0x18\n\t"
-        "	bl memcpy\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	add r1, sp\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r2, #0xb9\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r3, r4, r2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "_081209EC:\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _081209EC\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	adds r3, #4\n\t"
-        "	mov sb, r3\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_08120A04:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r4, r5, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	adds r2, r6, r5\n\t"
-        "	ldrb r7, [r2]\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r7, [r1]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r5, r4, #0x10\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _08120A04\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r5, #0\n\t"
-        "_08120A32:\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl EasyChat_GetNumWordsInGroup\n\t"
-        "	add r4, r8\n\t"
-        "	strh r0, [r4]\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _08120A32\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_08120A5E:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #2\n\t"
-        "	bhi _08120A9C\n\t"
-        "	cmp r7, #7\n\t"
-        "	bhi _08120A9C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _08120A98\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	adds r4, r5, #1\n\t"
-        "	b _08120AEE\n\t"
-        "	.align 2, 0\n\t"
-        "_08120A8C: .4byte gSaveBlock1Ptr\n\t"
-        "_08120A90: .4byte 0x00002E28\n\t"
-        "_08120A94: .4byte sGiddyEasyChatGroups\n\t"
-        "_08120A98: .4byte 0x0000FFFF\n\t"
-        "_08120A9C:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sl\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r4, r5, #1\n\t"
-        "	lsls r6, r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	bhi _08120AD8\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	b _08120ACE\n\t"
-        "_08120ABE:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r5, #5\n\t"
-        "	bhi _08120AD8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "_08120ACE:\n\t"
-        "	subs r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _08120ABE\n\t"
-        "_08120AD8:\n\t"
-        "	cmp r1, #6\n\t"
-        "	bne _08120ADE\n\t"
-        "	movs r1, #0\n\t"
-        "_08120ADE:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetRandomEasyChatWordFromUnlockedGroup\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08120AEE:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #9\n\t"
-        "	bls _08120A5E\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetBardFlag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08120B18\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08120B1C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120B18: .4byte gSaveBlock1Ptr\n\t"
-        "_08120B1C: .4byte 0x00002E51\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetHipsterFlag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08120B30\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08120B34\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120B30: .4byte gSaveBlock1Ptr\n\t"
-        "_08120B34: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetupStoryteller(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Trader_ResetFlag\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetupTrader(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Storyteller_ResetFlag\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetMauvilleOldManFlag()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetCurrentMauvilleOldMan\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08120B96\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08120B68\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120B68: .4byte _08120B6C\n\t"
-        "_08120B6C:\n\t"
-        "	.4byte _08120B80\n\t"
-        "	.4byte _08120B86\n\t"
-        "	.4byte _08120B92\n\t"
-        "	.4byte _08120B8C\n\t"
-        "	.4byte _08120B96\n\t"
-        "_08120B80:\n\t"
-        "	bl ResetBardFlag\n\t"
-        "	b _08120B96\n\t"
-        "_08120B86:\n\t"
-        "	bl ResetHipsterFlag\n\t"
-        "	b _08120B96\n\t"
-        "_08120B8C:\n\t"
-        "	bl SetupTrader\n\t"
-        "	b _08120B96\n\t"
-        "_08120B92:\n\t"
-        "	bl SetupStoryteller\n\t"
-        "_08120B96:\n\t"
-        "	bl SetMauvilleOldManObjEventGfx\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartBardSong(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08120BC8\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08120BCC\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r4, [r1, #0x12]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120BC8: .4byte Task_BardSong + 1\n\t"
-        "_08120BCC: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08120BD0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08120BD8\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120BD8: .4byte gDisableTextPrinters\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BardSong_TextSubPrinter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08120BE4\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120BE4: .4byte gDisableTextPrinters\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DrawSongTextWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _08120C24\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldr r0, _08120C28\n\t"
-        "	strb r4, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120C24: .4byte BardSong_TextSubPrinter + 1\n\t"
-        "_08120C28: .4byte gDisableTextPrinters\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_BardSong(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08120C50\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _08120C46\n\t"
-        "	b _08120E0C\n\t"
-        "_08120C46:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08120C54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120C50: .4byte gTasks\n\t"
-        "_08120C54: .4byte _08120C58\n\t"
-        "_08120C58:\n\t"
-        "	.4byte _08120C70\n\t"
-        "	.4byte _08120C94\n\t"
-        "	.4byte _08120CA4\n\t"
-        "	.4byte _08120D4E\n\t"
-        "	.4byte _08120DFC\n\t"
-        "	.4byte _08120D3E\n\t"
-        "_08120C70:\n\t"
-        "	bl PrepareSongText\n\t"
-        "	ldr r0, _08120C90\n\t"
-        "	bl DrawSongTextWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	movs r0, #4\n\t"
-        "	bl FadeOutBGMTemporarily\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08120E0A\n\t"
-        "	.align 2, 0\n\t"
-        "_08120C90: .4byte gStringVar4\n\t"
-        "_08120C94:\n\t"
-        "	bl IsBGMPausedOrStopped\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08120CA0\n\t"
-        "	b _08120E0C\n\t"
-        "_08120CA0:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08120E0A\n\t"
-        "_08120CA4:\n\t"
-        "	ldr r0, _08120CC4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08120CC8\n\t"
-        "	adds r5, r0, r2\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	ldr r0, _08120CCC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrh r2, [r4, #0x12]\n\t"
-        "	ldr r7, _08120CD0\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #8\n\t"
-        "	b _08120CDE\n\t"
-        "	.align 2, 0\n\t"
-        "_08120CC4: .4byte gSaveBlock1Ptr\n\t"
-        "_08120CC8: .4byte 0x00002E28\n\t"
-        "_08120CCC: .4byte gStringVar4\n\t"
-        "_08120CD0: .4byte sUnusedPitchTableIndex\n\t"
-        "_08120CD4:\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "_08120CDE:\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120CEE\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	beq _08120CEE\n\t"
-        "	cmp r0, #0xfc\n\t"
-        "	beq _08120CEE\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08120CD4\n\t"
-        "_08120CEE:\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08120CFC\n\t"
-        "	movs r2, #0x10\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r5, #2\n\t"
-        "	b _08120D06\n\t"
-        "_08120CFC:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0xe\n\t"
-        "_08120D06:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	lsrs r0, r0, #3\n\t"
-        "	movs r2, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r7]\n\t"
-        "	ldrh r2, [r7]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl CalcWordPitch\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08120D36\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08120D38\n\t"
-        "_08120D36:\n\t"
-        "	movs r0, #5\n\t"
-        "_08120D38:\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120D3E:\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120E08\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120D4E:\n\t"
-        "	ldr r1, _08120D70\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r5, [r1]\n\t"
-        "	cmp r5, #0xff\n\t"
-        "	bne _08120D74\n\t"
-        "	movs r0, #6\n\t"
-        "	bl FadeInBGM\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _08120E0C\n\t"
-        "	.align 2, 0\n\t"
-        "_08120D70: .4byte gStringVar4\n\t"
-        "_08120D74:\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08120D8A\n\t"
-        "	bl sub_08120BD0\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	strh r5, [r4, #0xc]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120D8A:\n\t"
-        "	cmp r5, #0xfe\n\t"
-        "	bne _08120D9E\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	strh r1, [r4, #0xc]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120D9E:\n\t"
-        "	cmp r5, #0xfc\n\t"
-        "	bne _08120DB2\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120DB2:\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08120DD0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08120DC4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120DCA\n\t"
-        "	b _08120E0C\n\t"
-        "_08120DC4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08120DE2\n\t"
-        "	b _08120E0C\n\t"
-        "_08120DCA:\n\t"
-        "	bl sub_08120BD0\n\t"
-        "	b _08120DDA\n\t"
-        "_08120DD0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl GetWordPhonemes\n\t"
-        "_08120DDA:\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _08120E0C\n\t"
-        "_08120DE2:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	bl GetWordSounds\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08120E0A\n\t"
-        "_08120DFC:\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08120E0C\n\t"
-        "_08120E08:\n\t"
-        "	movs r0, #3\n\t"
-        "_08120E0A:\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_08120E0C:\n\t"
-        "	bl RunTextPrintersAndIsPrinter0Active\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetMauvilleOldManObjEventGfx(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08120E28\n\t"
-        "	movs r1, #0x45\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120E28: .4byte 0x00004010\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SanitizeMauvilleOldManForRuby(union OldMan *oldMan)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _08120E3A\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _08120E64\n\t"
-        "	b _08120E86\n\t"
-        "_08120E3A:\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_08120E3E:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r4, r6, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120E58\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _08120E60\n\t"
-        "	bl StringCopy\n\t"
-        "_08120E58:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _08120E3E\n\t"
-        "	b _08120E86\n\t"
-        "	.align 2, 0\n\t"
-        "_08120E60: .4byte gText_Friend\n\t"
-        "_08120E64:\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #8\n\t"
-        "	movs r5, #3\n\t"
-        "_08120E6A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120E7E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _08120E8C\n\t"
-        "	movs r2, #7\n\t"
-        "	bl StringCopyN\n\t"
-        "_08120E7E:\n\t"
-        "	adds r4, #7\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _08120E6A\n\t"
-        "_08120E86:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120E8C: .4byte gText_Friend\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetMauvilleOldManLanguage(union OldMan *oldMan, u32 language1, u32 language2, u32 language3)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08120F48\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08120EAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120EAC: .4byte _08120EB0\n\t"
-        "_08120EB0:\n\t"
-        "	.4byte _08120F16\n\t"
-        "	.4byte _08120F26\n\t"
-        "	.4byte _08120EC4\n\t"
-        "	.4byte _08120EEE\n\t"
-        "	.4byte _08120F34\n\t"
-        "_08120EC4:\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	adds r4, #0x32\n\t"
-        "_08120ECC:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120EE2\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _08120EE4\n\t"
-        "_08120EE2:\n\t"
-        "	strb r7, [r4]\n\t"
-        "_08120EE4:\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _08120ECC\n\t"
-        "	b _08120F48\n\t"
-        "_08120EEE:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x34\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	adds r6, #8\n\t"
-        "	movs r5, #3\n\t"
-        "_08120EF8:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08120F08\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r4]\n\t"
-        "	b _08120F0A\n\t"
-        "_08120F08:\n\t"
-        "	strb r7, [r4]\n\t"
-        "_08120F0A:\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r6, #7\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _08120EF8\n\t"
-        "	b _08120F48\n\t"
-        "_08120F16:\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _08120F20\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	b _08120F3C\n\t"
-        "_08120F20:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	b _08120F46\n\t"
-        "_08120F26:\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _08120F30\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	b _08120F48\n\t"
-        "_08120F30:\n\t"
-        "	strb r7, [r5, #2]\n\t"
-        "	b _08120F48\n\t"
-        "_08120F34:\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _08120F42\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "_08120F3C:\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _08120F48\n\t"
-        "_08120F42:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "_08120F46:\n\t"
-        "	strb r7, [r0]\n\t"
-        "_08120F48:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StorytellerSetup(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _08120F90\n\t"
-        "	ldr r0, _08120F94\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08120F98\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r3, [r0, #1]\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0xff\n\t"
-        "_08120F70:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _08120F70\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08120F90: .4byte sStorytellerPtr\n\t"
-        "_08120F94: .4byte gSaveBlock1Ptr\n\t"
-        "_08120F98: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Storyteller_ResetFlag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _08120FB4\n\t"
-        "	ldr r0, _08120FB8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08120FBC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08120FB4: .4byte sStorytellerPtr\n\t"
-        "_08120FB8: .4byte gSaveBlock1Ptr\n\t"
-        "_08120FBC: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StorytellerGetGameStat(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bne _08120FCC\n\t"
-        "	movs r0, #0\n\t"
-        "_08120FCC:\n\t"
-        "	bl GetGameStat\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (stat == 50)
+        stat = GAME_STAT_SAVED_GAME;
+    return GetGameStat(stat);
 }
 
 static const struct Story *GetStoryByStat(u32 stat)
 {
     s32 i;
 
-    for (i = 0; i < 36; i++)
+    for (i = 0; i < sNumStories; i++)
     {
         if (sStorytellerStories[i].stat == stat)
             return &sStorytellerStories[i];
     }
-    return &sStorytellerStories[35];
+    return &sStorytellerStories[sNumStories - 1];
 }
 
-const u8 *GetStoryTitleByStat(u32 stat)
+static const u8 *GetStoryTitleByStat(u32 stat)
 {
     return GetStoryByStat(stat)->title;
 }
 
-
-const u8 *GetStoryTextByStat(u32 stat)
+static const u8 *GetStoryTextByStat(u32 stat)
 {
     return GetStoryByStat(stat)->fullText;
 }
 
-
-const u8 *GetStoryActionByStat(u32 stat)
+static const u8 *GetStoryActionByStat(u32 stat)
 {
     return GetStoryByStat(stat)->action;
 }
 
-
-__attribute__((naked)) void GetFreeStorySlot(void)
+static u8 GetFreeStorySlot(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, _08121050\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08121048\n\t"
-        "_08121032:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #3\n\t"
-        "	bhi _08121048\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08121032\n\t"
-        "_08121048:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08121050: .4byte sStorytellerPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < NUM_STORYTELLER_TALES; i++)
+    {
+        if (sStorytellerPtr->gameStatIDs[i] == 0)
+            break;
+    }
+    return i;
 }
 
-__attribute__((naked)) void StorytellerGetRecordedTrainerStat(void)
+static u32 StorytellerGetRecordedTrainerStat(u32 trainer)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08121074\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, #0x24\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08121074: .4byte sStorytellerPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *ptr = sStorytellerPtr->statValues[trainer];
+
+    return ptr[0] | (ptr[1] << 8) | (ptr[2] << 16) | (ptr[3] << 24);
 }
 
-__attribute__((naked)) void StorytellerSetRecordedTrainerStat(void)
+static void StorytellerSetRecordedTrainerStat(u32 trainer, u32 val)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _08121094\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, #0x24\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	lsrs r0, r1, #8\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	strb r1, [r2, #3]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08121094: .4byte sStorytellerPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *ptr = sStorytellerPtr->statValues[trainer];
+
+    ptr[0] = val;
+    ptr[1] = val >> 8;
+    ptr[2] = val >> 16;
+    ptr[3] = val >> 24;
 }
 
-__attribute__((naked)) void HasTrainerStatIncreased(void)
+static bool32 HasTrainerStatIncreased(u32 trainer)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _081210BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl StorytellerGetGameStat\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StorytellerGetRecordedTrainerStat\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _081210C0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081210C2\n\t"
-        "	.align 2, 0\n\t"
-        "_081210BC: .4byte sStorytellerPtr\n\t"
-        "_081210C0:\n\t"
-        "	movs r0, #1\n\t"
-        "_081210C2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (StorytellerGetGameStat(sStorytellerPtr->gameStatIDs[trainer]) > StorytellerGetRecordedTrainerStat(trainer))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void GetStoryByStattellerPlayerName(void)
+static void GetStoryByStattellerPlayerName(u32 player, void *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r2, _081210F4\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	adds r1, #8\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #7\n\t"
-        "	bl memcpy\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081210F4: .4byte sStorytellerPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *name = sStorytellerPtr->trainerNames[player];
+
+    memset(dst, EOS, PLAYER_NAME_LENGTH + 1);
+    memcpy(dst, name, PLAYER_NAME_LENGTH);
 }
 
-__attribute__((naked)) void StorytellerSetPlayerName(void)
+static void StorytellerSetPlayerName(u32 player, const u8 *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r2, _08121124\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	adds r1, #8\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #7\n\t"
-        "	bl memset\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #7\n\t"
-        "	bl memcpy\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08121124: .4byte sStorytellerPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *name = sStorytellerPtr->trainerNames[player];
+    memset(name, EOS, PLAYER_NAME_LENGTH);
+    memcpy(name, src, PLAYER_NAME_LENGTH);
 }
 
-__attribute__((naked)) void StorytellerRecordNewStat(void)
+static void StorytellerRecordNewStat(u32 player, u32 stat)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r0, _0812119C\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	add r0, r8\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r0, _081211A0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl StorytellerSetPlayerName\n\t"
-        "	lsls r4, r6, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StorytellerGetGameStat\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r0, r8\n\t"
-        "	bl StorytellerSetRecordedTrainerStat\n\t"
-        "	ldr r5, _081211A4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StorytellerGetGameStat\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _081211A8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetStoryActionByStat\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x34\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, _081211AC\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812119C: .4byte sStorytellerPtr\n\t"
-        "_081211A0: .4byte gSaveBlock2Ptr\n\t"
-        "_081211A4: .4byte gStringVar1\n\t"
-        "_081211A8: .4byte gStringVar2\n\t"
-        "_081211AC: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    sStorytellerPtr->gameStatIDs[player] = stat;
+    StorytellerSetPlayerName(player, gSaveBlock2Ptr->playerName);
+    StorytellerSetRecordedTrainerStat(player, StorytellerGetGameStat(stat));
+    ConvertIntToDecimalStringN(gStringVar1, StorytellerGetGameStat(stat), STR_CONV_MODE_LEFT_ALIGN, 10);
+    StringCopy(gStringVar2, GetStoryActionByStat(stat));
+    sStorytellerPtr->language[player] = gGameLanguage;
 }
 
-__attribute__((naked)) void ScrambleStatList(void)
+static void ScrambleStatList(u8 *arr, s32 count)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, r6\n\t"
-        "	bge _081211C6\n\t"
-        "_081211BC:\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, r6\n\t"
-        "	blt _081211BC\n\t"
-        "_081211C6:\n\t"
-        "	cmp r6, #0\n\t"
-        "	ble _081211FC\n\t"
-        "	adds r5, r6, #0\n\t"
-        "_081211CC:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r4, r7, r4\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	strb r1, [r4]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081211CC\n\t"
-        "_081211FC:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < count; i++)
+        arr[i] = i;
+    for (i = 0; i < count; i++)
+    {
+        u32 a = Random() % count;
+        u32 b = Random() % count;
+        u8 temp;
+        SWAP(arr[a], arr[b], temp);
+    }
 }
 
-__attribute__((naked)) void StorytellerInitializeRandomStat(void)
+static bool8 StorytellerInitializeRandomStat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov r7, sp\n\t"
-        "	mov r8, sp\n\t"
-        "	ldr r0, _0812128C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	lsrs r0, r0, #3\n\t"
-        "	adds r0, #3\n\t"
-        "	lsrs r0, r0, #2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	mov sp, r1\n\t"
-        "	mov sb, sp\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x24\n\t"
-        "	bl ScrambleStatList\n\t"
-        "	movs r5, #0\n\t"
-        "_08121230:\n\t"
-        "	ldr r1, _08121290\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	ldrb r6, [r0, #1]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, _08121294\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _0812125E\n\t"
-        "_0812124C:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #3\n\t"
-        "	bgt _0812125E\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0812124C\n\t"
-        "_0812125E:\n\t"
-        "	cmp r1, #4\n\t"
-        "	bne _081212AE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StorytellerGetGameStat\n\t"
-        "	cmp r0, r6\n\t"
-        "	blo _081212AE\n\t"
-        "	ldr r0, _08121294\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0812129C\n\t"
-        "	ldr r0, _08121298\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StorytellerRecordNewStat\n\t"
-        "	b _081212AA\n\t"
-        "	.align 2, 0\n\t"
-        "_0812128C: .4byte sNumStories\n\t"
-        "_08121290: .4byte sStorytellerStories\n\t"
-        "_08121294: .4byte sStorytellerPtr\n\t"
-        "_08121298: .4byte sSelectedStory\n\t"
-        "_0812129C:\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StorytellerRecordNewStat\n\t"
-        "_081212AA:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081212B6\n\t"
-        "_081212AE:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x23\n\t"
-        "	ble _08121230\n\t"
-        "	movs r0, #0\n\t"
-        "_081212B6:\n\t"
-        "	mov sp, r8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 storyIds[sNumStories];
+    s32 i, j;
+
+    ScrambleStatList(storyIds, sNumStories);
+    for (i = 0; i < sNumStories; i++)
+    {
+        u8 stat = sStorytellerStories[storyIds[i]].stat;
+        u8 minVal = sStorytellerStories[storyIds[i]].minVal;
+
+        for (j = 0; j < NUM_STORYTELLER_TALES; j++)
+        {
+            if (sStorytellerPtr->gameStatIDs[j] == stat)
+                break;
+        }
+        if (j == NUM_STORYTELLER_TALES && StorytellerGetGameStat(stat) >= minVal)
+        {
+            sStorytellerPtr->alreadyRecorded = TRUE;
+            if (GetFreeStorySlot() == NUM_STORYTELLER_TALES)
+                StorytellerRecordNewStat(sSelectedStory, stat);
+            else
+                StorytellerRecordNewStat(GetFreeStorySlot(), stat);
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void StorytellerDisplayStory(void)
+static void StorytellerDisplayStory(u32 player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _08121310\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	ldr r4, _08121314\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StorytellerGetRecordedTrainerStat\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _08121318\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetStoryActionByStat\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _0812131C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetStoryByStattellerPlayerName\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetStoryTextByStat\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08121310: .4byte sStorytellerPtr\n\t"
-        "_08121314: .4byte gStringVar1\n\t"
-        "_08121318: .4byte gStringVar2\n\t"
-        "_0812131C: .4byte gStringVar3\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 stat = sStorytellerPtr->gameStatIDs[player];
+
+    ConvertIntToDecimalStringN(gStringVar1, StorytellerGetRecordedTrainerStat(player), STR_CONV_MODE_LEFT_ALIGN, 10);
+    StringCopy(gStringVar2, GetStoryActionByStat(stat));
+    GetStoryByStattellerPlayerName(player, gStringVar3);
+    ShowFieldMessage(GetStoryTextByStat(stat));
 }
 
-__attribute__((naked)) void PrintStoryList(void)
+static void PrintStoryList(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x19\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x12\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x17\n\t"
-        "	bl CreateWindowFromRect\n\t"
-        "	ldr r1, _081213E0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _081213E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08121392\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #0x12\n\t"
-        "_0812135A:\n\t"
-        "	bl GetStoryTitleByStat\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _081213E0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r1, r4, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _08121392\n\t"
-        "	ldr r0, _081213E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812135A\n\t"
-        "_08121392:\n\t"
-        "	ldr r4, _081213E0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r2, _081213E8\n\t"
-        "	lsls r1, r5, #4\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuDefaultCursorHeight\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081213E0: .4byte sStorytellerWindowId\n\t"
-        "_081213E4: .4byte sStorytellerPtr\n\t"
-        "_081213E8: .4byte gText_Exit\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    sStorytellerWindowId = CreateWindowFromRect(0, 0, 23, GetFreeStorySlot() * 2 + 2);
+    SetStandardWindowBorderStyle(sStorytellerWindowId, FALSE);
+    for (i = 0; i < NUM_STORYTELLER_TALES; i++)
+    {
+        u16 gameStatID = sStorytellerPtr->gameStatIDs[i];
+        if (gameStatID == 0)
+            break;
+        AddTextPrinterParameterized(sStorytellerWindowId, FONT_NORMAL, GetStoryTitleByStat(gameStatID), 10, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
+    }
+    AddTextPrinterParameterized(sStorytellerWindowId, FONT_NORMAL, gText_Exit, 10, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
+    InitMenuDefaultCursorHeight(sStorytellerWindowId, FONT_NORMAL, 0, 2, GetFreeStorySlot() + 1, 0);
+    CopyWindowToVram(sStorytellerWindowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void Task_StoryListMenu(void)
+static void Task_StoryListMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0812140C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r5, [r4, r0]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08121410\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _0812141C\n\t"
-        "	b _08121466\n\t"
-        "	.align 2, 0\n\t"
-        "_0812140C: .4byte gTasks\n\t"
-        "_08121410:\n\t"
-        "	bl PrintStoryList\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _08121466\n\t"
-        "_0812141C:\n\t"
-        "	bl Menu_ProcessInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08121466\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0812143E\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0812144C\n\t"
-        "_0812143E:\n\t"
-        "	ldr r1, _08121448\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08121454\n\t"
-        "	.align 2, 0\n\t"
-        "_08121448: .4byte gSpecialVar_Result\n\t"
-        "_0812144C:\n\t"
-        "	ldr r0, _0812146C\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r0, _08121470\n\t"
-        "	strb r4, [r0]\n\t"
-        "_08121454:\n\t"
-        "	ldr r0, _08121474\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl ClearToTransparentAndRemoveWindow\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_08121466:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812146C: .4byte gSpecialVar_Result\n\t"
-        "_08121470: .4byte sSelectedStory\n\t"
-        "_08121474: .4byte sStorytellerWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+    s32 selection;
+
+    switch (task->data[0])
+    {
+    case 0:
+        PrintStoryList();
+        task->data[0]++;
+        break;
+    case 1:
+        selection = Menu_ProcessInput();
+        if (selection == MENU_NOTHING_CHOSEN)
+            break;
+        if (selection == MENU_B_PRESSED || selection == GetFreeStorySlot())
+        {
+            gSpecialVar_Result = 0;
+        }
+        else
+        {
+            gSpecialVar_Result = 1;
+            sSelectedStory = selection;
+        }
+        ClearToTransparentAndRemoveWindow(sStorytellerWindowId);
+        DestroyTask(taskId);
+        ScriptContext_Enable();
+        break;
+    }
 }
 
-__attribute__((naked)) void StorytellerStoryListMenu(void)
+void StorytellerStoryListMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08121488\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08121488: .4byte Task_StoryListMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateTask(Task_StoryListMenu, 80);
 }
 
-__attribute__((naked)) void Script_StorytellerDisplayStory(void)
+void Script_StorytellerDisplayStory(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0812149C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl StorytellerDisplayStory\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812149C: .4byte sSelectedStory\n\t"
-        ".syntax divided\n\t"
-    );
+    StorytellerDisplayStory(sSelectedStory);
 }
 
-__attribute__((naked)) void StorytellerGetFreeStorySlot(void)
+u8 StorytellerGetFreeStorySlot(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081214BC\n\t"
-        "	ldr r0, _081214C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081214C4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl GetFreeStorySlot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081214BC: .4byte sStorytellerPtr\n\t"
-        "_081214C0: .4byte gSaveBlock1Ptr\n\t"
-        "_081214C4: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+    return GetFreeStorySlot();
 }
 
-__attribute__((naked)) void StorytellerUpdateStat(void)
+bool8 StorytellerUpdateStat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _081214F0\n\t"
-        "	ldr r0, _081214F4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _081214F8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r5, _081214FC\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	ldr r2, _08121500\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	bl HasTrainerStatIncreased\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08121504\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0812150E\n\t"
-        "	.align 2, 0\n\t"
-        "_081214F0: .4byte sStorytellerPtr\n\t"
-        "_081214F4: .4byte gSaveBlock1Ptr\n\t"
-        "_081214F8: .4byte 0x00002E28\n\t"
-        "_081214FC: .4byte sSelectedStory\n\t"
-        "_08121500: .4byte 0x00002E2C\n\t"
-        "_08121504:\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StorytellerRecordNewStat\n\t"
-        "	movs r0, #1\n\t"
-        "_0812150E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 stat;
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+    stat = sStorytellerPtr->gameStatIDs[sSelectedStory];
+
+    if (HasTrainerStatIncreased(sSelectedStory) == TRUE)
+    {
+        StorytellerRecordNewStat(sSelectedStory, stat);
+        return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void HasStorytellerAlreadyRecorded(void)
+bool8 HasStorytellerAlreadyRecorded(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0812152C\n\t"
-        "	ldr r0, _08121530\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08121534\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08121538\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0812153A\n\t"
-        "	.align 2, 0\n\t"
-        "_0812152C: .4byte sStorytellerPtr\n\t"
-        "_08121530: .4byte gSaveBlock1Ptr\n\t"
-        "_08121534: .4byte 0x00002E28\n\t"
-        "_08121538:\n\t"
-        "	movs r0, #0\n\t"
-        "_0812153A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+
+    if (sStorytellerPtr->alreadyRecorded == FALSE)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void Script_StorytellerInitializeRandomStat(void)
+bool8 Script_StorytellerInitializeRandomStat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0812155C\n\t"
-        "	ldr r0, _08121560\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08121564\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl StorytellerInitializeRandomStat\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0812155C: .4byte sStorytellerPtr\n\t"
-        "_08121560: .4byte gSaveBlock1Ptr\n\t"
-        "_08121564: .4byte 0x00002E28\n\t"
-        ".syntax divided\n\t"
-    );
+    sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
+    return StorytellerInitializeRandomStat();
 }
