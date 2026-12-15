@@ -26,29 +26,6 @@ enum {
     ICON_TYPE_DREAM,
 };
 
-// JP uses eight 24-byte message lines and two tilemap buffers.
-struct MailRead
-{
-    /*0x000*/ u8 message[8][24];
-    /*0x0C0*/ u8 playerName[12];
-    /*0x0CC*/ MainCallback exitCallback;
-    /*0x0D0*/ MainCallback callback;
-    /*0x0D4*/ struct Mail *mail;
-    /*0x0D8*/ bool8 hasText;
-    /*0x0D9*/ u8 signatureWidth;
-    /*0x0DA*/ u8 mailType;
-    /*0x0DB*/ u8 iconType;
-    /*0x0DC*/ u8 monIconSpriteId;
-    /*0x0DD*/ u8 international;
-    /*0x0DE*/ u8 language;
-    /*0x0DF*/ u8 unused;
-    /*0x0E0*/ u8 * (*parserSingle)(u8 *dest, u16 word);
-    /*0x0E4*/ u8 * (*parserMultiple)(u8 *dest, const u16 *src, u16 length1, u16 length2);
-    /*0x0E8*/ const struct MailLayout *layout;
-    /*0x0EC*/ u8 bg1TilemapBuffer[0x1000];
-    /*0x10EC*/ u8 bg2TilemapBuffer[0x1000];
-};
-
 // JP packs the signature position and width into one byte and pads each line to four bytes.
 struct MailLineLayout
 {
@@ -78,7 +55,38 @@ struct MailGraphics
     u16 textShadow;
 };
 
+// JP uses eight 24-byte message lines and two tilemap buffers.
+struct MailRead
+{
+    /*0x000*/ u8 message[8][24];
+    /*0x0C0*/ u8 playerName[12];
+    /*0x0CC*/ MainCallback exitCallback;
+    /*0x0D0*/ MainCallback callback;
+    /*0x0D4*/ struct Mail *mail;
+    /*0x0D8*/ bool8 hasText;
+    /*0x0D9*/ u8 signatureWidth;
+    /*0x0DA*/ u8 mailType;
+    /*0x0DB*/ u8 iconType;
+    /*0x0DC*/ u8 monIconSpriteId;
+    /*0x0DD*/ u8 language;
+    /*0x0DE*/ bool8 international;
+    /*0x0E0*/ u8 * (*parserSingle)(u8 *dest, u16 word);
+    /*0x0E4*/ u8 * (*parserMultiple)(u8 *dest, const u16 *src, u16 length1, u16 length2);
+    /*0x0E8*/ const struct MailLayout *layout;
+    /*0x0EC*/ u8 bg1TilemapBuffer[0x1000];
+    /*0x10EC*/ u8 bg2TilemapBuffer[0x1000];
+};
+
 static EWRAM_DATA struct MailRead *sMailRead = NULL;
+
+static void CB2_InitMailRead(void);
+static void BufferMailText(void);
+static void PrintMailText(void);
+static void VBlankCB_MailRead(void);
+static void CB2_MailRead(void);
+static void CB2_WaitForPaletteExitOnKeyPress(void);
+static void CB2_ExitOnKeyPress(void);
+static void CB2_ExitMailReadFreeVars(void);
 
 static const struct BgTemplate sBgTemplates[] = {
     {
@@ -448,23 +456,14 @@ static const struct MailLayout sMailLayouts_Tall[] = {
 
 static const u8 sMailFromText[] = _("　より");
 
-static void CB2_InitMailRead(void);
-static void BufferMailText(void);
-static void PrintMailText(void);
-static void VBlankCB_MailRead(void);
-static void CB2_MailRead(void);
-static void CB2_WaitForPaletteExitOnKeyPress(void);
-static void CB2_ExitOnKeyPress(void);
-static void CB2_ExitMailReadFreeVars(void);
-
 void ReadMail(struct Mail *mail, MainCallback exitCallback, bool8 hasText)
 {
     u16 buffer[2];
     u16 species;
 
     sMailRead = AllocZeroed(sizeof(*sMailRead));
-    sMailRead->international = TRUE;
-    sMailRead->language = 0; // JP: Japanese (GAME_LANGUAGE)
+    sMailRead->language = GAME_LANGUAGE;
+    sMailRead->international = FALSE;
     sMailRead->parserSingle = CopyEasyChatWord;
     sMailRead->parserMultiple = ConvertEasyChatWordsToString;
     if (IS_ITEM_MAIL(mail->itemId))
@@ -476,13 +475,13 @@ void ReadMail(struct Mail *mail, MainCallback exitCallback, bool8 hasText)
         sMailRead->mailType = ITEM_TO_MAIL(FIRST_MAIL_INDEX);
         hasText = FALSE;
     }
-    switch (sMailRead->language)
+    switch (sMailRead->international)
     {
-    case 0:
+    case FALSE:
     default:
         sMailRead->layout = &sMailLayouts_Wide[sMailRead->mailType];
         break;
-    case 1:
+    case TRUE:
         sMailRead->layout = &sMailLayouts_Tall[sMailRead->mailType];
         break;
     }
@@ -655,9 +654,8 @@ static void BufferMailText(void)
     u16 i;
     u8 numWords;
     u8 *ptr;
-    u8 fromText[4];
+    u8 fromText[sizeof(sMailFromText)];
 
-    // JP "From" text stored as raw 4 bytes in the ROM data region.
     memcpy(fromText, sMailFromText, sizeof(fromText));
 
     // Convert the easy chat words to strings line by line and buffer them to message
@@ -670,7 +668,7 @@ static void BufferMailText(void)
 
     // Buffer the signature
     ptr = StringCopy(sMailRead->playerName, sMailRead->mail->playerName);
-    if (!sMailRead->language)
+    if (!sMailRead->international)
     {
         StringCopy(ptr, fromText);
         sMailRead->signatureWidth = sMailRead->layout->signatureWidth - (StringLength(sMailRead->playerName) * 8 - 96);
