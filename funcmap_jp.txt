@@ -12428,18 +12428,18 @@ src/diploma.c
 08177ab4 PrintDiplomaText PrintDiplomaText
 src/berry_tag_screen.c
 08177afc DoBerryTagScreen DoBerryTagScreen
-08177b3c CB2_BerryTagScreen CB2_PokeblockFeed
-08177b58 VblankCB Swap_VblankCb
+08177b3c CB2_BerryTagScreen CB2_BerryTagScreen
+08177b58 VblankCB VblankCB
 08177b6c CB2_InitBerryTagScreen CB2_InitBerryTagScreen
 08177b98 InitBerryTagScreen InitBerryTagScreen
-08177cfc AddBerryTagTextToBg0 HandleInitBackgrounds
-08177d70 berry_tag_screen.s LoadBerryTagGfx
-08177ef0 PrintMysteryMenuText HandleInitWindows
-08177f34 berry_tag_screen.s PrintTextInBerryTagScreen
-08177f78 berry_tag_screen.s PrintBerrySize
+08177cfc HandleInitBackgrounds HandleInitBackgrounds
+08177d70 LoadBerryTagGfx LoadBerryTagGfx
+08177ef0 HandleInitWindows HandleInitWindows
+08177f34 PrintTextInBerryTagScreen PrintTextInBerryTagScreen
+08177f78 AddBerryTagTextToBg0 AddBerryTagTextToBg0
 08177fcc PrintAllBerryData PrintAllBerryData
-08177fe8 berry_tag_screen.s PrintBerryNumberAndName
-0817804c berry_tag_screen.s sub_0817804C
+08177fe8 PrintBerryNumberAndName PrintBerryNumberAndName
+0817804c PrintBerrySize PrintBerrySize
 08178108 PrintBerryFirmness PrintBerryFirmness
 08178188 PrintBerryDescription1 PrintBerryDescription1
 081781bc PrintBerryDescription2 PrintBerryDescription2
@@ -13933,7 +13933,7 @@ src/item_menu.c
 081ad0e8 PrintThereIsNoPokemon PrintThereIsNoPokemon
 081ad104 PrintItemCantBeHeld PrintItemCantBeHeld
 081ad148 sub_081AD148_jp HandleErrorMessage
-081ad170 ItemMenu_CheckTag ItemUseOutOfBattle_Mail
+081ad170 ItemMenu_CheckTag ItemMenu_CheckTag
 081ad190 ItemMenu_Cancel ItemMenu_Cancel
 081ad1d4 item_menu.s ItemMenu_UseInBattle
 081ad204 CB2_ReturnToBagMenuPocket CB2_ReturnToBagMenuPocket

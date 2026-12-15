@@ -1,5 +1,6 @@
 #include "global.h"
 #include "item_menu.h"
+#include "berry_tag_screen.h"
 #include "bg.h"
 #include "list_menu.h"
 #include "menu.h"
@@ -5282,25 +5283,10 @@ __attribute__((naked)) void sub_081AD148(void)
     );
 }
 
-__attribute__((naked)) void ItemMenu_CheckTag(void)
+static void ItemMenu_CheckTag(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _081AD188\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, _081AD18C\n\t"
-        "	str r1, [r2]\n\t"
-        "	bl Task_FadeAndCloseBagMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081AD188: .4byte gBagMenu\n\t"
-        "_081AD18C: .4byte 0x08177AFD\n\t"
-        ".syntax divided\n\t"
-    );
+    gBagMenu->newScreenCallback = DoBerryTagScreen;
+    Task_FadeAndCloseBagMenu(taskId);
 }
 
 __attribute__((naked)) void ItemMenu_Cancel(void)
@@ -7495,7 +7481,7 @@ static const struct MenuAction sItemMenuActions[] = {
     [ACTION_CHECK]             = {gMenuText_Check,    {(TaskFunc)ItemMenu_UseOutOfBattle}},
     [ACTION_WALK]              = {gMenuText_Walk,     {(TaskFunc)ItemMenu_UseOutOfBattle}},
     [ACTION_DESELECT]          = {gMenuText_Deselect, {(TaskFunc)ItemMenu_Register}},
-    [ACTION_CHECK_TAG]         = {gMenuText_CheckTag, {(TaskFunc)ItemMenu_CheckTag}},
+    [ACTION_CHECK_TAG]         = {gMenuText_CheckTag, {ItemMenu_CheckTag}},
     [ACTION_CONFIRM]           = {gMenuText_Confirm,  {Task_FadeAndCloseBagMenu}},
     [ACTION_SHOW]              = {gMenuText_Show,     {(TaskFunc)sub_081ADC44}},
     [ACTION_GIVE_FAVOR_LADY]   = {gMenuText_Give2,    {(TaskFunc)unknown_ItemMenu_Give2}},
