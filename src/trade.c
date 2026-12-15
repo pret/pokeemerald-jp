@@ -1,6 +1,5 @@
 #include "global.h"
 #include "malloc.h"
-#include "battle.h"
 #include "battle_anim.h"
 #include "battle_interface.h"
 #include "bg.h"
@@ -44,9 +43,7 @@
 #include "union_room.h"
 #include "util.h"
 #include "window.h"
-#include "constants/characters.h"
 #include "constants/contest.h"
-#include "constants/mystery_gift.h"
 #include "constants/items.h"
 #include "constants/moves.h"
 #include "constants/region_map_sections.h"
@@ -553,7 +550,7 @@ static void CB2_CreateTradeMenu(void)
     case 6:
         if (BufferTradeParties())
         {
-            SaveTradeGiftRibbons(); // SaveTradeGiftRibbons
+            SaveTradeGiftRibbons();
             gMain.state++;
         }
         break;
@@ -647,9 +644,7 @@ static void CB2_CreateTradeMenu(void)
             CreateSprite(&temp, (i * 32) + 24, 150, 1);
         }
 
-        sTradeMenu->cursorSpriteId = CreateSprite(&sSpriteTemplate_Cursor,
-                                                     sTradeMonSpriteCoords[0][0] * 8 + 32,
-                                                     sTradeMonSpriteCoords[0][1] * 8, 2);
+        sTradeMenu->cursorSpriteId = CreateSprite(&sSpriteTemplate_Cursor, sTradeMonSpriteCoords[0][0] * 8 + 32, sTradeMonSpriteCoords[0][1] * 8, 2);
         sTradeMenu->cursorPosition = 0;
         gMain.state++;
         rbox_fill_rectangle(0);
@@ -697,7 +692,7 @@ static void CB2_CreateTradeMenu(void)
     case 22:
         if (!gPaletteFade.active)
         {
-            gMain.callback1 = CB1_UpdateLink; // CB1_UpdateLink
+            gMain.callback1 = CB1_UpdateLink;
             SetMainCallback2(CB2_TradeMenu);
         }
         break;
@@ -1005,6 +1000,7 @@ static void LoadTradeBgGfx(u8 state)
     }
 }
 
+// Determine (based on party counts) where the main menu cursor can go
 static void SetActiveMenuOptions(void)
 {
     int i;
@@ -1041,6 +1037,7 @@ static void SetActiveMenuOptions(void)
 }
 
 
+// why not just use memcpy?
 static void Trade_Memcpy(void *dest, const void *src, u32 size)
 {
     u8 *_dest = dest;
@@ -1414,7 +1411,7 @@ static void TradeMenuMoveCursor(u8 *cursorPosition, u8 direction)
     if (newPosition == (PARTY_SIZE * 2)) // CANCEL
     {
         StartSpriteAnim(&gSprites[sTradeMenu->cursorSpriteId], CURSOR_ANIM_ON_CANCEL);
-        gSprites[sTradeMenu->cursorSpriteId].x = 0xE8; // JP: DISPLAY_WIDTH - 8
+        gSprites[sTradeMenu->cursorSpriteId].x = DISPLAY_WIDTH - 8;
         gSprites[sTradeMenu->cursorSpriteId].y = DISPLAY_HEIGHT;
     }
     else
@@ -2489,6 +2486,7 @@ static void PrintTradePartnerPartyNicknames(void)
     PrintPartyNicknames(TRADE_PARTNER);
 }
 
+// Returning to the party selection screen from the "is this trade ok?" screen
 static void RedrawPartyWindow(u8 whichParty)
 {
     CopyToBgTilemapBufferRect_ChangePalette(1, sTradePartyBoxTilemap, whichParty * 15, 0, 15, 17, 0);
@@ -3058,6 +3056,7 @@ static void SpriteCB_LinkMonGlowWireless(struct Sprite *sprite)
     }
 }
 
+// Palette flash for trade glow core
 static void SpriteCB_LinkMonShadow(struct Sprite *sprite)
 {
     if (!sprite->data[1])
@@ -3069,6 +3068,7 @@ static void SpriteCB_LinkMonShadow(struct Sprite *sprite)
     }
 }
 
+// Move cable down offscreen
 static void SpriteCB_CableEndSending(struct Sprite *sprite)
 {
     sprite->data[0]++;
@@ -3078,6 +3078,7 @@ static void SpriteCB_CableEndSending(struct Sprite *sprite)
         DestroySprite(sprite);
 }
 
+// Move cable up onscreen
 static void SpriteCB_CableEndReceiving(struct Sprite *sprite)
 {
     sprite->data[0]++;
@@ -3361,7 +3362,7 @@ static void TradeAnimInit_LoadGfx(void)
 {
     SetGpuReg(REG_OFFSET_DISPCNT, 0);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sTradeSequenceBgTemplates, 4);
+    InitBgsFromTemplates(0, sTradeSequenceBgTemplates, ARRAY_COUNT(sTradeSequenceBgTemplates));
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     SetBgTilemapBuffer(0, Alloc(BG_SCREEN_SIZE));
@@ -3389,7 +3390,7 @@ static void CB2_InitInGameTrade(void)
     {
     case 0:
         gSelectedTradeMonPositions[TRADE_PLAYER] = gSpecialVar_0x8005;
-        gSelectedTradeMonPositions[TRADE_PARTNER] = 6;
+        gSelectedTradeMonPositions[TRADE_PARTNER] = PARTY_SIZE;
         StringCopy(gLinkPlayers[0].name, gSaveBlock2Ptr->playerName);
         GetMonData(&gEnemyParty[0], MON_DATA_OT_NAME, otName);
         StringCopy(gLinkPlayers[1].name, otName);
@@ -3481,9 +3482,13 @@ static void UpdatePokedexForReceivedMon(u8 partyIdx)
     }
 }
 
-static void GetMultiplayerIdWrapper(void)
+// Functionally nop after commented code
+static void TryEnableNationalDexFromLinkPartner(void)
 {
-    GetMultiplayerId();
+    u8 UNUSED mpId = GetMultiplayerId();
+    // Originally in Ruby but commented out
+    /*if (gLinkPlayers[mpId ^ 1].lp_field_2 == 0x8000)
+        EnableNationalPokedex();*/
 }
 
 static void TradeMons(u8 playerPartyIdx, u8 partnerPartyIdx)
@@ -3513,7 +3518,7 @@ static void TradeMons(u8 playerPartyIdx, u8 partnerPartyIdx)
 
     UpdatePokedexForReceivedMon(playerPartyIdx);
     if (gReceivedRemoteLinkPlayers)
-        GetMultiplayerIdWrapper();
+        TryEnableNationalDexFromLinkPartner();
 }
 
 static void HandleLinkDataSend(void)
@@ -3713,6 +3718,7 @@ static void LoadTradeSequenceSpriteSheetsAndPalettes(void)
     LoadSpritePalette(&sSpritePalette_Gba);
 }
 
+// Buffers "[Pokemon] will be sent to [Trainer]" strings
 static void BufferTradeSceneStrings(void)
 {
     u8 mpId;
@@ -3738,6 +3744,7 @@ static void BufferTradeSceneStrings(void)
     }
 }
 
+// returns TRUE if it finished a link trade, FALSE if it finished an in-game trade or if sequence is still going
 static bool8 DoTradeAnim(void)
 {
     if (sTradeAnim->isCableTrade)
@@ -4786,6 +4793,8 @@ static bool8 DoTradeAnim_Wireless(void)
     return FALSE;
 }
 
+// Try to evolve a Pokémon received in a link trade
+// In-game trades resolve evolution during the trade sequence, in STATE_TRY_EVOLUTION
 static void CB2_TryLinkTradeEvolution(void)
 {
     u16 evoTarget;
@@ -5307,6 +5316,10 @@ static void Task_AnimateWirelessSignal(u8 taskId)
     }
 }
 
+#undef tIdx
+#undef tCounter
+#undef tSignalComingBack
+
 static void Task_OpenCenterWhiteColumn(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
@@ -5477,5 +5490,3 @@ static void CB2_SaveAndEndWirelessTrade(void)
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-
-// Keep JP constants after function emission to preserve agbcc code generation.

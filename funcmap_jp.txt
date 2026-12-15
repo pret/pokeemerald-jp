@@ -3109,7 +3109,7 @@ src/trade.c
 0807abcc TradeAnimInit_LoadGfx TradeAnimInit_LoadGfx
 0807acc8 CB2_InitInGameTrade CB2_InitInGameTrade
 0807ae9c UpdatePokedexForReceivedMon UpdatePokedexForReceivedMon
-0807aefc GetMultiplayerIdWrapper GetMultiplayerIdWrapper
+0807aefc TryEnableNationalDexFromLinkPartner TryEnableNationalDexFromLinkPartner
 0807af08 TradeMons TradeMons
 0807aff0 HandleLinkDataSend HandleLinkDataSend
 0807b044 CB2_InGameTrade CB2_InGameTrade
