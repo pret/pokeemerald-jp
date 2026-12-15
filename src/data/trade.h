@@ -326,7 +326,7 @@ static const u8 sUnusedCoords[][2] =
 
 static const u8 sText_EmptyString[] = _("");
 
-static const u8 sText_UnusedTextFormat[] = _("{COLOR 0x01}{HIGHLIGHT 0x00}{SHADOW 0x02}");
+static const u8 sText_UnusedTextFormat[] = _("{COLOR WHITE}{HIGHLIGHT TRANSPARENT}{SHADOW DARK_GRAY}");
 
 const u8 gText_MaleSymbol4[] = _("♂");
 
@@ -362,7 +362,7 @@ static const u8 sText_Trade[] = _("こうかんにだす");
 
 static const u8 sText_CancelTrade[] = _("こうかん　を　やめますか？");
 
-static const u8 sText_PressBButtonToQuit[] = _("Bボタン　で　もどります");
+static const u8 sJPText_PressBButtonToQuit[] = _("Bボタン　で　もどります");
 
 static const u8 *const sActionTexts[] =
 {
@@ -371,7 +371,7 @@ static const u8 *const sActionTexts[] =
     [TEXT_SUMMARY]      = sText_Summary,
     [TEXT_TRADE]        = sText_Trade,
     [TEXT_CANCEL_TRADE] = sText_CancelTrade,
-    [TEXT_JP_QUIT]      = sText_PressBButtonToQuit,
+    [TEXT_JP_QUIT]      = sJPText_PressBButtonToQuit,
 };
 
 static const u8 sText_Summary2[] = _("ステータスをみる");
@@ -384,15 +384,25 @@ static const struct MenuAction sSelectTradeMonActions[] =
     {sText_Trade2,   {Task_DrawSelectionTrade}},
 };
 
-static const u8 sText_CommunicationStandby[] = _("{COLOR 0x02}{HIGHLIGHT 0x01}{SHADOW 0x03}つうしんたいきちゅう！\nしばらくおまちください");
+static const u8 sText_CommunicationStandby[] = _(
+    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}つうしんたいきちゅう！\n"
+    "しばらくおまちください");
 
-static const u8 sText_TheTradeHasBeenCanceled[] = _("{COLOR 0x02}{HIGHLIGHT 0x01}{SHADOW 0x03}こうかんは\nキャンセル　されました！");
+static const u8 sText_TheTradeHasBeenCanceled[] = _(
+    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}こうかんは\n"
+    "キャンセル　されました！");
 
-static const u8 sText_OnlyPkmnForBattle[] = _("{COLOR 0x02}{HIGHLIGHT 0x01}{SHADOW 0x03}そのポケモンを　こうかんすると\nせんとうできなくなっちゃうよ！");
+static const u8 sText_OnlyPkmnForBattle[] = _(
+    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}そのポケモンを　こうかんすると\n"
+    "せんとうできなくなっちゃうよ！");
 
-static const u8 sText_WaitingForYourFriend[] = _("{COLOR 0x02}{HIGHLIGHT 0x01}{SHADOW 0x03}ともだちの　しゅうりょうを\nまっています⋯⋯");
+static const u8 sText_WaitingForYourFriend[] = _(
+    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}ともだちの　しゅうりょうを\n"
+    "まっています⋯⋯");
 
-static const u8 sText_YourFriendWantsToTrade[] = _("ともだちは　ポケモンの\nこうかんを　したいようです！");
+static const u8 sText_YourFriendWantsToTrade[] = _(
+    "ともだちは　ポケモンの\n"
+    "こうかんを　したいようです！");
 
 static const u8 *const sMessages[] =
 {
@@ -914,6 +924,7 @@ static const union AffineAnimCmd *const sAffineAnims_CrossingMonPics[] =
 
 static const struct InGameTrade sIngameTrades[] =
 {
+    [INGAME_TRADE_SEEDOT] =
     {
         .nickname = _("セブン"),
         .species = SPECIES_SEEDOT,
@@ -921,14 +932,15 @@ static const struct InGameTrade sIngameTrades[] =
         .abilityNum = 1,
         .otId = 38726,
         .conditions = {30, 5, 5, 5, 5},
-        .personality = 132,
+        .personality = 0x84,
         .heldItem = ITEM_CHESTO_BERRY,
-        .mailNum = 0xFF,
+        .mailNum = -1,
         .otName = _("マッチャン"),
         .otGender = MALE,
         .sheen = 10,
-        .requestedSpecies = SPECIES_RALTS,
+        .requestedSpecies = SPECIES_RALTS
     },
+    [INGAME_TRADE_PLUSLE] =
     {
         .nickname = _("プラプラ"),
         .species = SPECIES_PLUSLE,
@@ -936,14 +948,15 @@ static const struct InGameTrade sIngameTrades[] =
         .abilityNum = 0,
         .otId = 73996,
         .conditions = {5, 5, 30, 5, 5},
-        .personality = 111,
+        .personality = 0x6F,
         .heldItem = ITEM_WOOD_MAIL,
         .mailNum = 0,
         .otName = _("アッキー"),
         .otGender = MALE,
         .sheen = 10,
-        .requestedSpecies = SPECIES_VOLBEAT,
+        .requestedSpecies = SPECIES_VOLBEAT
     },
+    [INGAME_TRADE_HORSEA] =
     {
         .nickname = _("ゴロー"),
         .species = SPECIES_HORSEA,
@@ -951,14 +964,15 @@ static const struct InGameTrade sIngameTrades[] =
         .abilityNum = 0,
         .otId = 46285,
         .conditions = {5, 5, 5, 5, 30},
-        .personality = 127,
+        .personality = 0x7F,
         .heldItem = ITEM_WAVE_MAIL,
         .mailNum = 1,
         .otName = _("ソガチン"),
         .otGender = MALE,
         .sheen = 10,
-        .requestedSpecies = SPECIES_BAGON,
+        .requestedSpecies = SPECIES_BAGON
     },
+    [INGAME_TRADE_MEOWTH] =
     {
         .nickname = _("チー"),
         .species = SPECIES_MEOWTH,
@@ -966,21 +980,49 @@ static const struct InGameTrade sIngameTrades[] =
         .abilityNum = 0,
         .otId = 91481,
         .conditions = {5, 5, 5, 30, 5},
-        .personality = 139,
+        .personality = 0x8B,
         .heldItem = ITEM_RETRO_MAIL,
         .mailNum = 2,
         .otName = _("マリッペ"),
         .otGender = FEMALE,
         .sheen = 10,
-        .requestedSpecies = SPECIES_SKITTY,
-    },
+        .requestedSpecies = SPECIES_SKITTY
+    }
 };
 
 static const u16 sIngameTradeMail[][MAIL_WORDS_COUNT + 1] =
 {
-    {0x0161, 0x0829, 0x1033, 0x0182, 0x1034, 0x270E, 0x140C, 0x1239, 0x081A, 0x0000},
-    {0x018B, 0x1619, 0x1042, 0x2A74, 0x0E29, 0x180F, 0x140C, 0x1621, 0x1032, 0x0000},
-    {0x013B, 0x0800, 0x0C01, 0x2A34, 0x1034, 0x262D, 0x1421, 0x0418, 0x103E, 0x0000},
+    {
+        EC_POKEMON(PLUSLE),
+        EC_WORD_COUNT_ON,
+        EC_WORD_SINCE,
+        EC_POKEMON(VOLBEAT),
+        EC_WORD_OF,
+        EC_MOVE2(HELPING_HAND),
+        EC_WORD_FULL,
+        EC_WORD_SEE,
+        EC_WORD_HEY_QUES
+    }, {
+        EC_POKEMON(BAGON),
+        EC_WORD_TRAINS,
+        EC_WORD_THAN,
+        EC_POKEMON_NATIONAL(HORSEA),
+        EC_WORD_ALSO,
+        EC_WORD_TRAIN,
+        EC_WORD_FULL,
+        EC_WORD_KNOWS,
+        EC_WORD_EVER
+    }, {
+        EC_POKEMON(SKITTY),
+        EC_WORD_THANKS,
+        EC_WORD_EXCL_EXCL,
+        EC_POKEMON_NATIONAL(MEOWTH),
+        EC_WORD_OF,
+        EC_MOVE2(GROWL),
+        EC_WORD_MUCH,
+        EC_WORD_CUTE,
+        EC_WORD_WITHOUT
+    }
 };
 
 const u8 gText_XWillBeSentToY[] = _(

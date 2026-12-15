@@ -4827,7 +4827,6 @@ extern const u16 gBerryBlenderMiscPalette[];
 extern const u16 gBerryBlenderArrowPalette[];
 extern const u32 gBerryBlenderCenter_Gfx[];
 extern const u32 gBerryBlenderOuter_Gfx[];
-// JP's byte-identical compressed stream is 0x311 bytes, not u32-aligned.
 extern const u32 gBerryBlenderOuter_Tilemap[];
 
 // Slot Machine
@@ -4915,6 +4914,7 @@ extern const u16 gTradeGba2_Pal[];
 extern const u8 gTradeGba_Gfx[];
 extern const u16 gTradeMenuMonBox_Tilemap[];
 extern const u8 gTradeCursor_Gfx[];
+extern const u16 gTradeCursor_Pal[];
 
 // Party menu
 extern const u32 gPartyMenuPokeball_Gfx[];
@@ -5073,9 +5073,4 @@ extern const u16 gMonMarkingsMenu_Pal[];
 
 // Slot Machine
 
-
 #endif //GUARD_GRAPHICS_H
-extern const u16 gTradeCursor_Pal[];
-extern const u16 gTradeUnused_Tilemap[];
-extern const u16 gTradeGba_Pal[];
-extern const u8 gBerryBlenderBetaArrow_Gfx[];

@@ -939,9 +939,11 @@ static const u8 sBlackPokeblockFlavorFlags[] =
 
 // JP-only bytes after the ten masks; the modulo-10 reader does not consume them.
 static const u8 sBlackPokeblockFlavorExtraData[] = {11, 10, 3, 15, 8, 255};
-static const u8 sText_SavingDontTurnOffPower[] = _(
+
+const u8 gText_SavingDontTurnOff2[] = _(
     "ポケモンレポートに　かきこんでいます　　　　\n"
     "でんげんを　きらないで　ください　　　　　　");
+
 static const u8 sText_GoodTvReady[] = _(
     "\n"
     "いいTVができました　");
@@ -2893,7 +2895,7 @@ static void CB2_CheckPlayAgainLink(void)
             sBerryBlender->gameEndState = 5;
         break;
     case 5:
-        PrintMessage(&sBerryBlender->textState, sText_SavingDontTurnOffPower, 0);
+        PrintMessage(&sBerryBlender->textState, gText_SavingDontTurnOff2, 0);
         SetLinkStandbyCallback();
         sBerryBlender->gameEndState++;
         break;
