@@ -1,6 +1,7 @@
 AS := tools/binutils/bin/arm-none-eabi-as
 LD := tools/binutils/bin/arm-none-eabi-ld
 OBJCOPY := tools/binutils/bin/arm-none-eabi-objcopy
+NM := tools/binutils/bin/arm-none-eabi-nm
 SHA1SUM := $(shell command -v sha1sum >/dev/null 2>&1 && printf 'sha1sum' || printf 'shasum -a 1') -c
 TOOLS_DIR := tools
 BIN2C := $(TOOLS_DIR)/bin2c/bin2c
@@ -249,10 +250,20 @@ $(SYSCALL_LIB): libagbsyscall
 LD_SCRIPT := ld_script.ld
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
 
+# JP agbcc builds the textbox pointer with mov/lsl instead of a literal pool.
+# Resolve it from the graphics section and verify it against the final ELF.
+GFX_BASE := $(shell awk '$$1 == "__gfx_load_address" { sub(/;/, "", $$3); print $$3 }' $(LD_SCRIPT))
+textbox_symbol = $(NM) -P $(1) | awk '$$1 == "gBattleTextboxTiles" && $$2 == "R" {print "0x" $$3}'
+TEXTBOX_ADDR = ($(GFX_BASE) + $(shell $(call textbox_symbol,$(C_BUILDDIR)/graphics.o)))
+TEXTBOX_USERS := $(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o)
+$(TEXTBOX_USERS): $(C_BUILDDIR)/graphics.o $(LD_SCRIPT) $(NM)
+$(TEXTBOX_USERS): private CPPFLAGS += -DBATTLE_TEXTBOX_TILES_ADDR='$(TEXTBOX_ADDR)'
+
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
 $(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a $(OBJ_DIR)/libc.a $(SYSCALL_LIB) $(C_SYSCALL_LIB) $(GBAFIX) $(LD)
 	cd $(OBJ_DIR) && ../../$(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB)
+	@test $$(( $(TEXTBOX_ADDR) )) -eq $$(( $$($(call textbox_symbol,$@)) )) || { echo "Unexpected gBattleTextboxTiles address"; exit 1; }
 	$(GBAFIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(REVISION) --silent
 
 $(ASM_BUILDDIR)/%.o: $(ASM_SUBDIR)/%.s Makefile

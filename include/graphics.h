@@ -3199,12 +3199,10 @@ extern const u32 gBerryFixWindow_Gfx[];
 extern const u32 gBerryFixWindow_Tilemap[];
 extern const u16 gBerryFixWindow_Pal[];
 
-extern const u32 gBattleTextboxTiles[];
-// JP materializes the fixed address with a shift instead of a literal load.
-#ifdef NONMATCHING
-#define BATTLE_TEXTBOX_TILES gBattleTextboxTiles
+#if defined(BATTLE_TEXTBOX_TILES_ADDR) && !defined(NONMATCHING)
+#define gBattleTextboxTiles ((const u32 *)BATTLE_TEXTBOX_TILES_ADDR)
 #else
-#define BATTLE_TEXTBOX_TILES ((const u32 *)0x08C00000)
+extern const u32 gBattleTextboxTiles[];
 #endif
 extern const u32 gBattleTextboxTilemap[];
 extern const u32 gBattleTextboxPalette[];

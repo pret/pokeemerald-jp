@@ -1256,8 +1256,6 @@ SECTIONS {
         src/graphics.o(.rodata);
     } > ROM =0
 
-    ASSERT(gBattleTextboxTiles == 0x08C00000, "BATTLE_TEXTBOX_TILES must match gBattleTextboxTiles")
-
     unused_rom_data 0x8f00000 :
     {
         src/unused_rom_data.o(.rodata);
