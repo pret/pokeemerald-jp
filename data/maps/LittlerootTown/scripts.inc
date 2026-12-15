@@ -850,7 +850,7 @@ LittlerootTown_EventScript_GiveRunningShoes::
 	delay 30
 	return
 
-LittlerootTown_Text_OurNewHomeLetsGoInside: @ 0x081E42E6
+LittlerootTown_Text_OurNewHomeLetsGoInside:
 	.string "ママ“{PLAYER}　おつかれさま！\p"
 	.string "ながいあいだ　トラックに　ゆられて\n"
 	.string "たいへん　だったでしょ？\p"
@@ -862,10 +862,10 @@ LittlerootTown_Text_OurNewHomeLetsGoInside: @ 0x081E42E6
 	.string "こんどは　{PLAYER}の　おへやも　あるのよ！\n"
 	.string "さあ　なかに　はいりましょ！$"
 
-LittlerootTown_Text_WaitPlayer: @ 0x081E437D
+LittlerootTown_Text_WaitPlayer:
 	.string "ママ“まって　{PLAYER}！$"
 
-LittlerootTown_Text_WearTheseRunningShoes: @ 0x081E4388
+LittlerootTown_Text_WearTheseRunningShoes:
 	.string "ママ“{PLAYER}！　{PLAYER}！\n"
 	.string "オダマキはかせに　あいさつ　した？\p"
 	.string "あら！　かわいい　ポケモン！\n"
@@ -878,11 +878,11 @@ LittlerootTown_Text_WearTheseRunningShoes: @ 0x081E4388
 	.string "いろんな　ところ\n"
 	.string "はしれるように　なるわよ！$"
 
-LittlerootTown_Text_SwitchShoesWithRunningShoes: @ 0x081E4432
+LittlerootTown_Text_SwitchShoesWithRunningShoes:
 	.string "{PLAYER}は　ランニングシューズに\n"
 	.string "はきかえた！$"
 
-LittlerootTown_Text_ExplainRunningShoes: @ 0x081E4448
+LittlerootTown_Text_ExplainRunningShoes:
 	.string "ママ“{PLAYER}！\n"
 	.string "これが　せつめいしょ　よ\p"
 	.string "‘ランニングシューズは\n"
@@ -891,7 +891,7 @@ LittlerootTown_Text_ExplainRunningShoes: @ 0x081E4448
 	.string "　ランニングシューズを　はいて\n"
 	.string "　おもいっきり　そとを　はしろう！’$"
 
-LittlerootTown_Text_ComeHomeIfAnythingHappens: @ 0x081E44B3
+LittlerootTown_Text_ComeHomeIfAnythingHappens:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
 	.string "あなたが　じぶんの　ポケモンを\n"
@@ -901,29 +901,29 @@ LittlerootTown_Text_ComeHomeIfAnythingHappens: @ 0x081E44B3
 	.string "なにか　あれば　かえって　くればいいから\p"
 	.string "じゃあ　がんばってね！$"
 
-LittlerootTown_Text_CanUsePCToStoreItems: @ 0x081E452C
+LittlerootTown_Text_CanUsePCToStoreItems:
 	.string "パソコンを　つかえば\n"
 	.string "どうぐや　ポケモンが　ほぞん　できるんだ！\p"
 	.string "かがくの　ちからって　しびれるーっ！$"
 
-LittlerootTown_Text_BirchSpendsDaysInLab: @ 0x081E4560
+LittlerootTown_Text_BirchSpendsDaysInLab:
 	.string "ずーっと　けんきゅうしつに　こもって\n"
 	.string "しらべものを　しているかと　おもえば\l"
 	.string "とつぜん　のやまに　とびだしていく⋯⋯\p"
 	.string "オダマキはかせって　いったい\n"
 	.string "いつ　うちに　かえっているんだろう？$"
 
-LittlerootTown_Text_IfYouGoInGrassPokemonWillJumpOut: @ 0x081E45BC
+LittlerootTown_Text_IfYouGoInGrassPokemonWillJumpOut:
 	.string "あの　あの　あのね！\p"
 	.string "ここから　さきの　どうろ\n"
 	.string "くさむらに　はいると\l"
 	.string "やせいの　ポケモンが　でてくるの！$"
 
-LittlerootTown_Text_DangerousIfYouDontHavePokemon: @ 0x081E45F1
+LittlerootTown_Text_DangerousIfYouDontHavePokemon:
 	.string "じぶんの　ポケモンを　もってないと\n"
 	.string "あぶないの！$"
 
-LittlerootTown_Text_CanYouGoSeeWhatsHappening: @ 0x081E460A
+LittlerootTown_Text_CanYouGoSeeWhatsHappening:
 	.string "ねえ　ねえ！\p"
 	.string "いま　まちの　そとから\n"
 	.string "こわーい　ポケモンの　こえが　きこえたよ！\p"
@@ -932,28 +932,28 @@ LittlerootTown_Text_CanYouGoSeeWhatsHappening: @ 0x081E460A
 	.string "{STR_VAR_1}\n"
 	.string "わたしの　かわりに　みてきて　くれる？$"
 
-LittlerootTown_Text_YouSavedBirch: @ 0x081E4671
+LittlerootTown_Text_YouSavedBirch:
 	.string "{STR_VAR_1}の　おかげで\n"
 	.string "はかせ　たすかった！　よかったー$"
 
-LittlerootTown_Text_GoodLuckCatchingPokemon: @ 0x081E468B
+LittlerootTown_Text_GoodLuckCatchingPokemon:
 	.string "ポケモンを　つかまえに　いくの？\n"
 	.string "がんばってね！$"
 
-LittlerootTown_Text_TownSign: @ 0x081E46A4
+LittlerootTown_Text_TownSign:
 	.string "ここは　ミシロ　タウン\n"
 	.string "どんな　いろにも　そまらない　まち$"
 
-LittlerootTown_Text_ProfBirchsLab: @ 0x081E46C2
+LittlerootTown_Text_ProfBirchsLab:
 	.string "‘オダマキ　ポケモン　けんきゅうじょ’$"
 
-LittlerootTown_Text_PlayersHouse: @ 0x081E46D6
+LittlerootTown_Text_PlayersHouse:
 	.string "‘{PLAYER}の　いえ’$"
 
-LittlerootTown_Text_ProfBirchsHouse: @ 0x081E46DF
+LittlerootTown_Text_ProfBirchsHouse:
 	.string "‘オダマキ　はかせの　いえ’$"
 
-LittlerootTown_Text_BirchSomethingToShowYouAtLab: @ 0x081E46EE
+LittlerootTown_Text_BirchSomethingToShowYouAtLab:
 	.string "オダマキ“いやー　{PLAYER}{KUN}！\n"
 	.string "それにしても　みごと　だったね\p"
 	.string "さいしょに　きみを　みたときから\n"

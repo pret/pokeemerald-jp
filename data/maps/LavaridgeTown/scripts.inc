@@ -262,7 +262,7 @@ LavaridgeTown_EventScript_HerbShopSign::
 	msgbox LavaridgeTown_Text_HerbShopSign, MSGBOX_SIGN
 	end
 
-LavaridgeTown_Text_MayNiceBadgesTakeThis: @ 0x081E594F
+LavaridgeTown_Text_MayNiceBadgesTakeThis:
 	.string "ハルカ“{PLAYER}{KUN}！　ひさしぶり！\p"
 	.string "あら？　あたしが　おんせんに\n"
 	.string "はいったり　してる　あいだに\l"
@@ -272,7 +272,7 @@ LavaridgeTown_Text_MayNiceBadgesTakeThis: @ 0x081E594F
 	.string "じゃあ　これを　あげても\n"
 	.string "だいじょうぶ　だよね$"
 
-LavaridgeTown_Text_MayExplainGoGogglesChallengeDad: @ 0x081E59CC
+LavaridgeTown_Text_MayExplainGoGogglesChallengeDad:
 	.string "ハルカ“その　ゴーゴーゴーグルが　あると\n"
 	.string "111ばん　どうろの　さばくにも\l"
 	.string "はいれるように　なるんだよ！\p"
@@ -284,7 +284,7 @@ LavaridgeTown_Text_MayExplainGoGogglesChallengeDad: @ 0x081E59CC
 	.string "おとうさんに　ちょうせん　しようかな？\p"
 	.string "{PLAYER}{KUN}　じゃあ　またね！$"
 
-LavaridgeTown_Text_BrendanNiceBadgesTakeThis: @ 0x081E5A74
+LavaridgeTown_Text_BrendanNiceBadgesTakeThis:
 	.string "ユウキ“{PLAYER}　ひさしぶり　だな\n"
 	.string "ちょうしは　どう？\p"
 	.string "ふうん⋯⋯\n"
@@ -292,7 +292,7 @@ LavaridgeTown_Text_BrendanNiceBadgesTakeThis: @ 0x081E5A74
 	.string "じゃ\n"
 	.string "こいつを　やろうかな？$"
 
-LavaridgeTown_Text_BrendanExplainGoGogglesChallengeDad: @ 0x081E5AB6
+LavaridgeTown_Text_BrendanExplainGoGogglesChallengeDad:
 	.string "ユウキ“それを　もっていれば\n"
 	.string "111ばん　どうろの　さばくに　はいれるよ\p"
 	.string "さばくにしか　いない\n"
@@ -305,7 +305,7 @@ LavaridgeTown_Text_BrendanExplainGoGogglesChallengeDad: @ 0x081E5AB6
 	.string "{PLAYER}と　ちがって　つよそうだからな\p"
 	.string "じゃな！$"
 
-LavaridgeTown_Text_HaveEggWillYouTakeIt: @ 0x081E5B4B
+LavaridgeTown_Text_HaveEggWillYouTakeIt:
 	.string "タマゴを　かえそうと　おもって\n"
 	.string "すなぶろに　いれて　あたためていたが\l"
 	.string "それだけ　じゃあ　だめらしいの⋯⋯\p"
@@ -316,29 +316,29 @@ LavaridgeTown_Text_HaveEggWillYouTakeIt: @ 0x081E5B4B
 	.string "どうかね？\n"
 	.string "タマゴを　かえして　みるかね？$"
 
-LavaridgeTown_Text_HopeYoullWalkPlentyWithEgg: @ 0x081E5BE6
+LavaridgeTown_Text_HopeYoullWalkPlentyWithEgg:
 	.string "タマゴと　いっしょに\n"
 	.string "たーっぷり　あるいて　おくれ！$"
 
-LavaridgeTown_Text_ReceivedTheEgg: @ 0x081E5C01
+LavaridgeTown_Text_ReceivedTheEgg:
 	.string "{PLAYER}は\n"
 	.string "タマゴを　もらった！$"
 
-LavaridgeTown_Text_NoRoomForThisEgg: @ 0x081E5C10
+LavaridgeTown_Text_NoRoomForThisEgg:
 	.string "あれ？　ポケモン　いっぱいで\n"
 	.string "タマゴを　つれて　あるけないよ⋯⋯$"
 
-LavaridgeTown_Text_AsYouWishThen: @ 0x081E5C31
+LavaridgeTown_Text_AsYouWishThen:
 	.string "そうかね⋯⋯\p"
 	.string "まあ　タマゴを　かえしたく　なったら\n"
 	.string "また　はなしかけて　おくれよ$"
 
-LavaridgeTown_Text_EverySoOftenEggFoundAtDayCare: @ 0x081E5C5A
+LavaridgeTown_Text_EverySoOftenEggFoundAtDayCare:
 	.string "ポケモンの　タマゴは\n"
 	.string "ときどき　そだてやさんで　みつかる⋯⋯\p"
 	.string "そんな　うわさを　きいたよ$"
 
-LavaridgeTown_Text_HotSpringsNeverRunDry: @ 0x081E5C87
+LavaridgeTown_Text_HotSpringsNeverRunDry:
 	.string "くめども　くめども　おゆが　でる\n"
 	.string "ポットでも　ないのに　おゆが　でる\p"
 	.string "⋯⋯ふしぎ　じゃろ？\p"
@@ -346,43 +346,43 @@ LavaridgeTown_Text_HotSpringsNeverRunDry: @ 0x081E5C87
 	.string "ちかすいが　ようがんの　ねつで\l"
 	.string "あたためられて　いるのじゃよ！$"
 
-LavaridgeTown_Text_PokemonNippedBackside: @ 0x081E5CE8
+LavaridgeTown_Text_PokemonNippedBackside:
 	.string "こうして　すなに　うまっていると\n"
 	.string "はあぁ⋯⋯\p"
 	.string "あたたかくって　イイキモチ⋯⋯\p"
 	.string "⋯⋯ん？　イテテッ！\p"
 	.string "しりを　ポケモンに　かまれた！$"
 
-LavaridgeTown_Text_OhYouLikeHotSprings: @ 0x081E5D2A
+LavaridgeTown_Text_OhYouLikeHotSprings:
 	.string "おや　あんた\n"
 	.string "おんせんが　すき　なのかい？\p"
 	.string "まだ　わかいのに　めずらしいねえ⋯⋯$"
 
-LavaridgeTown_Text_BatheInHotSpringsEveryDay: @ 0x081E5D53
+LavaridgeTown_Text_BatheInHotSpringsEveryDay:
 	.string "あたし　アスナさん　みたいに\n"
 	.string "すてきで　つよい　ジムリーダーに　なるため\l"
 	.string "まいにち　おんせんに　はいってるの！$"
 
-LavaridgeTown_Text_IfPokemonInHotSprings: @ 0x081E5D8B
+LavaridgeTown_Text_IfPokemonInHotSprings:
 	.string "おんせんに　ポケモン　いれると\n"
 	.string "でんきぶろや　あわぶろ　はたまた\l"
 	.string "ようがんぶろに　なって　すごそうだわ$"
 
-LavaridgeTown_Text_HotSpringsClaims: @ 0x081E5DBF
+LavaridgeTown_Text_HotSpringsClaims:
 	.string "この　おんせんは⋯⋯\p"
 	.string "しんけいつう　きんにくつう　それから\n"
 	.string "れんあいのなやみ　おかねもうけ　などに\l"
 	.string "こうかてき　なんだとさ⋯⋯$"
 
-LavaridgeTown_Text_TownSign: @ 0x081E5DFF
+LavaridgeTown_Text_TownSign:
 	.string "ここは　フエン　タウン\n"
 	.string "ポケセン　おんせん　よいところ$"
 
-LavaridgeTown_Text_GymSign: @ 0x081E5E1B
+LavaridgeTown_Text_GymSign:
 	.string "フエン　タウン　ポケモンジム\n"
 	.string "リーダー　アスナ\l"
 	.string "やけど　しそうな　じょうねつの　ひと$"
 
-LavaridgeTown_Text_HerbShopSign: @ 0x081E5E46
+LavaridgeTown_Text_HerbShopSign:
 	.string "‘ポケモン　かんぽうやく’\n"
 	.string "りょうやく　くちに　にがし！$"

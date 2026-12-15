@@ -1,5 +1,3 @@
-@ VerdanturfTown scripts (JP map g0 m14 @ 0x081E6059)
-
 VerdanturfTown_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, VerdanturfTown_OnTransition
 	.byte 0
@@ -18,7 +16,7 @@ VerdanturfTown_EventScript_Twin::
 	release
 	end
 
-VerdanturfTown_EventScript_TwinTunnelOpen:
+VerdanturfTown_EventScript_TwinTunnelOpen::
 	msgbox VerdanturfTown_Text_ManDugTunnelForLove, MSGBOX_DEFAULT
 	applywaitmovement LOCALID_VERDANTURF_TWIN, Common_Movement_FaceOriginalDirection
 	release
@@ -40,7 +38,7 @@ VerdanturfTown_EventScript_Boy::
 	release
 	end
 
-VerdanturfTown_EventScript_BoyTunnelOpen:
+VerdanturfTown_EventScript_BoyTunnelOpen::
 	msgbox VerdanturfTown_Text_EasyToGetToRustboroNow, MSGBOX_DEFAULT
 	release
 	end

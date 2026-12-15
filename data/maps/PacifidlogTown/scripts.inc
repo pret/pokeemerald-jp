@@ -1,5 +1,3 @@
-@ PacifidlogTown scripts (JP map g0 m15 @ 0x081E6381)
-
 PacifidlogTown_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, PacifidlogTown_OnTransition
 	map_script MAP_SCRIPT_ON_RESUME, PacifidlogTown_OnResume

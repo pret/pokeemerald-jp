@@ -1,5 +1,3 @@
-@ FallarborTown scripts (JP map g0 m13 @ 0x081E5E63)
-
 FallarborTown_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, FallarborTown_OnTransition
 	.byte 0
@@ -18,7 +16,7 @@ FallarborTown_EventScript_ExpertM::
 	release
 	end
 
-FallarborTown_EventScript_ExpertMNormal:
+FallarborTown_EventScript_ExpertMNormal::
 	msgbox FallarborTown_Text_RegionKnownForMeteors, MSGBOX_DEFAULT
 	release
 	end

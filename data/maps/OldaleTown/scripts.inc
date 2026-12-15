@@ -1,5 +1,3 @@
-@ OldaleTown scripts (JP map g0 m10 @ 0x081E4782)
-
 OldaleTown_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, OldaleTown_OnTransition
 	.byte 0
