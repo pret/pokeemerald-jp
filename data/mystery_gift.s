@@ -11,8 +11,7 @@
 #include "constants/wild_encounter.h"
 	.include "asm/macros.inc"
 	.include "asm/macros/event.inc"
-	.include "constants/gba_constants.inc"
-	.include "constants/global.inc"
+	.include "constants/constants.inc"
 
 	.section .rodata
 

@@ -673,7 +673,6 @@ SECTIONS {
         src/trainer_hill.o(.rodata);
         src/rayquaza_scene.o(.rodata);
         src/walda_phrase.o(.rodata);
-        . = ALIGN(4);
         src/gym_leader_rematch.o(.rodata);
         src/battle_transition_frontier.o(.rodata);
         src/mystery_event_msg.o(.rodata);

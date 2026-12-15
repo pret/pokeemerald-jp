@@ -209,25 +209,23 @@ static void (*const sHillFunctions[])(void) =
 
 static const u8 sText_TimeRecordEmpty[] = _("ーーーーーーーーー");
 
-// This template is byte-backed so agbcc keeps the original JP 4-byte placement.
-static const u8 sTrainerObjectEventTemplate[sizeof(struct ObjectEventTemplate)] ALIGNED(4) =
+static const struct ObjectEventTemplate sTrainerObjectEventTemplate =
 {
-    0, OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL, 0, 0,
-    0, 0, 0, 0,
-    ELEVATION_DEFAULT, MOVEMENT_TYPE_LOOK_AROUND, 0x11, 0,
-    TRAINER_TYPE_NORMAL, 0, 0, 0,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
+    .graphicsId = OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL,
+    .elevation = ELEVATION_DEFAULT,
+    .movementType = MOVEMENT_TYPE_LOOK_AROUND,
+    .movementRangeX = 1,
+    .movementRangeY = 1,
+    .trainerType = TRAINER_TYPE_NORMAL,
 };
 
 static const u32 sNextFloorMapNum[NUM_TRAINER_HILL_FLOORS] =
 {
-    MAP_NUM(MAP_TRAINER_HILL_2F),
-    MAP_NUM(MAP_TRAINER_HILL_3F),
-    MAP_NUM(MAP_TRAINER_HILL_4F),
-    MAP_NUM(MAP_TRAINER_HILL_ROOF),
+    [TRAINER_HILL_1F - 1] = MAP_NUM(MAP_TRAINER_HILL_2F),
+    [TRAINER_HILL_2F - 1] = MAP_NUM(MAP_TRAINER_HILL_3F),
+    [TRAINER_HILL_3F - 1] = MAP_NUM(MAP_TRAINER_HILL_4F),
+    [TRAINER_HILL_4F - 1] = MAP_NUM(MAP_TRAINER_HILL_ROOF)
 };
-
 static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] =
 {
     {0, 1, 2},
