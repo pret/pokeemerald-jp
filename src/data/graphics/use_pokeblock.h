@@ -62,22 +62,10 @@ static const u16 sUnusedPokenavMenuCancelPrompt_Tilemap[2][5] =
     {0x101F, 0x101D, 0x1076, 0x1077, 0x1044},
     {0x102E, 0x102F, 0x107D, 0x107E, 0x1055},
 };
-static const u16 sUnusedPokenavToolbar_Pal[16] =
-{
-    RGB(12, 0, 0), RGB(0, 0, 0), RGB(13, 12, 10), RGB(24, 26, 23),
-    RGB(7, 8, 9), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(24, 24, 24), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(28, 30, 31),
-};
+static const u16 sUnusedPokenavToolbar_Pal[] = INCGFX_U16("graphics/pokenav/unused/toolbar.png", ".gbapal");
 static const u16 sUnusedPokenavToolbar_Gfx[] = INCGFX_U16("graphics/pokenav/unused/toolbar.png", ".4bpp");
 static const u32 sUnusedPokenavToolbar_Tilemap[] = INCGFX_U32("graphics/pokenav/unused/toolbar.bin", ".lz");
-static const u16 sUnusedPokenavBackdrop_Pal[16] =
-{
-    RGB(0, 0, 0), RGB(29, 31, 29), RGB(25, 31, 25), RGB(29, 28, 31),
-    RGB(26, 24, 31), RGB(31, 27, 26), RGB(31, 23, 22), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
+static const u16 sUnusedPokenavBackdrop_Pal[] = INCGFX_U16("graphics/pokenav/unused/backdrop.png", ".gbapal");
 static const u16 sUnusedPokenavBackdrop_Gfx[] = INCGFX_U16("graphics/pokenav/unused/backdrop.png", ".4bpp");
 static const u32 sUnusedPokenavBackdrop_Tilemap[] = INCGFX_U32("graphics/pokenav/unused/backdrop.bin", ".lz");
 
@@ -95,21 +83,7 @@ static const u32 sMonFrame_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/mon
 static const u32 sMonFrame_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.bin", ".lz");
 
 const u16 gUsePokeblockGraph_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/graph.png", ".gbapal");
-static const u16 sUnusedPokenavGraphAlternate_Pal[2][16] =
-{
-    {
-        RGB(0, 0, 0), RGB(8, 25, 31), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 17, 23), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(23, 27, 30),
-    },
-    {
-        RGB(0, 0, 0), RGB(31, 19, 18), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(23, 11, 10), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(23, 27, 30),
-    },
-};
+static const u16 sUnusedPokenavGraphAlternate_Pal[] = INCGFX_U16("graphics/pokenav/unused/graph_alternate.pal", ".gbapal");
 const u32 gUsePokeblockGraph_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.png", ".4bpp.lz", "-num_tiles 125");
 const u32 gUsePokeblockGraph_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.bin", ".lz");
 static const u16 sUnusedPokenavConditionFrameCorner_Tilemap[2][2] =
@@ -126,23 +100,11 @@ static const u16 sUnusedPokenavConditionFrame_Tilemap[4][9] =
 };
 // The Japanese nature window uses an 11-column tilemap patch.
 const u16 gUsePokeblockNatureWin_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/nature.pal", ".gbapal");
-static const u16 sUnusedPokenavGraph_Pal[16] =
-{
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-};
+static const u16 sUnusedPokenavGraph_Pal[] = INCGFX_U16("graphics/pokenav/unused/graph.pal", ".gbapal");
 
 static const u32 sGraphData_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph_data.bin", ".lz");
 
-static const u16 sUnusedPokenavOutline_Pal[16] =
-{
-    RGB(31, 31, 31), RGB(25, 25, 26), RGB(21, 21, 23), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
+static const u16 sUnusedPokenavOutline_Pal[] = INCGFX_U16("graphics/pokenav/unused/outline.png", ".gbapal");
 static const u32 sUnusedPokenavOutline_Gfx[] = INCGFX_U32("graphics/pokenav/unused/outline.png", ".4bpp.lz", "-num_tiles 43");
 static const u32 sUnusedPokenavOutline_Tilemap[] = INCGFX_U32("graphics/pokenav/unused/outline.bin", ".lz");
 static const u16 sUnusedPokenavConditionGraph_Tilemap[6][12] =
