@@ -1168,6 +1168,7 @@ SECTIONS {
     lib_rodata :
     SUBALIGN(4)
     {
+        src/m4a.o(.rodata);
         src/agb_flash.o(.rodata);
         src/agb_flash_1m.o(.rodata);
         src/agb_flash_mx.o(.rodata);

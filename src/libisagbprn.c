@@ -195,10 +195,6 @@ typedef void (*LPFN_PRINT_FLUSH)(void);
 
 int vsprintf(char *buf, const char *format, va_list arg);
 
-// Keep the padded SDK strings in their original JP ROM slots.
-static const char sAgbAssertFailureFormat[52] = "ASSERTION FAILED  FILE=[%s] LINE=[%d]  EXP=[%s] \n";
-static const char sAgbAssertWarningFormat[40] = "WARING FILE=[%s] LINE=[%d]  EXP=[%s] \n";
-
 void AGBPrint(const char *pBuf)
 {
     volatile struct AGBPrintStruct *pPrint = (struct AGBPrintStruct *)AGB_PRINT_STRUCT_ADDR;
@@ -277,12 +273,12 @@ void AGBAssert(const char *pFile, int nLine, const char *pExpression, int nStopP
 {
     if (nStopProgram)
     {
-        AGBPrintf(sAgbAssertFailureFormat, pFile, nLine, pExpression);
+        AGBPrintf("ASSERTION FAILED  FILE=[%s] LINE=[%d]  EXP=[%s] \n", pFile, nLine, pExpression);
         AGBPrintFlush();
         asm(".hword 0xEFFF");
     }
     else
     {
-        AGBPrintf(sAgbAssertWarningFormat, pFile, nLine, pExpression);
+        AGBPrintf("WARING FILE=[%s] LINE=[%d]  EXP=[%s] \n", pFile, nLine, pExpression);
     }
 }
