@@ -2224,7 +2224,7 @@ __attribute__((naked)) bool8 InBattlePyramid_()
     );
 }
 
-__attribute__((naked)) void sub_081A9C08(void)
+__attribute__((naked)) void PausePyramidChallenge(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

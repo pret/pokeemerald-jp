@@ -1,42 +1,53 @@
 #include "global.h"
-#include "task.h"
+#include "battle_pike.h"
+#include "battle_pyramid.h"
+#include "battle_pyramid_bag.h"
 #include "bg.h"
-#include "constants/battle_frontier.h"
-#include "constants/songs.h"
-#include "start_menu.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "event_object_lock.h"
+#include "event_scripts.h"
+#include "fieldmap.h"
+#include "field_effect.h"
+#include "field_player_avatar.h"
+#include "field_specials.h"
+#include "field_weather.h"
+#include "field_screen_effect.h"
+#include "frontier_pass.h"
+#include "frontier_util.h"
+#include "gpu_regs.h"
+#include "international_string_util.h"
+#include "item_menu.h"
+#include "link.h"
+#include "load_save.h"
+#include "main.h"
 #include "menu.h"
+#include "new_game.h"
+#include "option_menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "pokedex.h"
+#include "pokenav.h"
+#include "safari_zone.h"
+#include "save.h"
+#include "scanline_effect.h"
+#include "script.h"
+#include "sound.h"
+#include "start_menu.h"
 #include "strings.h"
-COMMON_DATA bool8 (*gMenuCallback)(void) = NULL;
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "text_window.h"
+#include "trainer_card.h"
+#include "window.h"
+#include "union_room.h"
+#include "constants/battle_frontier.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
 
-static EWRAM_DATA u8 sSafariBallsWindowId = 0;
-static EWRAM_DATA u8 sBattlePyramidFloorWindowId = 0;
-static EWRAM_DATA u8 sStartMenuCursorPos = 0;
-static EWRAM_DATA u8 sNumStartMenuActions = 0;
-static EWRAM_DATA u8 sCurrentStartMenuActions[9] = {0};
-static EWRAM_DATA s8 sInitStartMenuData[2] = {0};
-static EWRAM_DATA u8 (*sSaveDialogCallback)(void) = NULL;
-static EWRAM_DATA u8 sSaveDialogTimer = 0;
-static EWRAM_DATA bool8 sSavingComplete = FALSE;
-static EWRAM_DATA u8 sSaveInfoWindowId = 0;
-
-// JP window dimensions and resource order differ from the US build.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+// Menu actions
 enum
 {
     MENU_ACTION_POKEDEX,
@@ -63,18 +74,68 @@ enum
     SAVE_ERROR
 };
 
-void StartMenuPokedexCallback(void);
-void StartMenuPokemonCallback(void);
-void StartMenuBagCallback(void);
-void StartMenuPokeNavCallback(void);
-void StartMenuPlayerNameCallback(void);
-void StartMenuSaveCallback(void);
-void StartMenuOptionCallback(void);
-void StartMenuExitCallback(void);
-void StartMenuSafariZoneRetireCallback(void);
-void StartMenuLinkModePlayerNameCallback(void);
-void StartMenuBattlePyramidRetireCallback(void);
-void StartMenuBattlePyramidBagCallback(void);
+// IWRAM common
+COMMON_DATA bool8 (*gMenuCallback)(void) = NULL;
+
+// EWRAM
+EWRAM_DATA static u8 sSafariBallsWindowId = 0;
+EWRAM_DATA static u8 sBattlePyramidFloorWindowId = 0;
+EWRAM_DATA static u8 sStartMenuCursorPos = 0;
+EWRAM_DATA static u8 sNumStartMenuActions = 0;
+EWRAM_DATA static u8 sCurrentStartMenuActions[9] = {0};
+EWRAM_DATA static s8 sInitStartMenuData[2] = {0};
+
+EWRAM_DATA static u8 (*sSaveDialogCallback)(void) = NULL;
+EWRAM_DATA static u8 sSaveDialogTimer = 0;
+EWRAM_DATA static bool8 sSavingComplete = FALSE;
+EWRAM_DATA static u8 sSaveInfoWindowId = 0;
+
+// Menu action callbacks
+static bool8 StartMenuPokedexCallback(void);
+static bool8 StartMenuPokemonCallback(void);
+static bool8 StartMenuBagCallback(void);
+static bool8 StartMenuPokeNavCallback(void);
+static bool8 StartMenuPlayerNameCallback(void);
+static bool8 StartMenuSaveCallback(void);
+static bool8 StartMenuOptionCallback(void);
+static bool8 StartMenuExitCallback(void);
+static bool8 StartMenuSafariZoneRetireCallback(void);
+static bool8 StartMenuLinkModePlayerNameCallback(void);
+static bool8 StartMenuBattlePyramidRetireCallback(void);
+static bool8 StartMenuBattlePyramidBagCallback(void);
+
+// Menu callbacks
+static bool8 SaveStartCallback(void);
+static bool8 SaveCallback(void);
+static bool8 BattlePyramidRetireStartCallback(void);
+static bool8 BattlePyramidRetireReturnCallback(void);
+static bool8 BattlePyramidRetireCallback(void);
+static bool8 HandleStartMenuInput(void);
+
+// Save dialog callbacks
+static u8 SaveConfirmSaveCallback(void);
+static u8 SaveYesNoCallback(void);
+static u8 SaveConfirmInputCallback(void);
+static u8 SaveFileExistsCallback(void);
+static u8 SaveConfirmOverwriteDefaultNoCallback(void);
+static u8 SaveConfirmOverwriteCallback(void);
+static u8 SaveOverwriteInputCallback(void);
+static u8 SaveSavingMessageCallback(void);
+static u8 SaveDoSaveCallback(void);
+static u8 SaveSuccessCallback(void);
+static u8 SaveReturnSuccessCallback(void);
+static u8 SaveErrorCallback(void);
+static u8 SaveReturnErrorCallback(void);
+static u8 BattlePyramidConfirmRetireCallback(void);
+static u8 BattlePyramidRetireYesNoCallback(void);
+static u8 BattlePyramidRetireInputCallback(void);
+
+// Task callbacks
+static void StartMenuTask(u8 taskId);
+static void SaveGameTask(u8 taskId);
+static void Task_SaveAfterLinkBattle(u8 taskId);
+static void Task_WaitForBattleTowerLinkSave(u8 taskId);
+static bool8 FieldCB_ReturnToFieldStartMenu(void);
 
 const u8 gText_MenuPokedex[] = _("ずかん");
 
@@ -100,7 +161,7 @@ const u8 gText_SafariBallStock[] = _(
     "サファリボール\n"
     "のこり　{STR_VAR_1}コ");
 
-const struct WindowTemplate sWindowTemplate_SafariBalls  =
+static const struct WindowTemplate sWindowTemplate_SafariBalls =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -111,25 +172,25 @@ const struct WindowTemplate sWindowTemplate_SafariBalls  =
     .baseBlock = 0x8,
 };
 
-const u8 gText_BattlePyramidFloor[]  = _("バトルピラミッド\n{STR_VAR_1}");
+const u8 gText_BattlePyramidFloor[] = _("バトルピラミッド\n{STR_VAR_1}");
 
-const u8 gText_Floor1[]  = _("げんざい　1だんめ");
+const u8 gText_Floor1[] = _("げんざい　1だんめ");
 
-const u8 gText_Floor2[]  = _("げんざい　2だんめ");
+const u8 gText_Floor2[] = _("げんざい　2だんめ");
 
-const u8 gText_Floor3[]  = _("げんざい　3だんめ");
+const u8 gText_Floor3[] = _("げんざい　3だんめ");
 
-const u8 gText_Floor4[]  = _("げんざい　4だんめ");
+const u8 gText_Floor4[] = _("げんざい　4だんめ");
 
-const u8 gText_Floor5[]  = _("げんざい　5だんめ");
+const u8 gText_Floor5[] = _("げんざい　5だんめ");
 
-const u8 gText_Floor6[]  = _("げんざい　6だんめ");
+const u8 gText_Floor6[] = _("げんざい　6だんめ");
 
-const u8 gText_Floor7[]  = _("げんざい　7だんめ");
+const u8 gText_Floor7[] = _("げんざい　7だんめ");
 
-const u8 gText_Peak[]  = _("げんざい　ちょうじょう");
+const u8 gText_Peak[] = _("げんざい　ちょうじょう");
 
-const u8 *const sPyramidFloorNames[FRONTIER_STAGES_PER_CHALLENGE + 1]  =
+static const u8 *const sPyramidFloorNames[FRONTIER_STAGES_PER_CHALLENGE + 1] =
 {
     gText_Floor1,
     gText_Floor2,
@@ -141,7 +202,7 @@ const u8 *const sPyramidFloorNames[FRONTIER_STAGES_PER_CHALLENGE + 1]  =
     gText_Peak,
 };
 
-const struct WindowTemplate sWindowTemplate_PyramidFloor  =
+static const struct WindowTemplate sWindowTemplate_PyramidFloor =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -152,7 +213,7 @@ const struct WindowTemplate sWindowTemplate_PyramidFloor  =
     .baseBlock = 0x8,
 };
 
-const struct WindowTemplate sWindowTemplate_PyramidPeak  =
+static const struct WindowTemplate sWindowTemplate_PyramidPeak =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -165,22 +226,22 @@ const struct WindowTemplate sWindowTemplate_PyramidPeak  =
 
 static const struct MenuAction sStartMenuItems[] =
 {
-    [MENU_ACTION_POKEDEX] = {gText_MenuPokedex, {.u8_void = (u8 (*)(void))StartMenuPokedexCallback}},
-    [MENU_ACTION_POKEMON] = {gText_MenuPokemon, {.u8_void = (u8 (*)(void))StartMenuPokemonCallback}},
-    [MENU_ACTION_BAG] = {gText_MenuBag, {.u8_void = (u8 (*)(void))StartMenuBagCallback}},
-    [MENU_ACTION_POKENAV] = {gText_MenuPokenav, {.u8_void = (u8 (*)(void))StartMenuPokeNavCallback}},
-    [MENU_ACTION_PLAYER] = {gText_MenuPlayer, {.u8_void = (u8 (*)(void))StartMenuPlayerNameCallback}},
-    [MENU_ACTION_SAVE] = {gText_MenuSave, {.u8_void = (u8 (*)(void))StartMenuSaveCallback}},
-    [MENU_ACTION_OPTION] = {gText_MenuOption, {.u8_void = (u8 (*)(void))StartMenuOptionCallback}},
-    [MENU_ACTION_EXIT] = {gText_MenuExit, {.u8_void = (u8 (*)(void))StartMenuExitCallback}},
-    [MENU_ACTION_RETIRE_SAFARI] = {gText_MenuRetire, {.u8_void = (u8 (*)(void))StartMenuSafariZoneRetireCallback}},
-    [MENU_ACTION_PLAYER_LINK] = {gText_MenuPlayer, {.u8_void = (u8 (*)(void))StartMenuLinkModePlayerNameCallback}},
-    [MENU_ACTION_REST_FRONTIER] = {gText_MenuRest, {.u8_void = (u8 (*)(void))StartMenuSaveCallback}},
-    [MENU_ACTION_RETIRE_FRONTIER] = {gText_MenuRetire, {.u8_void = (u8 (*)(void))StartMenuBattlePyramidRetireCallback}},
-    [MENU_ACTION_PYRAMID_BAG] = {gText_MenuBag, {.u8_void = (u8 (*)(void))StartMenuBattlePyramidBagCallback}},
+    [MENU_ACTION_POKEDEX]         = {gText_MenuPokedex, {.u8_void = StartMenuPokedexCallback}},
+    [MENU_ACTION_POKEMON]         = {gText_MenuPokemon, {.u8_void = StartMenuPokemonCallback}},
+    [MENU_ACTION_BAG]             = {gText_MenuBag,     {.u8_void = StartMenuBagCallback}},
+    [MENU_ACTION_POKENAV]         = {gText_MenuPokenav, {.u8_void = StartMenuPokeNavCallback}},
+    [MENU_ACTION_PLAYER]          = {gText_MenuPlayer,  {.u8_void = StartMenuPlayerNameCallback}},
+    [MENU_ACTION_SAVE]            = {gText_MenuSave,    {.u8_void = StartMenuSaveCallback}},
+    [MENU_ACTION_OPTION]          = {gText_MenuOption,  {.u8_void = StartMenuOptionCallback}},
+    [MENU_ACTION_EXIT]            = {gText_MenuExit,    {.u8_void = StartMenuExitCallback}},
+    [MENU_ACTION_RETIRE_SAFARI]   = {gText_MenuRetire,  {.u8_void = StartMenuSafariZoneRetireCallback}},
+    [MENU_ACTION_PLAYER_LINK]     = {gText_MenuPlayer,  {.u8_void = StartMenuLinkModePlayerNameCallback}},
+    [MENU_ACTION_REST_FRONTIER]   = {gText_MenuRest,    {.u8_void = StartMenuSaveCallback}},
+    [MENU_ACTION_RETIRE_FRONTIER] = {gText_MenuRetire,  {.u8_void = StartMenuBattlePyramidRetireCallback}},
+    [MENU_ACTION_PYRAMID_BAG]     = {gText_MenuBag,     {.u8_void = StartMenuBattlePyramidBagCallback}}
 };
 
-const struct BgTemplate sBgTemplates_LinkBattleSave[]  =
+static const struct BgTemplate sBgTemplates_LinkBattleSave[] =
 {
     {
         .bg = 0,
@@ -193,7 +254,7 @@ const struct BgTemplate sBgTemplates_LinkBattleSave[]  =
     },
 };
 
-const struct WindowTemplate sWindowTemplates_LinkBattleSave[]  =
+static const struct WindowTemplate sWindowTemplates_LinkBattleSave[] =
 {
     {
         .bg = 0,
@@ -207,7 +268,7 @@ const struct WindowTemplate sWindowTemplates_LinkBattleSave[]  =
     DUMMY_WIN_TEMPLATE,
 };
 
-const struct WindowTemplate sSaveInfoWindowTemplate  =
+static const struct WindowTemplate sSaveInfoWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -226,2998 +287,1203 @@ const u8 gText_SavingPokedex[] = _("ポケモンずかん");
 
 const u8 gText_SavingTime[8] = _("プレイじかん");
 
-__attribute__((naked)) void SetDexPokemonPokenavFlags(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809ED10\n\t"
-        "	bl FlagSet\n\t"
-        "	movs r0, #0x86\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl FlagSet\n\t"
-        "	ldr r0, _0809ED14\n\t"
-        "	bl FlagSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809ED10: .4byte 0x00000861\n\t"
-        "_0809ED14: .4byte 0x00000862\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildStartMenuActions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809ED30\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809ED34\n\t"
-        "	bl BuildLinkModeStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "	.align 2, 0\n\t"
-        "_0809ED30: .4byte sNumStartMenuActions\n\t"
-        "_0809ED34:\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809ED42\n\t"
-        "	bl BuildUnionRoomStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "_0809ED42:\n\t"
-        "	bl GetSafariZoneFlag\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809ED50\n\t"
-        "	bl BuildSafariZoneStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "_0809ED50:\n\t"
-        "	bl InBattlePike\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809ED60\n\t"
-        "	bl BuildBattlePikeStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "_0809ED60:\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809ED70\n\t"
-        "	bl BuildBattlePyramidStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "_0809ED70:\n\t"
-        "	bl InMultiPartnerRoom\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809ED80\n\t"
-        "	bl BuildMultiPartnerRoomStartMenu\n\t"
-        "	b _0809ED84\n\t"
-        "_0809ED80:\n\t"
-        "	bl BuildNormalStartMenu\n\t"
-        "_0809ED84:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddStartMenuAction(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0809ED9C\n\t"
-        "	ldr r1, _0809EDA0\n\t"
-        "	bl AppendToList\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809ED9C: .4byte sCurrentStartMenuActions\n\t"
-        "_0809EDA0: .4byte sNumStartMenuActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildNormalStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809EE08\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809EDBA\n\t"
-        "	movs r0, #0\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "_0809EDBA:\n\t"
-        "	movs r0, #0x86\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809EDD0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "_0809EDD0:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	ldr r0, _0809EE0C\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809EDEA\n\t"
-        "	movs r0, #3\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "_0809EDEA:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #5\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809EE08: .4byte 0x00000861\n\t"
-        "_0809EE0C: .4byte 0x00000862\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildSafariZoneStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #8\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #0\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #2\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildLinkModeStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #2\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	ldr r0, _0809EE78\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809EE62\n\t"
-        "	movs r0, #3\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "_0809EE62:\n\t"
-        "	movs r0, #9\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809EE78: .4byte 0x00000862\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildUnionRoomStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #2\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	ldr r0, _0809EEB4\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809EE9E\n\t"
-        "	movs r0, #3\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "_0809EE9E:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809EEB4: .4byte 0x00000862\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildBattlePikeStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BuildBattlePyramidStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #0xb\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void BuildMultiPartnerRoomStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #4\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #6\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	movs r0, #7\n\t"
-        "	bl AddStartMenuAction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void ShowSafariBallsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r4, _0809EF88\n\t"
-        "	ldr r0, _0809EF8C\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawStdWindowFrame\n\t"
-        "	ldr r0, _0809EF90\n\t"
-        "	ldr r1, _0809EF94\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r5, _0809EF98\n\t"
-        "	ldr r1, _0809EF9C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809EF88: .4byte sSafariBallsWindowId\n\t"
-        "_0809EF8C: .4byte sWindowTemplate_SafariBalls\n\t"
-        "_0809EF90: .4byte gStringVar1\n\t"
-        "_0809EF94: .4byte gNumSafariBalls\n\t"
-        "_0809EF98: .4byte gStringVar4\n\t"
-        "_0809EF9C: .4byte gText_SafariBallStock\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowPyramidFloorWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _0809EFB8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0809EFBC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bne _0809EFC8\n\t"
-        "	ldr r4, _0809EFC0\n\t"
-        "	ldr r0, _0809EFC4\n\t"
-        "	b _0809EFCC\n\t"
-        "	.align 2, 0\n\t"
-        "_0809EFB8: .4byte gSaveBlock2Ptr\n\t"
-        "_0809EFBC: .4byte 0x00000CB2\n\t"
-        "_0809EFC0: .4byte sBattlePyramidFloorWindowId\n\t"
-        "_0809EFC4: .4byte sWindowTemplate_PyramidPeak\n\t"
-        "_0809EFC8:\n\t"
-        "	ldr r4, _0809F02C\n\t"
-        "	ldr r0, _0809F030\n\t"
-        "_0809EFCC:\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r4, _0809F02C\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawStdWindowFrame\n\t"
-        "	ldr r0, _0809F034\n\t"
-        "	ldr r2, _0809F038\n\t"
-        "	ldr r1, _0809F03C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, _0809F040\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r5, _0809F044\n\t"
-        "	ldr r1, _0809F048\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F02C: .4byte sBattlePyramidFloorWindowId\n\t"
-        "_0809F030: .4byte sWindowTemplate_PyramidFloor\n\t"
-        "_0809F034: .4byte gStringVar1\n\t"
-        "_0809F038: .4byte sPyramidFloorNames\n\t"
-        "_0809F03C: .4byte gSaveBlock2Ptr\n\t"
-        "_0809F040: .4byte 0x00000CB2\n\t"
-        "_0809F044: .4byte gStringVar4\n\t"
-        "_0809F048: .4byte gText_BattlePyramidFloor\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RemoveExtraStartMenuWindows(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetSafariZoneFlag\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F06E\n\t"
-        "	ldr r4, _0809F090\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "_0809F06E:\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F088\n\t"
-        "	ldr r4, _0809F094\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "_0809F088:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F090: .4byte sSafariBallsWindowId\n\t"
-        "_0809F094: .4byte sBattlePyramidFloorWindowId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintStartMenuActions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _0809F0F0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _0809F0F4\n\t"
-        "	mov sl, r1\n\t"
-        "_0809F0B2:\n\t"
-        "	ldr r0, _0809F0F8\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r4, r2, #0x18\n\t"
-        "	adds r5, r4, r0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r3, r0, #3\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0809F0FC\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0809F100\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r3, r4, #4\n\t"
-        "	adds r3, #0xa\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r2, #8\n\t"
-        "	bl PrintPlayerNameOnWindow\n\t"
-        "	b _0809F130\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F0F0: .4byte sStartMenuItems\n\t"
-        "_0809F0F4: .4byte gStringVar4\n\t"
-        "_0809F0F8: .4byte sCurrentStartMenuActions\n\t"
-        "_0809F0FC: .4byte StartMenuPlayerNameCallback + 1\n\t"
-        "_0809F100:\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, #0xa\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r2, sl\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "_0809F130:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	ldr r0, _0809F150\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0809F154\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _0809F0B2\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r2, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F15A\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F150: .4byte sNumStartMenuActions\n\t"
-        "_0809F154:\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r2, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F15A:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitStartMenuStep(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _0809F188\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #5\n\t"
-        "	bhi _0809F264\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _0809F18C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F188: .4byte sInitStartMenuData\n\t"
-        "_0809F18C: .4byte _0809F190\n\t"
-        "_0809F190:\n\t"
-        "	.4byte _0809F1A8\n\t"
-        "	.4byte _0809F1B0\n\t"
-        "	.4byte _0809F1BC\n\t"
-        "	.4byte _0809F1E4\n\t"
-        "	.4byte _0809F208\n\t"
-        "	.4byte _0809F224\n\t"
-        "_0809F1A8:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _0809F264\n\t"
-        "_0809F1B0:\n\t"
-        "	bl BuildStartMenuActions\n\t"
-        "	ldr r1, _0809F1B8\n\t"
-        "	b _0809F218\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F1B8: .4byte sInitStartMenuData\n\t"
-        "_0809F1BC:\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	ldr r0, _0809F1DC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081977C8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawStdWindowFrame\n\t"
-        "	ldr r1, _0809F1E0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	b _0809F218\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F1DC: .4byte sNumStartMenuActions\n\t"
-        "_0809F1E0: .4byte sInitStartMenuData\n\t"
-        "_0809F1E4:\n\t"
-        "	bl GetSafariZoneFlag\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F1F0\n\t"
-        "	bl ShowSafariBallsWindow\n\t"
-        "_0809F1F0:\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F1FE\n\t"
-        "	bl ShowPyramidFloorWindow\n\t"
-        "_0809F1FE:\n\t"
-        "	ldr r1, _0809F204\n\t"
-        "	b _0809F218\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F204: .4byte sInitStartMenuData\n\t"
-        "_0809F208:\n\t"
-        "	ldr r4, _0809F220\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl PrintStartMenuActions\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F264\n\t"
-        "	subs r1, r4, #1\n\t"
-        "_0809F218:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0809F264\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F220: .4byte sInitStartMenuData + 1\n\t"
-        "_0809F224:\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r1, _0809F25C\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r4, _0809F260\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	strb r0, [r4]\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F266\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F25C: .4byte sNumStartMenuActions\n\t"
-        "_0809F260: .4byte sStartMenuCursorPos\n\t"
-        "_0809F264:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F266:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0809F288\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "_0809F27A:\n\t"
-        "	bl InitStartMenuStep\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F27A\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F288: .4byte sInitStartMenuData\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuTask(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl InitStartMenuStep\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809F2A0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SwitchTaskToFollowupFunc\n\t"
-        "_0809F2A0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateStartMenuTask(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _0809F2D0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r4, _0809F2D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F2D0: .4byte sInitStartMenuData\n\t"
-        "_0809F2D4: .4byte StartMenuTask + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void FieldCB_ReturnToFieldStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitStartMenuStep\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F2EA\n\t"
-        "	bl ReturnToFieldOpenStartMenu\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F2EC\n\t"
-        "_0809F2EA:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F2EC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowReturnToFieldStartMenu()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0809F300\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r1, _0809F304\n\t"
-        "	ldr r0, _0809F308\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F300: .4byte sInitStartMenuData\n\t"
-        "_0809F304: .4byte gFieldCallback2\n\t"
-        "_0809F308: .4byte FieldCB_ReturnToFieldStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ShowStartMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0809F32C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F330\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0809F354\n\t"
-        "	b _0809F36A\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F32C: .4byte gTasks\n\t"
-        "_0809F330:\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809F33C\n\t"
-        "	bl SetUsingUnionRoomStartMenu\n\t"
-        "_0809F33C:\n\t"
-        "	ldr r1, _0809F34C\n\t"
-        "	ldr r0, _0809F350\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0809F36A\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F34C: .4byte gMenuCallback\n\t"
-        "_0809F350: .4byte HandleStartMenuInput + 1\n\t"
-        "_0809F354:\n\t"
-        "	ldr r0, _0809F370\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809F36A\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0809F36A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F370: .4byte gMenuCallback\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowStartMenu()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F38A\n\t"
-        "	bl FreezeObjectEvents\n\t"
-        "	bl PlayerFreeze\n\t"
-        "	bl StopPlayerAvatar\n\t"
-        "_0809F38A:\n\t"
-        "	ldr r0, _0809F398\n\t"
-        "	bl CreateStartMenuTask\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F398: .4byte Task_ShowStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HandleStartMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0809F448\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F3BC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Menu_MoveCursor\n\t"
-        "	ldr r1, _0809F44C\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0809F3BC:\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F3D6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Menu_MoveCursor\n\t"
-        "	ldr r1, _0809F44C\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0809F3D6:\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F470\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _0809F450\n\t"
-        "	ldr r2, _0809F454\n\t"
-        "	ldr r0, _0809F44C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0809F458\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0809F40C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F478\n\t"
-        "_0809F40C:\n\t"
-        "	ldr r3, _0809F45C\n\t"
-        "	ldr r1, _0809F450\n\t"
-        "	ldr r2, _0809F454\n\t"
-        "	ldr r0, _0809F44C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	str r1, [r3]\n\t"
-        "	ldr r0, _0809F460\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809F478\n\t"
-        "	ldr r0, _0809F464\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809F478\n\t"
-        "	ldr r0, _0809F468\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809F478\n\t"
-        "	ldr r0, _0809F46C\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809F478\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	b _0809F478\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F448: .4byte gMain\n\t"
-        "_0809F44C: .4byte sStartMenuCursorPos\n\t"
-        "_0809F450: .4byte sStartMenuItems\n\t"
-        "_0809F454: .4byte sCurrentStartMenuActions\n\t"
-        "_0809F458: .4byte StartMenuPokedexCallback + 1\n\t"
-        "_0809F45C: .4byte gMenuCallback\n\t"
-        "_0809F460: .4byte StartMenuSaveCallback + 1\n\t"
-        "_0809F464: .4byte StartMenuExitCallback + 1\n\t"
-        "_0809F468: .4byte StartMenuSafariZoneRetireCallback + 1\n\t"
-        "_0809F46C: .4byte StartMenuBattlePyramidRetireCallback + 1\n\t"
-        "_0809F470:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F47C\n\t"
-        "_0809F478:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F486\n\t"
-        "_0809F47C:\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl HideStartMenu\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F486:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuPokedexCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F4A0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F4A4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F4BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F4A0: .4byte gPaletteFade\n\t"
-        "_0809F4A4:\n\t"
-        "	movs r0, #0x29\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F4C4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F4BE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F4C4: .4byte CB2_OpenPokedex + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuPokemonCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F4DC\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F4E0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F4F4\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F4DC: .4byte gPaletteFade\n\t"
-        "_0809F4E0:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F4F8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F4F4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F4F8: .4byte CB2_PartyMenuFromStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuBagCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F510\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F514\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F528\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F510: .4byte gPaletteFade\n\t"
-        "_0809F514:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F52C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F528:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F52C: .4byte CB2_BagMenuFromStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuPokeNavCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F544\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F548\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F55C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F544: .4byte gPaletteFade\n\t"
-        "_0809F548:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F560\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F55C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F560: .4byte CB2_InitPokeNav + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuPlayerNameCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F598\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F5CC\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F58E\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F5A0\n\t"
-        "_0809F58E:\n\t"
-        "	ldr r0, _0809F59C\n\t"
-        "	bl ShowPlayerTrainerCard\n\t"
-        "	b _0809F5C2\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F598: .4byte gPaletteFade\n\t"
-        "_0809F59C: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        "_0809F5A0:\n\t"
-        "	ldr r0, _0809F5B4\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F5BC\n\t"
-        "	ldr r0, _0809F5B8\n\t"
-        "	bl ShowFrontierPass\n\t"
-        "	b _0809F5C2\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F5B4: .4byte 0x000008D2\n\t"
-        "_0809F5B8: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        "_0809F5BC:\n\t"
-        "	ldr r0, _0809F5C8\n\t"
-        "	bl ShowPlayerTrainerCard\n\t"
-        "_0809F5C2:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F5CE\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F5C8: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        "_0809F5CC:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F5CE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuSaveCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F5E4\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "_0809F5E4:\n\t"
-        "	ldr r1, _0809F5F0\n\t"
-        "	ldr r0, _0809F5F4\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F5F0: .4byte gMenuCallback\n\t"
-        "_0809F5F4: .4byte SaveStartCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuOptionCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F60C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F610\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F62A\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F60C: .4byte gPaletteFade\n\t"
-        "_0809F610:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F630\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r1, _0809F634\n\t"
-        "	ldr r0, _0809F638\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F62A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F630: .4byte CB2_InitOptionMenu + 1\n\t"
-        "_0809F634: .4byte gMain\n\t"
-        "_0809F638: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuExitCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl HideStartMenu\n\t"
-        "	movs r0, #1\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuSafariZoneRetireCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl HideStartMenu\n\t"
-        "	bl SafariZoneRetirePrompt\n\t"
-        "	movs r0, #1\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuLinkModePlayerNameCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F674\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F678\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F68C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F674: .4byte gPaletteFade\n\t"
-        "_0809F678:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F690\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _0809F694\n\t"
-        "	bl ShowTrainerCardInLink\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F68C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F690: .4byte gLocalLinkPlayerId\n\t"
-        "_0809F694: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuBattlePyramidRetireCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0809F6A4\n\t"
-        "	ldr r0, _0809F6A8\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F6A4: .4byte gMenuCallback\n\t"
-        "_0809F6A8: .4byte BattlePyramidRetireStartCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowBattlePyramidStartMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	bl ScriptUnfreezeObjectEvents\n\t"
-        "	ldr r0, _0809F6C8\n\t"
-        "	bl CreateStartMenuTask\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F6C8: .4byte Task_ShowStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartMenuBattlePyramidBagCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809F6E0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F6E4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F6F8\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F6E0: .4byte gPaletteFade\n\t"
-        "_0809F6E4:\n\t"
-        "	bl PlayRainStoppingSoundEffect\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0809F6FC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F6F8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F6FC: .4byte CB2_PyramidBagMenuFromStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveStartCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitSave\n\t"
-        "	ldr r1, _0809F714\n\t"
-        "	ldr r0, _0809F718\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F714: .4byte gMenuCallback\n\t"
-        "_0809F718: .4byte SaveCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunSaveCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0809F754\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0809F76C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0809F738\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0809F754\n\t"
-        "	b _0809F76C\n\t"
-        "_0809F738:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	bl InitStartMenu\n\t"
-        "	ldr r1, _0809F74C\n\t"
-        "	ldr r0, _0809F750\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0809F76C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F74C: .4byte gMenuCallback\n\t"
-        "_0809F750: .4byte HandleStartMenuInput + 1\n\t"
-        "_0809F754:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	bl ScriptUnfreezeObjectEvents\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	bl SoftResetInBattlePyramid\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F76E\n\t"
-        "_0809F76C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F76E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidRetireStartCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitBattlePyramidRetire\n\t"
-        "	ldr r1, _0809F788\n\t"
-        "	ldr r0, _0809F78C\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F788: .4byte gMenuCallback\n\t"
-        "_0809F78C: .4byte BattlePyramidRetireCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidRetireReturnCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitStartMenu\n\t"
-        "	ldr r1, _0809F7A4\n\t"
-        "	ldr r0, _0809F7A8\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F7A4: .4byte gMenuCallback\n\t"
-        "_0809F7A8: .4byte HandleStartMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidRetireCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunSaveCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0809F7C4\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0809F7F8\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0809F7D8\n\t"
-        "	b _0809F7F8\n\t"
-        "_0809F7C4:\n\t"
-        "	bl RemoveExtraStartMenuWindows\n\t"
-        "	ldr r1, _0809F7D0\n\t"
-        "	ldr r0, _0809F7D4\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0809F7F8\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F7D0: .4byte gMenuCallback\n\t"
-        "_0809F7D4: .4byte BattlePyramidRetireReturnCallback + 1\n\t"
-        "_0809F7D8:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	bl ScriptUnfreezeObjectEvents\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	ldr r0, _0809F7F4\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F7FA\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F7F4: .4byte 0x0822D751\n\t"
-        "_0809F7F8:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F7FA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitSave(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SaveMapView\n\t"
-        "	ldr r1, _0809F818\n\t"
-        "	ldr r0, _0809F81C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0809F820\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F818: .4byte sSaveDialogCallback\n\t"
-        "_0809F81C: .4byte SaveConfirmSaveCallback + 1\n\t"
-        "_0809F820: .4byte sSavingComplete\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RunSaveCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTextPrintersAndIsPrinter0Active\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0809F850\n\t"
-        "	ldr r1, _0809F848\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0809F84C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0809F852\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F848: .4byte sSavingComplete\n\t"
-        "_0809F84C: .4byte sSaveDialogCallback\n\t"
-        "_0809F850:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F852:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveGame()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitSave\n\t"
-        "	ldr r0, _0809F86C\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F86C: .4byte SaveGameTask + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowSaveMessage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	ldr r0, _0809F89C\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl LoadMessageBoxAndFrameGfx\n\t"
-        "	movs r0, #1\n\t"
-        "	bl AddTextPrinterForMessage_2\n\t"
-        "	ldr r1, _0809F8A0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0809F8A4\n\t"
-        "	str r4, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F89C: .4byte gStringVar4\n\t"
-        "_0809F8A0: .4byte sSavingComplete\n\t"
-        "_0809F8A4: .4byte sSaveDialogCallback\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveGameTask(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl RunSaveCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0809F8D4\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0809F8C4\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0809F8E2\n\t"
-        "	b _0809F8D8\n\t"
-        "_0809F8C4:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bgt _0809F8D8\n\t"
-        "	ldr r1, _0809F8D0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0809F8D8\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F8D0: .4byte gSpecialVar_Result\n\t"
-        "_0809F8D4:\n\t"
-        "	ldr r0, _0809F8E8\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0809F8D8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_0809F8E2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F8E8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HideSaveMessageWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HideSaveInfoWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RemoveSaveInfoWindow\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveStartTimer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0809F910\n\t"
-        "	movs r0, #0x3c\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F910: .4byte sSaveDialogTimer\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveSuccesTimer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0809F934\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r2, r0, #1\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r0, _0809F938\n\t"
-        "	ldrh r1, [r0, #0x2c]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F93C\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F942\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0809F944\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F934: .4byte sSaveDialogTimer\n\t"
-        "_0809F938: .4byte gMain\n\t"
-        "_0809F93C:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_0809F942:\n\t"
-        "	movs r0, #1\n\t"
-        "_0809F944:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveErrorTimer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0809F964\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809F96C\n\t"
-        "	ldr r0, _0809F968\n\t"
-        "	ldrh r1, [r0, #0x2c]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F970\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809F972\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F964: .4byte sSaveDialogTimer\n\t"
-        "_0809F968: .4byte gMain\n\t"
-        "_0809F96C:\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0809F970:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809F972:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveConfirmSaveCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	bl RemoveMapNamePopUpWindow\n\t"
-        "	bl ShowSaveInfoWindow\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809F9AC\n\t"
-        "	ldr r0, _0809F9A4\n\t"
-        "	ldr r1, _0809F9A8\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "	b _0809F9B4\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F9A4: .4byte 0x0822D762\n\t"
-        "_0809F9A8: .4byte SaveConfirmOverwriteCallback + 1\n\t"
-        "_0809F9AC:\n\t"
-        "	ldr r0, _0809F9BC\n\t"
-        "	ldr r1, _0809F9C0\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "_0809F9B4:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F9BC: .4byte gText_ConfirmSave\n\t"
-        "_0809F9C0: .4byte SaveConfirmOverwriteCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveConfirmOverwriteCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0809F9D8\n\t"
-        "	ldr r0, _0809F9DC\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809F9D8: .4byte sSaveDialogCallback\n\t"
-        "_0809F9DC: .4byte SaveConfirmInputCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveConfirmInputCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0809FA02\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0809F9FC\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809FA40\n\t"
-        "	b _0809FA4C\n\t"
-        "_0809F9FC:\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0809FA40\n\t"
-        "	b _0809FA4C\n\t"
-        "_0809FA02:\n\t"
-        "	ldr r0, _0809FA20\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FA0E\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0809FA16\n\t"
-        "_0809FA0E:\n\t"
-        "	ldr r0, _0809FA24\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FA30\n\t"
-        "_0809FA16:\n\t"
-        "	ldr r1, _0809FA28\n\t"
-        "	ldr r0, _0809FA2C\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0809FA4C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FA20: .4byte gSaveFileStatus\n\t"
-        "_0809FA24: .4byte gDifferentSaveFile\n\t"
-        "_0809FA28: .4byte sSaveDialogCallback\n\t"
-        "_0809FA2C: .4byte SaveFileExistsCallback + 1\n\t"
-        "_0809FA30:\n\t"
-        "	ldr r1, _0809FA38\n\t"
-        "	ldr r0, _0809FA3C\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0809FA4C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FA38: .4byte sSaveDialogCallback\n\t"
-        "_0809FA3C: .4byte SaveSavingMessageCallback + 1\n\t"
-        "_0809FA40:\n\t"
-        "	bl HideSaveInfoWindow\n\t"
-        "	bl HideSaveMessageWindow\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0809FA4E\n\t"
-        "_0809FA4C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FA4E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveFileExistsCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809FA68\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809FA74\n\t"
-        "	ldr r0, _0809FA6C\n\t"
-        "	ldr r1, _0809FA70\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "	b _0809FA7C\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FA68: .4byte gDifferentSaveFile\n\t"
-        "_0809FA6C: .4byte gText_DifferentSaveFile\n\t"
-        "_0809FA70: .4byte BattlePyramidRetireYesNoCallback + 1\n\t"
-        "_0809FA74:\n\t"
-        "	ldr r0, _0809FA84\n\t"
-        "	ldr r1, _0809FA88\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "_0809FA7C:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FA84: .4byte gText_AlreadySavedFile\n\t"
-        "_0809FA88: .4byte SaveYesNoCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidRetireYesNoCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl DisplayYesNoMenuWithDefault\n\t"
-        "	ldr r1, _0809FAA0\n\t"
-        "	ldr r0, _0809FAA4\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FAA0: .4byte sSaveDialogCallback\n\t"
-        "_0809FAA4: .4byte SaveOverwriteInputCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveYesNoCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0809FABC\n\t"
-        "	ldr r0, _0809FAC0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FABC: .4byte sSaveDialogCallback\n\t"
-        "_0809FAC0: .4byte SaveOverwriteInputCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveOverwriteInputCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0809FAE6\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0809FAE0\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809FAF8\n\t"
-        "	b _0809FB04\n\t"
-        "_0809FAE0:\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0809FAF8\n\t"
-        "	b _0809FB04\n\t"
-        "_0809FAE6:\n\t"
-        "	ldr r1, _0809FAF0\n\t"
-        "	ldr r0, _0809FAF4\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0809FB04\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FAF0: .4byte sSaveDialogCallback\n\t"
-        "_0809FAF4: .4byte SaveSavingMessageCallback + 1\n\t"
-        "_0809FAF8:\n\t"
-        "	bl HideSaveInfoWindow\n\t"
-        "	bl HideSaveMessageWindow\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0809FB06\n\t"
-        "_0809FB04:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FB06:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveSavingMessageCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809FB1C\n\t"
-        "	ldr r1, _0809FB20\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FB1C: .4byte gText_SavingDontTurnOff\n\t"
-        "_0809FB20: .4byte SaveDoSaveCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveDoSaveCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	bl sub_081A9C08\n\t"
-        "	ldr r4, _0809FB48\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0809FB4C\n\t"
-        "	movs r0, #4\n\t"
-        "	bl TrySavingData\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0809FB56\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FB48: .4byte gDifferentSaveFile\n\t"
-        "_0809FB4C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl TrySavingData\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "_0809FB56:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0809FB6C\n\t"
-        "	ldr r0, _0809FB64\n\t"
-        "	ldr r1, _0809FB68\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "	b _0809FB74\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FB64: .4byte gText_PlayerSavedGame\n\t"
-        "_0809FB68: .4byte SaveSuccessCallback + 1\n\t"
-        "_0809FB6C:\n\t"
-        "	ldr r0, _0809FB80\n\t"
-        "	ldr r1, _0809FB84\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "_0809FB74:\n\t"
-        "	bl SaveStartTimer\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FB80: .4byte gText_SaveError\n\t"
-        "_0809FB84: .4byte SaveErrorCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveSuccessCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FBA2\n\t"
-        "	movs r0, #0x37\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _0809FBA8\n\t"
-        "	ldr r0, _0809FBAC\n\t"
-        "	str r0, [r1]\n\t"
-        "_0809FBA2:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FBA8: .4byte sSaveDialogCallback\n\t"
-        "_0809FBAC: .4byte SaveReturnSuccessCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveReturnSuccessCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FBCE\n\t"
-        "	bl SaveSuccesTimer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FBCE\n\t"
-        "	bl HideSaveInfoWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809FBD0\n\t"
-        "_0809FBCE:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FBD0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveErrorCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FBEE\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _0809FBF4\n\t"
-        "	ldr r0, _0809FBF8\n\t"
-        "	str r0, [r1]\n\t"
-        "_0809FBEE:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FBF4: .4byte sSaveDialogCallback\n\t"
-        "_0809FBF8: .4byte SaveReturnErrorCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void SaveReturnErrorCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SaveErrorTimer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FC10\n\t"
-        "	bl HideSaveInfoWindow\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0809FC12\n\t"
-        "_0809FC10:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FC12:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void InitBattlePyramidRetire(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0809FC28\n\t"
-        "	ldr r0, _0809FC2C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0809FC30\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FC28: .4byte sSaveDialogCallback\n\t"
-        "_0809FC2C: .4byte BattlePyramidConfirmRetireCallback + 1\n\t"
-        "_0809FC30: .4byte sSavingComplete\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidConfirmRetireCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	bl RemoveMapNamePopUpWindow\n\t"
-        "	ldr r0, _0809FC58\n\t"
-        "	ldr r1, _0809FC5C\n\t"
-        "	bl ShowSaveMessage\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FC58: .4byte 0x0822D78F\n\t"
-        "_0809FC5C: .4byte SaveConfirmOverwriteDefaultNoCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveConfirmOverwriteDefaultNoCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl DisplayYesNoMenuWithDefault\n\t"
-        "	ldr r1, _0809FC74\n\t"
-        "	ldr r0, _0809FC78\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FC74: .4byte sSaveDialogCallback\n\t"
-        "_0809FC78: .4byte BattlePyramidRetireInputCallback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePyramidRetireInputCallback(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0809FC9E\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0809FC98\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0809FCA2\n\t"
-        "	b _0809FCAA\n\t"
-        "_0809FC98:\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0809FCA2\n\t"
-        "	b _0809FCAA\n\t"
-        "_0809FC9E:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0809FCAC\n\t"
-        "_0809FCA2:\n\t"
-        "	bl HideSaveMessageWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809FCAC\n\t"
-        "_0809FCAA:\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FCAC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void VBlankCB_LinkBattleSave(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitSaveWindowAfterLinkBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0809FCCE\n\t"
-        "	b _0809FDD4\n\t"
-        "_0809FCCE:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0809FCD8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FCD8: .4byte _0809FCDC\n\t"
-        "_0809FCDC:\n\t"
-        "	.4byte _0809FCF0\n\t"
-        "	.4byte _0809FD68\n\t"
-        "	.4byte _0809FD7A\n\t"
-        "	.4byte _0809FDAC\n\t"
-        "	.4byte _0809FDD0\n\t"
-        "_0809FCF0:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0809FD5C\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	ldr r0, _0809FD60\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #9\n\t"
-        "	mov r4, sp\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	ldr r7, _0809FD64\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "_0809FD32:\n\t"
-        "	strh r6, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	str r7, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	subs r3, r3, r5\n\t"
-        "	cmp r3, r5\n\t"
-        "	bhi _0809FD32\n\t"
-        "	strh r6, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	lsrs r0, r3, #1\n\t"
-        "	mov r2, ip\n\t"
-        "	orrs r0, r2\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	b _0809FDD4\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FD5C: .4byte 0x040000D4\n\t"
-        "_0809FD60: .4byte 0x81000200\n\t"
-        "_0809FD64: .4byte 0x81000800\n\t"
-        "_0809FD68:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ScanlineEffect_Clear\n\t"
-        "	b _0809FDD4\n\t"
-        "_0809FD7A:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _0809FDA4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _0809FDA8\n\t"
-        "	bl InitWindows\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx_\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	bl Menu_LoadStdPalAt\n\t"
-        "	b _0809FDD4\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FDA4: .4byte sBgTemplates_LinkBattleSave\n\t"
-        "_0809FDA8: .4byte sWindowTemplates_LinkBattleSave\n\t"
-        "_0809FDAC:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	ldr r0, _0809FDCC\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #1\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	b _0809FDD4\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FDCC: .4byte VBlankCB_LinkBattleSave + 1\n\t"
-        "_0809FDD0:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809FDDE\n\t"
-        "_0809FDD4:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "_0809FDDE:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_SetUpSaveAfterLinkBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0809FE0C\n\t"
-        "	bl InitSaveWindowAfterLinkBattle\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FE06\n\t"
-        "	ldr r0, _0809FE10\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r0, _0809FE14\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_0809FE06:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FE0C: .4byte gMain + 0x438\n\t"
-        "_0809FE10: .4byte Task_SaveAfterLinkBattle + 1\n\t"
-        "_0809FE14: .4byte CB2_SaveAfterLinkBattle + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_SaveAfterLinkBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_SaveAfterLinkBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0809FE5C\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _0809FE60\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FE48\n\t"
-        "	b _0809FF80\n\t"
-        "_0809FE48:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _0809FE52\n\t"
-        "	b _0809FF80\n\t"
-        "_0809FE52:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0809FE64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FE5C: .4byte gTasks + 0x8\n\t"
-        "_0809FE60: .4byte gPaletteFade\n\t"
-        "_0809FE64: .4byte _0809FE68\n\t"
-        "_0809FE68:\n\t"
-        "	.4byte _0809FE84\n\t"
-        "	.4byte _0809FF08\n\t"
-        "	.4byte _0809FF14\n\t"
-        "	.4byte _0809FF34\n\t"
-        "	.4byte _0809FF48\n\t"
-        "	.4byte _0809FF60\n\t"
-        "	.4byte _0809FF70\n\t"
-        "_0809FE84:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, _0809FEEC\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r6, #1\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0xff\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl DrawTextBorderOuter\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _0809FEF0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FEF8\n\t"
-        "	bl InUnionRoom\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FEF8\n\t"
-        "	bl Link_AnyPartnersPlayingFRLG_JP\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FEF4\n\t"
-        "	strh r6, [r5]\n\t"
-        "	b _0809FF80\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FEEC: .4byte gText_SavingDontTurnOffPower\n\t"
-        "_0809FEF0: .4byte gWirelessCommType\n\t"
-        "_0809FEF4:\n\t"
-        "	movs r0, #5\n\t"
-        "	b _0809FF7E\n\t"
-        "_0809FEF8:\n\t"
-        "	ldr r0, _0809FF04\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0809FF7E\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FF04: .4byte gSoftResetDisabled\n\t"
-        "_0809FF08:\n\t"
-        "	bl SetContinueGameWarpStatusToDynamicWarp\n\t"
-        "	bl WriteSaveBlock2\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0809FF7E\n\t"
-        "_0809FF14:\n\t"
-        "	bl WriteSaveBlock1Sector\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0809FF80\n\t"
-        "	bl ClearContinueGameWarpStatus2\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r1, _0809FF30\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0809FF80\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FF30: .4byte gSoftResetDisabled\n\t"
-        "_0809FF34:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #4\n\t"
-        "	b _0809FF7E\n\t"
-        "_0809FF48:\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r0, _0809FF5C\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _0809FF80\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FF5C: .4byte gMain\n\t"
-        "_0809FF60:\n\t"
-        "	ldr r0, _0809FF6C\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #6\n\t"
-        "	b _0809FF7E\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FF6C: .4byte Task_LinkFullSave + 1\n\t"
-        "_0809FF70:\n\t"
-        "	ldr r0, _0809FF88\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FF80\n\t"
-        "	movs r0, #3\n\t"
-        "_0809FF7E:\n\t"
-        "	strh r0, [r5]\n\t"
-        "_0809FF80:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0809FF88: .4byte Task_LinkFullSave + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowSaveInfoWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r0, _080A00F4\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	ldr r0, _080A00F8\n\t"
-        "	mov sl, r0\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FFC4\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	subs r1, #2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r2, _080A00FC\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "_0809FFC4:\n\t"
-        "	ldr r6, _080A0100\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r6]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawStdWindowFrame\n\t"
-        "	ldr r1, _080A0104\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	movs r1, #4\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0809FFE8\n\t"
-        "	movs r0, #8\n\t"
-        "	mov sb, r0\n\t"
-        "_0809FFE8:\n\t"
-        "	movs r4, #2\n\t"
-        "	ldr r5, _080A0108\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #6\n\t"
-        "	bl sub_08199FDC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r7, #0xff\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r4, #0x10\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, _080A010C\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl sub_08199FDC\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5, #0xb]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x48\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl PrintPlayerNameOnWindow\n\t"
-        "	movs r4, #0x1e\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, _080A0110\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl sub_08199FDC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r4, #0x2c\n\t"
-        "	mov r0, sl\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080A00B6\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, _080A0114\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl sub_08199FDC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r4, #0x3a\n\t"
-        "_080A00B6:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, _080A0118\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl sub_08199FDC\n\t"
-        "	ldr r1, _080A0104\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrh r0, [r0, #0xe]\n\t"
-        "	cmp r0, #0x63\n\t"
-        "	bls _080A011C\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x40\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	b _080A0130\n\t"
-        "	.align 2, 0\n\t"
-        "_080A00F4: .4byte sSaveInfoWindowTemplate\n\t"
-        "_080A00F8: .4byte 0x00000861\n\t"
-        "_080A00FC: .4byte 0xFFFFFF00\n\t"
-        "_080A0100: .4byte sSaveInfoWindowId\n\t"
-        "_080A0104: .4byte gSaveBlock2Ptr\n\t"
-        "_080A0108: .4byte gStringVar4\n\t"
-        "_080A010C: .4byte gText_SavingPlayer\n\t"
-        "_080A0110: .4byte gText_SavingBadges\n\t"
-        "_080A0114: .4byte gText_SavingPokedex\n\t"
-        "_080A0118: .4byte gText_SavingTime\n\t"
-        "_080A011C:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "_080A0130:\n\t"
-        "	ldr r0, _080A014C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080A014C: .4byte sSaveInfoWindowId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RemoveSaveInfoWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080A0168\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080A0168: .4byte sSaveInfoWindowId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_WaitForBattleTowerLinkSave(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080A0190\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080A0188\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_080A0188:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080A0190: .4byte Task_LinkFullSave + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveForBattleTowerLink(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080A01D0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _080A01D4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r0, _080A01D8\n\t"
-        "	movs r1, #6\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strh r4, [r1, #0xa]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080A01D0: .4byte Task_LinkFullSave + 1\n\t"
-        "_080A01D4: .4byte gTasks\n\t"
-        "_080A01D8: .4byte Task_WaitForBattleTowerLinkSave + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HideStartMenuWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetStartMenuWindowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	bl RemoveMapNamePopUpWindow\n\t"
-        "	bl ScriptUnfreezeObjectEvents\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+// Local functions
+static void BuildStartMenuActions(void);
+static void AddStartMenuAction(u8 action);
+static void BuildNormalStartMenu(void);
+static void BuildSafariZoneStartMenu(void);
+static void BuildLinkModeStartMenu(void);
+static void BuildUnionRoomStartMenu(void);
+static void BuildBattlePikeStartMenu(void);
+static void BuildBattlePyramidStartMenu(void);
+static void BuildMultiPartnerRoomStartMenu(void);
+static void ShowSafariBallsWindow(void);
+static void ShowPyramidFloorWindow(void);
+static void RemoveExtraStartMenuWindows(void);
+static bool32 PrintStartMenuActions(s8 *pIndex, u32 count);
+static bool32 InitStartMenuStep(void);
+static void InitStartMenu(void);
+static void CreateStartMenuTask(TaskFunc followupFunc);
+static void InitSave(void);
+static u8 RunSaveCallback(void);
+static void ShowSaveMessage(const u8 *message, u8 (*saveCallback)(void));
+static void HideSaveMessageWindow(void);
+static void HideSaveInfoWindow(void);
+static void SaveStartTimer(void);
+static bool8 SaveSuccesTimer(void);
+static bool8 SaveErrorTimer(void);
+static void InitBattlePyramidRetire(void);
+static void VBlankCB_LinkBattleSave(void);
+static bool32 InitSaveWindowAfterLinkBattle(u8 *par1);
+static void CB2_SaveAfterLinkBattle(void);
+static void ShowSaveInfoWindow(void);
+static void RemoveSaveInfoWindow(void);
+static void HideStartMenuWindow(void);
+
+void SetDexPokemonPokenavFlags(void) // unused
+{
+    FlagSet(FLAG_SYS_POKEDEX_GET);
+    FlagSet(FLAG_SYS_POKEMON_GET);
+    FlagSet(FLAG_SYS_POKENAV_GET);
+}
+
+static void BuildStartMenuActions(void)
+{
+    sNumStartMenuActions = 0;
+
+    if (IsOverworldLinkActive() == TRUE)
+    {
+        BuildLinkModeStartMenu();
+    }
+    else if (InUnionRoom() == TRUE)
+    {
+        BuildUnionRoomStartMenu();
+    }
+    else if (GetSafariZoneFlag() == TRUE)
+    {
+        BuildSafariZoneStartMenu();
+    }
+    else if (InBattlePike())
+    {
+        BuildBattlePikeStartMenu();
+    }
+    else if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+    {
+        BuildBattlePyramidStartMenu();
+    }
+    else if (InMultiPartnerRoom())
+    {
+        BuildMultiPartnerRoomStartMenu();
+    }
+    else
+    {
+        BuildNormalStartMenu();
+    }
+}
+
+static void AddStartMenuAction(u8 action)
+{
+    AppendToList(sCurrentStartMenuActions, &sNumStartMenuActions, action);
+}
+
+static void BuildNormalStartMenu(void)
+{
+    if (FlagGet(FLAG_SYS_POKEDEX_GET) == TRUE)
+    {
+        AddStartMenuAction(MENU_ACTION_POKEDEX);
+    }
+    if (FlagGet(FLAG_SYS_POKEMON_GET) == TRUE)
+    {
+        AddStartMenuAction(MENU_ACTION_POKEMON);
+    }
+
+    AddStartMenuAction(MENU_ACTION_BAG);
+
+    if (FlagGet(FLAG_SYS_POKENAV_GET) == TRUE)
+    {
+        AddStartMenuAction(MENU_ACTION_POKENAV);
+    }
+
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_SAVE);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
 }
 
+static void BuildSafariZoneStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_RETIRE_SAFARI);
+    AddStartMenuAction(MENU_ACTION_POKEDEX);
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_BAG);
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void BuildLinkModeStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_BAG);
+
+    if (FlagGet(FLAG_SYS_POKENAV_GET) == TRUE)
+    {
+        AddStartMenuAction(MENU_ACTION_POKENAV);
+    }
+
+    AddStartMenuAction(MENU_ACTION_PLAYER_LINK);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void BuildUnionRoomStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_BAG);
+
+    if (FlagGet(FLAG_SYS_POKENAV_GET) == TRUE)
+    {
+        AddStartMenuAction(MENU_ACTION_POKENAV);
+    }
+
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void BuildBattlePikeStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_POKEDEX);
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void BuildBattlePyramidStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_PYRAMID_BAG);
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_REST_FRONTIER);
+    AddStartMenuAction(MENU_ACTION_RETIRE_FRONTIER);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void BuildMultiPartnerRoomStartMenu(void)
+{
+    AddStartMenuAction(MENU_ACTION_POKEMON);
+    AddStartMenuAction(MENU_ACTION_PLAYER);
+    AddStartMenuAction(MENU_ACTION_OPTION);
+    AddStartMenuAction(MENU_ACTION_EXIT);
+}
+
+static void ShowSafariBallsWindow(void)
+{
+    sSafariBallsWindowId = AddWindow(&sWindowTemplate_SafariBalls);
+    PutWindowTilemap(sSafariBallsWindowId);
+    DrawStdWindowFrame(sSafariBallsWindowId, FALSE);
+    ConvertIntToDecimalStringN(gStringVar1, gNumSafariBalls, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    StringExpandPlaceholders(gStringVar4, gText_SafariBallStock);
+    AddTextPrinterParameterized(sSafariBallsWindowId, FONT_NORMAL, gStringVar4, 0, 2, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(sSafariBallsWindowId, COPYWIN_GFX);
+}
+
+static void ShowPyramidFloorWindow(void)
+{
+    if (gSaveBlock2Ptr->frontier.curChallengeBattleNum == FRONTIER_STAGES_PER_CHALLENGE)
+        sBattlePyramidFloorWindowId = AddWindow(&sWindowTemplate_PyramidPeak);
+    else
+        sBattlePyramidFloorWindowId = AddWindow(&sWindowTemplate_PyramidFloor);
+
+    PutWindowTilemap(sBattlePyramidFloorWindowId);
+    DrawStdWindowFrame(sBattlePyramidFloorWindowId, FALSE);
+    StringCopy(gStringVar1, sPyramidFloorNames[gSaveBlock2Ptr->frontier.curChallengeBattleNum]);
+    StringExpandPlaceholders(gStringVar4, gText_BattlePyramidFloor);
+    AddTextPrinterParameterized(sBattlePyramidFloorWindowId, FONT_NORMAL, gStringVar4, 0, 2, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(sBattlePyramidFloorWindowId, COPYWIN_GFX);
+}
+
+static void RemoveExtraStartMenuWindows(void)
+{
+    if (GetSafariZoneFlag())
+    {
+        ClearStdWindowAndFrameToTransparent(sSafariBallsWindowId, FALSE);
+        CopyWindowToVram(sSafariBallsWindowId, COPYWIN_GFX);
+        RemoveWindow(sSafariBallsWindowId);
+    }
+    if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+    {
+        ClearStdWindowAndFrameToTransparent(sBattlePyramidFloorWindowId, FALSE);
+        RemoveWindow(sBattlePyramidFloorWindowId);
+    }
+}
+
+static bool32 PrintStartMenuActions(s8 *pIndex, u32 count)
+{
+    s8 index = *pIndex;
+
+    do
+    {
+        if (sStartMenuItems[sCurrentStartMenuActions[index]].func.u8_void == StartMenuPlayerNameCallback)
+        {
+            PrintPlayerNameOnWindow(GetStartMenuWindowId(), sStartMenuItems[sCurrentStartMenuActions[index]].text, 8, (index << 4) + 10);
+        }
+        else
+        {
+            StringExpandPlaceholders(gStringVar4, sStartMenuItems[sCurrentStartMenuActions[index]].text);
+            AddTextPrinterParameterized(GetStartMenuWindowId(), FONT_NORMAL, gStringVar4, 8, (index << 4) + 10, TEXT_SKIP_DRAW, NULL);
+        }
+
+        index++;
+        if (index >= sNumStartMenuActions)
+        {
+            *pIndex = index;
+            return TRUE;
+        }
+
+        count--;
+    }
+    while (count != 0);
+
+    *pIndex = index;
+    return FALSE;
+}
+
+static bool32 InitStartMenuStep(void)
+{
+    s8 state = sInitStartMenuData[0];
+
+    switch (state)
+    {
+    case 0:
+        sInitStartMenuData[0]++;
+        break;
+    case 1:
+        BuildStartMenuActions();
+        sInitStartMenuData[0]++;
+        break;
+    case 2:
+        LoadMessageBoxAndBorderGfx();
+        DrawStdWindowFrame(AddStartMenuWindow(sNumStartMenuActions), FALSE);
+        sInitStartMenuData[1] = 0;
+        sInitStartMenuData[0]++;
+        break;
+    case 3:
+        if (GetSafariZoneFlag())
+            ShowSafariBallsWindow();
+        if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+            ShowPyramidFloorWindow();
+        sInitStartMenuData[0]++;
+        break;
+    case 4:
+        if (PrintStartMenuActions(&sInitStartMenuData[1], 2))
+            sInitStartMenuData[0]++;
+        break;
+    case 5:
+        sStartMenuCursorPos = InitMenuNormal(GetStartMenuWindowId(), FONT_NORMAL, 0, 10, 16, sNumStartMenuActions, sStartMenuCursorPos);
+        CopyWindowToVram(GetStartMenuWindowId(), COPYWIN_MAP);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void InitStartMenu(void)
+{
+    sInitStartMenuData[0] = 0;
+    sInitStartMenuData[1] = 0;
+    while (!InitStartMenuStep())
+        ;
+}
+
+static void StartMenuTask(u8 taskId)
+{
+    if (InitStartMenuStep() == TRUE)
+        SwitchTaskToFollowupFunc(taskId);
+}
+
+static void CreateStartMenuTask(TaskFunc followupFunc)
+{
+    u8 taskId;
+
+    sInitStartMenuData[0] = 0;
+    sInitStartMenuData[1] = 0;
+    taskId = CreateTask(StartMenuTask, 0x50);
+    SetTaskFuncWithFollowupFunc(taskId, StartMenuTask, followupFunc);
+}
+
+static bool8 FieldCB_ReturnToFieldStartMenu(void)
+{
+    if (InitStartMenuStep() == FALSE)
+    {
+        return FALSE;
+    }
+
+    ReturnToFieldOpenStartMenu();
+    return TRUE;
+}
+
+void ShowReturnToFieldStartMenu(void)
+{
+    sInitStartMenuData[0] = 0;
+    sInitStartMenuData[1] = 0;
+    gFieldCallback2 = FieldCB_ReturnToFieldStartMenu;
+}
+
+void Task_ShowStartMenu(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    switch(task->data[0])
+    {
+    case 0:
+        if (InUnionRoom() == TRUE)
+            SetUsingUnionRoomStartMenu();
+
+        gMenuCallback = HandleStartMenuInput;
+        task->data[0]++;
+        break;
+    case 1:
+        if (gMenuCallback() == TRUE)
+            DestroyTask(taskId);
+        break;
+    }
+}
+
+void ShowStartMenu(void)
+{
+    if (!IsOverworldLinkActive())
+    {
+        FreezeObjectEvents();
+        PlayerFreeze();
+        StopPlayerAvatar();
+    }
+    CreateStartMenuTask(Task_ShowStartMenu);
+    LockPlayerFieldControls();
+}
+
+static bool8 HandleStartMenuInput(void)
+{
+    if (JOY_NEW(DPAD_UP))
+    {
+        PlaySE(SE_SELECT);
+        sStartMenuCursorPos = Menu_MoveCursor(-1);
+    }
+
+    if (JOY_NEW(DPAD_DOWN))
+    {
+        PlaySE(SE_SELECT);
+        sStartMenuCursorPos = Menu_MoveCursor(1);
+    }
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        if (sStartMenuItems[sCurrentStartMenuActions[sStartMenuCursorPos]].func.u8_void == StartMenuPokedexCallback)
+        {
+            if (GetNationalPokedexCount(FLAG_GET_SEEN) == 0)
+                return FALSE;
+        }
+
+        gMenuCallback = sStartMenuItems[sCurrentStartMenuActions[sStartMenuCursorPos]].func.u8_void;
+
+        if (gMenuCallback != StartMenuSaveCallback
+            && gMenuCallback != StartMenuExitCallback
+            && gMenuCallback != StartMenuSafariZoneRetireCallback
+            && gMenuCallback != StartMenuBattlePyramidRetireCallback)
+        {
+           FadeScreen(FADE_TO_BLACK, 0);
+        }
+
+        return FALSE;
+    }
+
+    if (JOY_NEW(START_BUTTON | B_BUTTON))
+    {
+        RemoveExtraStartMenuWindows();
+        HideStartMenu();
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuPokedexCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        IncrementGameStat(GAME_STAT_CHECKED_POKEDEX);
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_OpenPokedex);
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuPokemonCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_PartyMenuFromStartMenu); // Display party menu
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuBagCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_BagMenuFromStartMenu); // Display bag menu
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuPokeNavCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_InitPokeNav);  // Display PokéNav
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuPlayerNameCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+
+        if (IsOverworldLinkActive() || InUnionRoom())
+            ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu); // Display trainer card
+        else if (FlagGet(FLAG_SYS_FRONTIER_PASS))
+            ShowFrontierPass(CB2_ReturnToFieldWithOpenMenu); // Display frontier pass
+        else
+            ShowPlayerTrainerCard(CB2_ReturnToFieldWithOpenMenu); // Display trainer card
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuSaveCallback(void)
+{
+    if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+        RemoveExtraStartMenuWindows();
+
+    gMenuCallback = SaveStartCallback; // Display save menu
+
+    return FALSE;
+}
+
+static bool8 StartMenuOptionCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_InitOptionMenu); // Display option menu
+        gMain.savedCallback = CB2_ReturnToFieldWithOpenMenu;
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuExitCallback(void)
+{
+    RemoveExtraStartMenuWindows();
+    HideStartMenu(); // Hide start menu
+
+    return TRUE;
+}
+
+static bool8 StartMenuSafariZoneRetireCallback(void)
+{
+    RemoveExtraStartMenuWindows();
+    HideStartMenu();
+    SafariZoneRetirePrompt();
+
+    return TRUE;
+}
+
+static bool8 StartMenuLinkModePlayerNameCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        CleanupOverworldWindowsAndTilemaps();
+        ShowTrainerCardInLink(gLocalLinkPlayerId, CB2_ReturnToFieldWithOpenMenu);
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 StartMenuBattlePyramidRetireCallback(void)
+{
+    gMenuCallback = BattlePyramidRetireStartCallback; // Confirm retire
+
+    return FALSE;
+}
+
+// Functionally unused
+void ShowBattlePyramidStartMenu(void)
+{
+    ClearDialogWindowAndFrameToTransparent(0, FALSE);
+    ScriptUnfreezeObjectEvents();
+    CreateStartMenuTask(Task_ShowStartMenu);
+    LockPlayerFieldControls();
+}
+
+static bool8 StartMenuBattlePyramidBagCallback(void)
+{
+    if (!gPaletteFade.active)
+    {
+        PlayRainStoppingSoundEffect();
+        RemoveExtraStartMenuWindows();
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(CB2_PyramidBagMenuFromStartMenu);
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 SaveStartCallback(void)
+{
+    InitSave();
+    gMenuCallback = SaveCallback;
+
+    return FALSE;
+}
+
+static bool8 SaveCallback(void)
+{
+    switch (RunSaveCallback())
+    {
+    case SAVE_IN_PROGRESS:
+        return FALSE;
+    case SAVE_CANCELED: // Back to start menu
+        ClearDialogWindowAndFrameToTransparent(0, FALSE);
+        InitStartMenu();
+        gMenuCallback = HandleStartMenuInput;
+        return FALSE;
+    case SAVE_SUCCESS:
+    case SAVE_ERROR:    // Close start menu
+        ClearDialogWindowAndFrameToTransparent(0, TRUE);
+        ScriptUnfreezeObjectEvents();
+        UnlockPlayerFieldControls();
+        SoftResetInBattlePyramid();
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 BattlePyramidRetireStartCallback(void)
+{
+    InitBattlePyramidRetire();
+    gMenuCallback = BattlePyramidRetireCallback;
+
+    return FALSE;
+}
+
+static bool8 BattlePyramidRetireReturnCallback(void)
+{
+    InitStartMenu();
+    gMenuCallback = HandleStartMenuInput;
+
+    return FALSE;
+}
+
+static bool8 BattlePyramidRetireCallback(void)
+{
+    switch (RunSaveCallback())
+    {
+    case SAVE_SUCCESS: // No (Stay in battle pyramid)
+        RemoveExtraStartMenuWindows();
+        gMenuCallback = BattlePyramidRetireReturnCallback;
+        return FALSE;
+    case SAVE_IN_PROGRESS:
+        return FALSE;
+    case SAVE_CANCELED: // Yes (Retire from battle pyramid)
+        ClearDialogWindowAndFrameToTransparent(0, TRUE);
+        ScriptUnfreezeObjectEvents();
+        UnlockPlayerFieldControls();
+        ScriptContext_SetupScript(BattlePyramid_Retire);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void InitSave(void)
+{
+    SaveMapView();
+    sSaveDialogCallback = SaveConfirmSaveCallback;
+    sSavingComplete = FALSE;
+}
+
+static u8 RunSaveCallback(void)
+{
+    // True if text is still printing
+    if (RunTextPrintersAndIsPrinter0Active() == TRUE)
+    {
+        return SAVE_IN_PROGRESS;
+    }
+
+    sSavingComplete = FALSE;
+    return sSaveDialogCallback();
+}
+
+void SaveGame(void)
+{
+    InitSave();
+    CreateTask(SaveGameTask, 0x50);
+}
+
+static void ShowSaveMessage(const u8 *message, u8 (*saveCallback)(void))
+{
+    StringExpandPlaceholders(gStringVar4, message);
+    LoadMessageBoxAndFrameGfx(0, TRUE);
+    AddTextPrinterForMessage_2(TRUE);
+    sSavingComplete = TRUE;
+    sSaveDialogCallback = saveCallback;
+}
+
+static void SaveGameTask(u8 taskId)
+{
+    u8 status = RunSaveCallback();
+
+    switch (status)
+    {
+    case SAVE_CANCELED:
+    case SAVE_ERROR:
+        gSpecialVar_Result = 0;
+        break;
+    case SAVE_SUCCESS:
+        gSpecialVar_Result = status;
+        break;
+    case SAVE_IN_PROGRESS:
+        return;
+    }
+
+    DestroyTask(taskId);
+    ScriptContext_Enable();
+}
+
+static void HideSaveMessageWindow(void)
+{
+    ClearDialogWindowAndFrame(0, TRUE);
+}
+
+static void HideSaveInfoWindow(void)
+{
+    RemoveSaveInfoWindow();
+}
+
+static void SaveStartTimer(void)
+{
+    sSaveDialogTimer = 60;
+}
+
+static bool8 SaveSuccesTimer(void)
+{
+    sSaveDialogTimer--;
+
+    if (JOY_HELD(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        return TRUE;
+    }
+    if (sSaveDialogTimer == 0)
+    {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 SaveErrorTimer(void)
+{
+    if (sSaveDialogTimer != 0)
+    {
+        sSaveDialogTimer--;
+    }
+    else if (JOY_HELD(A_BUTTON))
+    {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static u8 SaveConfirmSaveCallback(void)
+{
+    ClearStdWindowAndFrame(GetStartMenuWindowId(), FALSE);
+    RemoveStartMenuWindow();
+    ShowSaveInfoWindow();
+
+    if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+    {
+        ShowSaveMessage(gText_BattlePyramidConfirmRest, SaveYesNoCallback);
+    }
+    else
+    {
+        ShowSaveMessage(gText_ConfirmSave, SaveYesNoCallback);
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveYesNoCallback(void)
+{
+    DisplayYesNoMenuDefaultYes(); // Show Yes/No menu
+    sSaveDialogCallback = SaveConfirmInputCallback;
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveConfirmInputCallback(void)
+{
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case 0: // Yes
+        switch (gSaveFileStatus)
+        {
+        case SAVE_STATUS_EMPTY:
+        case SAVE_STATUS_CORRUPT:
+            if (gDifferentSaveFile == FALSE)
+            {
+                sSaveDialogCallback = SaveFileExistsCallback;
+                return SAVE_IN_PROGRESS;
+            }
+
+            sSaveDialogCallback = SaveSavingMessageCallback;
+            return SAVE_IN_PROGRESS;
+        default:
+            sSaveDialogCallback = SaveFileExistsCallback;
+            return SAVE_IN_PROGRESS;
+        }
+    case MENU_B_PRESSED:
+    case 1: // No
+        HideSaveInfoWindow();
+        HideSaveMessageWindow();
+        return SAVE_CANCELED;
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+// A different save file exists
+static u8 SaveFileExistsCallback(void)
+{
+    if (gDifferentSaveFile == TRUE)
+    {
+        ShowSaveMessage(gText_DifferentSaveFile, SaveConfirmOverwriteDefaultNoCallback);
+    }
+    else
+    {
+        ShowSaveMessage(gText_AlreadySavedFile, SaveConfirmOverwriteCallback);
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveConfirmOverwriteDefaultNoCallback(void)
+{
+    DisplayYesNoMenuWithDefault(1); // Show Yes/No menu (No selected as default)
+    sSaveDialogCallback = SaveOverwriteInputCallback;
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveConfirmOverwriteCallback(void)
+{
+    DisplayYesNoMenuDefaultYes(); // Show Yes/No menu
+    sSaveDialogCallback = SaveOverwriteInputCallback;
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveOverwriteInputCallback(void)
+{
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case 0: // Yes
+        sSaveDialogCallback = SaveSavingMessageCallback;
+        return SAVE_IN_PROGRESS;
+    case MENU_B_PRESSED:
+    case 1: // No
+        HideSaveInfoWindow();
+        HideSaveMessageWindow();
+        return SAVE_CANCELED;
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveSavingMessageCallback(void)
+{
+    ShowSaveMessage(gText_SavingDontTurnOff, SaveDoSaveCallback);
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveDoSaveCallback(void)
+{
+    u8 saveStatus;
+
+    IncrementGameStat(GAME_STAT_SAVED_GAME);
+    PausePyramidChallenge();
+
+    if (gDifferentSaveFile == TRUE)
+    {
+        saveStatus = TrySavingData(SAVE_OVERWRITE_DIFFERENT_FILE);
+        gDifferentSaveFile = FALSE;
+    }
+    else
+    {
+        saveStatus = TrySavingData(SAVE_NORMAL);
+    }
+
+    if (saveStatus == SAVE_STATUS_OK)
+        ShowSaveMessage(gText_PlayerSavedGame, SaveSuccessCallback);
+    else
+        ShowSaveMessage(gText_SaveError, SaveErrorCallback);
+
+    SaveStartTimer();
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveSuccessCallback(void)
+{
+    if (!IsTextPrinterActive(0))
+    {
+        PlaySE(SE_SAVE);
+        sSaveDialogCallback = SaveReturnSuccessCallback;
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveReturnSuccessCallback(void)
+{
+    if (!IsSEPlaying() && SaveSuccesTimer())
+    {
+        HideSaveInfoWindow();
+        return SAVE_SUCCESS;
+    }
+    else
+    {
+        return SAVE_IN_PROGRESS;
+    }
+}
+
+static u8 SaveErrorCallback(void)
+{
+    if (!IsTextPrinterActive(0))
+    {
+        PlaySE(SE_BOO);
+        sSaveDialogCallback = SaveReturnErrorCallback;
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 SaveReturnErrorCallback(void)
+{
+    if (!SaveErrorTimer())
+    {
+        return SAVE_IN_PROGRESS;
+    }
+    else
+    {
+        HideSaveInfoWindow();
+        return SAVE_ERROR;
+    }
+}
+
+static void InitBattlePyramidRetire(void)
+{
+    sSaveDialogCallback = BattlePyramidConfirmRetireCallback;
+    sSavingComplete = FALSE;
+}
+
+static u8 BattlePyramidConfirmRetireCallback(void)
+{
+    ClearStdWindowAndFrame(GetStartMenuWindowId(), FALSE);
+    RemoveStartMenuWindow();
+    ShowSaveMessage(gText_BattlePyramidConfirmRetire, BattlePyramidRetireYesNoCallback);
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 BattlePyramidRetireYesNoCallback(void)
+{
+    DisplayYesNoMenuWithDefault(1); // Show Yes/No menu (No selected as default)
+    sSaveDialogCallback = BattlePyramidRetireInputCallback;
+
+    return SAVE_IN_PROGRESS;
+}
+
+static u8 BattlePyramidRetireInputCallback(void)
+{
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case 0: // Yes
+        return SAVE_CANCELED;
+    case MENU_B_PRESSED:
+    case 1: // No
+        HideSaveMessageWindow();
+        return SAVE_SUCCESS;
+    }
+
+    return SAVE_IN_PROGRESS;
+}
+
+static void VBlankCB_LinkBattleSave(void)
+{
+    TransferPlttBuffer();
+}
+
+static bool32 InitSaveWindowAfterLinkBattle(u8 *state)
+{
+    switch (*state)
+    {
+    case 0:
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0);
+        SetVBlankCallback(NULL);
+        ScanlineEffect_Stop();
+        DmaClear16(3, PLTT, PLTT_SIZE);
+        DmaClearLarge16(3, (void *)VRAM, VRAM_SIZE, 0x1000);
+        break;
+    case 1:
+        ResetSpriteData();
+        ResetTasks();
+        ResetPaletteFade();
+        ScanlineEffect_Clear();
+        break;
+    case 2:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sBgTemplates_LinkBattleSave, ARRAY_COUNT(sBgTemplates_LinkBattleSave));
+        InitWindows(sWindowTemplates_LinkBattleSave);
+        LoadUserWindowBorderGfx_(0, 8, BG_PLTT_ID(14));
+        Menu_LoadStdPalAt(BG_PLTT_ID(15));
+        break;
+    case 3:
+        ShowBg(0);
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_LinkBattleSave);
+        EnableInterrupts(1);
+        break;
+    case 4:
+        return TRUE;
+    }
+
+    (*state)++;
+    return FALSE;
+}
+
+void CB2_SetUpSaveAfterLinkBattle(void)
+{
+    if (InitSaveWindowAfterLinkBattle(&gMain.state))
+    {
+        CreateTask(Task_SaveAfterLinkBattle, 0x50);
+        SetMainCallback2(CB2_SaveAfterLinkBattle);
+    }
+}
+
+static void CB2_SaveAfterLinkBattle(void)
+{
+    RunTasks();
+    UpdatePaletteFade();
+}
+
+static void Task_SaveAfterLinkBattle(u8 taskId)
+{
+    s16 *state = gTasks[taskId].data;
+
+    if (!gPaletteFade.active)
+    {
+        switch (*state)
+        {
+        case 0:
+            FillWindowPixelBuffer(0, PIXEL_FILL(1));
+            AddTextPrinterParameterized2(0,
+                                        FONT_NORMAL,
+                                        gText_SavingDontTurnOffPower,
+                                        TEXT_SKIP_DRAW,
+                                        NULL,
+                                        TEXT_COLOR_DARK_GRAY,
+                                        TEXT_COLOR_WHITE,
+                                        TEXT_COLOR_LIGHT_GRAY);
+            DrawTextBorderOuter(0, 8, 14);
+            PutWindowTilemap(0);
+            CopyWindowToVram(0, COPYWIN_FULL);
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+
+            if (gWirelessCommType != 0 && InUnionRoom())
+            {
+                if (Link_AnyPartnersPlayingFRLG_JP())
+                {
+                    *state = 1;
+                }
+                else
+                {
+                    *state = 5;
+                }
+            }
+            else
+            {
+                gSoftResetDisabled = TRUE;
+                *state = 1;
+            }
+            break;
+        case 1:
+            SetContinueGameWarpStatusToDynamicWarp();
+            WriteSaveBlock2();
+            *state = 2;
+            break;
+        case 2:
+            if (WriteSaveBlock1Sector())
+            {
+                ClearContinueGameWarpStatus2();
+                *state = 3;
+                gSoftResetDisabled = FALSE;
+            }
+            break;
+        case 3:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+            *state = 4;
+            break;
+        case 4:
+            FreeAllWindowBuffers();
+            SetMainCallback2(gMain.savedCallback);
+            DestroyTask(taskId);
+            break;
+        case 5:
+            CreateTask(Task_LinkFullSave, 5);
+            *state = 6;
+            break;
+        case 6:
+            if (!FuncIsActiveTask(Task_LinkFullSave))
+            {
+                *state = 3;
+            }
+            break;
+        }
+    }
+}
+
+static void ShowSaveInfoWindow(void)
+{
+    struct WindowTemplate saveInfoWindow = sSaveInfoWindowTemplate;
+    u8 gender;
+    u8 color;
+    u32 yOffset;
+
+    if (!FlagGet(FLAG_SYS_POKEDEX_GET))
+    {
+        saveInfoWindow.height -= 2;
+    }
+
+    sSaveInfoWindowId = AddWindow(&saveInfoWindow);
+    DrawStdWindowFrame(sSaveInfoWindowId, FALSE);
+
+    gender = gSaveBlock2Ptr->playerGender;
+    color = TEXT_COLOR_RED;  // Red when female, blue when male.
+
+    if (gender == MALE)
+    {
+        color = TEXT_COLOR_BLUE;
+    }
+
+    // Print region name
+    yOffset = 2;
+    BufferSaveMenuText(SAVE_MENU_LOCATION, gStringVar4, TEXT_COLOR_GREEN);
+    AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gStringVar4, 0, yOffset, TEXT_SKIP_DRAW, NULL);
+
+    // Print player name
+    yOffset += 14;
+    AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gText_SavingPlayer, 0, yOffset, TEXT_SKIP_DRAW, NULL);
+    BufferSaveMenuText(SAVE_MENU_NAME, gStringVar4, color);
+    gStringVar4[11] = EOS;
+    PrintPlayerNameOnWindow(sSaveInfoWindowId, gStringVar4, 72, yOffset);
+
+    // Print badge count
+    yOffset += 14;
+    AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gText_SavingBadges, 0, yOffset, TEXT_SKIP_DRAW, NULL);
+    BufferSaveMenuText(SAVE_MENU_BADGES, gStringVar4, color);
+    AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gStringVar4, 72, yOffset, TEXT_SKIP_DRAW, NULL);
+
+    yOffset += 14;
+    if (FlagGet(FLAG_SYS_POKEDEX_GET) == TRUE)
+    {
+        // Print Pokédex count
+        AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gText_SavingPokedex, 0, yOffset, TEXT_SKIP_DRAW, NULL);
+        BufferSaveMenuText(SAVE_MENU_CAUGHT, gStringVar4, color);
+        AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gStringVar4, 72, yOffset, TEXT_SKIP_DRAW, NULL);
+        yOffset += 14;
+    }
+
+    // Print play time
+    AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gText_SavingTime, 0, yOffset, TEXT_SKIP_DRAW, NULL);
+    BufferSaveMenuText(SAVE_MENU_PLAY_TIME, gStringVar4, color);
+    if (gSaveBlock2Ptr->playTimeHours > 99)
+        AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gStringVar4, 64, yOffset, TEXT_SKIP_DRAW, NULL);
+    else
+        AddTextPrinterParameterized(sSaveInfoWindowId, FONT_NORMAL, gStringVar4, 72, yOffset, TEXT_SKIP_DRAW, NULL);
+
+    CopyWindowToVram(sSaveInfoWindowId, COPYWIN_GFX);
+}
+
+static void RemoveSaveInfoWindow(void)
+{
+    ClearStdWindowAndFrame(sSaveInfoWindowId, FALSE);
+    RemoveWindow(sSaveInfoWindowId);
+}
+
+static void Task_WaitForBattleTowerLinkSave(u8 taskId)
+{
+    if (!FuncIsActiveTask(Task_LinkFullSave))
+    {
+        DestroyTask(taskId);
+        ScriptContext_Enable();
+    }
+}
+
+#define tInBattleTower data[2]
+
+void SaveForBattleTowerLink(void)
+{
+    u8 taskId = CreateTask(Task_LinkFullSave, 5);
+    gTasks[taskId].tInBattleTower = TRUE;
+    gTasks[CreateTask(Task_WaitForBattleTowerLinkSave, 6)].data[1] = taskId;
+}
+
+#undef tInBattleTower
+
+static void HideStartMenuWindow(void)
+{
+    ClearStdWindowAndFrame(GetStartMenuWindowId(), TRUE);
+    RemoveStartMenuWindow();
+    ScriptUnfreezeObjectEvents();
+    UnlockPlayerFieldControls();
+}
 
 void HideStartMenu(void)
 {
     PlaySE(SE_SELECT);
     HideStartMenuWindow();
 }
-
-
 
 void AppendToList(u8 *list, u8 *pos, u8 newEntry)
 {

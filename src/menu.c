@@ -1513,7 +1513,7 @@ __attribute__((naked)) u8 GetPlayerTextSpeedDelay()
     );
 }
 
-__attribute__((naked)) void sub_081977C8(void)
+__attribute__((naked)) u8 AddStartMenuWindow(u8 numActions)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1569,7 +1569,7 @@ __attribute__((naked)) u8 GetStartMenuWindowId()
     );
 }
 
-__attribute__((naked)) void RemoveMapNamePopUpWindow()
+__attribute__((naked)) void RemoveStartMenuWindow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1665,7 +1665,7 @@ __attribute__((naked)) u8 GetMapNamePopUpWindowId()
     );
 }
 
-__attribute__((naked)) void RemoveStartMenuWindow()
+__attribute__((naked)) void RemoveMapNamePopUpWindow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7147,7 +7147,7 @@ __attribute__((naked)) void BlitMenuInfoIcon(u8 windowId, u8 iconId, u16 x, u16 
     );
 }
 
-__attribute__((naked)) void sub_08199FDC(void)
+__attribute__((naked)) void BufferSaveMenuText(u8 textId, u8 *dest, u8 color)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
