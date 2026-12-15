@@ -12414,15 +12414,15 @@ src/lottery_corner.c
 08177618 GetMatchingDigits GetMatchingDigits
 081776a0 SetLotteryNumber SetLotteryNumber
 081776c8 GetLotteryNumber GetLotteryNumber
-081776f0 lottery_corner.s SetLotteryNumber16_Unused
-08177700 sub_08177700 VBlankCB_SelectScreen
+081776f0 SetLotteryNumber16_Unused SetLotteryNumber16_Unused
 src/diploma.c
+08177700 VBlankCB VBlankCB
 08177714 CB2_ShowDiploma CB2_ShowDiploma
 08177894 MainCB2 MainCB2
-081778ac option_menu.s Task_DiplomaFadeIn
+081778ac Task_DiplomaFadeIn Task_DiplomaFadeIn
 081778dc Task_DiplomaWaitForKeyPress Task_DiplomaWaitForKeyPress
 08177924 Task_DiplomaFadeOut Task_DiplomaFadeOut
-08177960 option_menu.s DisplayDiplomaText
+08177960 DisplayDiplomaText DisplayDiplomaText
 08177a2c InitDiplomaBg InitDiplomaBg
 08177a84 InitDiplomaWindow InitDiplomaWindow
 08177ab4 PrintDiplomaText PrintDiplomaText

@@ -75,7 +75,7 @@ void PickLotteryCornerTicket(void)
                 }
             }
         }
-        else // PokÃ©mon are always arranged from populated spots first to unpopulated, so the moment a NONE species is found, that's the end of the list.
+        else // Pokémon are always arranged from populated spots first to unpopulated, so the moment a NONE species is found, that's the end of the list.
         {
             break;
         }
@@ -165,11 +165,4 @@ u32 GetLotteryNumber(void)
 void SetLotteryNumber16_Unused(u16 lotteryNum)
 {
     SetLotteryNumber(lotteryNum);
-}
-
-void VBlankCB_SelectScreen(void)
-{
-    LoadOam();
-    ProcessSpriteCopyRequests();
-    TransferPlttBuffer();
 }
