@@ -50,7 +50,6 @@ static const u8 sAbnormalWeatherMapNumbers[16];
 static const u8 sPokeMarts[12][3];
 extern u16 ItemIdToBattleMoveId(u16 itemId);
 extern s32 GetRematchIdxByTrainerIdx(u16 trainerId);
-extern void TV_PrintIntToStringVar(u8 stringVarIndex, s32 value);
 void PCTurnOnEffect(struct Task *task);
 void PCTurnOnEffect_SetMetatile(s16 isScreenOn, s8 dx, s8 dy);
 void LotteryCornerComputerEffect(struct Task *task);
@@ -2422,7 +2421,7 @@ void BufferLottoTicketNumber(void)
 {
     if (gSpecialVar_Result >= 10000)
     {
-        TV_PrintIntToStringVar(0, gSpecialVar_Result);
+        ConvertIntToDecimalString(0, gSpecialVar_Result);
     }
     else if (gSpecialVar_Result >= 1000)
     {

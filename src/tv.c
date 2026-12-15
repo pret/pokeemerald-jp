@@ -1,26 +1,64 @@
 #include "global.h"
-#include "constants/metatile_labels.h"
-#include "field_camera.h"
-#include "fieldmap.h"
-#include "shop.h"
-#include "tv.h"
+#include "rtc.h"
+#include "overworld.h"
+#include "random.h"
 #include "event_data.h"
+#include "fieldmap.h"
+#include "field_camera.h"
+#include "field_specials.h"
+#include "fldeff.h"
 #include "strings.h"
-#include "event_scripts.h"
 #include "string_util.h"
+#include "international_string_util.h"
+#include "pokemon_storage_system.h"
+#include "field_message_box.h"
+#include "easy_chat.h"
+#include "battle.h"
+#include "battle_tower.h"
+#include "contest.h"
+#include "item.h"
+#include "link.h"
+#include "main.h"
+#include "event_scripts.h"
+#include "shop.h"
+#include "lilycove_lady.h"
+#include "pokedex.h"
+#include "event_object_movement.h"
+#include "text.h"
+#include "script_menu.h"
+#include "naming_screen.h"
+#include "malloc.h"
+#include "region_map.h"
+#include "decoration.h"
+#include "secret_base.h"
+#include "tv.h"
+#include "pokeball.h"
+#include "data.h"
 #include "constants/battle_frontier.h"
-#include "constants/flags.h"
-#include "constants/vars.h"
-#include "constants/moves.h"
-#include "constants/species.h"
-#include "constants/pokemon.h"
-#include "constants/tv.h"
+#include "constants/contest.h"
 #include "constants/decorations.h"
+#include "constants/event_objects.h"
+#include "constants/items.h"
+#include "constants/layouts.h"
+#include "constants/lilycove_lady.h"
+#include "constants/metatile_behaviors.h"
+#include "constants/metatile_labels.h"
+#include "constants/moves.h"
+#include "constants/region_map_sections.h"
 
 #define LAST_TVSHOW_IDX (TV_SHOWS_COUNT - 1)
 
-enum
-{
+#define rbernoulli(num, den) BernoulliTrial(0xFFFF * (num) / (den))
+
+enum {
+    TVGROUP_NONE,
+    TVGROUP_UNUSED,
+    TVGROUP_NORMAL,
+    TVGROUP_RECORD_MIX,
+    TVGROUP_OUTBREAK,
+};
+
+enum {
     SLOT_MACHINE,
     ROULETTE,
 };
@@ -33,9 +71,11 @@ COMMON_DATA struct {
     u16 species;
     u16 move;
 } sTV_SecretBaseVisitMonsTemp[10] = {0};
+
 static u8 sTVShowMixingNumPlayers;
 static u8 sTVShowNewsMixingNumPlayers;
 static s8 sTVShowMixingCurSlot;
+
 static EWRAM_DATA u16 sPokemonAnglerSpecies = 0;
 static EWRAM_DATA u16 sPokemonAnglerAttemptCounters = 0;
 static EWRAM_DATA u16 sFindThatGamerCoinsSpent = 0;
@@ -44,10 +84,108 @@ static EWRAM_DATA ALIGNED(4) u8 sRecordMixingPartnersWithoutShowsToShare = 0;
 static EWRAM_DATA ALIGNED(4) u8 sTVShowState = 0;
 static EWRAM_DATA u8 sTVSecretBaseSecretsRandomValues[3] = {};
 
-extern u16 gSpecialVar_Result;
-extern void SetTVMetatilesOnMap(int width, int height, u16 metatileId);
-extern void ClearPokeNews(void);
-
+static void ClearPokeNews(void);
+static u8 GetTVGroupByShowId(u8);
+static u8 FindFirstActiveTVShowThatIsNotAMassOutbreak(void);
+static void SetTVMetatilesOnMap(int, int, u16);
+static u8 FindAnyPokeNewsOnTheAir(void);
+static void TakeGabbyAndTyOffTheAir(void);
+static bool8 BernoulliTrial(u16 ratio);
+static s8 FindFirstEmptyRecordMixTVShowSlot(TVShow *);
+static bool8 IsRecordMixShowAlreadySpawned(u8, bool8);
+static void StorePlayerIdInRecordMixShow(TVShow *);
+static void DeleteTVShowInArrayByIdx(TVShow *, u8);
+static s8 FindFirstEmptyNormalTVShowSlot(TVShow *);
+static void TryReplaceOldTVShowOfKind(u8);
+static void InterviewBefore_BravoTrainerPkmnProfile(void);
+static void InterviewBefore_NameRater(void);
+static u16 GetRandomDifferentSpeciesSeenByPlayer(u16);
+static void Script_FindFirstEmptyNormalTVShowSlot(void);
+static void CompactTVShowArray(TVShow *);
+static s8 GetFirstEmptyPokeNewsSlot(PokeNews *);
+static bool8 IsAddingPokeNewsDisallowed(u8);
+static void ClearPokeNewsBySlot(u8);
+static void SetMixedTVShows(TVShow *, TVShow *, TVShow *, TVShow *);
+static void DeleteExcessMixedShows(void);
+static void DeactivateShowsWithUnseenSpecies(void);
+static void DeactivateGameCompleteShowsIfNotUnlocked(void);
+static s8 FindInactiveShowInArray(TVShow *);
+static bool8 TryMixTVShow(TVShow *[], TVShow *[], u8);
+static bool8 TryMixNormalTVShow(TVShow *, TVShow *, u8);
+static bool8 TryMixRecordMixTVShow(TVShow *, TVShow *, u8);
+static bool8 TryMixOutbreakTVShow(TVShow *, TVShow *, u8);
+static void DeactivateShow(u8 showIdx);
+static void DeactivateShowIfNotSeenSpecies(u16, u8);
+static void SetMixedPokeNews(PokeNews *, PokeNews *, PokeNews *, PokeNews *);
+static void ClearInvalidPokeNews(void);
+static void ClearPokeNewsIfGameNotComplete(void);
+static s8 GetPokeNewsSlotIfActive(PokeNews *, u8);
+static void InitTryMixPokeNewsShow(PokeNews *[], PokeNews *[]);
+static bool8 TryMixPokeNewsShow(PokeNews *, PokeNews *, s8);
+static void TVShowDone(void);
+static void InterviewAfter_FanClubLetter(void);
+static void InterviewAfter_RecentHappenings(void);
+static void InterviewAfter_PkmnFanClubOpinions(void);
+static void InterviewAfter_Dummy(void);
+static void InterviewAfter_BravoTrainerPokemonProfile(void);
+static void InterviewAfter_BravoTrainerBattleTowerProfile(void);
+static void InterviewAfter_ContestLiveUpdates(void);
+static void InitWorldOfMastersShowAttempt(void);
+static void TryPutPokemonTodayFailedOnTheAir(void);
+static void TryStartRandomMassOutbreak(void);
+static void TryPutRandomPokeNewsOnAir(void);
+static void SortPurchasesByQuantity(void);
+static void UpdateTimeBeforeMassOutbreak(u16);
+static void TryEndMassOutbreak(u16);
+static void UpdatePokeNewsCountdown(u16);
+static void ResolveWorldOfMastersShow(u16);
+static void ResolveNumberOneShow(u16);
+static void TryPutFishingAdviceOnAir(void);
+static u8 MonDataIdxToRibbon(u8);
+static void TryPutNumberOneOnAir(u8);
+static bool8 ShouldApplyPokeNewsEffect(u8);
+static void TryPutWorldOfMastersOnAir(void);
+static void InterviewBefore_FanClubLetter(void);
+static void InterviewBefore_RecentHappenings(void);
+static void InterviewBefore_PkmnFanClubOpinions(void);
+static void InterviewBefore_Dummy(void);
+static void InterviewBefore_BravoTrainerBTProfile(void);
+static void InterviewBefore_ContestLiveUpdates(void);
+static void InterviewBefore_3CheersForPokeblocks(void);
+static void InterviewBefore_FanClubSpecial(void);
+static void ChangeBoxPokemonNickname_CB(void);
+static void DoTVShowPokemonFanClubLetter(void);
+static void DoTVShowRecentHappenings(void);
+static void DoTVShowPokemonFanClubOpinions(void);
+static void DoTVShowDummiedOut(void);
+static void DoTVShowPokemonNewsMassOutbreak(void);
+static void DoTVShowBravoTrainerPokemonProfile(void);
+static void DoTVShowBravoTrainerBattleTower(void);
+static void DoTVShowPokemonTodaySuccessfulCapture(void);
+static void DoTVShowTodaysSmartShopper(void);
+static void DoTVShowTheNameRaterShow(void);
+static void DoTVShowPokemonContestLiveUpdates(void);
+static void DoTVShowPokemonBattleUpdate(void);
+static void DoTVShow3CheersForPokeblocks(void);
+static void DoTVShowPokemonTodayFailedCapture(void);
+static void DoTVShowPokemonAngler(void);
+static void DoTVShowTheWorldOfMasters(void);
+static void DoTVShowTodaysRivalTrainer(void);
+static void DoTVShowDewfordTrendWatcherNetwork(void);
+static void DoTVShowHoennTreasureInvestigators(void);
+static void DoTVShowFindThatGamer(void);
+static void DoTVShowBreakingNewsTV(void);
+static void DoTVShowSecretBaseVisit(void);
+static void DoTVShowPokemonLotteryWinnerFlashReport(void);
+static void DoTVShowThePokemonBattleSeminar(void);
+static void DoTVShowTrainerFanClubSpecial(void);
+static void DoTVShowTrainerFanClub(void);
+static void DoTVShowSpotTheCuties(void);
+static void DoTVShowPokemonNewsBattleFrontier(void);
+static void DoTVShowWhatsNo1InHoennToday(void);
+static void DoTVShowSecretBaseSecrets(void);
+static void DoTVShowSafariFanClub(void);
+static void DoTVShowLilycoveContestLady(void);
 
 static const struct {
     u16 species;
@@ -618,3592 +756,1015 @@ static const u8 sTVSecretBaseSecretsActions[NUM_SECRET_BASE_FLAGS] =
     SBSECRETS_NUM_STATES                    // SECRET_BASE_UNUSED_FLAG. Odd that this is included, if it were used it would overflow sTVSecretBaseSecretsTextGroup
 };
 
-STATIC_ASSERT(sizeof(sPokeOutbreakSpeciesList[0]) == 12, TVOutbreakEntryJpLayout);
-
-
-__attribute__((naked)) void ClearTVShowData(void)
+void ClearTVShowData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	@ From src/tv.c\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r6, _080ECAD0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _080ECAD4\n\t"
-        "_080ECA8A:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _080ECAD8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r5, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r4, r3, #1\n\t"
-        "	adds r3, r1, #0\n\t"
-        "_080ECAAA:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x21\n\t"
-        "	bls _080ECAAA\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0x18\n\t"
-        "	bls _080ECA8A\n\t"
-        "	bl ClearPokeNews\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECAD0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECAD4: .4byte 0x000027CE\n\t"
-        "_080ECAD8: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+
+    for (i = 0; i < ARRAY_COUNT(gSaveBlock1Ptr->tvShows); i++)
+    {
+        gSaveBlock1Ptr->tvShows[i].commonInit.kind = 0;
+        gSaveBlock1Ptr->tvShows[i].commonInit.active = 0;
+        for (j = 0; j < ARRAY_COUNT(gSaveBlock1Ptr->tvShows[i].commonInit.data); j++)
+            gSaveBlock1Ptr->tvShows[i].commonInit.data[j] = 0;
+    }
+    ClearPokeNews();
 }
 
-__attribute__((naked)) u8 GetRandomActiveShowIdx(void)
+u8 GetRandomActiveShowIdx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r4, #5\n\t"
-        "	ldr r1, _080ECB50\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0xa2\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECB10\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	subs r2, #0xb4\n\t"
-        "_080ECAF4:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x17\n\t"
-        "	bhi _080ECB10\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ECAF4\n\t"
-        "_080ECB10:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	ldr r6, _080ECB50\n\t"
-        "_080ECB26:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, _080ECB54\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bl GetTVGroupByShowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080ECB5C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080ECB58\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _080ECB6C\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECB50: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECB54: .4byte 0x000027CC\n\t"
-        "_080ECB58: .4byte 0x000027CD\n\t"
-        "_080ECB5C:\n\t"
-        "	ldr r2, _080ECB74\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x16]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ECB78\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "_080ECB6C:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ECB78\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	b _080ECB8C\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECB74: .4byte 0x000027CC\n\t"
-        "_080ECB78:\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080ECB80\n\t"
-        "	movs r5, #0x17\n\t"
-        "	b _080ECB86\n\t"
-        "_080ECB80:\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080ECB86:\n\t"
-        "	cmp r5, r7\n\t"
-        "	bne _080ECB26\n\t"
-        "	movs r0, #0xff\n\t"
-        "_080ECB8C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    u8 selIdx;
+    TVShow *show;
+
+    // Include all normal TV shows, and up through any present Record Mix shows
+    for (i = NUM_NORMAL_TVSHOW_SLOTS; i < LAST_TVSHOW_IDX; i++)
+    {
+        if (gSaveBlock1Ptr->tvShows[i].common.kind == TVSHOW_OFF_AIR)
+            break;
+    }
+    j = Random() % i;
+    selIdx = j;
+    do
+    {
+        if (GetTVGroupByShowId(gSaveBlock1Ptr->tvShows[j].common.kind) != TVGROUP_OUTBREAK)
+        {
+            if (gSaveBlock1Ptr->tvShows[j].common.active == TRUE)
+                return j;
+        }
+        else
+        {
+            show = &gSaveBlock1Ptr->tvShows[j];
+            if (show->massOutbreak.daysBeforeOutbreak == 0 && show->massOutbreak.active == TRUE)
+                return j;
+        }
+
+        if (j == 0)
+            j = ARRAY_COUNT(gSaveBlock1Ptr->tvShows) - 2;
+        else
+            j--;
+
+    } while (j != selIdx);
+    return 0xFF;
 }
 
-__attribute__((naked)) void FindAnyTVShowOnTheAir(void)
+u8 FindAnyTVShowOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetRandomActiveShowIdx\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _080ECBA6\n\t"
-        "	movs r0, #0xff\n\t"
-        "	b _080ECBDE\n\t"
-        "_080ECBA6:\n\t"
-        "	ldr r0, _080ECBD0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _080ECBD4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECBDC\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r2, _080ECBD8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _080ECBDC\n\t"
-        "	bl FindFirstActiveTVShowThatIsNotAMassOutbreak\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080ECBDE\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECBD0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECBD4: .4byte 0x00002B90\n\t"
-        "_080ECBD8: .4byte 0x000027CC\n\t"
-        "_080ECBDC:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "_080ECBDE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 slot = GetRandomActiveShowIdx();
+    if (slot == 0xFF)
+        return 0xFF;
+
+    if (gSaveBlock1Ptr->outbreakPokemonSpecies != SPECIES_NONE
+     && gSaveBlock1Ptr->tvShows[slot].common.kind == TVSHOW_MASS_OUTBREAK)
+        return FindFirstActiveTVShowThatIsNotAMassOutbreak();
+
+    return slot;
 }
 
-__attribute__((naked)) void UpdateTVScreensOnMap(int width, int height)
+void UpdateTVScreensOnMap(int width, int height)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r0, _080ECC18\n\t"
-        "	bl FlagSet\n\t"
-        "	bl CheckForPlayersHouseNews\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ECC0A\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080ECC5E\n\t"
-        "	ldr r0, _080ECC1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bne _080ECC20\n\t"
-        "_080ECC0A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl SetTVMetatilesOnMap\n\t"
-        "	b _080ECC5E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECC18: .4byte 0x00000891\n\t"
-        "_080ECC1C: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECC20:\n\t"
-        "	ldr r0, _080ECC64\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECC5E\n\t"
-        "	bl FindAnyTVShowOnTheAir\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080ECC4E\n\t"
-        "	bl FindAnyTVNewsOnTheAir\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080ECC4E\n\t"
-        "	bl IsGabbyAndTyShowOnTheAir\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECC5E\n\t"
-        "_080ECC4E:\n\t"
-        "	ldr r0, _080ECC68\n\t"
-        "	bl FlagClear\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl SetTVMetatilesOnMap\n\t"
-        "_080ECC5E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECC64: .4byte 0x00000892\n\t"
-        "_080ECC68: .4byte 0x00000891\n\t"
-        ".syntax divided\n\t"
-    );
+    FlagSet(FLAG_SYS_TV_WATCH);
+    switch (CheckForPlayersHouseNews())
+    {
+    case PLAYERS_HOUSE_TV_LATI:
+        SetTVMetatilesOnMap(width, height, METATILE_Building_TV_On);
+        break;
+    case PLAYERS_HOUSE_TV_MOVIE:
+        // Don't flash TV for movie text in player's house
+        break;
+//  case PLAYERS_HOUSE_TV_NONE:
+    default:
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_LILYCOVE_CITY_COVE_LILY_MOTEL_1F)
+         && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_LILYCOVE_CITY_COVE_LILY_MOTEL_1F))
+        {
+            // NPC in Lilycove Hotel is always watching TV
+            SetTVMetatilesOnMap(width, height, METATILE_Building_TV_On);
+        }
+        else if (FlagGet(FLAG_SYS_TV_START) && (FindAnyTVShowOnTheAir() != 0xFF || FindAnyPokeNewsOnTheAir() != 0xFF || IsGabbyAndTyShowOnTheAir()))
+        {
+            FlagClear(FLAG_SYS_TV_WATCH);
+            SetTVMetatilesOnMap(width, height, METATILE_Building_TV_On);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void SetTVMetatilesOnMap(int width, int height, u16 metatileId)
+static void SetTVMetatilesOnMap(int width, int height, u16 metatileId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sb, r0\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _080ECCC0\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov r1, r8\n\t"
-        "	orrs r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "_080ECC92:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	cmp r4, sb\n\t"
-        "	bge _080ECCBA\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r6, r0, #0x10\n\t"
-        "_080ECC9E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	cmp r0, #0x86\n\t"
-        "	bne _080ECCB4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	lsrs r2, r6, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_080ECCB4:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, sb\n\t"
-        "	blt _080ECC9E\n\t"
-        "_080ECCBA:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	cmp r5, sl\n\t"
-        "	blt _080ECC92\n\t"
-        "_080ECCC0:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    int x;
+    int y;
+
+    for (y = 0; y < height; y++)
+    {
+        for (x = 0; x < width; x++)
+        {
+            if (MapGridGetMetatileBehaviorAt(x, y) == MB_TELEVISION)
+                MapGridSetMetatileIdAt(x, y, metatileId | MAPGRID_COLLISION_MASK);
+        }
+    }
 }
 
-__attribute__((naked)) void TurnOffTVScreen(void)
+void TurnOffTVScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	@ From src/tv.c\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080ECCE8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SetTVMetatilesOnMap\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECCE8: .4byte gBackupMapLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    SetTVMetatilesOnMap(gBackupMapLayout.width, gBackupMapLayout.height, METATILE_Building_TV_Off);
+    DrawWholeMapView();
 }
 
-__attribute__((naked)) void TurnOnTVScreen(void)
+void TurnOnTVScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	@ From src/tv.c\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080ECD04\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	movs r2, #3\n\t"
-        "	bl SetTVMetatilesOnMap\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECD04: .4byte gBackupMapLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    SetTVMetatilesOnMap(gBackupMapLayout.width, gBackupMapLayout.height, METATILE_Building_TV_On);
+    DrawWholeMapView();
 }
 
-__attribute__((naked)) u8 GetSelectedTVShow(void)
+// gSpecialVar_0x8004 here is set from GetRandomActiveShowIdx in EventScript_TryDoTVShow
+u8 GetSelectedTVShow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080ECD20\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080ECD24\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080ECD28\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECD20: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECD24: .4byte gSpecialVar_0x8004\n\t"
-        "_080ECD28: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    return gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004].common.kind;
 }
 
-__attribute__((naked)) void FindFirstActiveTVShowThatIsNotAMassOutbreak(void)
+static u8 FindFirstActiveTVShowThatIsNotAMassOutbreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _080ECD58\n\t"
-        "	ldr r3, [r0]\n\t"
-        "_080ECD34:\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	ldr r4, _080ECD5C\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECD60\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	beq _080ECD60\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ECD60\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	b _080ECD6C\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECD58: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECD5C: .4byte 0x000027CC\n\t"
-        "_080ECD60:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x17\n\t"
-        "	bls _080ECD34\n\t"
-        "	movs r0, #0xff\n\t"
-        "_080ECD6C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(gSaveBlock1Ptr->tvShows) - 1; i++)
+    {
+        if (gSaveBlock1Ptr->tvShows[i].common.kind != TVSHOW_OFF_AIR
+         && gSaveBlock1Ptr->tvShows[i].common.kind != TVSHOW_MASS_OUTBREAK
+         && gSaveBlock1Ptr->tvShows[i].common.active == TRUE)
+            return i;
+    }
+    return 0xFF;
 }
 
-__attribute__((naked)) u8 GetNextActiveShowIfMassOutbreak(void)
+u8 GetNextActiveShowIfMassOutbreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _080ECDA4\n\t"
-        "	ldr r2, _080ECDA8\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080ECDAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _080ECDB4\n\t"
-        "	ldr r1, _080ECDB0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECDB4\n\t"
-        "	bl FindFirstActiveTVShowThatIsNotAMassOutbreak\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080ECDB6\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECDA4: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECDA8: .4byte gSpecialVar_0x8004\n\t"
-        "_080ECDAC: .4byte 0x000027CC\n\t"
-        "_080ECDB0: .4byte 0x00002B90\n\t"
-        "_080ECDB4:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "_080ECDB6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *tvShow;
+
+    tvShow = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    if (tvShow->common.kind == TVSHOW_MASS_OUTBREAK && gSaveBlock1Ptr->outbreakPokemonSpecies != SPECIES_NONE)
+        return FindFirstActiveTVShowThatIsNotAMassOutbreak();
+
+    return gSpecialVar_0x8004;
 }
 
-__attribute__((naked)) void ResetGabbyAndTy(void)
+// IN SEARCH OF TRAINERS
+
+void ResetGabbyAndTy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	ldr r3, _080ECEA0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r1, _080ECEA4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	movs r4, #0\n\t"
-        "	mov sl, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r4, _080ECEA8\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080ECEAC\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldr r0, _080ECEB0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r4, #6\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r6, #5\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r5, #9\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, _080ECEB4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r4, sb\n\t"
-        "	ands r4, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r4, r8\n\t"
-        "	ands r4, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r6, r1\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r5, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080ECEB8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r4, sl\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECEA0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECEA4: .4byte 0x00002BA4\n\t"
-        "_080ECEA8: .4byte 0x00002BA6\n\t"
-        "_080ECEAC: .4byte 0x00002BAA\n\t"
-        "_080ECEB0: .4byte 0x0000FFFF\n\t"
-        "_080ECEB4: .4byte 0x00002BAF\n\t"
-        "_080ECEB8: .4byte 0x00002BAC\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->gabbyAndTyData.mon1 = SPECIES_NONE;
+    gSaveBlock1Ptr->gabbyAndTyData.mon2 = SPECIES_NONE;
+    gSaveBlock1Ptr->gabbyAndTyData.lastMove = MOVE_NONE;
+    gSaveBlock1Ptr->gabbyAndTyData.quote[0] = -1;
+    gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.onAir = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.valA_5 = 0;
+    gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn2 = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon2 = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem2 = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall2 = FALSE;
+    gSaveBlock1Ptr->gabbyAndTyData.valB_4 = 0;
+    gSaveBlock1Ptr->gabbyAndTyData.mapnum = 0;
+    gSaveBlock1Ptr->gabbyAndTyData.battleNum = 0;
 }
 
-__attribute__((naked)) void GabbyAndTyBeforeInterview(void)
+void GabbyAndTyBeforeInterview(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r3, _080ECF24\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, _080ECF28\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	ldr r4, _080ECF2C\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrh r1, [r0, #0x26]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrh r1, [r0, #0x22]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080ECF30\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080ECEF4\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080ECEF4:\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	lsls r1, r1, #0x1f\n\t"
-        "	ldr r0, _080ECF34\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r1, r1, #0x1f\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r1, ip\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECF38\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080ECF34\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r1, r2\n\t"
-        "	b _080ECF46\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECF24: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECF28: .4byte gBattleResults\n\t"
-        "_080ECF2C: .4byte 0x00002BA4\n\t"
-        "_080ECF30: .4byte 0x00002BAD\n\t"
-        "_080ECF34: .4byte 0x00002BAE\n\t"
-        "_080ECF38:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080ECF60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "_080ECF46:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECF64\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080ECF60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	b _080ECF72\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECF60: .4byte 0x00002BAE\n\t"
-        "_080ECF64:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080ECFAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "_080ECF72:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ECFB0\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x36\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ECFB0\n\t"
-        "_080ECF8C:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xa\n\t"
-        "	bhi _080ECFBE\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x36\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECF8C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r4, _080ECFAC\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	b _080ECFB6\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECFAC: .4byte 0x00002BAE\n\t"
-        "_080ECFB0:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080ECFDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_080ECFB6:\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #8\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080ECFBE:\n\t"
-        "	bl TakeTVShowInSearchOfTrainersOffTheAir\n\t"
-        "	ldr r0, _080ECFE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _080ECFE4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ECFD6\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FlagSet\n\t"
-        "_080ECFD6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECFDC: .4byte 0x00002BAE\n\t"
-        "_080ECFE0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ECFE4: .4byte 0x00002BA8\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    gSaveBlock1Ptr->gabbyAndTyData.mon1 = gBattleResults.playerMon1Species;
+    gSaveBlock1Ptr->gabbyAndTyData.mon2 = gBattleResults.playerMon2Species;
+    gSaveBlock1Ptr->gabbyAndTyData.lastMove = gBattleResults.lastUsedMovePlayer;
+    if (gSaveBlock1Ptr->gabbyAndTyData.battleNum != 0xFF)
+        gSaveBlock1Ptr->gabbyAndTyData.battleNum++;
+
+    gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn = gBattleResults.playerMonWasDamaged;
+
+    if (gBattleResults.playerFaintCounter != 0)
+        gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon = TRUE;
+    else
+        gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon = FALSE;
+
+    if (gBattleResults.numHealingItemsUsed != 0)
+        gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem = TRUE;
+    else
+        gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem = FALSE;
+
+    if (!gBattleResults.usedMasterBall)
+    {
+        for (i = 0; i < POKEBALL_COUNT - 1; i++)
+        {
+            if (gBattleResults.catchAttempts[i])
+            {
+                gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall = TRUE;
+                break;
+            }
+        }
+    }
+    else
+    {
+        // Player threw a Master Ball at Gabby and Ty
+        gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall = TRUE;
+    }
+
+    TakeGabbyAndTyOffTheAir();
+    if (gSaveBlock1Ptr->gabbyAndTyData.lastMove == MOVE_NONE)
+        FlagSet(FLAG_TEMP_SKIP_GABBY_INTERVIEW);
 }
 
-__attribute__((naked)) void GabbyAndTyAfterInterview(void)
+void GabbyAndTyAfterInterview(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080ED074\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r6, _080ED078\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x1f\n\t"
-        "	ldr r4, _080ED07C\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsrs r1, r1, #0x1f\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	movs r1, #2\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	movs r1, #4\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	movs r1, #8\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080ED080\n\t"
-        "	ldrb r1, [r1, #0x14]\n\t"
-        "	ldr r2, _080ED084\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #6\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED074: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED078: .4byte 0x00002BAE\n\t"
-        "_080ED07C: .4byte 0x00002BAF\n\t"
-        "_080ED080: .4byte gMapHeader\n\t"
-        "_080ED084: .4byte 0x00002BAC\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn2 = gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn;
+    gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon2 = gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon;
+    gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem2 = gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem;
+    gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall2 = gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall;
+    gSaveBlock1Ptr->gabbyAndTyData.onAir = TRUE;
+    gSaveBlock1Ptr->gabbyAndTyData.mapnum = gMapHeader.regionMapSectionId;
+    IncrementGameStat(GAME_STAT_GOT_INTERVIEWED);
 }
 
-__attribute__((naked)) void TakeTVShowInSearchOfTrainersOffTheAir(void)
+static void TakeGabbyAndTyOffTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080ED09C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080ED0A0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED09C: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED0A0: .4byte 0x00002BAE\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->gabbyAndTyData.onAir = FALSE;
 }
 
-__attribute__((naked)) void GabbyAndTyGetBattleNum(void)
+// See gabby_and_ty.inc for details
+u8 GabbyAndTyGetBattleNum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080ED0C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080ED0CC\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080ED0C2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, #6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_080ED0C2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED0C8: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED0CC: .4byte 0x00002BAD\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->gabbyAndTyData.battleNum > 5)
+        return (gSaveBlock1Ptr->gabbyAndTyData.battleNum % 3) + 6;
+
+    return gSaveBlock1Ptr->gabbyAndTyData.battleNum;
 }
 
-__attribute__((naked)) bool8 IsGabbyAndTyShowOnTheAir(void)
+bool8 IsGabbyAndTyShowOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080ED0E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080ED0E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED0E0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED0E4: .4byte 0x00002BAE\n\t"
-        ".syntax divided\n\t"
-    );
+    return gSaveBlock1Ptr->gabbyAndTyData.onAir;
 }
 
-__attribute__((naked)) void GabbyAndTyGetLastQuote(void)
+bool8 GabbyAndTyGetLastQuote(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _080ED114\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080ED118\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r4, _080ED11C\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080ED124\n\t"
-        "	ldr r0, _080ED120\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _080ED118\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080ED126\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED114: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED118: .4byte 0x00002BAA\n\t"
-        "_080ED11C: .4byte 0x0000FFFF\n\t"
-        "_080ED120: .4byte gStringVar1\n\t"
-        "_080ED124:\n\t"
-        "	movs r0, #0\n\t"
-        "_080ED126:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->gabbyAndTyData.quote[0] == EC_EMPTY_WORD)
+    {
+        return FALSE;
+    }
+    CopyEasyChatWord(gStringVar1, gSaveBlock1Ptr->gabbyAndTyData.quote[0]);
+    gSaveBlock1Ptr->gabbyAndTyData.quote[0] = -1;
+    return TRUE;
 }
 
-__attribute__((naked)) void GabbyAndTyGetLastBattleTrivia(void)
+u8 GabbyAndTyGetLastBattleTrivia(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080ED144\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080ED148\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED14C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080ED172\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED144: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED148: .4byte 0x00002BAF\n\t"
-        "_080ED14C:\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED158\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080ED172\n\t"
-        "_080ED158:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED164\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080ED172\n\t"
-        "_080ED164:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED170\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080ED172\n\t"
-        "_080ED170:\n\t"
-        "	movs r0, #4\n\t"
-        "_080ED172:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn2)
+        return 1;
+
+    if (gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall2)
+        return 2;
+
+    if (gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem2)
+        return 3;
+
+    if (gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon2)
+        return 4;
+
+    return 0;
 }
 
-__attribute__((naked)) void GetGabbyAndTyLocalIds(void)
+// See gabby_and_ty.inc for details
+void GetGabbyAndTyLocalIds(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GabbyAndTyGetBattleNum\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _080ED250\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080ED194\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED194: .4byte 0x080ED198\n\t"
-        "_080ED198: @ jump table\n\t"
-        "	.4byte _080ED1B8 @ case 0\n\t"
-        "	.4byte _080ED1CC @ case 1\n\t"
-        "	.4byte _080ED1E0 @ case 2\n\t"
-        "	.4byte _080ED1F4 @ case 3\n\t"
-        "	.4byte _080ED208 @ case 4\n\t"
-        "	.4byte _080ED21C @ case 5\n\t"
-        "	.4byte _080ED230 @ case 6\n\t"
-        "	.4byte _080ED244 @ case 7\n\t"
-        "_080ED1B8:\n\t"
-        "	ldr r1, _080ED1C4\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED1C8\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED1C4: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED1C8: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED1CC:\n\t"
-        "	ldr r1, _080ED1D8\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED1DC\n\t"
-        "	movs r0, #6\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED1D8: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED1DC: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED1E0:\n\t"
-        "	ldr r1, _080ED1EC\n\t"
-        "	movs r0, #0x12\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED1F0\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED1EC: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED1F0: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED1F4:\n\t"
-        "	ldr r1, _080ED200\n\t"
-        "	movs r0, #0x15\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED204\n\t"
-        "	movs r0, #0x16\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED200: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED204: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED208:\n\t"
-        "	ldr r1, _080ED214\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED218\n\t"
-        "	movs r0, #9\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED214: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED218: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED21C:\n\t"
-        "	ldr r1, _080ED228\n\t"
-        "	movs r0, #0x13\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED22C\n\t"
-        "	movs r0, #0x14\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED228: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED22C: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED230:\n\t"
-        "	ldr r1, _080ED23C\n\t"
-        "	movs r0, #0x17\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED240\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _080ED24E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED23C: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED240: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED244:\n\t"
-        "	ldr r1, _080ED254\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080ED258\n\t"
-        "	movs r0, #0xb\n\t"
-        "_080ED24E:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080ED250:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED254: .4byte gSpecialVar_0x8004\n\t"
-        "_080ED258: .4byte gSpecialVar_0x8005\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (GabbyAndTyGetBattleNum())
+    {
+    case 1:
+        gSpecialVar_0x8004 = LOCALID_ROUTE111_GABBY_1;
+        gSpecialVar_0x8005 = LOCALID_ROUTE111_TY_1;
+        break;
+    case 2:
+        gSpecialVar_0x8004 = LOCALID_ROUTE118_GABBY_1;
+        gSpecialVar_0x8005 = LOCALID_ROUTE118_TY_1;
+        break;
+    case 3:
+        gSpecialVar_0x8004 = LOCALID_ROUTE120_GABBY_1;
+        gSpecialVar_0x8005 = LOCALID_ROUTE120_TY_1;
+        break;
+    case 4:
+        gSpecialVar_0x8004 = LOCALID_ROUTE111_GABBY_2;
+        gSpecialVar_0x8005 = LOCALID_ROUTE111_TY_2;
+        break;
+    case 5:
+        gSpecialVar_0x8004 = LOCALID_ROUTE118_GABBY_2;
+        gSpecialVar_0x8005 = LOCALID_ROUTE118_TY_2;
+        break;
+    case 6:
+        gSpecialVar_0x8004 = LOCALID_ROUTE120_GABBY_2;
+        gSpecialVar_0x8005 = LOCALID_ROUTE120_TY_2;
+        break;
+    case 7:
+        gSpecialVar_0x8004 = LOCALID_ROUTE111_GABBY_3;
+        gSpecialVar_0x8005 = LOCALID_ROUTE111_TY_3;
+        break;
+    case 8:
+        gSpecialVar_0x8004 = LOCALID_ROUTE118_GABBY_3;
+        gSpecialVar_0x8005 = LOCALID_ROUTE118_TY_3;
+        break;
+    }
 }
 
-__attribute__((naked)) void InterviewAfter(void)
+void InterviewAfter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080ED274\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _080ED2C4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080ED278\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED274: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED278: .4byte 0x080ED27C\n\t"
-        "_080ED27C: @ jump table\n\t"
-        "	.4byte _080ED29C @ case 0\n\t"
-        "	.4byte _080ED2A2 @ case 1\n\t"
-        "	.4byte _080ED2A8 @ case 2\n\t"
-        "	.4byte _080ED2AE @ case 3\n\t"
-        "	.4byte _080ED2C4 @ case 4\n\t"
-        "	.4byte _080ED2B4 @ case 5\n\t"
-        "	.4byte _080ED2BA @ case 6\n\t"
-        "	.4byte _080ED2C0 @ case 7\n\t"
-        "_080ED29C:\n\t"
-        "	bl InterviewAfter_FanClubLetter\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2A2:\n\t"
-        "	bl InterviewAfter_RecentHappenings\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2A8:\n\t"
-        "	bl InterviewAfter_PkmnFanClubOpinions\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2AE:\n\t"
-        "	bl InterviewAfter_DummyShow4\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2B4:\n\t"
-        "	bl InterviewAfter_BravoTrainerPokemonProfile\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2BA:\n\t"
-        "	bl InterviewAfter_BravoTrainerBattleTowerProfile\n\t"
-        "	b _080ED2C4\n\t"
-        "_080ED2C0:\n\t"
-        "	bl InterviewAfter_ContestLiveUpdates\n\t"
-        "_080ED2C4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gSpecialVar_0x8005)
+    {
+    case TVSHOW_FAN_CLUB_LETTER:
+        InterviewAfter_FanClubLetter();
+        break;
+    case TVSHOW_RECENT_HAPPENINGS:
+        InterviewAfter_RecentHappenings();
+        break;
+    case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+        InterviewAfter_PkmnFanClubOpinions();
+        break;
+    case TVSHOW_DUMMY:
+        InterviewAfter_Dummy();
+        break;
+    case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+        InterviewAfter_BravoTrainerPokemonProfile();
+        break;
+    case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+        InterviewAfter_BravoTrainerBattleTowerProfile();
+        break;
+    case TVSHOW_CONTEST_LIVE_UPDATES:
+        InterviewAfter_ContestLiveUpdates();
+        break;
+    }
 }
 
-__attribute__((naked)) void PutPokemonTodayCaughtOnAir(void)
+void TryPutPokemonTodayOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	movs r4, #0\n\t"
-        "	bl sub_080EF88C\n\t"
-        "	bl sub_080EE238\n\t"
-        "	ldr r5, _080ED2E8\n\t"
-        "	ldrh r0, [r5, #0x28]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED2EC\n\t"
-        "	bl PutPokemonTodayFailedOnTheAir\n\t"
-        "	b _080ED41E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED2E8: .4byte gBattleResults\n\t"
-        "_080ED2EC:\n\t"
-        "	bl UpdateWorldOfMastersAndPutItOnTheAir\n\t"
-        "	ldr r0, _080ED3A8\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED2FE\n\t"
-        "	b _080ED41E\n\t"
-        "_080ED2FE:\n\t"
-        "	ldrh r1, [r5, #0x28]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _080ED3AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x2a\n\t"
-        "	bl StringCompare\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED318\n\t"
-        "	b _080ED41E\n\t"
-        "_080ED318:\n\t"
-        "	ldr r0, _080ED3B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080ED3B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r1, _080ED3B8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED41E\n\t"
-        "	movs r0, #0x15\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED41E\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0x36\n\t"
-        "_080ED34C:\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	bls _080ED34C\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080ED36E\n\t"
-        "	ldrb r1, [r7, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED41E\n\t"
-        "_080ED36E:\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r2, _080ED3B0\n\t"
-        "	ldr r0, _080ED3B8\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080ED3B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r0, #0x15\n\t"
-        "	strb r0, [r5]\n\t"
-        "	strb r4, [r5, #1]\n\t"
-        "	ldrb r1, [r7, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED3C0\n\t"
-        "	movs r4, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0x13\n\t"
-        "	ldr r1, _080ED3BC\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r6, r5, #4\n\t"
-        "	b _080ED3F2\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED3A8: .4byte 0x0000FFFF\n\t"
-        "_080ED3AC: .4byte gSpeciesNames\n\t"
-        "_080ED3B0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED3B4: .4byte 0x000027CC\n\t"
-        "_080ED3B8: .4byte sCurTVShowSlot\n\t"
-        "_080ED3BC: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED3C0:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _080ED428\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0x13\n\t"
-        "	ldr r1, _080ED42C\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r6, r5, #4\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0x36\n\t"
-        "_080ED3D4:\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xa\n\t"
-        "	bls _080ED3D4\n\t"
-        "	cmp r4, #0xff\n\t"
-        "	bls _080ED3EE\n\t"
-        "	movs r4, #0xff\n\t"
-        "_080ED3EE:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "_080ED3F2:\n\t"
-        "	strb r4, [r5, #0x12]\n\t"
-        "	strb r0, [r5, #0xf]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080ED430\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	subs r4, #0x2a\n\t"
-        "	ldrh r0, [r4, #0x28]\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080ED434\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	strb r0, [r5, #3]\n\t"
-        "_080ED41E:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED428: .4byte gLastUsedItem\n\t"
-        "_080ED42C: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED430: .4byte gBattleResults + 42\n\t"
-        "_080ED434: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 ballsUsed;
+    TVShow *show;
+    u16 itemLastUsed;
+
+    ballsUsed = 0;
+    TryPutRandomPokeNewsOnAir();
+    TryStartRandomMassOutbreak();
+
+    // Try either the Failed or Caught version of the show
+    if (gBattleResults.caughtMonSpecies == SPECIES_NONE)
+    {
+        TryPutPokemonTodayFailedOnTheAir();
+    }
+    else
+    {
+        InitWorldOfMastersShowAttempt();
+        if (!rbernoulli(1, 1) && StringCompare(gSpeciesNames[gBattleResults.caughtMonSpecies], gBattleResults.caughtMonNick))
+        {
+            sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+            if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_POKEMON_TODAY_CAUGHT, FALSE) != TRUE)
+            {
+                for (i = 0; i < POKEBALL_COUNT - 1; i++)
+                    ballsUsed += gBattleResults.catchAttempts[i];
+
+                if (ballsUsed != 0 || gBattleResults.usedMasterBall)
+                {
+                    ballsUsed = 0;
+                    show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+                    show->pokemonToday.kind = TVSHOW_POKEMON_TODAY_CAUGHT;
+                    show->pokemonToday.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+                    if (gBattleResults.usedMasterBall)
+                    {
+                        ballsUsed = 1;
+                        itemLastUsed = ITEM_MASTER_BALL;
+                    }
+                    else
+                    {
+                        for (i = 0; i < POKEBALL_COUNT - 1; i++)
+                            ballsUsed += gBattleResults.catchAttempts[i];
+                        if (ballsUsed > 255)
+                            ballsUsed = 255;
+                        itemLastUsed = gLastUsedItem;
+                    }
+                    show->pokemonToday.nBallsUsed = ballsUsed;
+                    show->pokemonToday.ball = itemLastUsed;
+                    StringCopy(show->pokemonToday.playerName, gSaveBlock2Ptr->playerName);
+                    StringCopy(show->pokemonToday.nickname, gBattleResults.caughtMonNick);
+                    show->pokemonToday.species = gBattleResults.caughtMonSpecies;
+                    StorePlayerIdInRecordMixShow(show);
+                    show->pokemonToday.language = gGameLanguage;
+                    show->pokemonToday.language2 = gGameLanguage;
+                }
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void UpdateWorldOfMastersAndPutItOnTheAir(void)
+// Show is initialized in last slot and updated there until it's
+// either triggered or deleted at the end of the day by ResolveWorldOfMastersShow
+static void InitWorldOfMastersShowAttempt(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080ED47C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080ED480\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	beq _080ED45E\n\t"
-        "	ldr r2, _080ED484\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	movs r0, #5\n\t"
-        "	bl GetGameStat\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	movs r0, #0x19\n\t"
-        "	strb r0, [r4]\n\t"
-        "_080ED45E:\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldr r1, _080ED488\n\t"
-        "	ldrh r0, [r1, #0x28]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _080ED48C\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	strb r0, [r4, #0xa]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED47C: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED480: .4byte 0x00002B2C\n\t"
-        "_080ED484: .4byte 0x000027CC\n\t"
-        "_080ED488: .4byte gBattleResults\n\t"
-        "_080ED48C: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    if (show->common.kind != TVSHOW_WORLD_OF_MASTERS)
+    {
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+        show->worldOfMasters.steps = GetGameStat(GAME_STAT_STEPS);
+        show->worldOfMasters.kind = TVSHOW_WORLD_OF_MASTERS;
+    }
+    show->worldOfMasters.numPokeCaught++;
+    show->worldOfMasters.caughtPoke = gBattleResults.caughtMonSpecies;
+    show->worldOfMasters.species = gBattleResults.playerMon1Species;
+    show->worldOfMasters.location = gMapHeader.regionMapSectionId;
 }
 
-__attribute__((naked)) void PutPokemonTodayFailedOnTheAir(void)
+static void TryPutPokemonTodayFailedOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _080ED554\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED548\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080ED558\n\t"
-        "_080ED4A8:\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xa\n\t"
-        "	bls _080ED4A8\n\t"
-        "	cmp r5, #0xff\n\t"
-        "	bls _080ED4C2\n\t"
-        "	movs r5, #0xff\n\t"
-        "_080ED4C2:\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _080ED548\n\t"
-        "	ldr r0, _080ED55C\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _080ED4D4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ED548\n\t"
-        "_080ED4D4:\n\t"
-        "	ldr r7, _080ED560\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r6, _080ED564\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080ED568\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED548\n\t"
-        "	movs r0, #0x17\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED548\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x17\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldr r1, _080ED56C\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	strb r5, [r4, #0x10]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r4, #0x11]\n\t"
-        "	ldr r0, _080ED570\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	strb r0, [r4, #0x12]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080ED574\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080ED578\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "_080ED548:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED554: .4byte 0x0000FFFF\n\t"
-        "_080ED558: .4byte gBattleResults + 54\n\t"
-        "_080ED55C: .4byte gBattleOutcome\n\t"
-        "_080ED560: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED564: .4byte 0x000027CC\n\t"
-        "_080ED568: .4byte sCurTVShowSlot\n\t"
-        "_080ED56C: .4byte gBattleResults\n\t"
-        "_080ED570: .4byte gMapHeader\n\t"
-        "_080ED574: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED578: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 ballsUsed;
+    u8 i;
+    TVShow *show;
+
+    if (!rbernoulli(1, 1))
+    {
+        for (i = 0, ballsUsed = 0; i < POKEBALL_COUNT - 1; i++)
+            ballsUsed += gBattleResults.catchAttempts[i];
+        if (ballsUsed > 255)
+            ballsUsed = 255;
+
+        if (ballsUsed > 2 && (gBattleOutcome == B_OUTCOME_MON_FLED || gBattleOutcome == B_OUTCOME_WON))
+        {
+            sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+            if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_POKEMON_TODAY_FAILED, FALSE) != TRUE)
+            {
+                show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+                show->pokemonTodayFailed.kind = TVSHOW_POKEMON_TODAY_FAILED;
+                show->pokemonTodayFailed.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+                show->pokemonTodayFailed.species = gBattleResults.playerMon1Species;
+                show->pokemonTodayFailed.species2 = gBattleResults.lastOpponentSpecies;
+                show->pokemonTodayFailed.nBallsUsed = ballsUsed;
+                show->pokemonTodayFailed.outcome = gBattleOutcome;
+                show->pokemonTodayFailed.location = gMapHeader.regionMapSectionId;
+                StringCopy(show->pokemonTodayFailed.playerName, gSaveBlock2Ptr->playerName);
+                StorePlayerIdInRecordMixShow(show);
+                show->pokemonTodayFailed.language = gGameLanguage;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void tv_store_id_3x(void)
+static void StorePlayerIdInRecordMixShow(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	strb r0, [r4, #0x1e]\n\t"
-        "	lsrs r2, r0, #8\n\t"
-        "	strb r2, [r4, #0x1f]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r2, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x23\n\t"
-        "	strb r2, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 id = GetPlayerIDAsU32();
+    show->common.srcTrainerId2Lo = id;
+    show->common.srcTrainerId2Hi = id >> 8;
+    show->common.srcTrainerIdLo = id;
+    show->common.srcTrainerIdHi = id >> 8;
+    show->common.trainerIdLo = id;
+    show->common.trainerIdHi = id >> 8;
 }
 
-__attribute__((naked)) void tv_store_id_2x(void)
+static void StorePlayerIdInNormalShow(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsrs r1, r0, #8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x21\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x23\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 id = GetPlayerIDAsU32();
+    show->common.srcTrainerIdLo = id;
+    show->common.srcTrainerIdHi = id >> 8;
+    show->common.trainerIdLo = id;
+    show->common.trainerIdHi = id >> 8;
 }
 
-__attribute__((naked)) void InterviewAfter_ContestLiveUpdates(void)
+static void InterviewAfter_ContestLiveUpdates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _080ED66C\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, [r0]\n\t"
-        "	ldr r1, _080ED670\n\t"
-        "	adds r6, r7, r1\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	cmp r1, #8\n\t"
-        "	bne _080ED662\n\t"
-        "	ldr r0, _080ED674\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r5, _080ED678\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	adds r4, r7, r4\n\t"
-        "	strb r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x14\n\t"
-        "	ldr r1, _080ED67C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080ED680\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r4, #0x1c]\n\t"
-        "	ldr r0, _080ED684\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080ED688\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrb r0, [r6, #0xc]\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	ldrb r0, [r6, #0xd]\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	ldrb r0, [r6, #0xe]\n\t"
-        "	strb r0, [r4, #0xe]\n\t"
-        "	ldrh r0, [r6, #0x10]\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	ldrb r0, [r6, #0xf]\n\t"
-        "	strb r0, [r4, #0xf]\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	ldr r2, _080ED68C\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080ED690\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	ldrb r0, [r6, #0x1e]\n\t"
-        "	strb r0, [r4, #0x1e]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "_080ED662:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED66C: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED670: .4byte 0x00002B2C\n\t"
-        "_080ED674: .4byte sCurTVShowSlot\n\t"
-        "_080ED678: .4byte 0x000027CC\n\t"
-        "_080ED67C: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED680: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080ED684: .4byte gContestMonPartyIndex\n\t"
-        "_080ED688: .4byte gPlayerParty\n\t"
-        "_080ED68C: .4byte 0x00002B30\n\t"
-        "_080ED690: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    TVShow *show2;
+
+    show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    if (show->contestLiveUpdates.kind == TVSHOW_CONTEST_LIVE_UPDATES)
+    {
+        show2 = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show2->contestLiveUpdates.kind = TVSHOW_CONTEST_LIVE_UPDATES;
+        show2->contestLiveUpdates.active = TRUE;
+        StringCopy(show2->contestLiveUpdates.winningTrainerName, gSaveBlock2Ptr->playerName); // Show only begins running if player won, so always load players name
+        show2->contestLiveUpdates.category = gSpecialVar_ContestCategory;
+        show2->contestLiveUpdates.winningSpecies = GetMonData(&gPlayerParty[gContestMonPartyIndex], MON_DATA_SPECIES, NULL);
+        show2->contestLiveUpdates.losingSpecies = show->contestLiveUpdates.losingSpecies;
+        show2->contestLiveUpdates.loserAppealFlag = show->contestLiveUpdates.loserAppealFlag;
+        show2->contestLiveUpdates.round1Placing = show->contestLiveUpdates.round1Placing;
+        show2->contestLiveUpdates.round2Placing = show->contestLiveUpdates.round2Placing;
+        show2->contestLiveUpdates.move = show->contestLiveUpdates.move;
+        show2->contestLiveUpdates.winnerAppealFlag = show->contestLiveUpdates.winnerAppealFlag;
+        StringCopy(show2->contestLiveUpdates.losingTrainerName, show->contestLiveUpdates.losingTrainerName);
+        StorePlayerIdInNormalShow(show2);
+        show2->contestLiveUpdates.winningTrainerLanguage = gGameLanguage;
+        show2->contestLiveUpdates.losingTrainerLanguage = show->contestLiveUpdates.losingTrainerLanguage;
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+    }
 }
 
-__attribute__((naked)) void PutBattleUpdateOnTheAir(u8 opponentLinkPlayerId, u16 move, u16 speciesPlayer, u16 speciesOpponent)
+void PutBattleUpdateOnTheAir(u8 opponentLinkPlayerId, u16 move, u16 speciesPlayer, u16 speciesOpponent)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r6, _080ED718\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080ED71C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r4, _080ED720\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED76E\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080ED724\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED76E\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r5, #1\n\t"
-        "	strb r5, [r4, #1]\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	ldr r1, _080ED728\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080ED72C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080ED730\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ED732\n\t"
-        "	strb r5, [r4, #0x18]\n\t"
-        "	b _080ED734\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED718: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED71C: .4byte 0x000027CC\n\t"
-        "_080ED720: .4byte sCurTVShowSlot\n\t"
-        "_080ED724: .4byte gSpecialVar_Result\n\t"
-        "_080ED728: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED72C: .4byte gBattleTypeFlags\n\t"
-        "_080ED730:\n\t"
-        "	movs r0, #2\n\t"
-        "_080ED732:\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "_080ED734:\n\t"
-        "	mov r0, sl\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	mov r0, sb\n\t"
-        "	strh r0, [r4, #0x16]\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	lsls r1, r7, #3\n\t"
-        "	subs r1, r1, r7\n\t"
-        "	lsls r5, r1, #2\n\t"
-        "	ldr r6, _080ED77C\n\t"
-        "	adds r1, r5, r6\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080ED780\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x19]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED76A\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	ldrh r0, [r0, #0x12]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ED76C\n\t"
-        "_080ED76A:\n\t"
-        "	movs r0, #1\n\t"
-        "_080ED76C:\n\t"
-        "	strb r0, [r4, #0x1a]\n\t"
-        "_080ED76E:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED77C: .4byte gLinkPlayers + 8\n\t"
-        "_080ED780: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        TryReplaceOldTVShowOfKind(TVSHOW_BATTLE_UPDATE);
+        if (gSpecialVar_Result != TRUE)
+        {
+            show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+            show->battleUpdate.kind = TVSHOW_BATTLE_UPDATE;
+            show->battleUpdate.active = TRUE;
+            StringCopy(show->battleUpdate.playerName, gSaveBlock2Ptr->playerName);
+
+            if (gBattleTypeFlags & BATTLE_TYPE_MULTI)
+                show->battleUpdate.battleType = 2;
+            else if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+                show->battleUpdate.battleType = 1;
+            else
+                show->battleUpdate.battleType = 0;
+
+            show->battleUpdate.move = move;
+            show->battleUpdate.speciesPlayer = speciesPlayer;
+            show->battleUpdate.speciesOpponent = speciesOpponent;
+            StringCopy(show->battleUpdate.linkOpponentName, gLinkPlayers[opponentLinkPlayerId].name);
+            StorePlayerIdInNormalShow(show);
+            show->battleUpdate.language = gGameLanguage;
+            if (show->battleUpdate.language == LANGUAGE_JAPANESE || gLinkPlayers[opponentLinkPlayerId].language == LANGUAGE_JAPANESE)
+                show->battleUpdate.linkOpponentLanguage = LANGUAGE_JAPANESE;
+            else
+                show->battleUpdate.linkOpponentLanguage = gLinkPlayers[opponentLinkPlayerId].language;
+        }
+    }
 }
 
-__attribute__((naked)) bool8 Put3CheersForPokeblocksOnTheAir(const u8 *partnersName, u8 flavor, u8 color, u8 sheen, u8 language)
+bool8 Put3CheersForPokeblocksOnTheAir(const u8 *partnersName, u8 flavor, u8 color, u8 sheen, u8 language)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _080ED7D8\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r7, _080ED7DC\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r4, _080ED7E0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED7D4\n\t"
-        "	movs r0, #9\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080ED7E4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ED7E8\n\t"
-        "_080ED7D4:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080ED85E\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED7D8: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED7DC: .4byte 0x000027CC\n\t"
-        "_080ED7E0: .4byte sCurTVShowSlot\n\t"
-        "_080ED7E4: .4byte gSpecialVar_Result\n\t"
-        "_080ED7E8:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r7, #1\n\t"
-        "	strb r7, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, _080ED850\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	mov r1, sl\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r5, r0\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	subs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r5\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r6, r1\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	subs r1, #0x1c\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080ED854\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x14]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED84C\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080ED858\n\t"
-        "_080ED84C:\n\t"
-        "	strb r7, [r4, #0x15]\n\t"
-        "	b _080ED85C\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED850: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED854: .4byte gGameLanguage\n\t"
-        "_080ED858:\n\t"
-        "	mov r2, sb\n\t"
-        "	strb r2, [r4, #0x15]\n\t"
-        "_080ED85C:\n\t"
-        "	movs r0, #1\n\t"
-        "_080ED85E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot == -1)
+        return FALSE;
+
+    TryReplaceOldTVShowOfKind(TVSHOW_3_CHEERS_FOR_POKEBLOCKS);
+    if (gSpecialVar_Result == TRUE)
+        return FALSE; // Old show is still active
+
+    show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->threeCheers.kind = TVSHOW_3_CHEERS_FOR_POKEBLOCKS;
+    show->threeCheers.active = TRUE;
+    StringCopy(show->threeCheers.playerName, gSaveBlock2Ptr->playerName);
+    StringCopy(show->threeCheers.worstBlenderName, partnersName);
+    show->threeCheers.flavor = flavor;
+    show->threeCheers.color = color;
+    show->threeCheers.sheen = sheen;
+    StorePlayerIdInNormalShow(show);
+    show->threeCheers.language = gGameLanguage;
+    if (show->threeCheers.language == LANGUAGE_JAPANESE || language == LANGUAGE_JAPANESE)
+        show->threeCheers.worstBlenderLanguage = LANGUAGE_JAPANESE;
+    else
+        show->threeCheers.worstBlenderLanguage = language;
+    return TRUE;
 }
 
-__attribute__((naked)) void PutFanClubSpecialOnTheAir(void)
+void PutFanClubSpecialOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _080ED8D8\n\t"
-        "	ldr r0, _080ED8DC\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080ED8E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r0, _080ED8E4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strb r0, [r4, #0x16]\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	ldr r1, _080ED8E8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r5, #1\n\t"
-        "	strb r5, [r4, #1]\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	strb r0, [r4, #0xa]\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, _080ED8EC\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080ED8F0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x17]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080ED8D4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080ED8F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080ED8F8\n\t"
-        "_080ED8D4:\n\t"
-        "	strb r5, [r4, #0x18]\n\t"
-        "	b _080ED8FA\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED8D8: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED8DC: .4byte gSpecialVar_0x8006\n\t"
-        "_080ED8E0: .4byte 0x000027CC\n\t"
-        "_080ED8E4: .4byte gSpecialVar_0x8005\n\t"
-        "_080ED8E8: .4byte gSaveBlock2Ptr\n\t"
-        "_080ED8EC: .4byte gStringVar1\n\t"
-        "_080ED8F0: .4byte gGameLanguage\n\t"
-        "_080ED8F4: .4byte 0x000031A0\n\t"
-        "_080ED8F8:\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "_080ED8FA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u32 id;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8006];
+    show->fanClubSpecial.score = gSpecialVar_0x8005 * 10;
+    StringCopy(show->fanClubSpecial.playerName, gSaveBlock2Ptr->playerName);
+    show->fanClubSpecial.kind = TVSHOW_FAN_CLUB_SPECIAL;
+    show->fanClubSpecial.active = TRUE;
+    id = GetPlayerIDAsU32();
+    show->fanClubSpecial.idLo = id;
+    show->fanClubSpecial.idHi = id >> 8;
+    StringCopy(show->fanClubSpecial.idolName, gStringVar1);
+    StorePlayerIdInNormalShow(show);
+    show->fanClubSpecial.language = gGameLanguage;
+    if (show->fanClubSpecial.language == LANGUAGE_JAPANESE || gSaveBlock1Ptr->linkBattleRecords.languages[0] == LANGUAGE_JAPANESE)
+        show->fanClubSpecial.idolNameLanguage = LANGUAGE_JAPANESE;
+    else
+        show->fanClubSpecial.idolNameLanguage = gSaveBlock1Ptr->linkBattleRecords.languages[0];
 }
 
-__attribute__((naked)) void ContestLiveUpdates_Init(u8 round1Placing)
+void ContestLiveUpdates_Init(u8 round1Placing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r5, _080ED940\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080ED944\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080ED948\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED938\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080ED94C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r6, [r0, #0xd]\n\t"
-        "	movs r1, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080ED938:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED940: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED944: .4byte 0x000027CC\n\t"
-        "_080ED948: .4byte sCurTVShowSlot\n\t"
-        "_080ED94C: .4byte 0x00002B2C\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+        show->contestLiveUpdates.round1Placing = round1Placing;
+        show->contestLiveUpdates.kind = TVSHOW_CONTEST_LIVE_UPDATES;
+    }
 }
 
-__attribute__((naked)) void ContestLiveUpdates_SetRound2Placing(u8 round2Placing)
+void ContestLiveUpdates_SetRound2Placing(u8 round2Placing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080ED980\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080ED984\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r1, _080ED988\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080ED98C\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED978\n\t"
-        "	strb r5, [r4, #0xe]\n\t"
-        "_080ED978:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED980: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED984: .4byte 0x00002B2C\n\t"
-        "_080ED988: .4byte 0x000027CC\n\t"
-        "_080ED98C: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+        show->contestLiveUpdates.round2Placing = round2Placing;
 }
 
-__attribute__((naked)) void ContestLiveUpdates_SetWinnerAppealFlag(u8 flag)
+void ContestLiveUpdates_SetWinnerAppealFlag(u8 flag)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080ED9C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080ED9C4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r1, _080ED9C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080ED9CC\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED9B8\n\t"
-        "	strb r5, [r4, #0xf]\n\t"
-        "_080ED9B8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ED9C0: .4byte gSaveBlock1Ptr\n\t"
-        "_080ED9C4: .4byte 0x00002B2C\n\t"
-        "_080ED9C8: .4byte 0x000027CC\n\t"
-        "_080ED9CC: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+        show->contestLiveUpdates.winnerAppealFlag = flag;
 }
 
-__attribute__((naked)) void ContestLiveUpdates_SetWinnerMoveUsed(u16 move)
+void ContestLiveUpdates_SetWinnerMoveUsed(u16 move)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _080EDA00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EDA04\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r1, _080EDA08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080EDA0C\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080ED9F8\n\t"
-        "	strh r5, [r4, #0x10]\n\t"
-        "_080ED9F8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDA00: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDA04: .4byte 0x00002B2C\n\t"
-        "_080EDA08: .4byte 0x000027CC\n\t"
-        "_080EDA0C: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+        show->contestLiveUpdates.move = move;
 }
 
-__attribute__((naked)) void ContestLiveUpdates_SetLoserData(u8 flag, u8 loser)
+void ContestLiveUpdates_SetLoserData(u8 flag, u8 loser)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	ldr r0, _080EDA64\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _080EDA68\n\t"
-        "	adds r6, r4, r0\n\t"
-        "	ldr r1, _080EDA6C\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080EDA70\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EDAA0\n\t"
-        "	ldr r2, _080EDA74\n\t"
-        "	lsls r1, r5, #6\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	ldr r3, _080EDA78\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	adds r2, #0xd\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	strb r7, [r6, #0xc]\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	ldr r0, _080EDA7C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _080EDA84\n\t"
-        "	ldr r0, _080EDA80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _080EDA9E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDA64: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDA68: .4byte 0x00002B2C\n\t"
-        "_080EDA6C: .4byte 0x000027CC\n\t"
-        "_080EDA70: .4byte sCurTVShowSlot\n\t"
-        "_080EDA74: .4byte gContestMons\n\t"
-        "_080EDA78: .4byte 0x00002B30\n\t"
-        "_080EDA7C: .4byte gNumLinkContestPlayers\n\t"
-        "_080EDA80: .4byte gGameLanguage\n\t"
-        "_080EDA84:\n\t"
-        "	ldr r0, _080EDAA8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EDA9C\n\t"
-        "	ldr r1, _080EDAAC\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0x1a]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EDA9E\n\t"
-        "_080EDA9C:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EDA9E:\n\t"
-        "	strb r0, [r6, #0x1e]\n\t"
-        "_080EDAA0:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDAA8: .4byte gGameLanguage\n\t"
-        "_080EDAAC: .4byte gLinkPlayers\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show->contestLiveUpdates.losingSpecies = gContestMons[loser].species;
+        StringCopy(show->contestLiveUpdates.losingTrainerName, gContestMons[loser].trainerName);
+        show->contestLiveUpdates.loserAppealFlag = flag;
+
+        if (loser + 1 > gNumLinkContestPlayers)
+            show->contestLiveUpdates.losingTrainerLanguage = gGameLanguage;
+        else if (gGameLanguage == LANGUAGE_JAPANESE || gLinkPlayers[loser].language == LANGUAGE_JAPANESE)
+            show->contestLiveUpdates.losingTrainerLanguage = LANGUAGE_JAPANESE;
+        else
+            show->contestLiveUpdates.losingTrainerLanguage = gLinkPlayers[loser].language;
+    }
 }
 
-__attribute__((naked)) void InterviewAfter_BravoTrainerPokemonProfile(void)
+static void InterviewAfter_BravoTrainerPokemonProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _080EDB54\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	ldr r0, _080EDB58\n\t"
-        "	adds r5, r6, r0\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	cmp r2, #6\n\t"
-        "	bne _080EDB80\n\t"
-        "	ldr r0, _080EDB5C\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EDB60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r4, r6, r0\n\t"
-        "	strb r2, [r4]\n\t"
-        "	movs r7, #1\n\t"
-        "	strb r7, [r4, #1]\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x16\n\t"
-        "	ldr r1, _080EDB64\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	ldr r2, _080EDB68\n\t"
-        "	adds r1, r6, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #0x13]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	ldrb r2, [r4, #0x13]\n\t"
-        "	movs r3, #8\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #0x13]\n\t"
-        "	ldrb r2, [r5, #0x13]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #0x19\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r4, #0x13]\n\t"
-        "	ldrh r0, [r5, #0x14]\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	ldrb r0, [r5, #0x13]\n\t"
-        "	movs r1, #0x60\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #0x61\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x13]\n\t"
-        "	ldrb r1, [r5, #0x13]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x13]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EDB6C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x1e]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EDB4E\n\t"
-        "	ldrb r0, [r5, #0x1f]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EDB70\n\t"
-        "_080EDB4E:\n\t"
-        "	strb r7, [r4, #0x1f]\n\t"
-        "	b _080EDB72\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDB54: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDB58: .4byte 0x00002B2C\n\t"
-        "_080EDB5C: .4byte sCurTVShowSlot\n\t"
-        "_080EDB60: .4byte 0x000027CC\n\t"
-        "_080EDB64: .4byte gSaveBlock2Ptr\n\t"
-        "_080EDB68: .4byte 0x00002B34\n\t"
-        "_080EDB6C: .4byte gGameLanguage\n\t"
-        "_080EDB70:\n\t"
-        "	strb r0, [r4, #0x1f]\n\t"
-        "_080EDB72:\n\t"
-        "	ldr r0, _080EDB88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EDB8C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "_080EDB80:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDB88: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDB8C: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    TVShow *show2;
+
+    show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    if (show->bravoTrainer.kind == TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE)
+    {
+        show2 = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show2->bravoTrainer.kind = TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE;
+        show2->bravoTrainer.active = TRUE;
+        show2->bravoTrainer.species = show->bravoTrainer.species;
+        StringCopy(show2->bravoTrainer.playerName, gSaveBlock2Ptr->playerName);
+        StringCopy(show2->bravoTrainer.pokemonNickname, show->bravoTrainer.pokemonNickname);
+        show2->bravoTrainer.contestCategory = show->bravoTrainer.contestCategory;
+        show2->bravoTrainer.contestRank = show->bravoTrainer.contestRank;
+        show2->bravoTrainer.move = show->bravoTrainer.move;
+        show2->bravoTrainer.contestResult = show->bravoTrainer.contestResult;
+        show2->bravoTrainer.contestCategory = show->bravoTrainer.contestCategory;
+        StorePlayerIdInNormalShow(show2);
+        show2->bravoTrainer.language = gGameLanguage;
+        if (show2->bravoTrainer.language == LANGUAGE_JAPANESE || show->bravoTrainer.pokemonNameLanguage == LANGUAGE_JAPANESE)
+            show2->bravoTrainer.pokemonNameLanguage = LANGUAGE_JAPANESE;
+        else
+            show2->bravoTrainer.pokemonNameLanguage = show->bravoTrainer.pokemonNameLanguage;
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+    }
 }
 
-__attribute__((naked)) void BravoTrainerPokemonProfile_BeforeInterview1(u16 move)
+void BravoTrainerPokemonProfile_BeforeInterview1(u16 move)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r4, _080EDBD4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EDBD8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	bl InterviewBefore_BravoTrainerPkmnProfile\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EDBDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080EDBE0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EDBCE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EDBDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	strh r6, [r5, #0x14]\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r5]\n\t"
-        "_080EDBCE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDBD4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDBD8: .4byte 0x00002B2C\n\t"
-        "_080EDBDC: .4byte 0x000027CC\n\t"
-        "_080EDBE0: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    InterviewBefore_BravoTrainerPkmnProfile();
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+        show->bravoTrainer.move = move;
+        show->bravoTrainer.kind = TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE;
+    }
 }
 
-__attribute__((naked)) void BravoTrainerPokemonProfile_BeforeInterview2(u8 contestStandingPlace)
+void BravoTrainerPokemonProfile_BeforeInterview2(u8 contestStandingPlace)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080EDC88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, _080EDC8C\n\t"
-        "	add r7, r8\n\t"
-        "	ldr r0, _080EDC90\n\t"
-        "	add r0, r8\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080EDC94\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EDC7C\n\t"
-        "	movs r3, #3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldrb r1, [r7, #0x13]\n\t"
-        "	movs r2, #0x61\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r7, #0x13]\n\t"
-        "	ldr r0, _080EDC98\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r7, #0x13]\n\t"
-        "	ldr r1, _080EDC9C\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ands r3, r1\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	movs r1, #0x19\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r7, #0x13]\n\t"
-        "	ldr r6, _080EDCA0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r5, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _080EDCA4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #2]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _080EDCA8\n\t"
-        "	add r2, r8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #0x1f]\n\t"
-        "_080EDC7C:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDC88: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDC8C: .4byte 0x00002B2C\n\t"
-        "_080EDC90: .4byte 0x000027CC\n\t"
-        "_080EDC94: .4byte sCurTVShowSlot\n\t"
-        "_080EDC98: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080EDC9C: .4byte gSpecialVar_ContestRank\n\t"
-        "_080EDCA0: .4byte gContestMonPartyIndex\n\t"
-        "_080EDCA4: .4byte gPlayerParty\n\t"
-        "_080EDCA8: .4byte 0x00002B34\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show->bravoTrainer.contestResult = contestStandingPlace;
+        show->bravoTrainer.contestCategory = gSpecialVar_ContestCategory;
+        show->bravoTrainer.contestRank = gSpecialVar_ContestRank;
+        show->bravoTrainer.species = GetMonData(&gPlayerParty[gContestMonPartyIndex], MON_DATA_SPECIES, NULL);
+        GetMonData(&gPlayerParty[gContestMonPartyIndex], MON_DATA_NICKNAME, show->bravoTrainer.pokemonNickname);
+        show->bravoTrainer.pokemonNameLanguage = GetMonData(&gPlayerParty[gContestMonPartyIndex], MON_DATA_LANGUAGE);
+    }
 }
 
-__attribute__((naked)) void InterviewAfter_BravoTrainerBattleTowerProfile(void)
+static void InterviewAfter_BravoTrainerBattleTowerProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080EDD1C\n\t"
-        "	ldr r0, _080EDD20\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EDD24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r6]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "	adds r0, r6, #2\n\t"
-        "	ldr r4, _080EDD28\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080EDD2C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080EDD30\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #0xa]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #0x14]\n\t"
-        "	ldr r5, _080EDD34\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	strh r0, [r6, #0x16]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EDD38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r6, #0x1c]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EDD3C\n\t"
-        "	movs r0, #0x32\n\t"
-        "	b _080EDD3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDD1C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDD20: .4byte sCurTVShowSlot\n\t"
-        "_080EDD24: .4byte 0x000027CC\n\t"
-        "_080EDD28: .4byte gSaveBlock2Ptr\n\t"
-        "_080EDD2C: .4byte 0x00000BD8\n\t"
-        "_080EDD30: .4byte 0x00000BD4\n\t"
-        "_080EDD34: .4byte 0x00000D07\n\t"
-        "_080EDD38: .4byte 0x00000D06\n\t"
-        "_080EDD3C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "_080EDD3E:\n\t"
-        "	strb r0, [r6, #0x1a]\n\t"
-        "	ldr r0, _080EDD70\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r6, #0x1b]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EDD74\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r6, #0x1d]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EDD64\n\t"
-        "	ldr r0, _080EDD78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080EDD7C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EDD66\n\t"
-        "_080EDD64:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EDD66:\n\t"
-        "	strb r0, [r6, #0x1e]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDD70: .4byte gSpecialVar_0x8004\n\t"
-        "_080EDD74: .4byte gGameLanguage\n\t"
-        "_080EDD78: .4byte gSaveBlock2Ptr\n\t"
-        "_080EDD7C: .4byte 0x00000BEB\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->bravoTrainerTower.kind = TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE;
+    show->bravoTrainerTower.active = TRUE;
+    StringCopy(show->bravoTrainerTower.playerName, gSaveBlock2Ptr->playerName);
+    StringCopy(show->bravoTrainerTower.opponentName, gSaveBlock2Ptr->frontier.towerInterview.opponentName);
+    show->bravoTrainerTower.species = gSaveBlock2Ptr->frontier.towerInterview.playerSpecies;
+    show->bravoTrainerTower.defeatedSpecies = gSaveBlock2Ptr->frontier.towerInterview.opponentSpecies;
+    show->bravoTrainerTower.numFights = GetCurrentBattleTowerWinStreak(gSaveBlock2Ptr->frontier.towerLvlMode, 0);
+    show->bravoTrainerTower.wonTheChallenge = gSaveBlock2Ptr->frontier.towerBattleOutcome;
+    if (gSaveBlock2Ptr->frontier.towerLvlMode == FRONTIER_LVL_50)
+        show->bravoTrainerTower.btLevel = FRONTIER_MAX_LEVEL_50;
+    else
+        show->bravoTrainerTower.btLevel = FRONTIER_MAX_LEVEL_OPEN;
+    show->bravoTrainerTower.interviewResponse = gSpecialVar_0x8004;
+    StorePlayerIdInNormalShow(show);
+    show->bravoTrainerTower.playerLanguage = gGameLanguage;
+    if (show->bravoTrainerTower.playerLanguage == LANGUAGE_JAPANESE || gSaveBlock2Ptr->frontier.towerInterview.opponentLanguage == LANGUAGE_JAPANESE)
+        show->bravoTrainerTower.opponentLanguage = LANGUAGE_JAPANESE;
+    else
+        show->bravoTrainerTower.opponentLanguage = gSaveBlock2Ptr->frontier.towerInterview.opponentLanguage;
 }
 
-__attribute__((naked)) void TryPutSmartShopperOnAir(void)
+void TryPutSmartShopperOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r5, _080EDE40\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	ldr r0, _080EDE44\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EDE3A\n\t"
-        "	ldr r0, _080EDE48\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EDE3A\n\t"
-        "	ldr r0, _080EDE4C\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080EDE3A\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r7, _080EDE50\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r6, _080EDE54\n\t"
-        "	strb r0, [r6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EDE3A\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EDE3A\n\t"
-        "	bl TV_SortPurchasesByQuantity\n\t"
-        "	ldr r2, _080EDE58\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bls _080EDE3A\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r6, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r0, #0x16\n\t"
-        "	strb r0, [r5]\n\t"
-        "	strb r4, [r5, #1]\n\t"
-        "	ldr r0, _080EDE5C\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	strb r0, [r5, #0x12]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r5, #6\n\t"
-        "	mov ip, r2\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	adds r6, #0xc\n\t"
-        "_080EDDFE:\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r3, r7, r2\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	add r1, ip\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r2, r6, r2\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080EDDFE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl IsPokeNewsActive\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EDE60\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EDE64\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r5, #3]\n\t"
-        "_080EDE3A:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDE40: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDE44: .4byte 0x00003C1A\n\t"
-        "_080EDE48: .4byte 0x0000371A\n\t"
-        "_080EDE4C: .4byte 0x00005555\n\t"
-        "_080EDE50: .4byte 0x000027CC\n\t"
-        "_080EDE54: .4byte sCurTVShowSlot\n\t"
-        "_080EDE58: .4byte gMartPurchaseHistory\n\t"
-        "_080EDE5C: .4byte gMapHeader\n\t"
-        "_080EDE60: .4byte gSaveBlock2Ptr\n\t"
-        "_080EDE64: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 i;
+
+    if (!(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_TRAINER_HILL_ENTRANCE) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_TRAINER_HILL_ENTRANCE))
+     && !(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_BATTLE_FRONTIER_MART) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_MART))
+     && !rbernoulli(1, 3))
+    {
+        sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+        if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_SMART_SHOPPER, FALSE) != TRUE)
+        {
+            SortPurchasesByQuantity();
+            if (gMartPurchaseHistory[0].quantity >= 20)
+            {
+                show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+                show->smartshopperShow.kind = TVSHOW_SMART_SHOPPER;
+                show->smartshopperShow.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+                show->smartshopperShow.shopLocation = gMapHeader.regionMapSectionId;
+                for (i = 0; i < SMARTSHOPPER_NUM_ITEMS; i++)
+                {
+                    show->smartshopperShow.itemIds[i] = gMartPurchaseHistory[i].itemId;
+                    show->smartshopperShow.itemAmounts[i] = gMartPurchaseHistory[i].quantity;
+                }
+                show->smartshopperShow.priceReduced = IsPokeNewsActive(POKENEWS_SLATEPORT);
+                StringCopy(show->smartshopperShow.playerName, gSaveBlock2Ptr->playerName);
+                StorePlayerIdInRecordMixShow(show);
+                show->smartshopperShow.language = gGameLanguage;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void PutNameRaterShowOnTheAir(void)
+void PutNameRaterShowOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	bl InterviewBefore_NameRater\n\t"
-        "	ldr r0, _080EDF40\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EDF32\n\t"
-        "	ldr r0, _080EDF44\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r7, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r6, _080EDF48\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, _080EDF4C\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, _080EDF50\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080EDF32\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080EDF32\n\t"
-        "	ldr r2, _080EDF54\n\t"
-        "	ldr r0, _080EDF58\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EDF5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r5, #1\n\t"
-        "	strb r5, [r4, #1]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	strb r0, [r4, #0x1a]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ands r0, r5\n\t"
-        "	strb r0, [r4, #0x1b]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	bl TV_GetSomeOtherSpeciesAlreadySeenByPlayer\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xf\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r2, r4, #4\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EDF60\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x1e]\n\t"
-        "	strb r0, [r4, #0x1f]\n\t"
-        "_080EDF32:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDF40: .4byte gSpecialVar_Result\n\t"
-        "_080EDF44: .4byte gSpecialVar_0x8004\n\t"
-        "_080EDF48: .4byte gPlayerParty\n\t"
-        "_080EDF4C: .4byte gStringVar1\n\t"
-        "_080EDF50: .4byte gSaveBlock2Ptr\n\t"
-        "_080EDF54: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDF58: .4byte sCurTVShowSlot\n\t"
-        "_080EDF5C: .4byte 0x000027CC\n\t"
-        "_080EDF60: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    InterviewBefore_NameRater();
+    if (gSpecialVar_Result != 1)
+    {
+        GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar1);
+        if (StringLength(gSaveBlock2Ptr->playerName) > 1 && StringLength(gStringVar1) > 1)
+        {
+            show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+            show->nameRaterShow.kind = TVSHOW_NAME_RATER_SHOW;
+            show->nameRaterShow.active = TRUE;
+            show->nameRaterShow.species = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPECIES, NULL);
+            show->nameRaterShow.random = Random() % 3;
+            show->nameRaterShow.random2 = Random() % 2;
+            show->nameRaterShow.randomSpecies = GetRandomDifferentSpeciesSeenByPlayer(show->nameRaterShow.species);
+            StringCopy(show->nameRaterShow.trainerName, gSaveBlock2Ptr->playerName);
+            GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, show->nameRaterShow.pokemonName);
+            StorePlayerIdInNormalShow(show);
+            show->nameRaterShow.language = gGameLanguage;
+            show->nameRaterShow.pokemonNameLanguage = gGameLanguage;
+        }
+    }
 }
 
-__attribute__((naked)) void StartMassOutbreak(void)
+void StartMassOutbreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080EDFF4\n\t"
-        "	ldr r0, _080EDFF8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _080EDFFC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrh r3, [r1, #0xc]\n\t"
-        "	ldr r5, _080EE000\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	ldr r3, _080EE004\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	adds r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r1, #0x14]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrh r3, [r1, #0xe]\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrh r3, [r1, #6]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrh r3, [r1, #8]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrh r3, [r1, #0xa]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	ldr r3, _080EE008\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r1, #0x13]\n\t"
-        "	adds r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EE00C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EDFF4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EDFF8: .4byte gSpecialVar_0x8004\n\t"
-        "_080EDFFC: .4byte 0x000027CC\n\t"
-        "_080EE000: .4byte 0x00002B90\n\t"
-        "_080EE004: .4byte 0x00002B92\n\t"
-        "_080EE008: .4byte 0x00002BA0\n\t"
-        "_080EE00C: .4byte 0x00002BA2\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSaveBlock1Ptr->outbreakPokemonSpecies = show->massOutbreak.species;
+    gSaveBlock1Ptr->outbreakLocationMapNum = show->massOutbreak.locationMapNum;
+    gSaveBlock1Ptr->outbreakLocationMapGroup = show->massOutbreak.locationMapGroup;
+    gSaveBlock1Ptr->outbreakPokemonLevel = show->massOutbreak.level;
+    gSaveBlock1Ptr->outbreakUnused1 = show->massOutbreak.unused1;
+    gSaveBlock1Ptr->outbreakUnused2 = show->massOutbreak.unused2;
+    gSaveBlock1Ptr->outbreakPokemonMoves[0] = show->massOutbreak.moves[0];
+    gSaveBlock1Ptr->outbreakPokemonMoves[1] = show->massOutbreak.moves[1];
+    gSaveBlock1Ptr->outbreakPokemonMoves[2] = show->massOutbreak.moves[2];
+    gSaveBlock1Ptr->outbreakPokemonMoves[3] = show->massOutbreak.moves[3];
+    gSaveBlock1Ptr->outbreakUnused3 = show->massOutbreak.unused3;
+    gSaveBlock1Ptr->outbreakPokemonProbability = show->massOutbreak.probability;
+    gSaveBlock1Ptr->outbreakDaysLeft = 2;
 }
 
-__attribute__((naked)) void PutLilycoveContestLadyShowOnTheAir(void)
+void PutLilycoveContestLadyShowOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl sub_080F0578\n\t"
-        "	ldr r0, _080EE06C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE066\n\t"
-        "	ldr r2, _080EE070\n\t"
-        "	ldr r0, _080EE074\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EE078\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x17\n\t"
-        "	bl sub_0818E4A4\n\t"
-        "	ldrb r0, [r4, #0x17]\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	bl sub_0818E478\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xb\n\t"
-        "	bl sub_0818E43C\n\t"
-        "	bl sub_0818E4DC\n\t"
-        "	strb r0, [r4, #0x16]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "_080EE066:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE06C: .4byte gSpecialVar_Result\n\t"
-        "_080EE070: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE074: .4byte sCurTVShowSlot\n\t"
-        "_080EE078: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    Script_FindFirstEmptyNormalTVShowSlot();
+    if (gSpecialVar_Result != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        BufferContestLadyLanguage(&show->contestLady.language);
+        show->contestLady.pokemonNameLanguage = show->contestLady.language;
+        show->contestLady.kind = TVSHOW_LILYCOVE_CONTEST_LADY;
+        show->contestLady.active = TRUE;
+        BufferContestLadyPlayerName(show->contestLady.playerName);
+        BufferContestLadyMonName(&show->contestLady.contestCategory, show->contestLady.nickname);
+        show->contestLady.pokeblockState = GetContestLadyPokeblockState();
+        StorePlayerIdInNormalShow(show);
+    }
 }
 
-__attribute__((naked)) void InterviewAfter_FanClubLetter(void)
+static void InterviewAfter_FanClubLetter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _080EE0D4\n\t"
-        "	ldr r0, _080EE0D8\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EE0DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldr r1, _080EE0E0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080EE0E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EE0E8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE0D4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE0D8: .4byte sCurTVShowSlot\n\t"
-        "_080EE0DC: .4byte 0x000027CC\n\t"
-        "_080EE0E0: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE0E4: .4byte gPlayerParty\n\t"
-        "_080EE0E8: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->fanclubLetter.kind = TVSHOW_FAN_CLUB_LETTER;
+    show->fanclubLetter.active = TRUE;
+    StringCopy(show->fanclubLetter.playerName, gSaveBlock2Ptr->playerName);
+    show->fanclubLetter.species = GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SPECIES, NULL);
+    StorePlayerIdInNormalShow(show);
+    show->fanclubLetter.language = gGameLanguage;
 }
 
-__attribute__((naked)) void InterviewAfter_RecentHappenings(void)
+static void InterviewAfter_RecentHappenings(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080EE130\n\t"
-        "	ldr r0, _080EE134\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EE138\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	ldr r1, _080EE13C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	strh r5, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EE140\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE130: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE134: .4byte sCurTVShowSlot\n\t"
-        "_080EE138: .4byte 0x000027CC\n\t"
-        "_080EE13C: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE140: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->recentHappenings.kind = TVSHOW_RECENT_HAPPENINGS;
+    show->recentHappenings.active = TRUE;
+    StringCopy(show->recentHappenings.playerName, gSaveBlock2Ptr->playerName);
+    show->recentHappenings.species = SPECIES_NONE;
+    StorePlayerIdInNormalShow(show);
+    show->recentHappenings.language = gGameLanguage;
 }
 
-__attribute__((naked)) void InterviewAfter_PkmnFanClubOpinions(void)
+static void InterviewAfter_PkmnFanClubOpinions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _080EE1FC\n\t"
-        "	ldr r0, _080EE200\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EE204\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r7, #1\n\t"
-        "	strb r7, [r4, #1]\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r6, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r5, _080EE208\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	ldrb r2, [r4, #4]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #4]\n\t"
-        "	ldr r0, _080EE20C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	movs r2, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #4]\n\t"
-        "	adds r0, r4, #5\n\t"
-        "	ldr r1, _080EE210\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x10\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetMonData3\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EE214\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE1F8\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EE218\n\t"
-        "_080EE1F8:\n\t"
-        "	strb r7, [r4, #0xe]\n\t"
-        "	b _080EE22C\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE1FC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE200: .4byte sCurTVShowSlot\n\t"
-        "_080EE204: .4byte 0x000027CC\n\t"
-        "_080EE208: .4byte gPlayerParty\n\t"
-        "_080EE20C: .4byte gSpecialVar_0x8007\n\t"
-        "_080EE210: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE214: .4byte gGameLanguage\n\t"
-        "_080EE218:\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r4, #0xe]\n\t"
-        "_080EE22C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+    show->fanclubOpinions.kind = TVSHOW_PKMN_FAN_CLUB_OPINIONS;
+    show->fanclubOpinions.active = TRUE;
+    show->fanclubOpinions.friendshipHighNybble = GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_FRIENDSHIP, NULL) >> 4;
+    show->fanclubOpinions.questionAsked = gSpecialVar_0x8007;
+    StringCopy(show->fanclubOpinions.playerName, gSaveBlock2Ptr->playerName);
+    GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_NICKNAME, show->fanclubOpinions.nickname);
+    show->fanclubOpinions.species = GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SPECIES, NULL);
+    StorePlayerIdInNormalShow(show);
+    show->fanclubOpinions.language = gGameLanguage;
+    if (gGameLanguage == LANGUAGE_JAPANESE || GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_LANGUAGE) == LANGUAGE_JAPANESE)
+        show->fanclubOpinions.pokemonNameLanguage = LANGUAGE_JAPANESE;
+    else
+        show->fanclubOpinions.pokemonNameLanguage = GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_LANGUAGE);
 }
 
-void InterviewAfter_DummyShow4(void) {}
-
-__attribute__((naked)) void sub_080EE238(void)
+static void InterviewAfter_Dummy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080EE30C\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EE304\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080EE310\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _080EE314\n\t"
-        "_080EE24E:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	beq _080EE304\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x17\n\t"
-        "	bls _080EE24E\n\t"
-        "	ldr r0, _080EE318\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080EE304\n\t"
-        "	ldr r6, _080EE310\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080EE314\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r4, _080EE31C\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE304\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsb r2, [r4, r2]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080EE314\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r1, #0x29\n\t"
-        "	strb r1, [r4]\n\t"
-        "	movs r3, #1\n\t"
-        "	strb r3, [r4, #1]\n\t"
-        "	ldr r2, _080EE320\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	strb r0, [r4, #0x14]\n\t"
-        "	strb r5, [r4, #2]\n\t"
-        "	strb r5, [r4, #3]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	strh r5, [r4, #0xe]\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	strb r0, [r4, #0x10]\n\t"
-        "	strb r2, [r4, #0x11]\n\t"
-        "	strb r2, [r4, #0x12]\n\t"
-        "	movs r0, #0x32\n\t"
-        "	strb r0, [r4, #0x13]\n\t"
-        "	strb r2, [r4, #0x15]\n\t"
-        "	strh r3, [r4, #0x16]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_2x\n\t"
-        "	ldr r0, _080EE324\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x18]\n\t"
-        "_080EE304:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE30C: .4byte 0x00000864\n\t"
-        "_080EE310: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE314: .4byte 0x000027CC\n\t"
-        "_080EE318: .4byte SPECIAL_IsSelectedMonEgg\n\t"
-        "_080EE31C: .4byte sCurTVShowSlot\n\t"
-        "_080EE320: .4byte sPokeOutbreakSpeciesList\n\t"
-        "_080EE324: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
 }
 
-__attribute__((naked)) void EndMassOutbreak(void)
+static void TryStartRandomMassOutbreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r3, _080EE394\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, _080EE398\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r5, _080EE39C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080EE3A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r1, _080EE3A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE394: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE398: .4byte 0x00002B90\n\t"
-        "_080EE39C: .4byte 0x00002B92\n\t"
-        "_080EE3A0: .4byte 0x00002B93\n\t"
-        "_080EE3A4: .4byte 0x00002BA0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 outbreakIdx;
+    TVShow *show;
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR))
+    {
+        for (i = 0; i < LAST_TVSHOW_IDX; i++)
+        {
+            if (gSaveBlock1Ptr->tvShows[i].common.kind == TVSHOW_MASS_OUTBREAK)
+                return;
+        }
+        if (!rbernoulli(1, 200))
+        {
+            sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+            if (sCurTVShowSlot != -1)
+            {
+                outbreakIdx = Random() % ARRAY_COUNT(sPokeOutbreakSpeciesList);
+                show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+                show->massOutbreak.kind = TVSHOW_MASS_OUTBREAK;
+                show->massOutbreak.active = TRUE;
+                show->massOutbreak.level = sPokeOutbreakSpeciesList[outbreakIdx].level;
+                show->massOutbreak.unused1 = 0;
+                show->massOutbreak.unused3 = 0;
+                show->massOutbreak.species = sPokeOutbreakSpeciesList[outbreakIdx].species;
+                show->massOutbreak.unused2 = 0;
+                show->massOutbreak.moves[0] = sPokeOutbreakSpeciesList[outbreakIdx].moves[0];
+                show->massOutbreak.moves[1] = sPokeOutbreakSpeciesList[outbreakIdx].moves[1];
+                show->massOutbreak.moves[2] = sPokeOutbreakSpeciesList[outbreakIdx].moves[2];
+                show->massOutbreak.moves[3] = sPokeOutbreakSpeciesList[outbreakIdx].moves[3];
+                show->massOutbreak.locationMapNum = sPokeOutbreakSpeciesList[outbreakIdx].location;
+                show->massOutbreak.locationMapGroup = 0;
+                show->massOutbreak.unused4 = 0;
+                show->massOutbreak.probability = 50;
+                show->massOutbreak.unused5 = 0;
+                show->massOutbreak.daysBeforeOutbreak = 1;
+                StorePlayerIdInNormalShow(show);
+                show->massOutbreak.language = gGameLanguage;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void UpdateTVShowsPerDay(u16 days)
+void EndMassOutbreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EE3D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl UpdateMassOutbreakTimeLeft\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EFC24\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EE568\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EF69C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->outbreakPokemonSpecies = SPECIES_NONE;
+    gSaveBlock1Ptr->outbreakLocationMapNum = 0;
+    gSaveBlock1Ptr->outbreakLocationMapGroup = 0;
+    gSaveBlock1Ptr->outbreakPokemonLevel = 0;
+    gSaveBlock1Ptr->outbreakUnused1 = 0;
+    gSaveBlock1Ptr->outbreakUnused2 = 0;
+    gSaveBlock1Ptr->outbreakPokemonMoves[0] = MOVE_NONE;
+    gSaveBlock1Ptr->outbreakPokemonMoves[1] = MOVE_NONE;
+    gSaveBlock1Ptr->outbreakPokemonMoves[2] = MOVE_NONE;
+    gSaveBlock1Ptr->outbreakPokemonMoves[3] = MOVE_NONE;
+    gSaveBlock1Ptr->outbreakUnused3 = 0;
+    gSaveBlock1Ptr->outbreakPokemonProbability = 0;
+    gSaveBlock1Ptr->outbreakDaysLeft = 0;
 }
 
-__attribute__((naked)) void sub_080EE3D4(void)
+void UpdateTVShowsPerDay(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r1, _080EE41C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080EE420\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov ip, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EE43C\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r6, _080EE424\n\t"
-        "_080EE3EE:\n\t"
-        "	mov r7, ip\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "	adds r2, r4, r3\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _080EE432\n\t"
-        "	ldr r7, _080EE428\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EE432\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldrh r0, [r1, #0x16]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bhs _080EE42C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x16]\n\t"
-        "	b _080EE43C\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE41C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE420: .4byte 0x00002B90\n\t"
-        "_080EE424: .4byte 0x000027CC\n\t"
-        "_080EE428: .4byte 0x000027CD\n\t"
-        "_080EE42C:\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	strh r0, [r1, #0x16]\n\t"
-        "	b _080EE43C\n\t"
-        "_080EE432:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x17\n\t"
-        "	bls _080EE3EE\n\t"
-        "_080EE43C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    UpdateTimeBeforeMassOutbreak(days);
+    TryEndMassOutbreak(days);
+    UpdatePokeNewsCountdown(days);
+    ResolveWorldOfMastersShow(days);
+    ResolveNumberOneShow(days);
 }
 
-__attribute__((naked)) void UpdateMassOutbreakTimeLeft(void)
+static void UpdateTimeBeforeMassOutbreak(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, _080EE460\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _080EE464\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _080EE468\n\t"
-        "	bl EndMassOutbreak\n\t"
-        "	b _080EE46C\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE460: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE464: .4byte 0x00002BA2\n\t"
-        "_080EE468:\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080EE46C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    TVShow *show;
+
+    if (gSaveBlock1Ptr->outbreakPokemonSpecies == SPECIES_NONE)
+    {
+        for (i = 0; i < LAST_TVSHOW_IDX; i++)
+        {
+            if (gSaveBlock1Ptr->tvShows[i].massOutbreak.kind == TVSHOW_MASS_OUTBREAK && gSaveBlock1Ptr->tvShows[i].massOutbreak.active == TRUE)
+            {
+                show = &gSaveBlock1Ptr->tvShows[i];
+                if (show->massOutbreak.daysBeforeOutbreak < days)
+                    show->massOutbreak.daysBeforeOutbreak = 0;
+                else
+                    show->massOutbreak.daysBeforeOutbreak -= days;
+
+                break;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void RecordFishingAttemptForTV(bool8 caughtFish)
+static void TryEndMassOutbreak(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EE498\n\t"
-        "	ldr r4, _080EE494\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080EE486\n\t"
-        "	bl PutFishingAdviceShowOnTheAir\n\t"
-        "_080EE486:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080EE4BC\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080EE4BA\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE494: .4byte sPokemonAnglerAttemptCounters\n\t"
-        "_080EE498:\n\t"
-        "	ldr r4, _080EE4C4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080EE4A4\n\t"
-        "	bl PutFishingAdviceShowOnTheAir\n\t"
-        "_080EE4A4:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r1, r0\n\t"
-        "	strh r1, [r4]\n\t"
-        "	lsrs r0, r1, #8\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080EE4BC\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r1, r2\n\t"
-        "_080EE4BA:\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080EE4BC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE4C4: .4byte sPokemonAnglerAttemptCounters\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->outbreakDaysLeft <= days)
+        EndMassOutbreak();
+    else
+        gSaveBlock1Ptr->outbreakDaysLeft -= days;
 }
 
-__attribute__((naked)) void PutFishingAdviceShowOnTheAir(void)
+void RecordFishingAttemptForTV(bool8 caughtFish)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _080EE540\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080EE544\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EE548\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE538\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE538\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x18\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldr r1, _080EE54C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	ldr r0, _080EE550\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EE554\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE558\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #6]\n\t"
-        "_080EE538:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE540: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE544: .4byte 0x000027CC\n\t"
-        "_080EE548: .4byte sCurTVShowSlot\n\t"
-        "_080EE54C: .4byte sPokemonAnglerAttemptCounters\n\t"
-        "_080EE550: .4byte sPokemonAnglerSpecies\n\t"
-        "_080EE554: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE558: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    if (caughtFish)
+    {
+        if (sPokemonAnglerAttemptCounters >> 8 > 4)
+            TryPutFishingAdviceOnAir();
+
+        sPokemonAnglerAttemptCounters &= 0xFF;
+        if (sPokemonAnglerAttemptCounters != 0xFF)
+            sPokemonAnglerAttemptCounters += 0x01;
+    }
+    else
+    {
+        if ((u8)sPokemonAnglerAttemptCounters > 4)
+            TryPutFishingAdviceOnAir();
+
+        sPokemonAnglerAttemptCounters &= 0xFF00;
+        if (sPokemonAnglerAttemptCounters >> 8 != 0xFF)
+            sPokemonAnglerAttemptCounters += 0x0100;
+    }
+}
+
+static void TryPutFishingAdviceOnAir(void)
+{
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_FISHING_ADVICE, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->pokemonAngler.kind = TVSHOW_FISHING_ADVICE;
+        show->pokemonAngler.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        show->pokemonAngler.nBites = sPokemonAnglerAttemptCounters;
+        show->pokemonAngler.nFails = sPokemonAnglerAttemptCounters >> 8;
+        show->pokemonAngler.species = sPokemonAnglerSpecies;
+        StringCopy(show->pokemonAngler.playerName, gSaveBlock2Ptr->playerName);
+        StorePlayerIdInRecordMixShow(show);
+        show->pokemonAngler.language = gGameLanguage;
+    }
 }
 
 void SetPokemonAnglerSpecies(u16 species)
@@ -4211,534 +1772,180 @@ void SetPokemonAnglerSpecies(u16 species)
     sPokemonAnglerSpecies = species;
 }
 
-__attribute__((naked)) void sub_080EE568(void)
+// World of Masters is initialized in the last slot by InitWorldOfMastersShowAttempt
+// If enough Pokémon were caught during the day the show can be put on air (and will
+// be moved out of the last slot).
+// Either way the temporary version of the show in the last slot is deleted.
+static void ResolveWorldOfMastersShow(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EE594\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080EE598\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	bne _080EE58E\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bls _080EE582\n\t"
-        "	bl sub_080EE5A0\n\t"
-        "_080EE582:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EE59C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "_080EE58E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE594: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE598: .4byte 0x00002B2C\n\t"
-        "_080EE59C: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    if (show->worldOfMasters.kind == TVSHOW_WORLD_OF_MASTERS)
+    {
+        if (show->worldOfMasters.numPokeCaught >= 20)
+            TryPutWorldOfMastersOnAir();
+
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+    }
 }
 
-__attribute__((naked)) void sub_080EE5A0(void)
+static void TryPutWorldOfMastersOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r7, _080EE648\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080EE64C\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _080EE650\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080EE63C\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080EE654\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EE658\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE63C\n\t"
-        "	movs r0, #0x19\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE63C\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0x19\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r6, [r4, #1]\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl GetGameStat\n\t"
-        "	ldrh r1, [r5, #6]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldrb r0, [r5, #0xa]\n\t"
-        "	strb r0, [r4, #0xa]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EE65C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE660\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "_080EE63C:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE648: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE64C: .4byte 0x00002B2C\n\t"
-        "_080EE650: .4byte 0x0000FFFF\n\t"
-        "_080EE654: .4byte 0x000027CC\n\t"
-        "_080EE658: .4byte sCurTVShowSlot\n\t"
-        "_080EE65C: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE660: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    TVShow *show2;
+
+    show = &gSaveBlock1Ptr->tvShows[LAST_TVSHOW_IDX];
+    if (!rbernoulli(1, 1))
+    {
+        sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+        if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_WORLD_OF_MASTERS, FALSE) != TRUE)
+        {
+            show2 = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+            show2->worldOfMasters.kind = TVSHOW_WORLD_OF_MASTERS;
+            show2->worldOfMasters.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+            show2->worldOfMasters.numPokeCaught = show->worldOfMasters.numPokeCaught;
+            show2->worldOfMasters.steps = GetGameStat(GAME_STAT_STEPS) - show->worldOfMasters.steps;
+            show2->worldOfMasters.caughtPoke = show->worldOfMasters.caughtPoke;
+            show2->worldOfMasters.species = show->worldOfMasters.species;
+            show2->worldOfMasters.location = show->worldOfMasters.location;
+            StringCopy(show2->worldOfMasters.playerName, gSaveBlock2Ptr->playerName);
+            StorePlayerIdInRecordMixShow(show2);
+            show2->worldOfMasters.language = gGameLanguage;
+            DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, LAST_TVSHOW_IDX);
+        }
+    }
 }
 
-__attribute__((naked)) void TryPutTodaysRivalTrainerOnAir(void)
+void TryPutTodaysRivalTrainerOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #1\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	ldr r4, _080EE6D8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EE6DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r2, _080EE6E0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE760\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _080EE6DC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldr r6, _080EE6E4\n\t"
-        "	movs r5, #0\n\t"
-        "_080EE6A8:\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EE6BC\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EE6BC:\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r0, _080EE6E8\n\t"
-        "	cmp r6, r0\n\t"
-        "	bls _080EE6A8\n\t"
-        "	strb r5, [r4, #4]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EE6EC\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	b _080EE6F2\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE6D8: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE6DC: .4byte 0x000027CC\n\t"
-        "_080EE6E0: .4byte sCurTVShowSlot\n\t"
-        "_080EE6E4: .4byte 0x00000867\n\t"
-        "_080EE6E8: .4byte 0x0000086E\n\t"
-        "_080EE6EC:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "_080EE6F2:\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldr r1, _080EE768\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	strb r0, [r4, #7]\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	strb r1, [r4, #5]\n\t"
-        "	strb r1, [r4, #6]\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	adds r7, #0x13\n\t"
-        "_080EE70A:\n\t"
-        "	ldr r0, _080EE76C\n\t"
-        "	lsls r5, r6, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EE724\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_080EE724:\n\t"
-        "	ldr r0, _080EE770\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EE73C\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #6]\n\t"
-        "_080EE73C:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #6\n\t"
-        "	bls _080EE70A\n\t"
-        "	ldr r0, _080EE774\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080EE778\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE77C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "_080EE760:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE768: .4byte gMapHeader\n\t"
-        "_080EE76C: .4byte sSilverSymbolFlags\n\t"
-        "_080EE770: .4byte sGoldSymbolFlags\n\t"
-        "_080EE774: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE778: .4byte 0x00000EB8\n\t"
-        "_080EE77C: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u32 i;
+    u8 nBadges;
+
+    IsRecordMixShowAlreadySpawned(TVSHOW_TODAYS_RIVAL_TRAINER, TRUE); // Delete old version of show
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->rivalTrainer.kind = TVSHOW_TODAYS_RIVAL_TRAINER;
+        show->rivalTrainer.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        for (i = FLAG_BADGE01_GET, nBadges = 0; i < FLAG_BADGE01_GET + NUM_BADGES; i++)
+        {
+            if (FlagGet(i))
+                nBadges++;
+        }
+        show->rivalTrainer.badgeCount = nBadges;
+        if (IsNationalPokedexEnabled())
+            show->rivalTrainer.dexCount = GetNationalPokedexCount(FLAG_GET_CAUGHT);
+        else
+            show->rivalTrainer.dexCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
+        show->rivalTrainer.location = gMapHeader.regionMapSectionId;
+        show->rivalTrainer.mapLayoutId = gMapHeader.mapLayoutId;
+        show->rivalTrainer.nSilverSymbols = 0;
+        show->rivalTrainer.nGoldSymbols = 0;
+        for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+        {
+            if (FlagGet(sSilverSymbolFlags[i]) == TRUE)
+                show->rivalTrainer.nSilverSymbols++;
+
+            if (FlagGet(sGoldSymbolFlags[i]) == TRUE)
+                show->rivalTrainer.nGoldSymbols++;
+        }
+        show->rivalTrainer.battlePoints = gSaveBlock2Ptr->frontier.battlePoints;
+        StringCopy(show->rivalTrainer.playerName, gSaveBlock2Ptr->playerName);
+        StorePlayerIdInRecordMixShow(show);
+        show->rivalTrainer.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutTrendWatcherOnAir(const u16 *words)
+void TryPutTrendWatcherOnAir(const u16 *words)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r7, _080EE7F4\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r6, _080EE7F8\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EE7FC\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE7EE\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE7EE\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldr r1, _080EE800\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE804\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "_080EE7EE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE7F4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE7F8: .4byte 0x000027CC\n\t"
-        "_080EE7FC: .4byte sCurTVShowSlot\n\t"
-        "_080EE800: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE804: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_TREND_WATCHER, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->trendWatcher.kind = TVSHOW_TREND_WATCHER;
+        show->trendWatcher.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        show->trendWatcher.gender = gSaveBlock2Ptr->playerGender;
+        show->trendWatcher.words[0] = words[0];
+        show->trendWatcher.words[1] = words[1];
+        StringCopy(show->trendWatcher.playerName, gSaveBlock2Ptr->playerName);
+        StorePlayerIdInRecordMixShow(show);
+        show->trendWatcher.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutTreasureInvestigatorsOnAir(void)
+void TryPutTreasureInvestigatorsOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _080EE87C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080EE880\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EE884\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE876\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE876\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldr r0, _080EE888\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldr r1, _080EE88C\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EE890\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE894\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_080EE876:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE87C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE880: .4byte 0x000027CC\n\t"
-        "_080EE884: .4byte sCurTVShowSlot\n\t"
-        "_080EE888: .4byte gSpecialVar_0x8005\n\t"
-        "_080EE88C: .4byte gMapHeader\n\t"
-        "_080EE890: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE894: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_TREASURE_INVESTIGATORS, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->treasureInvestigators.kind = TVSHOW_TREASURE_INVESTIGATORS;
+        show->treasureInvestigators.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        show->treasureInvestigators.item = gSpecialVar_0x8005;
+        show->treasureInvestigators.location = gMapHeader.regionMapSectionId;
+        show->treasureInvestigators.mapLayoutId = gMapHeader.mapLayoutId;
+        StringCopy(show->treasureInvestigators.playerName, gSaveBlock2Ptr->playerName);
+        StorePlayerIdInRecordMixShow(show);
+        show->treasureInvestigators.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutFindThatGamerOnAir(u16 nCoinsPaidOut)
+void TryPutFindThatGamerOnAir(u16 nCoinsPaidOut)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _080EE8DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EE8E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r1, _080EE8E4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EE974\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EE974\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080EE8E8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EE8EC\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080EE90E\n\t"
-        "	b _080EE974\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE8DC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE8E0: .4byte 0x000027CC\n\t"
-        "_080EE8E4: .4byte sCurTVShowSlot\n\t"
-        "_080EE8E8: .4byte sFindThatGamerWhichGame\n\t"
-        "_080EE8EC:\n\t"
-        "	ldr r0, _080EE900\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xc8\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _080EE904\n\t"
-        "	movs r5, #1\n\t"
-        "	subs r0, r4, r1\n\t"
-        "	b _080EE932\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE900: .4byte sFindThatGamerCoinsSpent\n\t"
-        "_080EE904:\n\t"
-        "	cmp r1, #0x63\n\t"
-        "	bls _080EE974\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x64\n\t"
-        "	b _080EE92C\n\t"
-        "_080EE90E:\n\t"
-        "	ldr r0, _080EE920\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x32\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _080EE924\n\t"
-        "	movs r5, #1\n\t"
-        "	subs r0, r4, r1\n\t"
-        "	b _080EE932\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE920: .4byte sFindThatGamerCoinsSpent\n\t"
-        "_080EE924:\n\t"
-        "	cmp r1, #0x31\n\t"
-        "	bls _080EE974\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x32\n\t"
-        "_080EE92C:\n\t"
-        "	cmp r4, r0\n\t"
-        "	bgt _080EE974\n\t"
-        "	subs r0, r1, r4\n\t"
-        "_080EE932:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r2, _080EE97C\n\t"
-        "	ldr r0, _080EE980\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EE984\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	strh r3, [r4, #4]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	strb r5, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EE988\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EE98C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "_080EE974:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE97C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EE980: .4byte sCurTVShowSlot\n\t"
-        "_080EE984: .4byte 0x000027CC\n\t"
-        "_080EE988: .4byte gSaveBlock2Ptr\n\t"
-        "_080EE98C: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    bool8 flag;
+    u16 nCoinsWon;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_FIND_THAT_GAMER, FALSE) != TRUE)
+    {
+        flag = FALSE;
+        switch (sFindThatGamerWhichGame)
+        {
+        case SLOT_MACHINE:
+            if (nCoinsPaidOut >= sFindThatGamerCoinsSpent + 200)
+            {
+                flag = TRUE;
+                nCoinsWon = nCoinsPaidOut - sFindThatGamerCoinsSpent;
+                break;
+            }
+            if (sFindThatGamerCoinsSpent >= 100 && nCoinsPaidOut <= sFindThatGamerCoinsSpent - 100)
+            {
+                nCoinsWon = sFindThatGamerCoinsSpent - nCoinsPaidOut;
+                break;
+            }
+            return;
+        case ROULETTE:
+            if (nCoinsPaidOut >= sFindThatGamerCoinsSpent + 50)
+            {
+                flag = TRUE;
+                nCoinsWon = nCoinsPaidOut - sFindThatGamerCoinsSpent;
+                break;
+            }
+            if (sFindThatGamerCoinsSpent >= 50 && nCoinsPaidOut <= sFindThatGamerCoinsSpent - 50)
+            {
+                nCoinsWon = sFindThatGamerCoinsSpent - nCoinsPaidOut;
+                break;
+            }
+            return;
+        default:
+            return;
+        }
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->findThatGamer.kind = TVSHOW_FIND_THAT_GAMER;
+        show->findThatGamer.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        show->findThatGamer.nCoins = nCoinsWon;
+        show->findThatGamer.whichGame = sFindThatGamerWhichGame;
+        show->findThatGamer.won = flag;
+        StringCopy(show->findThatGamer.playerName, gSaveBlock2Ptr->playerName);
+        StorePlayerIdInRecordMixShow(show);
+        show->findThatGamer.language = gGameLanguage;
+    }
 }
 
 void AlertTVThatPlayerPlayedSlotMachine(u16 nCoinsSpent)
@@ -4753,1857 +1960,537 @@ void AlertTVThatPlayerPlayedRoulette(u16 nCoinsSpent)
     sFindThatGamerCoinsSpent = nCoinsSpent;
 }
 
-__attribute__((naked)) void sub_080EE9B8(void)
+static void SecretBaseVisit_CalculateDecorationData(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r6, _080EE9FC\n\t"
-        "	ldr r7, _080EEA00\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080EE9CC:\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0xf\n\t"
-        "	bls _080EE9CC\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080EE9DE:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080EEA04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080EEA2A\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EEA08\n\t"
-        "	strb r4, [r6]\n\t"
-        "	b _080EEA24\n\t"
-        "	.align 2, 0\n\t"
-        "_080EE9FC: .4byte sTV_DecorationsBuffer\n\t"
-        "_080EEA00: .4byte gSaveBlock1Ptr\n\t"
-        "_080EEA04: .4byte 0x00001AAE\n\t"
-        "_080EEA08:\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080EEA2A\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bhi _080EEA2A\n\t"
-        "	adds r2, r1, r6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EEA08\n\t"
-        "	strb r4, [r2]\n\t"
-        "_080EEA24:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EEA2A:\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0xf\n\t"
-        "	bls _080EE9DE\n\t"
-        "	cmp r5, #4\n\t"
-        "	bls _080EEA3E\n\t"
-        "	movs r0, #4\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	b _080EEA42\n\t"
-        "_080EEA3E:\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r5, [r0, #3]\n\t"
-        "_080EEA42:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EEAC4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EEA54\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	b _080EEAC4\n\t"
-        "_080EEA54:\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	muls r7, r5, r7\n\t"
-        "	cmp r6, r7\n\t"
-        "	bge _080EEA9E\n\t"
-        "	ldr r0, _080EEAD0\n\t"
-        "	mov sb, r0\n\t"
-        "_080EEA62:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	add r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r3, [r1]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, r7\n\t"
-        "	blt _080EEA62\n\t"
-        "_080EEA9E:\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	cmp r3, r1\n\t"
-        "	bhs _080EEAC4\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r2, #4\n\t"
-        "	ldr r4, _080EEAD0\n\t"
-        "_080EEAAE:\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	cmp r3, r0\n\t"
-        "	blo _080EEAAE\n\t"
-        "_080EEAC4:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEAD0: .4byte sTV_DecorationsBuffer\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+    u16 k;
+    u8 n;
+    u8 decoration;
+
+    for (i = 0; i < DECOR_MAX_SECRET_BASE; i++)
+        sTV_DecorationsBuffer[i] = DECOR_NONE;
+
+    // Count (and save) the unique decorations in the base
+    for (i = 0, n = 0; i < DECOR_MAX_SECRET_BASE; i++)
+    {
+        decoration = gSaveBlock1Ptr->secretBases[0].decorations[i];
+        if (decoration != DECOR_NONE)
+        {
+            // Search for an empty spot to save decoration
+            for (j = 0; j < DECOR_MAX_SECRET_BASE; j++)
+            {
+                if (sTV_DecorationsBuffer[j] == DECOR_NONE)
+                {
+                    // Save and count new unique decoration
+                    sTV_DecorationsBuffer[j] = decoration;
+                    n++;
+                    break;
+                }
+
+                // Decoration has already been saved, skip and move on to the next base decoration
+                if (sTV_DecorationsBuffer[j] == decoration)
+                    break;
+            }
+        }
+    }
+
+    // Cap the number of unique decorations to the number the TV show will talk about
+    if (n > ARRAY_COUNT(show->secretBaseVisit.decorations))
+        show->secretBaseVisit.numDecorations = ARRAY_COUNT(show->secretBaseVisit.decorations);
+    else
+        show->secretBaseVisit.numDecorations = n;
+
+    switch (show->secretBaseVisit.numDecorations)
+    {
+    case 0:
+        break;
+    case 1:
+        show->secretBaseVisit.decorations[0] = sTV_DecorationsBuffer[0];
+        break;
+    default:
+        // More than 1 decoration, randomize the full list
+        for (k = 0; k < n * n; k++)
+        {
+            decoration = Random() % n;
+            j = Random() % n;
+            SWAP(sTV_DecorationsBuffer[decoration], sTV_DecorationsBuffer[j], i);
+        }
+
+        // Pick the first decorations in the randomized list to talk about on the show
+        for (i = 0; i < show->secretBaseVisit.numDecorations; i++)
+            show->secretBaseVisit.decorations[i] = sTV_DecorationsBuffer[i];
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080EEAD4(void)
+static void SecretBaseVisit_CalculatePartyData(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _080EEC18\n\t"
-        "	mov r8, r1\n\t"
-        "_080EEAEA:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _080EEC1C\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EEBB4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EEBB4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, _080EEC20\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	strb r0, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xd\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EEB40\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r5, #1\n\t"
-        "_080EEB40:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EEB5C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EEB5C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EEB78\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EEB78:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EEB94\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EEB94:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "_080EEBB4:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #5\n\t"
-        "	bls _080EEAEA\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, sb\n\t"
-        "	bhs _080EEBDE\n\t"
-        "	ldr r2, _080EEC20\n\t"
-        "_080EEBC8:\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, sb\n\t"
-        "	blo _080EEBC8\n\t"
-        "_080EEBDE:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	bl __divsi3\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sb\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080EEC20\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r1, [r2, #8]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	strh r0, [r2, #0xa]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEC18: .4byte sTV_SecretBaseVisitMovesTemp\n\t"
-        "_080EEC1C: .4byte gPlayerParty\n\t"
-        "_080EEC20: .4byte sTV_SecretBaseVisitMonsTemp\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 move;
+    u16 j;
+    u8 numMoves;
+    u8 numPokemon;
+    u16 sum;
+
+    for (i = 0, numPokemon = 0; i < PARTY_SIZE; i++)
+    {
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) != SPECIES_NONE && !GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+        {
+            sTV_SecretBaseVisitMonsTemp[numPokemon].level = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL);
+            sTV_SecretBaseVisitMonsTemp[numPokemon].species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
+
+            // Check all the Pokémon's moves, then randomly select one to save
+            numMoves = 0;
+            move = GetMonData(&gPlayerParty[i], MON_DATA_MOVE1);
+            if (move != MOVE_NONE)
+            {
+                sTV_SecretBaseVisitMovesTemp[numMoves] = move;
+                numMoves++;
+            }
+            move = GetMonData(&gPlayerParty[i], MON_DATA_MOVE2);
+            if (move != MOVE_NONE)
+            {
+                sTV_SecretBaseVisitMovesTemp[numMoves] = move;
+                numMoves++;
+            }
+            move = GetMonData(&gPlayerParty[i], MON_DATA_MOVE3);
+            if (move != MOVE_NONE)
+            {
+                sTV_SecretBaseVisitMovesTemp[numMoves] = move;
+                numMoves++;
+            }
+            move = GetMonData(&gPlayerParty[i], MON_DATA_MOVE4);
+            if (move != MOVE_NONE)
+            {
+                sTV_SecretBaseVisitMovesTemp[numMoves] = move;
+                numMoves++;
+            }
+            sTV_SecretBaseVisitMonsTemp[numPokemon].move = sTV_SecretBaseVisitMovesTemp[Random() % numMoves];
+            numPokemon++;
+        }
+    }
+
+    for (i = 0, sum = 0; i < numPokemon; i++)
+        sum += sTV_SecretBaseVisitMonsTemp[i].level;
+
+    // Using the data calculated above, save the data to talk about on the show
+    // (average level, and one randomly selected species / move)
+    show->secretBaseVisit.avgLevel = sum / numPokemon;
+    j = Random() % numPokemon;
+    show->secretBaseVisit.species = sTV_SecretBaseVisitMonsTemp[j].species;
+    show->secretBaseVisit.move = sTV_SecretBaseVisitMonsTemp[j].move;
 }
 
-__attribute__((naked)) void TV_PutSecretBaseVisitOnTheAir(void)
+void TryPutSecretBaseVisitOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	movs r1, #1\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	ldr r4, _080EEC90\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EEC94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r2, _080EEC98\n\t"
-        "	strb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EEC88\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EEC94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EEC9C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EE9B8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EEAD4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EECA0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "_080EEC88:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEC90: .4byte gSaveBlock1Ptr\n\t"
-        "_080EEC94: .4byte 0x000027CC\n\t"
-        "_080EEC98: .4byte sCurTVShowSlot\n\t"
-        "_080EEC9C: .4byte gSaveBlock2Ptr\n\t"
-        "_080EECA0: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    IsRecordMixShowAlreadySpawned(TVSHOW_SECRET_BASE_VISIT, TRUE); // Delete old version of show
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->secretBaseVisit.kind = TVSHOW_SECRET_BASE_VISIT;
+        show->secretBaseVisit.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->secretBaseVisit.playerName, gSaveBlock2Ptr->playerName);
+        SecretBaseVisit_CalculateDecorationData(show);
+        SecretBaseVisit_CalculatePartyData(show);
+        StorePlayerIdInRecordMixShow(show);
+        show->secretBaseVisit.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutBreakingNewsOnAir(void)
+void TryPutBreakingNewsOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r6, _080EED44\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080EED48\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EED4C\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EECC4\n\t"
-        "	b _080EEDE2\n\t"
-        "_080EECC4:\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EECD6\n\t"
-        "	b _080EEDE2\n\t"
-        "_080EECD6:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _080EED50\n\t"
-        "	ldr r3, _080EED54\n\t"
-        "	ldr r7, _080EED58\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r2, #0x36\n\t"
-        "_080EECFA:\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xa\n\t"
-        "	bls _080EECFA\n\t"
-        "	ldrb r1, [r6, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EED1E\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_080EED1E:\n\t"
-        "	ldrb r0, [r3, #0x14]\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r0, [r6, #6]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r0, _080EED5C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #9\n\t"
-        "	bhi _080EEDA2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EED60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EED44: .4byte gSaveBlock1Ptr\n\t"
-        "_080EED48: .4byte 0x000027CC\n\t"
-        "_080EED4C: .4byte sCurTVShowSlot\n\t"
-        "_080EED50: .4byte gBattleResults\n\t"
-        "_080EED54: .4byte gMapHeader\n\t"
-        "_080EED58: .4byte gSaveBlock2Ptr\n\t"
-        "_080EED5C: .4byte gBattleOutcome\n\t"
-        "_080EED60: .4byte 0x080EED64\n\t"
-        "_080EED64: @ jump table\n\t"
-        "	.4byte _080EED96 @ case 0\n\t"
-        "	.4byte _080EED8C @ case 1\n\t"
-        "	.4byte _080EED8C @ case 2\n\t"
-        "	.4byte _080EED9A @ case 3\n\t"
-        "	.4byte _080EED9A @ case 4\n\t"
-        "	.4byte _080EED9E @ case 5\n\t"
-        "	.4byte _080EED92 @ case 6\n\t"
-        "	.4byte _080EED9A @ case 7\n\t"
-        "	.4byte _080EEDA2 @ case 8\n\t"
-        "	.4byte _080EED9E @ case 9\n\t"
-        "_080EED8C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _080EEDE2\n\t"
-        "_080EED92:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EEDA0\n\t"
-        "_080EED96:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EEDA0\n\t"
-        "_080EED9A:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080EEDA0\n\t"
-        "_080EED9E:\n\t"
-        "	movs r0, #3\n\t"
-        "_080EEDA0:\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_080EEDA2:\n\t"
-        "	ldr r1, _080EEDC4\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EEDD2\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080EEDD6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EEDD6\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EEDC8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EEDCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEDC4: .4byte gBattleResults\n\t"
-        "_080EEDC8:\n\t"
-        "	lsls r0, r1, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "_080EEDCC:\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	strh r5, [r4, #8]\n\t"
-        "	b _080EEDD6\n\t"
-        "_080EEDD2:\n\t"
-        "	ldrh r0, [r1, #0x22]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "_080EEDD6:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EEDE8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xe]\n\t"
-        "_080EEDE2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEDE8: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 i;
+    u16 balls;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_BREAKING_NEWS, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->breakingNews.kind = TVSHOW_BREAKING_NEWS;
+        show->breakingNews.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        balls = 0;
+        for (i = 0; i < POKEBALL_COUNT - 1; i++)
+            balls += gBattleResults.catchAttempts[i];
+
+        if (gBattleResults.usedMasterBall)
+            balls++;
+        show->breakingNews.location = gMapHeader.regionMapSectionId;
+        StringCopy(show->breakingNews.playerName, gSaveBlock2Ptr->playerName);
+        show->breakingNews.poke1Species = gBattleResults.playerMon1Species;
+        switch (gBattleOutcome)
+        {
+        case B_OUTCOME_LOST:
+        case B_OUTCOME_DREW:
+            show->breakingNews.kind = TVSHOW_OFF_AIR;
+            return;
+        case B_OUTCOME_CAUGHT:
+            show->breakingNews.outcome = 0;
+            break;
+        case B_OUTCOME_WON:
+            show->breakingNews.outcome = 1;
+            break;
+        case B_OUTCOME_RAN:
+        case B_OUTCOME_PLAYER_TELEPORTED:
+        case B_OUTCOME_NO_SAFARI_BALLS:
+            show->breakingNews.outcome = 2;
+            break;
+        case B_OUTCOME_MON_FLED:
+        case B_OUTCOME_MON_TELEPORTED:
+            show->breakingNews.outcome = 3;
+            break;
+        }
+        show->breakingNews.lastOpponentSpecies = gBattleResults.lastOpponentSpecies;
+        switch (show->breakingNews.outcome)
+        {
+        case 0:
+            if (gBattleResults.usedMasterBall)
+                show->breakingNews.caughtMonBall = ITEM_MASTER_BALL;
+            else
+                show->breakingNews.caughtMonBall = gBattleResults.caughtMonBall;
+            show->breakingNews.balls = balls;
+            break;
+        case 1:
+            show->breakingNews.lastUsedMove = gBattleResults.lastUsedMovePlayer;
+            break;
+        case 2:
+        case 3:
+            break;
+        }
+        StorePlayerIdInRecordMixShow(show);
+        show->breakingNews.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutLotteryWinnerReportOnAir(void)
+void TryPutLotteryWinnerReportOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _080EEE60\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080EEE64\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EEE68\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EEE5A\n\t"
-        "	movs r0, #0x20\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EEE5A\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EEE6C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080EEE70\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	ldr r0, _080EEE74\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EEE78\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_080EEE5A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEE60: .4byte gSaveBlock1Ptr\n\t"
-        "_080EEE64: .4byte 0x000027CC\n\t"
-        "_080EEE68: .4byte sCurTVShowSlot\n\t"
-        "_080EEE6C: .4byte gSaveBlock2Ptr\n\t"
-        "_080EEE70: .4byte gSpecialVar_0x8004\n\t"
-        "_080EEE74: .4byte gSpecialVar_0x8005\n\t"
-        "_080EEE78: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_LOTTO_WINNER, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->lottoWinner.kind = TVSHOW_LOTTO_WINNER;
+        show->lottoWinner.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->lottoWinner.playerName, gSaveBlock2Ptr->playerName);
+        show->lottoWinner.whichPrize = 4 - gSpecialVar_0x8004;
+        show->lottoWinner.item = gSpecialVar_0x8005;
+        StorePlayerIdInRecordMixShow(show);
+        show->lottoWinner.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutBattleSeminarOnAir(u16 foeSpecies, u16 species, u8 moveIndex, const u16 *movePtr, u16 betterMove)
+void TryPutBattleSeminarOnAir(u16 foeSpecies, u16 species, u8 moveIndex, const u16 *movePtr, u16 betterMove)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldr r0, _080EEF58\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r5, _080EEF5C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EEF60\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EEF46\n\t"
-        "	movs r0, #0x21\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EEF46\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x21\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EEF64\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r0, sl\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r1, [r4, #6]\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #8\n\t"
-        "_080EEF0E:\n\t"
-        "	cmp r2, r6\n\t"
-        "	beq _080EEF28\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EEF28\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "_080EEF28:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080EEF0E\n\t"
-        "	strb r3, [r4, #0x10]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	strh r2, [r4, #0xe]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EEF68\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0x11]\n\t"
-        "_080EEF46:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEF58: .4byte gSaveBlock1Ptr\n\t"
-        "_080EEF5C: .4byte 0x000027CC\n\t"
-        "_080EEF60: .4byte sCurTVShowSlot\n\t"
-        "_080EEF64: .4byte gSaveBlock2Ptr\n\t"
-        "_080EEF68: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 i;
+    u8 j;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_BATTLE_SEMINAR, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->battleSeminar.kind = TVSHOW_BATTLE_SEMINAR;
+        show->battleSeminar.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->battleSeminar.playerName, gSaveBlock2Ptr->playerName);
+        show->battleSeminar.foeSpecies = foeSpecies;
+        show->battleSeminar.species = species;
+        show->battleSeminar.move = movePtr[moveIndex];
+        for (i = 0, j = 0; i < MAX_MON_MOVES; i++)
+        {
+            if (i != moveIndex && movePtr[i])
+            {
+                show->battleSeminar.otherMoves[j] = movePtr[i];
+                j++;
+            }
+        }
+        show->battleSeminar.nOtherMoves = j;
+        show->battleSeminar.betterMove = betterMove;
+        StorePlayerIdInRecordMixShow(show);
+        show->battleSeminar.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void sub_080EEF6C(void)
+void TryPutSafariFanClubOnAir(u8 monsCaught, u8 pokeblocksUsed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldr r6, _080EEFE8\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080EEFEC\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EEFF0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EEFDE\n\t"
-        "	movs r0, #0x27\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EEFDE\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x27\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EEFF4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	strb r7, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EEFF8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "_080EEFDE:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EEFE8: .4byte gSaveBlock1Ptr\n\t"
-        "_080EEFEC: .4byte 0x000027CC\n\t"
-        "_080EEFF0: .4byte sCurTVShowSlot\n\t"
-        "_080EEFF4: .4byte gSaveBlock2Ptr\n\t"
-        "_080EEFF8: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_SAFARI_FAN_CLUB, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->safariFanClub.kind = TVSHOW_SAFARI_FAN_CLUB;
+        show->safariFanClub.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->safariFanClub.playerName, gSaveBlock2Ptr->playerName);
+        show->safariFanClub.monsCaught = monsCaught;
+        show->safariFanClub.pokeblocksUsed = pokeblocksUsed;
+        StorePlayerIdInRecordMixShow(show);
+        show->safariFanClub.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutSpotTheCutiesOnAir(struct Pokemon *pokemon, u8 ribbonMonDataIdx)
+void TryPutSpotTheCutiesOnAir(struct Pokemon *pokemon, u8 ribbonMonDataIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r7, _080EF094\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r6, _080EF098\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EF09C\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF0B2\n\t"
-        "	movs r0, #0x23\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF0B2\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x23\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EF0A0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r2, r4, #4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetRibbonCount\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl MonDataIdxToRibbon\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EF0A4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #0xf]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF090\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EF0A8\n\t"
-        "_080EF090:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EF0B0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF094: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF098: .4byte 0x000027CC\n\t"
-        "_080EF09C: .4byte sCurTVShowSlot\n\t"
-        "_080EF0A0: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF0A4: .4byte gGameLanguage\n\t"
-        "_080EF0A8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetMonData3\n\t"
-        "_080EF0B0:\n\t"
-        "	strb r0, [r4, #0x10]\n\t"
-        "_080EF0B2:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_CUTIES, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->cuties.kind = TVSHOW_CUTIES;
+        show->cuties.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->cuties.playerName, gSaveBlock2Ptr->playerName);
+        GetMonData(pokemon, MON_DATA_NICKNAME, show->cuties.nickname);
+        show->cuties.nRibbons = GetRibbonCount(pokemon);
+        show->cuties.selectedRibbon = MonDataIdxToRibbon(ribbonMonDataIdx);
+        StorePlayerIdInRecordMixShow(show);
+        show->cuties.language = gGameLanguage;
+        if (show->cuties.language == LANGUAGE_JAPANESE || GetMonData(pokemon, MON_DATA_LANGUAGE) == LANGUAGE_JAPANESE)
+            show->cuties.pokemonNameLanguage = LANGUAGE_JAPANESE;
+        else
+            show->cuties.pokemonNameLanguage = GetMonData(pokemon, MON_DATA_LANGUAGE);
+    }
 }
 
-__attribute__((naked)) u8 GetRibbonCount(struct Pokemon *pokemon)
+u8 GetRibbonCount(struct Pokemon *pokemon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r1, #0x32\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x33\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x35\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x36\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x43\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x44\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x45\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x46\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x47\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x48\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x49\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x4a\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x4b\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x4c\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x4d\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x4e\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 nRibbons;
+
+    nRibbons = 0;
+    nRibbons += GetMonData(pokemon, MON_DATA_COOL_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_BEAUTY_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_CUTE_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_SMART_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_TOUGH_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_CHAMPION_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_WINNING_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_VICTORY_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_ARTIST_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_EFFORT_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_MARINE_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_LAND_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_SKY_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_COUNTRY_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_NATIONAL_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_EARTH_RIBBON);
+    nRibbons += GetMonData(pokemon, MON_DATA_WORLD_RIBBON);
+    return nRibbons;
 }
 
-__attribute__((naked)) void MonDataIdxToRibbon(void)
+static u8 MonDataIdxToRibbon(u8 monDataIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x43\n\t"
-        "	beq _080EF23A\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bne _080EF1C6\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1C6:\n\t"
-        "	cmp r0, #0x33\n\t"
-        "	bne _080EF1CE\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1CE:\n\t"
-        "	cmp r0, #0x34\n\t"
-        "	bne _080EF1D6\n\t"
-        "	movs r0, #9\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1D6:\n\t"
-        "	cmp r0, #0x35\n\t"
-        "	bne _080EF1DE\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1DE:\n\t"
-        "	cmp r0, #0x36\n\t"
-        "	bne _080EF1E6\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1E6:\n\t"
-        "	cmp r0, #0x44\n\t"
-        "	bne _080EF1EE\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1EE:\n\t"
-        "	cmp r0, #0x45\n\t"
-        "	bne _080EF1F6\n\t"
-        "	movs r0, #0x16\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1F6:\n\t"
-        "	cmp r0, #0x46\n\t"
-        "	bne _080EF1FE\n\t"
-        "	movs r0, #0x17\n\t"
-        "	b _080EF240\n\t"
-        "_080EF1FE:\n\t"
-        "	cmp r0, #0x47\n\t"
-        "	bne _080EF206\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _080EF240\n\t"
-        "_080EF206:\n\t"
-        "	cmp r0, #0x48\n\t"
-        "	bne _080EF20E\n\t"
-        "	movs r0, #0x19\n\t"
-        "	b _080EF240\n\t"
-        "_080EF20E:\n\t"
-        "	cmp r0, #0x49\n\t"
-        "	bne _080EF216\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	b _080EF240\n\t"
-        "_080EF216:\n\t"
-        "	cmp r0, #0x4a\n\t"
-        "	bne _080EF21E\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	b _080EF240\n\t"
-        "_080EF21E:\n\t"
-        "	cmp r0, #0x4b\n\t"
-        "	bne _080EF226\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	b _080EF240\n\t"
-        "_080EF226:\n\t"
-        "	cmp r0, #0x4c\n\t"
-        "	bne _080EF22E\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	b _080EF240\n\t"
-        "_080EF22E:\n\t"
-        "	cmp r0, #0x4d\n\t"
-        "	bne _080EF236\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	b _080EF240\n\t"
-        "_080EF236:\n\t"
-        "	cmp r0, #0x4e\n\t"
-        "	beq _080EF23E\n\t"
-        "_080EF23A:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EF240\n\t"
-        "_080EF23E:\n\t"
-        "	movs r0, #0x1f\n\t"
-        "_080EF240:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (monDataIdx == MON_DATA_CHAMPION_RIBBON) return CHAMPION_RIBBON;
+    if (monDataIdx == MON_DATA_COOL_RIBBON)     return COOL_RIBBON_NORMAL;
+    if (monDataIdx == MON_DATA_BEAUTY_RIBBON)   return BEAUTY_RIBBON_NORMAL;
+    if (monDataIdx == MON_DATA_CUTE_RIBBON)     return CUTE_RIBBON_NORMAL;
+    if (monDataIdx == MON_DATA_SMART_RIBBON)    return SMART_RIBBON_NORMAL;
+    if (monDataIdx == MON_DATA_TOUGH_RIBBON)    return TOUGH_RIBBON_NORMAL;
+    if (monDataIdx == MON_DATA_WINNING_RIBBON)  return WINNING_RIBBON;
+    if (monDataIdx == MON_DATA_VICTORY_RIBBON)  return VICTORY_RIBBON;
+    if (monDataIdx == MON_DATA_ARTIST_RIBBON)   return ARTIST_RIBBON;
+    if (monDataIdx == MON_DATA_EFFORT_RIBBON)   return EFFORT_RIBBON;
+    if (monDataIdx == MON_DATA_MARINE_RIBBON)   return MARINE_RIBBON;
+    if (monDataIdx == MON_DATA_LAND_RIBBON)     return LAND_RIBBON;
+    if (monDataIdx == MON_DATA_SKY_RIBBON)      return SKY_RIBBON;
+    if (monDataIdx == MON_DATA_COUNTRY_RIBBON)  return COUNTRY_RIBBON;
+    if (monDataIdx == MON_DATA_NATIONAL_RIBBON) return NATIONAL_RIBBON;
+    if (monDataIdx == MON_DATA_EARTH_RIBBON)    return EARTH_RIBBON;
+    if (monDataIdx == MON_DATA_WORLD_RIBBON)    return WORLD_RIBBON;
+    return CHAMPION_RIBBON;
 }
 
-__attribute__((naked)) void TryPutTrainerFanClubOnAir(void)
+void TryPutTrainerFanClubOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080EF2BC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r6, _080EF2C0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r4, _080EF2C4\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF2B4\n\t"
-        "	movs r0, #0x22\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF2B4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x22\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EF2C8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080EF2CC\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strh r1, [r4, #4]\n\t"
-        "	ldr r1, _080EF2D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EF2D4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "_080EF2B4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF2BC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF2C0: .4byte 0x000027CC\n\t"
-        "_080EF2C4: .4byte sCurTVShowSlot\n\t"
-        "_080EF2C8: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF2CC: .4byte 0x00002BB0\n\t"
-        "_080EF2D0: .4byte 0x00002BB2\n\t"
-        "_080EF2D4: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1 && IsRecordMixShowAlreadySpawned(TVSHOW_TRAINER_FAN_CLUB, FALSE) != TRUE)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->trainerFanClub.kind = TVSHOW_TRAINER_FAN_CLUB;
+        show->trainerFanClub.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->trainerFanClub.playerName, gSaveBlock2Ptr->playerName);
+        show->trainerFanClub.words[0] = gSaveBlock1Ptr->easyChatProfile[0];
+        show->trainerFanClub.words[1] = gSaveBlock1Ptr->easyChatProfile[1];
+        StorePlayerIdInRecordMixShow(show);
+        show->trainerFanClub.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) bool8 ShouldHideFanClubInterviewer(void)
+bool8 ShouldHideFanClubInterviewer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF314\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EF318\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080EF31C\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF328\n\t"
-        "	movs r0, #0xb\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080EF320\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF328\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EF324\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080EF328\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EF32A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF314: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF318: .4byte 0x000027CC\n\t"
-        "_080EF31C: .4byte sCurTVShowSlot\n\t"
-        "_080EF320: .4byte gSpecialVar_Result\n\t"
-        "_080EF324: .4byte 0x00003150\n\t"
-        "_080EF328:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EF32A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot == -1)
+        return TRUE;
+
+    TryReplaceOldTVShowOfKind(TVSHOW_FAN_CLUB_SPECIAL);
+    if (gSpecialVar_Result == TRUE)
+        return TRUE;
+
+    if (gSaveBlock1Ptr->linkBattleRecords.entries[0].name[0] == EOS)
+        return TRUE;
+
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_080EF330(void)
+bool8 ShouldAirFrontierTVShow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r0, #0x24\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EF388\n\t"
-        "	ldr r0, _080EF3A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EF3AC\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r6, #5\n\t"
-        "	lsrs r5, r4, #8\n\t"
-        "_080EF354:\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x24\n\t"
-        "	bne _080EF37E\n\t"
-        "	movs r3, #0xff\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x22\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080EF37E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, #0x23\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF3B4\n\t"
-        "_080EF37E:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0x17\n\t"
-        "	bls _080EF354\n\t"
-        "_080EF388:\n\t"
-        "	ldr r0, _080EF3A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EF3AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r1, _080EF3B0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF3D8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EF3DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF3A8: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF3AC: .4byte 0x000027CC\n\t"
-        "_080EF3B0: .4byte sCurTVShowSlot\n\t"
-        "_080EF3B4:\n\t"
-        "	ldr r5, _080EF3D0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080EF3D4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl CompactTVShowArray\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EF3DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF3D0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF3D4: .4byte 0x000027CC\n\t"
-        "_080EF3D8:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EF3DA:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 playerId;
+    u8 showIdx;
+    TVShow *shows;
+
+    if (IsRecordMixShowAlreadySpawned(TVSHOW_FRONTIER, FALSE) == TRUE)
+    {
+        shows = gSaveBlock1Ptr->tvShows;
+        playerId = GetPlayerIDAsU32();
+        for (showIdx = NUM_NORMAL_TVSHOW_SLOTS; showIdx < LAST_TVSHOW_IDX; showIdx++)
+        {
+            if (shows[showIdx].common.kind == TVSHOW_FRONTIER && (playerId & 0xFF) == shows[showIdx].common.trainerIdLo && ((playerId >> 8) & 0xFF) == shows[showIdx].common.trainerIdHi)
+            {
+                DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, showIdx);
+                CompactTVShowArray(gSaveBlock1Ptr->tvShows);
+                return TRUE;
+            }
+        }
+    }
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot == -1)
+        return FALSE;
+
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080EF3E0(void)
+void TryPutFrontierTVShowOnAir(u16 winStreak, u8 facilityAndMode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldr r5, _080EF448\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080EF44C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r2, _080EF450\n\t"
-        "	strb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EF40C\n\t"
-        "	b _080EF56A\n\t"
-        "_080EF40C:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _080EF44C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x24\n\t"
-        "	strb r0, [r7]\n\t"
-        "	strb r1, [r7, #1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EF454\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	strh r6, [r7, #2]\n\t"
-        "	strb r4, [r7, #0xd]\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bls _080EF43E\n\t"
-        "	b _080EF55E\n\t"
-        "_080EF43E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EF458\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF448: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF44C: .4byte 0x000027CC\n\t"
-        "_080EF450: .4byte sCurTVShowSlot\n\t"
-        "_080EF454: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF458: .4byte 0x080EF45C\n\t"
-        "_080EF45C: @ jump table\n\t"
-        "	.4byte _080EF490 @ case 0\n\t"
-        "	.4byte _080EF4C0 @ case 1\n\t"
-        "	.4byte _080EF500 @ case 2\n\t"
-        "	.4byte _080EF518 @ case 3\n\t"
-        "	.4byte _080EF490 @ case 4\n\t"
-        "	.4byte _080EF490 @ case 5\n\t"
-        "	.4byte _080EF490 @ case 6\n\t"
-        "	.4byte _080EF490 @ case 7\n\t"
-        "	.4byte _080EF490 @ case 8\n\t"
-        "	.4byte _080EF490 @ case 9\n\t"
-        "	.4byte _080EF490 @ case 10\n\t"
-        "	.4byte _080EF490 @ case 11\n\t"
-        "	.4byte _080EF490 @ case 12\n\t"
-        "_080EF490:\n\t"
-        "	ldr r4, _080EF4BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #6]\n\t"
-        "	adds r4, #0xc8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #8]\n\t"
-        "	b _080EF55E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF4BC: .4byte gPlayerParty\n\t"
-        "_080EF4C0:\n\t"
-        "	ldr r4, _080EF4FC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x64\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xc8\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #8]\n\t"
-        "	movs r1, #0x96\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #0xa]\n\t"
-        "	b _080EF55E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF4FC: .4byte gPlayerParty\n\t"
-        "_080EF500:\n\t"
-        "	ldr r4, _080EF514\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _080EF554\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF514: .4byte gPlayerParty\n\t"
-        "_080EF518:\n\t"
-        "	ldr r2, _080EF574\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r6, _080EF578\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080EF57C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r5, #0x64\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	movs r4, #0xea\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _080EF580\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_080EF554:\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r7, #6]\n\t"
-        "_080EF55E:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EF584\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r7, #0xc]\n\t"
-        "_080EF56A:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF574: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF578: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF57C: .4byte 0x00000CAA\n\t"
-        "_080EF580: .4byte 0x00000CAC\n\t"
-        "_080EF584: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->frontier.kind = TVSHOW_FRONTIER;
+        show->frontier.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->frontier.playerName, gSaveBlock2Ptr->playerName);
+        show->frontier.winStreak = winStreak;
+        show->frontier.facilityAndMode = facilityAndMode;
+        switch (facilityAndMode)
+        {
+        case FRONTIER_SHOW_TOWER_SINGLES:
+        case FRONTIER_SHOW_DOME_SINGLES:
+        case FRONTIER_SHOW_DOME_DOUBLES:
+        case FRONTIER_SHOW_FACTORY_SINGLES:
+        case FRONTIER_SHOW_FACTORY_DOUBLES:
+        case FRONTIER_SHOW_PIKE:
+        case FRONTIER_SHOW_ARENA:
+        case FRONTIER_SHOW_PALACE_SINGLES:
+        case FRONTIER_SHOW_PALACE_DOUBLES:
+        case FRONTIER_SHOW_PYRAMID:
+            show->frontier.species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+            show->frontier.species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+            show->frontier.species3 = GetMonData(&gPlayerParty[2], MON_DATA_SPECIES, NULL);
+            break;
+        case FRONTIER_SHOW_TOWER_DOUBLES:
+            show->frontier.species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+            show->frontier.species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+            show->frontier.species3 = GetMonData(&gPlayerParty[2], MON_DATA_SPECIES, NULL);
+            show->frontier.species4 = GetMonData(&gPlayerParty[3], MON_DATA_SPECIES, NULL);
+            break;
+        case FRONTIER_SHOW_TOWER_MULTIS:
+            show->frontier.species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+            show->frontier.species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+            break;
+        case FRONTIER_SHOW_TOWER_LINK_MULTIS:
+            show->frontier.species1 = GetMonData(&gSaveBlock1Ptr->playerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[0] - 1], MON_DATA_SPECIES, NULL);
+            show->frontier.species2 = GetMonData(&gSaveBlock1Ptr->playerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[1] - 1], MON_DATA_SPECIES, NULL);
+            break;
+        }
+        StorePlayerIdInRecordMixShow(show);
+        show->frontier.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void TryPutSecretBaseSecretsOnAir(void)
+void TryPutSecretBaseSecretsOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r0, #0x26\n\t"
-        "	movs r1, #0\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF690\n\t"
-        "	ldr r7, _080EF644\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080EF648\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r2, _080EF64C\n\t"
-        "	strb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF690\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EF648\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x26\n\t"
-        "	strb r0, [r5]\n\t"
-        "	strb r1, [r5, #1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EF650\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080EF654\n\t"
-        "	bl VarGet\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	bl CopyCurSecretBaseOwnerName_StrVar1\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	ldr r1, _080EF658\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080EF65C\n\t"
-        "	bl VarGet\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	ldr r0, _080EF660\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _080EF664\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	str r4, [r5, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EF668\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r5, #0x1b]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF640\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	ldr r6, _080EF66C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldr r0, _080EF670\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EF674\n\t"
-        "_080EF640:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EF68E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF644: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF648: .4byte 0x000027CC\n\t"
-        "_080EF64C: .4byte sCurTVShowSlot\n\t"
-        "_080EF650: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF654: .4byte 0x000040EC\n\t"
-        "_080EF658: .4byte gStringVar1\n\t"
-        "_080EF65C: .4byte 0x000040ED\n\t"
-        "_080EF660: .4byte 0x000040EE\n\t"
-        "_080EF664: .4byte 0x000040EF\n\t"
-        "_080EF668: .4byte gGameLanguage\n\t"
-        "_080EF66C: .4byte 0x00004054\n\t"
-        "_080EF670: .4byte 0x00001AA9\n\t"
-        "_080EF674:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r1, _080EF698\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "_080EF68E:\n\t"
-        "	strb r0, [r5, #0x1c]\n\t"
-        "_080EF690:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF698: .4byte 0x00001AA9\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    if (IsRecordMixShowAlreadySpawned(TVSHOW_SECRET_BASE_SECRETS, FALSE) != TRUE)
+    {
+        sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+        if (sCurTVShowSlot != -1)
+        {
+            show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+            show->secretBaseSecrets.kind = TVSHOW_SECRET_BASE_SECRETS;
+            show->secretBaseSecrets.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+            StringCopy(show->secretBaseSecrets.playerName, gSaveBlock2Ptr->playerName);
+            show->secretBaseSecrets.stepsInBase = VarGet(VAR_SECRET_BASE_STEP_COUNTER);
+            CopyCurSecretBaseOwnerName_StrVar1();
+            StringCopy(show->secretBaseSecrets.baseOwnersName, gStringVar1);
+            show->secretBaseSecrets.item = VarGet(VAR_SECRET_BASE_LAST_ITEM_USED);
+            show->secretBaseSecrets.flags = VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) + (VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) << 16);
+            StorePlayerIdInRecordMixShow(show);
+            show->secretBaseSecrets.language = gGameLanguage;
+            if (show->secretBaseSecrets.language == LANGUAGE_JAPANESE || gSaveBlock1Ptr->secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].language == LANGUAGE_JAPANESE)
+                show->secretBaseSecrets.baseOwnersNameLanguage = LANGUAGE_JAPANESE;
+            else
+                show->secretBaseSecrets.baseOwnersNameLanguage = gSaveBlock1Ptr->secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].language;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080EF69C(void)
+// Check var thresholds required to trigger the Number One show
+// The vars are reset afterwards regardless
+static void ResolveNumberOneShow(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _080EF6A8\n\t"
-        "	adds r7, r6, #2\n\t"
-        "	b _080EF6B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF6A8: .4byte sNumberOneVarsAndThresholds\n\t"
-        "_080EF6AC:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EF6B2:\n\t"
-        "	cmp r5, #6\n\t"
-        "	bhi _080EF6D2\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r4, [r4]\n\t"
-        "	cmp r0, r4\n\t"
-        "	blo _080EF6AC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080EF6F8\n\t"
-        "_080EF6D2:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _080EF6F4\n\t"
-        "_080EF6D6:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080EF6D6\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF6F4: .4byte sNumberOneVarsAndThresholds\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(sNumberOneVarsAndThresholds); i++)
+    {
+        if (VarGet(sNumberOneVarsAndThresholds[i][0]) >= sNumberOneVarsAndThresholds[i][1])
+        {
+            TryPutNumberOneOnAir(i);
+            break;
+        }
+    }
+
+    for (i = 0; i < ARRAY_COUNT(sNumberOneVarsAndThresholds); i++)
+        VarSet(sNumberOneVarsAndThresholds[i][0], 0);
 }
 
-__attribute__((naked)) void sub_080EF6F8(void)
+static void TryPutNumberOneOnAir(u8 actionIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r0, #0x25\n\t"
-        "	movs r1, #1\n\t"
-        "	bl HasMixableShowAlreadyBeenSpawnedWithPlayerID\n\t"
-        "	ldr r4, _080EF76C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080EF770\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r2, _080EF774\n\t"
-        "	strb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF764\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EF770\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x25\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x13\n\t"
-        "	ldr r1, _080EF778\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	strb r5, [r4, #4]\n\t"
-        "	ldr r1, _080EF77C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl VarGet\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl tv_store_id_3x\n\t"
-        "	ldr r0, _080EF780\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_080EF764:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF76C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF770: .4byte 0x000027CC\n\t"
-        "_080EF774: .4byte sCurTVShowSlot\n\t"
-        "_080EF778: .4byte gSaveBlock2Ptr\n\t"
-        "_080EF77C: .4byte sNumberOneVarsAndThresholds\n\t"
-        "_080EF780: .4byte gGameLanguage\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+
+    IsRecordMixShowAlreadySpawned(TVSHOW_NUMBER_ONE, TRUE); // Delete old version of show
+    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(gSaveBlock1Ptr->tvShows);
+    if (sCurTVShowSlot != -1)
+    {
+        show = &gSaveBlock1Ptr->tvShows[sCurTVShowSlot];
+        show->numberOne.kind = TVSHOW_NUMBER_ONE;
+        show->numberOne.active = FALSE; // NOTE: Show is not active until passed via Record Mix.
+        StringCopy(show->numberOne.playerName, gSaveBlock2Ptr->playerName);
+        show->numberOne.actionIdx = actionIdx;
+        show->numberOne.count = VarGet(sNumberOneVarsAndThresholds[actionIdx][0]);
+        StorePlayerIdInRecordMixShow(show);
+        show->numberOne.language = gGameLanguage;
+    }
 }
 
-__attribute__((naked)) void IncrementDailySlotsUses(void)
+void IncrementDailySlotsUses(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF7A4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF7A4: .4byte 0x000040E6\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_SLOTS, VarGet(VAR_DAILY_SLOTS) + 1);
 }
 
-__attribute__((naked)) void sub_080EF7A8(void)
+void IncrementDailyRouletteUses(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF7C8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF7C8: .4byte 0x000040EB\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_ROULETTE, VarGet(VAR_DAILY_ROULETTE) + 1);
 }
 
-__attribute__((naked)) void IncrementDailyWildBattles(void)
+void IncrementDailyWildBattles(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF7EC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF7EC: .4byte 0x000040E7\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_WILDS, VarGet(VAR_DAILY_WILDS) + 1);
 }
 
 void IncrementDailyBerryBlender(void)
@@ -6611,1484 +2498,447 @@ void IncrementDailyBerryBlender(void)
     VarSet(VAR_DAILY_BLENDER, VarGet(VAR_DAILY_BLENDER) + 1);
 }
 
-__attribute__((naked)) void IncrementDailyPlantedBerries(void)
+void IncrementDailyPlantedBerries(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF834\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF834: .4byte 0x000040E9\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_PLANTED_BERRIES, VarGet(VAR_DAILY_PLANTED_BERRIES) + 1);
 }
 
-__attribute__((naked)) void IncrementDailyPickedBerries(void)
+void IncrementDailyPickedBerries(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF85C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _080EF860\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF85C: .4byte 0x000040EA\n\t"
-        "_080EF860: .4byte gSpecialVar_0x8006\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_PICKED_BERRIES, VarGet(VAR_DAILY_PICKED_BERRIES) + gSpecialVar_0x8006);
 }
 
-__attribute__((naked)) void sub_080EF864(void)
+void IncrementDailyBattlePoints(u16 delta)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r5, _080EF888\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF888: .4byte 0x000040F1\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_BP, VarGet(VAR_DAILY_BP) + delta);
 }
 
-__attribute__((naked)) void sub_080EF88C(void)
+// PokeNews
+
+static void TryPutRandomPokeNewsOnAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _080EF918\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EF910\n\t"
-        "	ldr r6, _080EF91C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r7, _080EF920\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	bl sub_080EF934\n\t"
-        "	ldr r5, _080EF924\n\t"
-        "	strb r0, [r5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EF910\n\t"
-        "	ldr r0, _080EF928\n\t"
-        "	bl TV_BernoulliTrial\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF910\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EFBE8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EF910\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	strb r4, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r1, _080EF92C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _080EF930\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080EF910:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF918: .4byte 0x00000864\n\t"
-        "_080EF91C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF920: .4byte 0x00002B50\n\t"
-        "_080EF924: .4byte sCurTVShowSlot\n\t"
-        "_080EF928: .4byte 0x0000028F\n\t"
-        "_080EF92C: .4byte 0x00002B52\n\t"
-        "_080EF930: .4byte 0x00002B51\n\t"
-        ".syntax divided\n\t"
-    );
+    if (FlagGet(FLAG_SYS_GAME_CLEAR))
+    {
+        sCurTVShowSlot = GetFirstEmptyPokeNewsSlot(gSaveBlock1Ptr->pokeNews);
+        if (sCurTVShowSlot != -1 && rbernoulli(1, 100) != TRUE)
+        {
+            u8 newsKind = (Random() % NUM_POKENEWS_TYPES) + 1; // +1 to skip over POKENEWS_NONE
+            if (IsAddingPokeNewsDisallowed(newsKind) != TRUE)
+            {
+                gSaveBlock1Ptr->pokeNews[sCurTVShowSlot].kind = newsKind;
+                gSaveBlock1Ptr->pokeNews[sCurTVShowSlot].dayCountdown = POKENEWS_COUNTDOWN;
+                gSaveBlock1Ptr->pokeNews[sCurTVShowSlot].state = POKENEWS_STATE_UPCOMING;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080EF934(void)
+static s8 GetFirstEmptyPokeNewsSlot(PokeNews *pokeNews)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080EF93A:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EF94C\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _080EF95C\n\t"
-        "_080EF94C:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	ble _080EF93A\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080EF95C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 i;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (pokeNews[i].kind == POKENEWS_NONE)
+            return i;
+    }
+    return -1;
 }
 
-__attribute__((naked)) void ClearPokeNews(void)
+static void ClearPokeNews(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080EF964:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearPokemonNewsI\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bls _080EF964\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+        ClearPokeNewsBySlot(i);
 }
 
-__attribute__((naked)) void ClearPokemonNewsI(void)
+static void ClearPokeNewsBySlot(u8 i)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r3, _080EF9AC\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _080EF9B0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080EF9B4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080EF9B8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF9AC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF9B0: .4byte 0x00002B50\n\t"
-        "_080EF9B4: .4byte 0x00002B51\n\t"
-        "_080EF9B8: .4byte 0x00002B52\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->pokeNews[i].kind = POKENEWS_NONE;
+    gSaveBlock1Ptr->pokeNews[i].state = POKENEWS_STATE_INACTIVE;
+    gSaveBlock1Ptr->pokeNews[i].dayCountdown = 0;
 }
 
-__attribute__((naked)) void sub_080EF9BC(void)
+static void CompactPokeNews(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r6, _080EF9DC\n\t"
-        "_080EF9C2:\n\t"
-        "	ldr r0, _080EF9DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _080EF9E0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r5, r2, #1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFA16\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	b _080EFA10\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF9DC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EF9E0: .4byte 0x00002B50\n\t"
-        "_080EF9E4:\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	lsls r4, r2, #2\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldr r7, _080EFA08\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFA0C\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl ClearPokemonNewsI\n\t"
-        "	b _080EFA16\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFA08: .4byte 0x00002B50\n\t"
-        "_080EFA0C:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "_080EFA10:\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080EF9E4\n\t"
-        "_080EFA16:\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	bls _080EF9C2\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+
+    for (i = 0; i < POKE_NEWS_COUNT - 1; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind == POKENEWS_NONE)
+        {
+            for (j = i + 1; j < POKE_NEWS_COUNT; j++)
+            {
+                if (gSaveBlock1Ptr->pokeNews[j].kind != POKENEWS_NONE)
+                {
+                    gSaveBlock1Ptr->pokeNews[i] = gSaveBlock1Ptr->pokeNews[j];
+                    ClearPokeNewsBySlot(j);
+                    break;
+                }
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void FindAnyTVNewsOnTheAir(void)
+static u8 FindAnyPokeNewsOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _080EFA54\n\t"
-        "	ldr r3, [r0]\n\t"
-        "_080EFA2C:\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	ldr r4, _080EFA58\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFA5C\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EFA5C\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080EFA5C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	b _080EFA68\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFA54: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFA58: .4byte 0x00002B50\n\t"
-        "_080EFA5C:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080EFA2C\n\t"
-        "	movs r0, #0xff\n\t"
-        "_080EFA68:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind != POKENEWS_NONE
+         && gSaveBlock1Ptr->pokeNews[i].state == POKENEWS_STATE_UPCOMING
+         && gSaveBlock1Ptr->pokeNews[i].dayCountdown < POKENEWS_COUNTDOWN - 1)
+            return i;
+    }
+    return 0xFF;
 }
 
-__attribute__((naked)) void DoPokeNews(void)
+void DoPokeNews(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl FindAnyTVNewsOnTheAir\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	bne _080EFA88\n\t"
-        "	ldr r1, _080EFA84\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EFB1E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFA84: .4byte gSpecialVar_Result\n\t"
-        "_080EFA88:\n\t"
-        "	ldr r5, _080EFAB8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r4, r2, #2\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldr r0, _080EFABC\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFAEC\n\t"
-        "	ldr r2, _080EFAC0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080EFAC4\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bgt _080EFACC\n\t"
-        "	ldr r1, _080EFAC8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	subs r2, #1\n\t"
-        "	b _080EFAD4\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFAB8: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFABC: .4byte 0x00002B52\n\t"
-        "_080EFAC0: .4byte 0x00002B51\n\t"
-        "_080EFAC4: .4byte gLocalTime\n\t"
-        "_080EFAC8: .4byte sPokeNewsTextGroup_Ongoing\n\t"
-        "_080EFACC:\n\t"
-        "	ldr r1, _080EFAE4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _080EFAE8\n\t"
-        "_080EFAD4:\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	b _080EFB1A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFAE4: .4byte sPokeNewsTextGroup_Ending\n\t"
-        "_080EFAE8: .4byte 0x00002B50\n\t"
-        "_080EFAEC:\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _080EFB28\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080EFB2C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080EFB30\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _080EFB34\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "_080EFB1A:\n\t"
-        "	ldr r1, _080EFB38\n\t"
-        "	movs r0, #1\n\t"
-        "_080EFB1E:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFB28: .4byte gStringVar1\n\t"
-        "_080EFB2C: .4byte 0x00002B51\n\t"
-        "_080EFB30: .4byte sPokeNewsTextGroup_Upcoming\n\t"
-        "_080EFB34: .4byte 0x00002B50\n\t"
-        "_080EFB38: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i = FindAnyPokeNewsOnTheAir();
+    if (i == 0xFF)
+    {
+        gSpecialVar_Result = FALSE;
+    }
+    else
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].dayCountdown == 0)
+        {
+            // News event is occurring, make comment depending on how much time is left
+            gSaveBlock1Ptr->pokeNews[i].state = POKENEWS_STATE_ACTIVE;
+            if (gLocalTime.hours < 20)
+                ShowFieldMessage(sPokeNewsTextGroup_Ongoing[gSaveBlock1Ptr->pokeNews[i].kind]);
+            else
+                ShowFieldMessage(sPokeNewsTextGroup_Ending[gSaveBlock1Ptr->pokeNews[i].kind]);
+        }
+        else
+        {
+            // News event is upcoming, make comment about countdown to event
+            u16 dayCountdown = gSaveBlock1Ptr->pokeNews[i].dayCountdown;
+            ConvertIntToDecimalStringN(gStringVar1, dayCountdown, STR_CONV_MODE_LEFT_ALIGN, 1);
+
+            // Mark as inactive so the countdown TV airing doesn't repeat
+            // Will be flagged as "upcoming" again by UpdatePokeNewsCountdown
+            gSaveBlock1Ptr->pokeNews[i].state = POKENEWS_STATE_INACTIVE;
+            ShowFieldMessage(sPokeNewsTextGroup_Upcoming[gSaveBlock1Ptr->pokeNews[i].kind]);
+        }
+        gSpecialVar_Result = TRUE;
+    }
 }
 
-__attribute__((naked)) bool8 IsPokeNewsActive(u8 newsKind)
+bool8 IsPokeNewsActive(u8 newsKind)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080EFB4C\n\t"
-        "	b _080EFB8E\n\t"
-        "_080EFB48:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EFB90\n\t"
-        "_080EFB4C:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _080EFB78\n\t"
-        "_080EFB50:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r5, _080EFB7C\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _080EFB84\n\t"
-        "	ldr r2, _080EFB80\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080EFB8E\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl IsPriceDiscounted\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFB48\n\t"
-        "	b _080EFB8E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFB78: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFB7C: .4byte 0x00002B50\n\t"
-        "_080EFB80: .4byte 0x00002B51\n\t"
-        "_080EFB84:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080EFB50\n\t"
-        "_080EFB8E:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EFB90:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    if (newsKind == POKENEWS_NONE)
+        return FALSE;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind == newsKind)
+        {
+            if (gSaveBlock1Ptr->pokeNews[i].state == POKENEWS_STATE_ACTIVE && ShouldApplyPokeNewsEffect(newsKind))
+                return TRUE;
+
+            return FALSE;
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void IsPriceDiscounted(void)
+// Returns TRUE if the effects of the given PokeNews should be applied.
+// For POKENEWS_SLATEPORT / POKENEWS_LILYCOVE, only apply the effect if
+// the player is talking to the Energy Guru / at the Dept Store Rooftop.
+// For any other type of PokeNews this is always TRUE.
+static bool8 ShouldApplyPokeNewsEffect(u8 newsKind)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EFBAA\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080EFBCC\n\t"
-        "_080EFBA6:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EFBDA\n\t"
-        "_080EFBAA:\n\t"
-        "	ldr r0, _080EFBC4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EFBD8\n\t"
-        "	ldr r0, _080EFBC8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	beq _080EFBA6\n\t"
-        "	b _080EFBD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFBC4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFBC8: .4byte gSpecialVar_LastTalked\n\t"
-        "_080EFBCC:\n\t"
-        "	ldr r0, _080EFBE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	ldr r0, _080EFBE4\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EFBA6\n\t"
-        "_080EFBD8:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EFBDA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFBE0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFBE4: .4byte 0x0000150D\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (newsKind)
+    {
+    case POKENEWS_SLATEPORT:
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_SLATEPORT_CITY)
+         && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_SLATEPORT_CITY)
+         && gSpecialVar_LastTalked == LOCALID_SLATEPORT_ENERGY_GURU)
+            return TRUE;
+        return FALSE;
+    case POKENEWS_LILYCOVE:
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP)
+         && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP))
+            return TRUE;
+        return FALSE;
+    }
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080EFBE8(void)
+static bool8 IsAddingPokeNewsDisallowed(u8 newsKind)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080EFBF6\n\t"
-        "_080EFBF2:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EFC16\n\t"
-        "_080EFBF6:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080EFC1C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r4, _080EFC20\n\t"
-        "_080EFBFE:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _080EFBF2\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _080EFBFE\n\t"
-        "	movs r0, #0\n\t"
-        "_080EFC16:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFC1C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFC20: .4byte 0x00002B50\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    if (newsKind == POKENEWS_NONE)
+        return TRUE;
+
+    // Check if this type of news is already active
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind == newsKind)
+            return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_080EFC24(void)
+static void UpdatePokeNewsCountdown(u16 days)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080EFC5C\n\t"
-        "	mov r8, r0\n\t"
-        "_080EFC34:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _080EFC60\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFC9A\n\t"
-        "	ldr r1, _080EFC64\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bhs _080EFC68\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ClearPokemonNewsI\n\t"
-        "	b _080EFC9A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFC5C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFC60: .4byte 0x00002B50\n\t"
-        "_080EFC64: .4byte 0x00002B52\n\t"
-        "_080EFC68:\n\t"
-        "	ldr r5, _080EFCB4\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFC8A\n\t"
-        "	ldr r0, _080EFCB8\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080EFC8A\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080EFC8A:\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, _080EFCBC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080EFC9A:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	bls _080EFC34\n\t"
-        "	bl sub_080EF9BC\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFCB4: .4byte 0x00002B51\n\t"
-        "_080EFCB8: .4byte 0x00000864\n\t"
-        "_080EFCBC: .4byte 0x00002B52\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind != POKENEWS_NONE)
+        {
+            if (gSaveBlock1Ptr->pokeNews[i].dayCountdown < days)
+            {
+                // News event has elapsed, clear it from list
+                ClearPokeNewsBySlot(i);
+            }
+            else
+            {
+                // Progress countdown to news event
+                if (gSaveBlock1Ptr->pokeNews[i].state == POKENEWS_STATE_INACTIVE && FlagGet(FLAG_SYS_GAME_CLEAR) == TRUE)
+                    gSaveBlock1Ptr->pokeNews[i].state = POKENEWS_STATE_UPCOMING;
+
+                gSaveBlock1Ptr->pokeNews[i].dayCountdown -= days;
+            }
+        }
+    }
+    CompactPokeNews();
 }
 
-__attribute__((naked)) void CopyContestRankToStringVar(void)
+void CopyContestRankToStringVar(u8 varIdx, u8 rank)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080EFD00\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _080EFCDA\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EFCE4\n\t"
-        "	b _080EFD48\n\t"
-        "_080EFCDA:\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _080EFD1C\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _080EFD38\n\t"
-        "	b _080EFD48\n\t"
-        "_080EFCE4:\n\t"
-        "	ldr r1, _080EFCF8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFCFC\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFD48\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFCF8: .4byte gTVStringVarPtrs\n\t"
-        "_080EFCFC: .4byte gStdStrings\n\t"
-        "_080EFD00:\n\t"
-        "	ldr r1, _080EFD14\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFD18\n\t"
-        "	ldr r1, [r1, #0x18]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFD48\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFD14: .4byte gTVStringVarPtrs\n\t"
-        "_080EFD18: .4byte gStdStrings\n\t"
-        "_080EFD1C:\n\t"
-        "	ldr r1, _080EFD30\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFD34\n\t"
-        "	ldr r1, [r1, #0x1c]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFD48\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFD30: .4byte gTVStringVarPtrs\n\t"
-        "_080EFD34: .4byte gStdStrings\n\t"
-        "_080EFD38:\n\t"
-        "	ldr r1, _080EFD4C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFD50\n\t"
-        "	ldr r1, [r1, #0x20]\n\t"
-        "	bl StringCopy\n\t"
-        "_080EFD48:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFD4C: .4byte gTVStringVarPtrs\n\t"
-        "_080EFD50: .4byte gStdStrings\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (rank)
+    {
+    case CONTEST_RANK_NORMAL:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_NORMAL]);
+        break;
+    case CONTEST_RANK_SUPER:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_SUPER]);
+        break;
+    case CONTEST_RANK_HYPER:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_HYPER]);
+        break;
+    case CONTEST_RANK_MASTER:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_MASTER]);
+        break;
+    }
 }
 
-__attribute__((naked)) void CopyContestCategoryToStringVar(void)
+void CopyContestCategoryToStringVar(u8 varIdx, u8 category)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080EFE04\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EFD6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFD6C: .4byte 0x080EFD70\n\t"
-        "_080EFD70: @ jump table\n\t"
-        "	.4byte _080EFD84 @ case 0\n\t"
-        "	.4byte _080EFDA0 @ case 1\n\t"
-        "	.4byte _080EFDBC @ case 2\n\t"
-        "	.4byte _080EFDD8 @ case 3\n\t"
-        "	.4byte _080EFDF4 @ case 4\n\t"
-        "_080EFD84:\n\t"
-        "	ldr r1, _080EFD98\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFD9C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFE04\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFD98: .4byte gTVStringVarPtrs\n\t"
-        "_080EFD9C: .4byte gStdStrings\n\t"
-        "_080EFDA0:\n\t"
-        "	ldr r1, _080EFDB4\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFDB8\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFE04\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFDB4: .4byte gTVStringVarPtrs\n\t"
-        "_080EFDB8: .4byte gStdStrings\n\t"
-        "_080EFDBC:\n\t"
-        "	ldr r1, _080EFDD0\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFDD4\n\t"
-        "	ldr r1, [r1, #8]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFE04\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFDD0: .4byte gTVStringVarPtrs\n\t"
-        "_080EFDD4: .4byte gStdStrings\n\t"
-        "_080EFDD8:\n\t"
-        "	ldr r1, _080EFDEC\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFDF0\n\t"
-        "	ldr r1, [r1, #0xc]\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080EFE04\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFDEC: .4byte gTVStringVarPtrs\n\t"
-        "_080EFDF0: .4byte gStdStrings\n\t"
-        "_080EFDF4:\n\t"
-        "	ldr r1, _080EFE08\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EFE0C\n\t"
-        "	ldr r1, [r1, #0x10]\n\t"
-        "	bl StringCopy\n\t"
-        "_080EFE04:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFE08: .4byte gTVStringVarPtrs\n\t"
-        "_080EFE0C: .4byte gStdStrings\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (category)
+    {
+    case CONTEST_CATEGORY_COOL:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_COOL]);
+        break;
+    case CONTEST_CATEGORY_BEAUTY:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_BEAUTY]);
+        break;
+    case CONTEST_CATEGORY_CUTE:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_CUTE]);
+        break;
+    case CONTEST_CATEGORY_SMART:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_SMART]);
+        break;
+    case CONTEST_CATEGORY_TOUGH:
+        StringCopy(gTVStringVarPtrs[varIdx], gStdStrings[STDSTRING_TOUGH]);
+        break;
+    }
 }
 
-__attribute__((naked)) void SetContestCategoryStringVarForInterview(void)
+void SetContestCategoryStringVarForInterview(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _080EFE38\n\t"
-        "	ldr r0, _080EFE3C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EFE40\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1, #0x13]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyContestCategoryToStringVar\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFE38: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFE3C: .4byte gSpecialVar_0x8004\n\t"
-        "_080EFE40: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    CopyContestCategoryToStringVar(1, show->bravoTrainer.contestCategory);
 }
 
-__attribute__((naked)) void TV_PrintIntToStringVar(void)
+void ConvertIntToDecimalString(u8 varIdx, int value)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CountDigits\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r0, _080EFE70\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFE70: .4byte gTVStringVarPtrs\n\t"
-        ".syntax divided\n\t"
-    );
+    int nDigits = CountDigits(value);
+    ConvertIntToDecimalStringN(gTVStringVarPtrs[varIdx], value, STR_CONV_MODE_LEFT_ALIGN, nDigits);
 }
 
-__attribute__((naked)) size_t CountDigits(int value)
+size_t CountDigits(int value)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFF00\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFE92\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080EFF0A\n\t"
-        "_080EFE92:\n\t"
-        "	movs r1, #0xfa\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFEA4\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080EFF0A\n\t"
-        "_080EFEA4:\n\t"
-        "	ldr r1, _080EFEB4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFEB8\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080EFF0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFEB4: .4byte 0x00002710\n\t"
-        "_080EFEB8:\n\t"
-        "	ldr r1, _080EFEC8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFECC\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080EFF0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFEC8: .4byte 0x000186A0\n\t"
-        "_080EFECC:\n\t"
-        "	ldr r1, _080EFEDC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFEE0\n\t"
-        "	movs r0, #6\n\t"
-        "	b _080EFF0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFEDC: .4byte 0x000F4240\n\t"
-        "_080EFEE0:\n\t"
-        "	ldr r1, _080EFEF0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EFEF4\n\t"
-        "	movs r0, #7\n\t"
-        "	b _080EFF0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFEF0: .4byte 0x00989680\n\t"
-        "_080EFEF4:\n\t"
-        "	ldr r1, _080EFF04\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFF08\n\t"
-        "_080EFF00:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EFF0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFF04: .4byte 0x05F5E100\n\t"
-        "_080EFF08:\n\t"
-        "	movs r0, #8\n\t"
-        "_080EFF0A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (value / 10 == 0)        return 1;
+    if (value / 100 == 0)       return 2;
+    if (value / 1000 == 0)      return 3;
+    if (value / 10000 == 0)     return 4;
+    if (value / 100000 == 0)    return 5;
+    if (value / 1000000 == 0)   return 6;
+    if (value / 10000000 == 0)  return 7;
+    if (value / 100000000 == 0) return 8;
+
+    return 1;
 }
 
-__attribute__((naked)) void sub_080EFF10(void)
+static void SmartShopper_BufferPurchaseTotal(u8 varIdx, TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080EFF22:\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r0, r6, #6\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EFF42\n\t"
-        "	bl GetItemPrice\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r7, r7, r0\n\t"
-        "_080EFF42:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _080EFF22\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EFF5C\n\t"
-        "	asrs r1, r7, #1\n\t"
-        "	mov r0, r8\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	b _080EFF64\n\t"
-        "_080EFF5C:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "_080EFF64:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    int price = 0;
+    for (i = 0; i < SMARTSHOPPER_NUM_ITEMS; i++)
+    {
+        if (show->smartshopperShow.itemIds[i] != ITEM_NONE)
+            price += GetItemPrice(show->smartshopperShow.itemIds[i]) * show->smartshopperShow.itemAmounts[i];
+    }
+
+    if (show->smartshopperShow.priceReduced == TRUE)
+        ConvertIntToDecimalString(varIdx, price >> 1);
+    else
+        ConvertIntToDecimalString(varIdx, price);
 }
 
-__attribute__((naked)) void HasMixableShowAlreadyBeenSpawnedWithPlayerID(void)
+static bool8 IsRecordMixShowAlreadySpawned(u8 kind, bool8 delete)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r5, _080EFFE0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080EFFE4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r8, r0\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r6, #5\n\t"
-        "_080EFF98:\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _080EFFE8\n\t"
-        "	movs r3, #0xff\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x22\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080EFFE8\n\t"
-        "	lsrs r0, r7, #8\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, #0x23\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EFFE8\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EFFDC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl CompactTVShowArray\n\t"
-        "_080EFFDC:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EFFF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080EFFE0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EFFE4: .4byte 0x000027CC\n\t"
-        "_080EFFE8:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0x17\n\t"
-        "	bls _080EFF98\n\t"
-        "	movs r0, #0\n\t"
-        "_080EFFF4:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 playerId;
+    TVShow *shows;
+    u8 i;
+
+    shows = gSaveBlock1Ptr->tvShows;
+    playerId = GetPlayerIDAsU32();
+    for (i = NUM_NORMAL_TVSHOW_SLOTS; i < LAST_TVSHOW_IDX; i++)
+    {
+        if (shows[i].common.kind == kind
+         && (playerId & 0xFF) == shows[i].common.trainerIdLo
+         && ((playerId >> 8) & 0xFF) == shows[i].common.trainerIdHi)
+        {
+            if (delete == TRUE)
+            {
+                DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, i);
+                CompactTVShowArray(gSaveBlock1Ptr->tvShows);
+            }
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void TV_SortPurchasesByQuantity(void)
+static void SortPurchasesByQuantity(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "_080F0008:\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r5, #2\n\t"
-        "	bhi _080F0040\n\t"
-        "	ldr r6, _080F0050\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r4, r0, r6\n\t"
-        "_080F001A:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r3, r0, r6\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	ldrh r1, [r3, #2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhs _080F0036\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r3, #2]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	strh r1, [r3]\n\t"
-        "	strh r2, [r3, #2]\n\t"
-        "_080F0036:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _080F001A\n\t"
-        "_080F0040:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #1\n\t"
-        "	bls _080F0008\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0050: .4byte gMartPurchaseHistory\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+
+    for (i = 0; i < SMARTSHOPPER_NUM_ITEMS - 1; i++)
+    {
+        for (j = i + 1; j < SMARTSHOPPER_NUM_ITEMS; j++)
+        {
+            if (gMartPurchaseHistory[i].quantity < gMartPurchaseHistory[j].quantity)
+            {
+                u16 tempItemId = gMartPurchaseHistory[i].itemId;
+                u16 tempQuantity = gMartPurchaseHistory[i].quantity;
+                gMartPurchaseHistory[i].itemId = gMartPurchaseHistory[j].itemId;
+                gMartPurchaseHistory[i].quantity = gMartPurchaseHistory[j].quantity;
+                gMartPurchaseHistory[j].itemId = tempItemId;
+                gMartPurchaseHistory[j].quantity = tempQuantity;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void FindActiveBroadcastByShowType_SetScriptResult(void)
+static void TryReplaceOldTVShowOfKind(u8 kind)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r5, _080F0084\n\t"
-        "	ldr r4, _080F0088\n\t"
-        "_080F0060:\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _080F00A8\n\t"
-        "	ldr r6, _080F008C\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _080F0094\n\t"
-        "	ldr r0, _080F0090\n\t"
-        "	strh r2, [r0]\n\t"
-        "	b _080F00B6\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0084: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0088: .4byte 0x000027CC\n\t"
-        "_080F008C: .4byte 0x000027CD\n\t"
-        "_080F0090: .4byte gSpecialVar_Result\n\t"
-        "_080F0094:\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl CompactTVShowArray\n\t"
-        "	bl sub_080F0578\n\t"
-        "	b _080F00B6\n\t"
-        "_080F00A8:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _080F0060\n\t"
-        "	bl sub_080F0578\n\t"
-        "_080F00B6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < NUM_NORMAL_TVSHOW_SLOTS; i++)
+    {
+        if (gSaveBlock1Ptr->tvShows[i].common.kind == kind)
+        {
+            if (gSaveBlock1Ptr->tvShows[i].common.active == TRUE)
+            {
+                // Old TV show is still active, don't replace
+                gSpecialVar_Result = TRUE;
+            }
+            else
+            {
+                // Old TV show is inactive, replace it and get new slot
+                DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, i);
+                CompactTVShowArray(gSaveBlock1Ptr->tvShows);
+                Script_FindFirstEmptyNormalTVShowSlot();
+            }
+            return;
+        }
+    }
+
+    // Old TV show doesn't exist, just get new slot
+    Script_FindFirstEmptyNormalTVShowSlot();
 }
 
-__attribute__((naked)) void InterviewBefore(void)
+void InterviewBefore(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080F00D8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F00DC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bhi _080F014A\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F00E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F00D8: .4byte gSpecialVar_Result\n\t"
-        "_080F00DC: .4byte gSpecialVar_0x8005\n\t"
-        "_080F00E0: .4byte 0x080F00E4\n\t"
-        "_080F00E4: @ jump table\n\t"
-        "	.4byte _080F0110 @ case 0\n\t"
-        "	.4byte _080F0116 @ case 1\n\t"
-        "	.4byte _080F011C @ case 2\n\t"
-        "	.4byte _080F0122 @ case 3\n\t"
-        "	.4byte _080F0128 @ case 4\n\t"
-        "	.4byte _080F012E @ case 5\n\t"
-        "	.4byte _080F0134 @ case 6\n\t"
-        "	.4byte _080F013A @ case 7\n\t"
-        "	.4byte _080F0140 @ case 8\n\t"
-        "	.4byte _080F014A @ case 9\n\t"
-        "	.4byte _080F0146 @ case 10\n\t"
-        "_080F0110:\n\t"
-        "	bl InterviewBefore_FanClubLetter\n\t"
-        "	b _080F014A\n\t"
-        "_080F0116:\n\t"
-        "	bl InterviewBefore_RecentHappenings\n\t"
-        "	b _080F014A\n\t"
-        "_080F011C:\n\t"
-        "	bl InterviewBefore_PkmnFanClubOpinions\n\t"
-        "	b _080F014A\n\t"
-        "_080F0122:\n\t"
-        "	bl InterviewBefore_Dummy\n\t"
-        "	b _080F014A\n\t"
-        "_080F0128:\n\t"
-        "	bl InterviewBefore_NameRater\n\t"
-        "	b _080F014A\n\t"
-        "_080F012E:\n\t"
-        "	bl InterviewBefore_BravoTrainerPkmnProfile\n\t"
-        "	b _080F014A\n\t"
-        "_080F0134:\n\t"
-        "	bl InterviewBefore_BravoTrainerBTProfile\n\t"
-        "	b _080F014A\n\t"
-        "_080F013A:\n\t"
-        "	bl InterviewBefore_ContestLiveUpdates\n\t"
-        "	b _080F014A\n\t"
-        "_080F0140:\n\t"
-        "	bl InterviewBefore_3CheersForPokeblocks\n\t"
-        "	b _080F014A\n\t"
-        "_080F0146:\n\t"
-        "	bl InterviewBefore_FanClubSpecial\n\t"
-        "_080F014A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    gSpecialVar_Result = FALSE;
+    switch (gSpecialVar_0x8005)
+    {
+    case TVSHOW_FAN_CLUB_LETTER:
+        InterviewBefore_FanClubLetter();
+        break;
+    case TVSHOW_RECENT_HAPPENINGS:
+        InterviewBefore_RecentHappenings();
+        break;
+    case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+        InterviewBefore_PkmnFanClubOpinions();
+        break;
+    case TVSHOW_DUMMY:
+        InterviewBefore_Dummy();
+        break;
+    case TVSHOW_NAME_RATER_SHOW:
+        InterviewBefore_NameRater();
+        break;
+    case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+        InterviewBefore_BravoTrainerPkmnProfile();
+        break;
+    case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+        InterviewBefore_BravoTrainerBTProfile();
+        break;
+    case TVSHOW_CONTEST_LIVE_UPDATES:
+        InterviewBefore_ContestLiveUpdates();
+        break;
+    case TVSHOW_3_CHEERS_FOR_POKEBLOCKS:
+        InterviewBefore_3CheersForPokeblocks();
+        break;
+    case TVSHOW_FAN_CLUB_SPECIAL:
+        InterviewBefore_FanClubSpecial();
+        break;
+    }
 }
 
-__attribute__((naked)) void InterviewBefore_FanClubLetter(void)
+static void InterviewBefore_FanClubLetter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F01AC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F01A6\n\t"
-        "	ldr r4, _080F01B0\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080F01B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080F01B8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r2, _080F01BC\n\t"
-        "	ldr r0, _080F01C0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F01C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F01A6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F01AC: .4byte gSpecialVar_Result\n\t"
-        "_080F01B0: .4byte gStringVar1\n\t"
-        "_080F01B4: .4byte gPlayerParty\n\t"
-        "_080F01B8: .4byte gSpeciesNames\n\t"
-        "_080F01BC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F01C0: .4byte sCurTVShowSlot\n\t"
-        "_080F01C4: .4byte 0x000027D0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_FAN_CLUB_LETTER);
+    if (!gSpecialVar_Result)
+    {
+        StringCopy(gStringVar1, gSpeciesNames[GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SPECIES, NULL)]);
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanclubLetter.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanclubLetter.words));
+    }
 }
 
-__attribute__((naked)) void InterviewBefore_RecentHappenings(void)
+static void InterviewBefore_RecentHappenings(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F01F8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F01F4\n\t"
-        "	ldr r2, _080F01FC\n\t"
-        "	ldr r0, _080F0200\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F0204\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F01F4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F01F8: .4byte gSpecialVar_Result\n\t"
-        "_080F01FC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0200: .4byte sCurTVShowSlot\n\t"
-        "_080F0204: .4byte 0x000027D0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_RECENT_HAPPENINGS);
+    if (!gSpecialVar_Result)
+    {
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].recentHappenings.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].recentHappenings.words));
+    }
 }
 
-__attribute__((naked)) void InterviewBefore_PkmnFanClubOpinions(void)
+static void InterviewBefore_PkmnFanClubOpinions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F0280\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F027A\n\t"
-        "	ldr r6, _080F0284\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r5, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _080F0288\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080F028C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r4, _080F0290\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringGet_Nickname\n\t"
-        "	ldr r2, _080F0294\n\t"
-        "	ldr r0, _080F0298\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F029C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F027A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0280: .4byte gSpecialVar_Result\n\t"
-        "_080F0284: .4byte gStringVar1\n\t"
-        "_080F0288: .4byte gPlayerParty\n\t"
-        "_080F028C: .4byte gSpeciesNames\n\t"
-        "_080F0290: .4byte gStringVar2\n\t"
-        "_080F0294: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0298: .4byte sCurTVShowSlot\n\t"
-        "_080F029C: .4byte 0x000027E8\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_PKMN_FAN_CLUB_OPINIONS);
+    if (!gSpecialVar_Result)
+    {
+        StringCopy(gStringVar1, gSpeciesNames[GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SPECIES, NULL)]);
+        GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_NICKNAME, gStringVar2);
+        StringGet_Nickname(gStringVar2);
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanclubOpinions.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanclubOpinions.words));
+    }
 }
 
 static void InterviewBefore_Dummy(void)
@@ -8096,219 +2946,63 @@ static void InterviewBefore_Dummy(void)
     gSpecialVar_Result = TRUE;
 }
 
-__attribute__((naked)) void InterviewBefore_NameRater(void)
+static void InterviewBefore_NameRater(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #5\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_NAME_RATER_SHOW);
 }
 
-__attribute__((naked)) void InterviewBefore_BravoTrainerPkmnProfile(void)
+static void InterviewBefore_BravoTrainerPkmnProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #6\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F02E8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F02E4\n\t"
-        "	ldr r2, _080F02EC\n\t"
-        "	ldr r0, _080F02F0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F02F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F02E4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F02E8: .4byte gSpecialVar_Result\n\t"
-        "_080F02EC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F02F0: .4byte sCurTVShowSlot\n\t"
-        "_080F02F4: .4byte 0x000027D0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE);
+    if (!gSpecialVar_Result)
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].bravoTrainer.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].bravoTrainer.words));
 }
 
-__attribute__((naked)) void InterviewBefore_ContestLiveUpdates(void)
+static void InterviewBefore_ContestLiveUpdates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #8\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_CONTEST_LIVE_UPDATES);
 }
 
-__attribute__((naked)) void InterviewBefore_3CheersForPokeblocks(void)
+static void InterviewBefore_3CheersForPokeblocks(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #9\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_3_CHEERS_FOR_POKEBLOCKS);
 }
 
-__attribute__((naked)) void InterviewBefore_BravoTrainerBTProfile(void)
+static void InterviewBefore_BravoTrainerBTProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #7\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F0340\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F033C\n\t"
-        "	ldr r2, _080F0344\n\t"
-        "	ldr r0, _080F0348\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F034C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F033C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0340: .4byte gSpecialVar_Result\n\t"
-        "_080F0344: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0348: .4byte sCurTVShowSlot\n\t"
-        "_080F034C: .4byte 0x000027E4\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE);
+    if (!gSpecialVar_Result)
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].bravoTrainerTower.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].bravoTrainerTower.words));
 }
 
-__attribute__((naked)) void InterviewBefore_FanClubSpecial(void)
+static void InterviewBefore_FanClubSpecial(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0xb\n\t"
-        "	bl FindActiveBroadcastByShowType_SetScriptResult\n\t"
-        "	ldr r0, _080F0380\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F037C\n\t"
-        "	ldr r2, _080F0384\n\t"
-        "	ldr r0, _080F0388\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F038C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "_080F037C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0380: .4byte gSpecialVar_Result\n\t"
-        "_080F0384: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0388: .4byte sCurTVShowSlot\n\t"
-        "_080F038C: .4byte 0x000027E0\n\t"
-        ".syntax divided\n\t"
-    );
+    TryReplaceOldTVShowOfKind(TVSHOW_FAN_CLUB_SPECIAL);
+    if (!gSpecialVar_Result)
+        InitializeEasyChatWordArray(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanClubSpecial.words,
+                        ARRAY_COUNT(gSaveBlock1Ptr->tvShows[sCurTVShowSlot].fanClubSpecial.words));
 }
 
-__attribute__((naked)) void sub_080F0390(void)
+static bool8 IsPartyMonNicknamed(u8 monIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	ldr r0, _080F03D0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r5, _080F03D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _080F03D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCompare\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F03DC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F03DE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F03D0: .4byte gPlayerParty\n\t"
-        "_080F03D4: .4byte gStringVar1\n\t"
-        "_080F03D8: .4byte gSpeciesNames\n\t"
-        "_080F03DC:\n\t"
-        "	movs r0, #0\n\t"
-        "_080F03DE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Pokemon *pokemon;
+
+    pokemon = &gPlayerParty[monIdx];
+    GetMonData(pokemon, MON_DATA_NICKNAME, gStringVar1);
+    if (!StringCompare(gSpeciesNames[GetMonData(pokemon, MON_DATA_SPECIES, NULL)], gStringVar1))
+        return FALSE;
+
+    return TRUE;
 }
 
-__attribute__((naked)) void IsLeadMonNicknamedOrNotEnglish(void)
+bool8 IsLeadMonNicknamed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetLeadMonIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080F0390\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return IsPartyMonNicknamed(GetLeadMonIndex());
 }
 
-void DeleteTVShowInArrayByIdx(TVShow *shows, u8 idx)
+static void DeleteTVShowInArrayByIdx(TVShow *shows, u8 idx)
 {
     u8 i;
 
@@ -8318,7 +3012,7 @@ void DeleteTVShowInArrayByIdx(TVShow *shows, u8 idx)
         shows[idx].commonInit.data[i] = 0;
 }
 
-void CompactTVShowArray(TVShow *shows)
+static void CompactTVShowArray(TVShow *shows)
 {
     u8 i;
     u8 j;
@@ -8358,285 +3052,99 @@ void CompactTVShowArray(TVShow *shows)
     }
 }
 
-__attribute__((naked)) void TV_GetSomeOtherSpeciesAlreadySeenByPlayer_AndPrintName(void)
+static u16 GetRandomDifferentSpeciesAndNameSeenByPlayer(u8 varIdx, u16 excludedSpecies)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl TV_GetSomeOtherSpeciesAlreadySeenByPlayer\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r0, _080F050C\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F0510\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080F050C: .4byte gTVStringVarPtrs\n\t"
-        "_080F0510: .4byte gSpeciesNames\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 species = GetRandomDifferentSpeciesSeenByPlayer(excludedSpecies);
+    StringCopy(gTVStringVarPtrs[varIdx], gSpeciesNames[species]);
+    return species;
 }
 
-__attribute__((naked)) void TV_GetSomeOtherSpeciesAlreadySeenByPlayer(void)
+static u16 GetRandomDifferentSpeciesSeenByPlayer(u16 excludedSpecies)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _080F0534\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	b _080F0552\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0534: .4byte SPECIAL_BufferTMHMMoveName\n\t"
-        "_080F0538:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _080F0544\n\t"
-        "	ldr r4, _080F0540\n\t"
-        "	b _080F054A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0540: .4byte SPECIAL_BufferTMHMMoveName\n\t"
-        "_080F0544:\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_080F054A:\n\t"
-        "	cmp r4, r6\n\t"
-        "	bne _080F0552\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	b _080F056E\n\t"
-        "_080F0552:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F0538\n\t"
-        "	cmp r4, r5\n\t"
-        "	beq _080F0538\n\t"
-        "_080F056E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 species = Random() % (NUM_SPECIES - 1) + 1;
+    u16 initSpecies = species;
+
+    while (GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_GET_SEEN) != TRUE || species == excludedSpecies)
+    {
+        if (species == SPECIES_NONE + 1)
+            species = NUM_SPECIES - 1;
+        else
+            species--;
+
+        if (species == initSpecies)
+        {
+            // Looped back to initial species (only Pokémon seen), must choose excluded species
+            species = excludedSpecies;
+            return species;
+        }
+    };
+    return species;
 }
 
-__attribute__((naked)) void sub_080F0578(void)
+static void Script_FindFirstEmptyNormalTVShowSlot(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F05A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F05AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FindFirstEmptyNormalTVShowSlot\n\t"
-        "	ldr r1, _080F05B0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, _080F05B4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	strh r1, [r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F05BC\n\t"
-        "	ldr r1, _080F05B8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F05C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F05A8: .4byte gSaveBlock1Ptr\n\t"
-        "_080F05AC: .4byte 0x000027CC\n\t"
-        "_080F05B0: .4byte sCurTVShowSlot\n\t"
-        "_080F05B4: .4byte gSpecialVar_0x8006\n\t"
-        "_080F05B8: .4byte gSpecialVar_Result\n\t"
-        "_080F05BC:\n\t"
-        "	ldr r1, _080F05C8\n\t"
-        "	movs r0, #0\n\t"
-        "_080F05C0:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F05C8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    sCurTVShowSlot = FindFirstEmptyNormalTVShowSlot(gSaveBlock1Ptr->tvShows);
+    gSpecialVar_0x8006 = sCurTVShowSlot;
+    if (sCurTVShowSlot == -1)
+        gSpecialVar_Result = TRUE;  // Failed to find empty slot
+    else
+        gSpecialVar_Result = FALSE; // Found empty slot
 }
 
-__attribute__((naked)) void FindFirstEmptyNormalTVShowSlot(void)
+static s8 FindFirstEmptyNormalTVShowSlot(TVShow *shows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080F05D2:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F05E6\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _080F05F4\n\t"
-        "_080F05E6:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _080F05D2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080F05F4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < NUM_NORMAL_TVSHOW_SLOTS; i++)
+    {
+        if (shows[i].common.kind == TVSHOW_OFF_AIR)
+            return i;
+    }
+    return -1;
 }
 
-__attribute__((naked)) void FindFirstEmptyRecordMixTVShowSlot(void)
+static s8 FindFirstEmptyRecordMixTVShowSlot(TVShow *shows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #5\n\t"
-        "_080F05FE:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0614\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _080F0624\n\t"
-        "_080F0614:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	ble _080F05FE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080F0624:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 i;
+
+    for (i = NUM_NORMAL_TVSHOW_SLOTS; i < LAST_TVSHOW_IDX; i++)
+    {
+        if (shows[i].common.kind == TVSHOW_OFF_AIR)
+            return i;
+    }
+    return -1;
 }
 
-__attribute__((naked)) void TV_BernoulliTrial(void)
+static bool8 BernoulliTrial(u16 ratio)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	bls _080F0640\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F0642\n\t"
-        "_080F0640:\n\t"
-        "	movs r0, #0\n\t"
-        "_080F0642:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (Random() <= ratio)
+        return FALSE;
+
+    return TRUE;
 }
 
-__attribute__((naked)) void TV_FanClubLetter_RandomWordToStringVar3(void)
+// For TVSHOW_FAN_CLUB_LETTER / TVSHOW_RECENT_HAPPENINGS
+// Both are assumed to have the same struct layout
+static void GetRandomWordFromShow(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #6\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r5, r4, #4\n\t"
-        "	ldr r6, _080F0664\n\t"
-        "	b _080F066E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0664: .4byte 0x0000FFFF\n\t"
-        "_080F0668:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080F066E:\n\t"
-        "	cmp r2, #6\n\t"
-        "	bne _080F0674\n\t"
-        "	movs r2, #0\n\t"
-        "_080F0674:\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, r4, #4\n\t"
-        "	cmp r0, r6\n\t"
-        "	beq _080F0668\n\t"
-        "	ldr r0, _080F0690\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0690: .4byte gStringVar3\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    i = Random() % ARRAY_COUNT(show->fanclubLetter.words);
+
+    // From random point, get first non-empty word
+    while (TRUE)
+    {
+        if (i == ARRAY_COUNT(show->fanclubLetter.words))
+            i = 0;
+
+        if (show->fanclubLetter.words[i] != EC_EMPTY_WORD)
+            break;
+        i++;
+    }
+    CopyEasyChatWord(gStringVar3, show->fanclubLetter.words[i]);
 }
 
-__attribute__((naked)) void TV_GetNicknameSumMod8(void)
+static __attribute__((naked)) u8 GetRandomNameRaterStateFromName(TVShow *show)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -8674,588 +3182,169 @@ __attribute__((naked)) void TV_GetNicknameSumMod8(void)
     );
 }
 
-__attribute__((naked)) void TV_GetNicknameSubstring(void)
+static void GetNicknameSubstring(u8 varIdx, u8 whichPosition, u8 charParam, u16 whichString, u16 species, TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, [sp, #0x1c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r7, #0xff\n\t"
-        "_080F06F0:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r7\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #2\n\t"
-        "	bls _080F06F0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080F0752\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	adds r4, #0xf\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080F0720\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	b _080F07CC\n\t"
-        "_080F0720:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _080F072C\n\t"
-        "	mov r0, sp\n\t"
-        "	subs r1, r2, r5\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	b _080F07CC\n\t"
-        "_080F072C:\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _080F073E\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	b _080F07FC\n\t"
-        "_080F073E:\n\t"
-        "	mov r1, sp\n\t"
-        "	subs r0, r2, #2\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	b _080F07FC\n\t"
-        "_080F0752:\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _080F07A0\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080F076E\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	b _080F07CC\n\t"
-        "_080F076E:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _080F077A\n\t"
-        "	mov r0, sp\n\t"
-        "	subs r1, r2, r5\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	b _080F07CC\n\t"
-        "_080F077A:\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _080F078C\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	b _080F07FC\n\t"
-        "_080F078C:\n\t"
-        "	mov r1, sp\n\t"
-        "	subs r0, r2, #2\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	b _080F07FC\n\t"
-        "_080F07A0:\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r4, r0, #1\n\t"
-        "	ldr r7, _080F07BC\n\t"
-        "	adds r0, r4, r7\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080F07C0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, r4\n\t"
-        "	b _080F07CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F07BC: .4byte gSpeciesNames\n\t"
-        "_080F07C0:\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _080F07D2\n\t"
-        "	mov r0, sp\n\t"
-        "	subs r1, r2, r5\n\t"
-        "	adds r1, r1, r4\n\t"
-        "_080F07CA:\n\t"
-        "	adds r1, r1, r7\n\t"
-        "_080F07CC:\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080F0800\n\t"
-        "_080F07D2:\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _080F07E6\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	b _080F07FA\n\t"
-        "_080F07E6:\n\t"
-        "	mov r1, sp\n\t"
-        "	subs r0, r2, #2\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "_080F07FA:\n\t"
-        "	adds r0, r0, r7\n\t"
-        "_080F07FC:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "_080F0800:\n\t"
-        "	ldr r0, _080F081C\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F081C: .4byte gTVStringVarPtrs\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 buff[3];
+    u8 i;
+    u16 strlen;
+
+    for (i = 0; i < 3; i++)
+        buff[i] = EOS;
+
+    if (whichString == 0)
+    {
+        strlen = StringLength(show->nameRaterShow.trainerName);
+        if (charParam == 0)
+        {
+            buff[0] = show->nameRaterShow.trainerName[whichPosition];
+        }
+        else if (charParam == 1)
+        {
+            buff[0] = show->nameRaterShow.trainerName[strlen - whichPosition];
+        }
+        else if (charParam == 2)
+        {
+            buff[0] = show->nameRaterShow.trainerName[whichPosition];
+            buff[1] = show->nameRaterShow.trainerName[whichPosition + 1];
+        }
+        else
+        {
+            buff[0] = show->nameRaterShow.trainerName[strlen - (whichPosition + 2)];
+            buff[1] = show->nameRaterShow.trainerName[strlen - (whichPosition + 1)];
+        }
+    }
+    else if (whichString == 1)
+    {
+        strlen = StringLength(show->nameRaterShow.pokemonName);
+        if (charParam == 0)
+        {
+            buff[0] = show->nameRaterShow.pokemonName[whichPosition];
+        }
+        else if (charParam == 1)
+        {
+            buff[0] = show->nameRaterShow.pokemonName[strlen - whichPosition];
+        }
+        else if (charParam == 2)
+        {
+            buff[0] = show->nameRaterShow.pokemonName[whichPosition];
+            buff[1] = show->nameRaterShow.pokemonName[whichPosition + 1];
+        }
+        else
+        {
+            buff[0] = show->nameRaterShow.pokemonName[strlen - (whichPosition + 2)];
+            buff[1] = show->nameRaterShow.pokemonName[strlen - (whichPosition + 1)];
+        }
+    }
+    else
+    {
+        strlen = StringLength(gSpeciesNames[species]);
+        if (charParam == 0)
+        {
+            buff[0] = gSpeciesNames[species][whichPosition];
+        }
+        else if (charParam == 1)
+        {
+            buff[0] = gSpeciesNames[species][strlen - whichPosition];
+        }
+        else if (charParam == 2)
+        {
+            buff[0] = gSpeciesNames[species][whichPosition];
+            buff[1] = gSpeciesNames[species][whichPosition + 1];
+        }
+        else
+        {
+            buff[0] = gSpeciesNames[species][strlen - (whichPosition + 2)];
+            buff[1] = gSpeciesNames[species][strlen - (whichPosition + 1)];
+        }
+    }
+    StringCopy(gTVStringVarPtrs[varIdx], buff);
 }
 
-__attribute__((naked)) bool8 IsTVShowAlreadyInQueue(void)
+// Unused script special
+bool8 IsTVShowAlreadyInQueue(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080F0844\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _080F0848\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r4, _080F084C\n\t"
-        "_080F082E:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080F0850\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F085C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0844: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0848: .4byte gSpecialVar_0x8004\n\t"
-        "_080F084C: .4byte 0x000027CC\n\t"
-        "_080F0850:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _080F082E\n\t"
-        "	movs r0, #0\n\t"
-        "_080F085C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < NUM_NORMAL_TVSHOW_SLOTS; i++)
+    {
+        if (gSaveBlock1Ptr->tvShows[i].common.kind == gSpecialVar_0x8004)
+            return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) bool8 TryPutNameRaterShowOnTheAir(void)
+bool8 TryPutNameRaterShowOnTheAir(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080F0890\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080F0894\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, _080F0898\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r0, _080F089C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringCompare\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F08A0\n\t"
-        "	bl PutNameRaterShowOnTheAir\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F08A2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0890: .4byte gSpecialVar_0x8004\n\t"
-        "_080F0894: .4byte gPlayerParty\n\t"
-        "_080F0898: .4byte gStringVar1\n\t"
-        "_080F089C: .4byte gStringVar3\n\t"
-        "_080F08A0:\n\t"
-        "	movs r0, #0\n\t"
-        "_080F08A2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar1);
+
+    // Nickname wasnt changed
+    if (!StringCompare(gStringVar3, gStringVar1))
+        return FALSE;
+
+    PutNameRaterShowOnTheAir();
+    return TRUE;
 }
 
-__attribute__((naked)) void ChangePokemonNickname(void)
+void ChangePokemonNickname(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080F0950\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	mov r8, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldr r6, _080F0954\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _080F0958\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r1, _080F095C\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, sl\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl GetMonGender\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _080F0960\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl DoNamingScreen\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0950: .4byte gSpecialVar_0x8004\n\t"
-        "_080F0954: .4byte gPlayerParty\n\t"
-        "_080F0958: .4byte gStringVar3\n\t"
-        "_080F095C: .4byte gStringVar2\n\t"
-        "_080F0960: .4byte ChangePokemonNickname_CB + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    void ChangePokemonNickname_CB(void);
+
+    GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar3);
+    GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar2);
+    DoNamingScreen(NAMING_SCREEN_NICKNAME, gStringVar2, GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPECIES, NULL), GetMonGender(&gPlayerParty[gSpecialVar_0x8004]), GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_PERSONALITY, NULL), ChangePokemonNickname_CB);
 }
 
-__attribute__((naked)) void ChangePokemonNickname_CB(void)
+void ChangePokemonNickname_CB(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F0984\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080F0988\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _080F098C\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetMonData\n\t"
-        "	bl CB2_ReturnToFieldContinueScriptPlayMapMusic\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0984: .4byte gSpecialVar_0x8004\n\t"
-        "_080F0988: .4byte gPlayerParty\n\t"
-        "_080F098C: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
+    SetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar2);
+    CB2_ReturnToFieldContinueScriptPlayMapMusic();
 }
 
-__attribute__((naked)) void ChangeBoxPokemonNickname(void)
+void ChangeBoxPokemonNickname(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080F0A00\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _080F0A04\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl GetBoxedMonPtr\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r2, _080F0A08\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	ldr r0, _080F0A0C\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, r8\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetBoxMonGender\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _080F0A10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl DoNamingScreen\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0A00: .4byte gSpecialVar_MonBoxId\n\t"
-        "_080F0A04: .4byte gSpecialVar_MonBoxPos\n\t"
-        "_080F0A08: .4byte gStringVar3\n\t"
-        "_080F0A0C: .4byte gStringVar2\n\t"
-        "_080F0A10: .4byte ChangeBoxPokemonNickname_CB + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct BoxPokemon *boxMon;
+
+    boxMon = GetBoxedMonPtr(gSpecialVar_MonBoxId, gSpecialVar_MonBoxPos);
+    GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar3);
+    GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar2);
+    DoNamingScreen(NAMING_SCREEN_NICKNAME, gStringVar2, GetBoxMonData(boxMon, MON_DATA_SPECIES, NULL), GetBoxMonGender(boxMon), GetBoxMonData(boxMon, MON_DATA_PERSONALITY, NULL), ChangeBoxPokemonNickname_CB);
 }
 
-__attribute__((naked)) void ChangeBoxPokemonNickname_CB(void)
+static void ChangeBoxPokemonNickname_CB(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F0A2C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _080F0A30\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r2, _080F0A34\n\t"
-        "	bl SetBoxMonNickAt\n\t"
-        "	bl CB2_ReturnToFieldContinueScriptPlayMapMusic\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0A2C: .4byte gSpecialVar_MonBoxId\n\t"
-        "_080F0A30: .4byte gSpecialVar_MonBoxPos\n\t"
-        "_080F0A34: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
+    SetBoxMonNickAt(gSpecialVar_MonBoxId, gSpecialVar_MonBoxPos, gStringVar2);
+    CB2_ReturnToFieldContinueScriptPlayMapMusic();
 }
 
-__attribute__((naked)) void BufferMonNickname(void)
+void BufferMonNickname(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080F0A5C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080F0A60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, _080F0A64\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringGet_Nickname\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0A5C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F0A60: .4byte gPlayerParty\n\t"
-        "_080F0A64: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_NICKNAME, gStringVar1);
+    StringGet_Nickname(gStringVar1);
 }
 
-__attribute__((naked)) void IsMonOTIDNotPlayers(void)
+void IsMonOTIDNotPlayers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetPlayerIDAsU32\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _080F0A90\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080F0A94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080F0A9C\n\t"
-        "	ldr r1, _080F0A98\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F0AA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0A90: .4byte gSpecialVar_0x8004\n\t"
-        "_080F0A94: .4byte gPlayerParty\n\t"
-        "_080F0A98: .4byte gSpecialVar_Result\n\t"
-        "_080F0A9C:\n\t"
-        "	ldr r1, _080F0AA8\n\t"
-        "	movs r0, #1\n\t"
-        "_080F0AA0:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0AA8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetPlayerIDAsU32() == GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_OT_ID, NULL))
+        gSpecialVar_Result = FALSE;
+    else
+        gSpecialVar_Result = TRUE;
 }
 
-__attribute__((naked)) void GetTVGroupByShowId(void)
+static u8 GetTVGroupByShowId(u8 kind)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080F0AE2\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bhi _080F0AC6\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080F0AE8\n\t"
-        "_080F0AC6:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x15\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bhi _080F0AD6\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080F0AE8\n\t"
-        "_080F0AD6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x29\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bls _080F0AE6\n\t"
-        "_080F0AE2:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F0AE8\n\t"
-        "_080F0AE6:\n\t"
-        "	movs r0, #4\n\t"
-        "_080F0AE8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (kind == TVSHOW_OFF_AIR)
+        return TVGROUP_NONE;
+
+    if (kind >= TVGROUP_NORMAL_START && kind <= TVGROUP_NORMAL_END)
+        return TVGROUP_NORMAL;
+
+    if (kind >= TVGROUP_RECORD_MIX_START && kind <= TVGROUP_RECORD_MIX_END)
+        return TVGROUP_RECORD_MIX;
+
+    if (kind >= TVGROUP_OUTBREAK_START && kind <= TVGROUP_OUTBREAK_END)
+        return TVGROUP_OUTBREAK;
+
+    return TVGROUP_NONE;
 }
 
 u32 GetPlayerIDAsU32(void)
@@ -9263,3420 +3352,1075 @@ u32 GetPlayerIDAsU32(void)
     return (gSaveBlock2Ptr->playerTrainerId[3] << 24) | (gSaveBlock2Ptr->playerTrainerId[2] << 16) | (gSaveBlock2Ptr->playerTrainerId[1] << 8) | gSaveBlock2Ptr->playerTrainerId[0];
 }
 
-__attribute__((naked)) u8 CheckForPlayersHouseNews(void)
+u8 CheckForPlayersHouseNews(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F0B30\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F0B2C\n\t"
-        "	ldr r0, _080F0B34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0B38\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F0B40\n\t"
-        "_080F0B2C:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F0B6A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0B30: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0B34: .4byte gSaveBlock2Ptr\n\t"
-        "_080F0B38:\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080F0B2C\n\t"
-        "_080F0B40:\n\t"
-        "	ldr r0, _080F0B64\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F0B5E\n\t"
-        "	movs r0, #0x89\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F0B68\n\t"
-        "_080F0B5E:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F0B6A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0B64: .4byte 0x000008BD\n\t"
-        "_080F0B68:\n\t"
-        "	movs r0, #2\n\t"
-        "_080F0B6A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    // Check if not in Littleroot house map group
+    if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F))
+        return PLAYERS_HOUSE_TV_NONE;
+
+    // Check if not in player's house (dependent on gender)
+    if (gSaveBlock2Ptr->playerGender == MALE)
+    {
+        if (gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F))
+            return PLAYERS_HOUSE_TV_NONE;
+    }
+    else
+    {
+        if (gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_LITTLEROOT_TOWN_MAYS_HOUSE_1F))
+            return PLAYERS_HOUSE_TV_NONE;
+    }
+
+    if (FlagGet(FLAG_SYS_TV_LATIAS_LATIOS) == TRUE)
+        return PLAYERS_HOUSE_TV_LATI;
+
+    if (FlagGet(FLAG_SYS_TV_HOME) == TRUE)
+        return PLAYERS_HOUSE_TV_MOVIE;
+
+    return PLAYERS_HOUSE_TV_LATI;
 }
 
-__attribute__((naked)) void GetMomOrDadStringForTVMessage(void)
+void GetMomOrDadStringForTVMessage(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080F0BA4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F0BD0\n\t"
-        "	ldr r0, _080F0BA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0BB8\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0BD0\n\t"
-        "	ldr r0, _080F0BAC\n\t"
-        "	ldr r1, _080F0BB0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F0BB4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl VarSet\n\t"
-        "	b _080F0BD0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0BA4: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0BA8: .4byte gSaveBlock2Ptr\n\t"
-        "_080F0BAC: .4byte gStringVar1\n\t"
-        "_080F0BB0: .4byte gText_Mom\n\t"
-        "_080F0BB4: .4byte 0x00004003\n\t"
-        "_080F0BB8:\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080F0BD0\n\t"
-        "	ldr r0, _080F0C18\n\t"
-        "	ldr r1, _080F0C1C\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F0C20\n\t"
-        "	movs r1, #1\n\t"
-        "	bl VarSet\n\t"
-        "_080F0BD0:\n\t"
-        "	ldr r4, _080F0C20\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F0C0E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F0C24\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _080F0C38\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0C24\n\t"
-        "_080F0C0E:\n\t"
-        "	ldr r0, _080F0C18\n\t"
-        "	ldr r1, _080F0C1C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F0C74\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0C18: .4byte gStringVar1\n\t"
-        "_080F0C1C: .4byte gText_Mom\n\t"
-        "_080F0C20: .4byte 0x00004003\n\t"
-        "_080F0C24:\n\t"
-        "	ldr r0, _080F0C30\n\t"
-        "	ldr r1, _080F0C34\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F0C74\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0C30: .4byte gStringVar1\n\t"
-        "_080F0C34: .4byte gText_Dad\n\t"
-        "_080F0C38:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F0C64\n\t"
-        "	ldr r0, _080F0C5C\n\t"
-        "	ldr r1, _080F0C60\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl VarSet\n\t"
-        "	b _080F0C74\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0C5C: .4byte gStringVar1\n\t"
-        "_080F0C60: .4byte gText_Mom\n\t"
-        "_080F0C64:\n\t"
-        "	ldr r0, _080F0C7C\n\t"
-        "	ldr r1, _080F0C80\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl VarSet\n\t"
-        "_080F0C74:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0C7C: .4byte gStringVar1\n\t"
-        "_080F0C80: .4byte gText_Dad\n\t"
-        ".syntax divided\n\t"
-    );
+    // If the player is checking the TV in their house it will only refer to their Mom.
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F))
+    {
+        if (gSaveBlock2Ptr->playerGender == MALE)
+        {
+            if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F))
+            {
+                StringCopy(gStringVar1, gText_Mom);
+                VarSet(VAR_TEMP_3, 1);
+            }
+        }
+        else
+        {
+            if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_LITTLEROOT_TOWN_MAYS_HOUSE_1F))
+            {
+                StringCopy(gStringVar1, gText_Mom);
+                VarSet(VAR_TEMP_3, 1);
+            }
+        }
+    }
+    if (VarGet(VAR_TEMP_3) == 1)
+    {
+        StringCopy(gStringVar1, gText_Mom);
+    }
+    else if (VarGet(VAR_TEMP_3) == 2)
+    {
+        StringCopy(gStringVar1, gText_Dad);
+    }
+    else if (VarGet(VAR_TEMP_3) > 2)
+    {
+        // Should only happen if VAR_TEMP_3 is already in use by something else.
+        if (VarGet(VAR_TEMP_3) % 2 == 0)
+            StringCopy(gStringVar1, gText_Mom);
+        else
+            StringCopy(gStringVar1, gText_Dad);
+    }
+    else
+    {
+        // Randomly choose whether to refer to Mom or Dad.
+        // NOTE: Because of this, any map that has a TV in it shouldn't rely on VAR_TEMP_3.
+        //       If its value is 0, checking the TV will set it to 1 or 2.
+        if (Random() % 2 != 0)
+        {
+            StringCopy(gStringVar1, gText_Mom);
+            VarSet(VAR_TEMP_3, 1);
+        }
+        else
+        {
+            StringCopy(gStringVar1, gText_Dad);
+            VarSet(VAR_TEMP_3, 2);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080F0C84(void)
+void HideBattleTowerReporter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F0CA8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080F0CAC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl RemoveObjectEventByLocalIdAndMap\n\t"
-        "	ldr r0, _080F0CB0\n\t"
-        "	bl FlagSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0CA8: .4byte 0x000040BC\n\t"
-        "_080F0CAC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0CB0: .4byte 0x00000396\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_BRAVO_TRAINER_BATTLE_TOWER_ON, 0);
+    RemoveObjectEventByLocalIdAndMap(LOCALID_TOWER_LOBBY_REPORTER, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+    FlagSet(FLAG_HIDE_BATTLE_TOWER_REPORTER);
 }
 
-__attribute__((naked)) void ReceiveTvShowsData(void *src, u32 size, u8 playersLinkId)
+void ReceiveTvShowsData(void *src, u32 size, u8 playersLinkId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl Alloc\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F0CD8\n\t"
-        "	b _080F0E1C\n\t"
-        "_080F0CD8:\n\t"
-        "	movs r4, #0\n\t"
-        "_080F0CDA:\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	movs r2, #0xe1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080F0CDA\n\t"
-        "	mov r5, sb\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _080F0D08\n\t"
-        "	mov sl, r0\n\t"
-        "	b _080F0D48\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0D08: .4byte gLinkPlayers\n\t"
-        "_080F0D0C:\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080F0D42\n\t"
-        "	ldrh r0, [r1, #0x1a]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F0D36\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl TranslateShowNames\n\t"
-        "	b _080F0D42\n\t"
-        "_080F0D36:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrh r1, [r1, #0x1a]\n\t"
-        "	bl TranslateShowNames\n\t"
-        "_080F0D42:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_080F0D48:\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _080F0D0C\n\t"
-        "	mov r3, r8\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _080F0D9C\n\t"
-        "	cmp r3, #1\n\t"
-        "	bgt _080F0D64\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080F0D70\n\t"
-        "	b _080F0DF6\n\t"
-        "_080F0D64:\n\t"
-        "	mov r4, r8\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _080F0DB4\n\t"
-        "	cmp r4, #3\n\t"
-        "	beq _080F0DDC\n\t"
-        "	b _080F0DF6\n\t"
-        "_080F0D70:\n\t"
-        "	ldr r0, _080F0D90\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F0D94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xe1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	movs r3, #0xe1\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r2, r5, r3\n\t"
-        "	ldr r4, _080F0D98\n\t"
-        "	adds r3, r5, r4\n\t"
-        "	bl sub_080F0E34\n\t"
-        "	b _080F0DF6\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0D90: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0D94: .4byte 0x000027CC\n\t"
-        "_080F0D98: .4byte 0x00000A8C\n\t"
-        "_080F0D9C:\n\t"
-        "	ldr r0, _080F0DAC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080F0DB0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0xe1\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r2, r5, r3\n\t"
-        "	b _080F0DC2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0DAC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0DB0: .4byte 0x000027CC\n\t"
-        "_080F0DB4:\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	ldr r0, _080F0DD0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, _080F0DD4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "_080F0DC2:\n\t"
-        "	ldr r4, _080F0DD8\n\t"
-        "	adds r3, r5, r4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F0E34\n\t"
-        "	b _080F0DF6\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0DD0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0DD4: .4byte 0x000027CC\n\t"
-        "_080F0DD8: .4byte 0x00000A8C\n\t"
-        "_080F0DDC:\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	movs r3, #0xe1\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r2, r5, r3\n\t"
-        "	ldr r0, _080F0E2C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r4, _080F0E30\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F0E34\n\t"
-        "_080F0DF6:\n\t"
-        "	ldr r5, _080F0E2C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080F0E30\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl CompactTVShowArray\n\t"
-        "	bl sub_080F16E0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl CompactTVShowArray\n\t"
-        "	bl sub_080F11E4\n\t"
-        "	bl sub_080F1640\n\t"
-        "	mov r0, sb\n\t"
-        "	bl Free\n\t"
-        "_080F0E1C:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0E2C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F0E30: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 version;
+    TVShow (*rmBuffer2)[MAX_LINK_PLAYERS][TV_SHOWS_COUNT];
+    TVShow (*rmBuffer)[MAX_LINK_PLAYERS][TV_SHOWS_COUNT];
+
+    rmBuffer2 = Alloc(MAX_LINK_PLAYERS * TV_SHOWS_COUNT * sizeof(TVShow));
+    if (rmBuffer2 != NULL)
+    {
+        for (i = 0; i < MAX_LINK_PLAYERS; i++)
+            memcpy((*rmBuffer2)[i], src + i * size, sizeof((*rmBuffer2)[i]));
+
+        rmBuffer = rmBuffer2;
+        for (i = 0; i < GetLinkPlayerCount(); i++)
+        {
+            version = (u8)gLinkPlayers[i].version;
+            if (version == VERSION_RUBY || version == VERSION_SAPPHIRE)
+            {
+                if (gLinkPlayers[i].language == LANGUAGE_JAPANESE)
+                    TranslateShowNames(src + i * size, LANGUAGE_ENGLISH);
+                else
+                    TranslateShowNames(src + i * size, gLinkPlayers[i].language);
+            }
+        }
+
+        // Position player's TV shows in argument list depending on link id
+        switch (playersLinkId)
+        {
+        case 0:
+            SetMixedTVShows(gSaveBlock1Ptr->tvShows, (*rmBuffer)[1], (*rmBuffer)[2], (*rmBuffer)[3]);
+            break;
+        case 1:
+            SetMixedTVShows((*rmBuffer)[0], gSaveBlock1Ptr->tvShows, (*rmBuffer)[2], (*rmBuffer)[3]);
+            break;
+        case 2:
+            SetMixedTVShows((*rmBuffer)[0], (*rmBuffer)[1], gSaveBlock1Ptr->tvShows, (*rmBuffer)[3]);
+            break;
+        case 3:
+            SetMixedTVShows((*rmBuffer)[0], (*rmBuffer)[1], (*rmBuffer)[2], gSaveBlock1Ptr->tvShows);
+            break;
+        }
+
+        CompactTVShowArray(gSaveBlock1Ptr->tvShows);
+        DeleteExcessMixedShows();
+        CompactTVShowArray(gSaveBlock1Ptr->tvShows);
+        DeactivateShowsWithUnseenSpecies();
+        DeactivateGameCompleteShowsIfNotUnlocked();
+        Free(rmBuffer2);
+    }
 }
 
-__attribute__((naked)) void sub_080F0E34(void)
+static void SetMixedTVShows(TVShow player1[TV_SHOWS_COUNT], TVShow player2[TV_SHOWS_COUNT], TVShow player3[TV_SHOWS_COUNT], TVShow player4[TV_SHOWS_COUNT])
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	add r0, sp, #0x18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	add r0, sp, #0x1c\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	ldr r1, _080F0EB0\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080F0E60:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080F0EB0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r6, r1\n\t"
-        "	bhs _080F0E60\n\t"
-        "	mov sl, r0\n\t"
-        "_080F0E6C:\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080F0E74\n\t"
-        "	ldr r2, _080F0EB4\n\t"
-        "	strb r6, [r2]\n\t"
-        "_080F0E74:\n\t"
-        "	lsls r4, r6, #2\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl sub_080F11AC\n\t"
-        "	ldr r1, _080F0EB8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F0EBC\n\t"
-        "	ldr r1, _080F0EB4\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _080F0F68\n\t"
-        "	adds r6, #1\n\t"
-        "	mov sb, r6\n\t"
-        "	b _080F0F4C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0EB0: .4byte sTVShowMixingNumPlayers\n\t"
-        "_080F0EB4: .4byte sRecordMixingPartnersWithoutShowsToShare\n\t"
-        "_080F0EB8: .4byte sTVShowMixingCurSlot\n\t"
-        "_080F0EBC:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r2, r6, #1\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _080F0F32\n\t"
-        "	ldr r3, _080F0F5C\n\t"
-        "	mov r8, r3\n\t"
-        "_080F0ED0:\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl FindFirstEmptyRecordMixTVShowSlot\n\t"
-        "	ldr r1, _080F0F60\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080F0F22\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	bl sub_080F0F78\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F0F32\n\t"
-        "_080F0F22:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _080F0ED0\n\t"
-        "_080F0F32:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080F0F4C\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F0F64\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "_080F0F4C:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r6, r2\n\t"
-        "	blo _080F0E6C\n\t"
-        "	b _080F0E60\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0F5C: .4byte sTVShowMixingNumPlayers\n\t"
-        "_080F0F60: .4byte sCurTVShowSlot\n\t"
-        "_080F0F64: .4byte sTVShowMixingCurSlot\n\t"
-        "_080F0F68:\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    TVShow **tvShows[MAX_LINK_PLAYERS];
+
+    tvShows[0] = &player1;
+    tvShows[1] = &player2;
+    tvShows[2] = &player3;
+    tvShows[3] = &player4;
+    sTVShowMixingNumPlayers = GetLinkPlayerCount();
+    while (1)
+    {
+        for (i = 0; i < sTVShowMixingNumPlayers; i++)
+        {
+            if (i == 0)
+                sRecordMixingPartnersWithoutShowsToShare = 0;
+
+            sTVShowMixingCurSlot = FindInactiveShowInArray(tvShows[i][0]);
+            if (sTVShowMixingCurSlot == -1)
+            {
+                sRecordMixingPartnersWithoutShowsToShare++;
+                if (sRecordMixingPartnersWithoutShowsToShare == sTVShowMixingNumPlayers)
+                    return;
+            }
+            else
+            {
+                for (j = 0; j < sTVShowMixingNumPlayers - 1; j++)
+                {
+                    sCurTVShowSlot = FindFirstEmptyRecordMixTVShowSlot(tvShows[(i + j + 1) % sTVShowMixingNumPlayers][0]);
+                    if (sCurTVShowSlot != -1
+                        && TryMixTVShow(&tvShows[(i + j + 1) % sTVShowMixingNumPlayers][0], &tvShows[i][0], (i + j + 1) % sTVShowMixingNumPlayers) == 1)
+                        break;
+                }
+                if (j == sTVShowMixingNumPlayers - 1)
+                    DeleteTVShowInArrayByIdx(tvShows[i][0], sTVShowMixingCurSlot);
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080F0F78(void)
+static bool8 TryMixTVShow(TVShow *dest[TV_SHOWS_COUNT], TVShow *src[TV_SHOWS_COUNT], u8 idx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r6, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080F0FB4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r2, [sp]\n\t"
-        "	bl GetTVGroupByShowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080F0FE8\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _080F0FB8\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F0FBE\n\t"
-        "	b _080F1036\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0FB4: .4byte sTVShowMixingCurSlot\n\t"
-        "_080F0FB8:\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _080F1010\n\t"
-        "	b _080F1036\n\t"
-        "_080F0FBE:\n\t"
-        "	ldr r0, _080F0FE4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080F105C\n\t"
-        "	b _080F1032\n\t"
-        "	.align 2, 0\n\t"
-        "_080F0FE4: .4byte sCurTVShowSlot\n\t"
-        "_080F0FE8:\n\t"
-        "	ldr r0, _080F100C\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080F10C4\n\t"
-        "	b _080F1032\n\t"
-        "	.align 2, 0\n\t"
-        "_080F100C: .4byte sCurTVShowSlot\n\t"
-        "_080F1010:\n\t"
-        "	ldr r0, _080F1040\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080F1144\n\t"
-        "_080F1032:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080F1036:\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080F1044\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F1050\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1040: .4byte sCurTVShowSlot\n\t"
-        "_080F1044:\n\t"
-        "	ldr r0, _080F1058\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	movs r0, #1\n\t"
-        "_080F1050:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1058: .4byte sTVShowMixingCurSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 success;
+    u8 type;
+    TVShow *tv1 = *dest;
+    TVShow *tv2 = *src;
+
+    success = FALSE;
+    type = GetTVGroupByShowId(tv2[sTVShowMixingCurSlot].common.kind);
+    switch (type)
+    {
+    case TVGROUP_NORMAL:
+        success = TryMixNormalTVShow(&tv1[sCurTVShowSlot], &tv2[sTVShowMixingCurSlot], idx);
+        break;
+    case TVGROUP_RECORD_MIX:
+        success = TryMixRecordMixTVShow(&tv1[sCurTVShowSlot], &tv2[sTVShowMixingCurSlot], idx);
+        break;
+    case TVGROUP_OUTBREAK:
+        success = TryMixOutbreakTVShow(&tv1[sCurTVShowSlot], &tv2[sTVShowMixingCurSlot], idx);
+        break;
+    }
+
+    // Show was mixed, delete from array
+    if (success == TRUE)
+    {
+        DeleteTVShowInArrayByIdx(tv2, sTVShowMixingCurSlot);
+        return TRUE;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_080F105C(void)
+static bool8 TryMixNormalTVShow(TVShow *dest, TVShow *src, u8 idx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetLinkPlayerTrainerId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x22\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F108C\n\t"
-        "	lsrs r0, r5, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x23\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F108C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F10BC\n\t"
-        "_080F108C:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x22\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x21\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r2, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r5, [r1]\n\t"
-        "	lsrs r0, r5, #8\n\t"
-        "	strb r0, [r3]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "_080F10BC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 linkTrainerId = GetLinkPlayerTrainerId(idx);
+
+    if ((linkTrainerId & 0xFF) == src->common.trainerIdLo
+    && ((linkTrainerId >> 8) & 0xFF) == src->common.trainerIdHi)
+        return FALSE;
+
+    src->common.trainerIdLo = src->common.srcTrainerIdLo;
+    src->common.trainerIdHi = src->common.srcTrainerIdHi;
+    src->common.srcTrainerIdLo = linkTrainerId & 0xFF;
+    src->common.srcTrainerIdHi = linkTrainerId >> 8;
+    *dest = *src;
+    dest->common.active = TRUE;
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080F10C4(void)
+static bool8 TryMixRecordMixTVShow(TVShow *dest, TVShow *src, u8 idx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetLinkPlayerTrainerId\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r3, #0xff\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F10F0\n\t"
-        "	lsrs r0, r2, #8\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x21\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080F1110\n\t"
-        "_080F10F0:\n\t"
-        "	movs r3, #0xff\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x22\n\t"
-        "	lsrs r5, r2, #8\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F1114\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x23\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F1114\n\t"
-        "_080F1110:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F113C\n\t"
-        "_080F1114:\n\t"
-        "	ldrb r1, [r4, #0x1e]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r4, #0x1f]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x21\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strb r2, [r4, #0x1e]\n\t"
-        "	strb r5, [r4, #0x1f]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "_080F113C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 linkTrainerId = GetLinkPlayerTrainerId(idx);
+
+    if ((linkTrainerId & 0xFF) == src->common.srcTrainerIdLo
+    && ((linkTrainerId >> 8) & 0xFF) == src->common.srcTrainerIdHi)
+        return FALSE;
+
+    if ((linkTrainerId & 0xFF) == src->common.trainerIdLo
+    && ((linkTrainerId >> 8) & 0xFF) == src->common.trainerIdHi)
+        return FALSE;
+
+    src->common.srcTrainerIdLo = src->common.srcTrainerId2Lo;
+    src->common.srcTrainerIdHi = src->common.srcTrainerId2Hi;
+    src->common.srcTrainerId2Lo = linkTrainerId & 0xFF;
+    src->common.srcTrainerId2Hi = linkTrainerId >> 8;
+    *dest = *src;
+    dest->common.active = TRUE;
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080F1144(void)
+static bool8 TryMixOutbreakTVShow(TVShow *dest, TVShow *src, u8 idx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetLinkPlayerTrainerId\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x22\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F1174\n\t"
-        "	lsrs r0, r5, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x23\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F1174\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F11A6\n\t"
-        "_080F1174:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x22\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x21\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r2, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r5, [r1]\n\t"
-        "	lsrs r0, r5, #8\n\t"
-        "	strb r0, [r3]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "	strh r0, [r6, #0x16]\n\t"
-        "_080F11A6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 linkTrainerId = GetLinkPlayerTrainerId(idx);
+
+    if ((linkTrainerId & 0xFF) == src->common.trainerIdLo
+    && ((linkTrainerId >> 8) & 0xFF) == src->common.trainerIdHi)
+        return FALSE;
+
+    src->common.trainerIdLo = src->common.srcTrainerIdLo;
+    src->common.trainerIdHi = src->common.srcTrainerIdHi;
+    src->common.srcTrainerIdLo = linkTrainerId & 0xFF;
+    src->common.srcTrainerIdHi = linkTrainerId >> 8;
+    *dest = *src;
+    dest->common.active = TRUE;
+    dest->massOutbreak.daysBeforeOutbreak = 1;
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080F11AC(void)
+static s8 FindInactiveShowInArray(TVShow *tvShows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "_080F11B2:\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F11D2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bhi _080F11D2\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _080F11E0\n\t"
-        "_080F11D2:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x17\n\t"
-        "	bls _080F11B2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080F11E0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < LAST_TVSHOW_IDX; i++)
+    {
+        // Second check is to make sure its a valid show (not too high, not TVSHOW_OFF_AIR)
+        if (tvShows[i].common.active == FALSE && (u8)(tvShows[i].common.kind - 1) < TVGROUP_OUTBREAK_END)
+            return i;
+    }
+    return -1;
 }
 
-__attribute__((naked)) void sub_080F11E4(void)
+static void DeactivateShowsWithUnseenSpecies(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "_080F11F2:\n\t"
-        "	ldr r3, _080F1218\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	mov r4, sb\n\t"
-        "	lsls r2, r4, #3\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080F121C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bls _080F120E\n\t"
-        "	b _080F15B4\n\t"
-        "_080F120E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F1220\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1218: .4byte gSaveBlock1Ptr\n\t"
-        "_080F121C: .4byte 0x000027CC\n\t"
-        "_080F1220: .4byte 0x080F1224\n\t"
-        "_080F1224: @ jump table\n\t"
-        "	.4byte _080F15BE @ case 0\n\t"
-        "	.4byte _080F1324 @ case 1\n\t"
-        "	.4byte _080F15BE @ case 2\n\t"
-        "	.4byte _080F133C @ case 3\n\t"
-        "	.4byte _080F1354 @ case 4\n\t"
-        "	.4byte _080F136C @ case 5\n\t"
-        "	.4byte _080F1398 @ case 6\n\t"
-        "	.4byte _080F13B0 @ case 7\n\t"
-        "	.4byte _080F12CC @ case 8\n\t"
-        "	.4byte _080F15BE @ case 9\n\t"
-        "	.4byte _080F12F8 @ case 10\n\t"
-        "	.4byte _080F15BE @ case 11\n\t"
-        "	.4byte _080F15BE @ case 12\n\t"
-        "	.4byte _080F15B4 @ case 13\n\t"
-        "	.4byte _080F15B4 @ case 14\n\t"
-        "	.4byte _080F15B4 @ case 15\n\t"
-        "	.4byte _080F15B4 @ case 16\n\t"
-        "	.4byte _080F15B4 @ case 17\n\t"
-        "	.4byte _080F15B4 @ case 18\n\t"
-        "	.4byte _080F15B4 @ case 19\n\t"
-        "	.4byte _080F15B4 @ case 20\n\t"
-        "	.4byte _080F13DC @ case 21\n\t"
-        "	.4byte _080F15BE @ case 22\n\t"
-        "	.4byte _080F13F4 @ case 23\n\t"
-        "	.4byte _080F1420 @ case 24\n\t"
-        "	.4byte _080F1438 @ case 25\n\t"
-        "	.4byte _080F15BE @ case 26\n\t"
-        "	.4byte _080F15BE @ case 27\n\t"
-        "	.4byte _080F15BE @ case 28\n\t"
-        "	.4byte _080F15BE @ case 29\n\t"
-        "	.4byte _080F1450 @ case 30\n\t"
-        "	.4byte _080F147C @ case 31\n\t"
-        "	.4byte _080F15BE @ case 32\n\t"
-        "	.4byte _080F149C @ case 33\n\t"
-        "	.4byte _080F15BE @ case 34\n\t"
-        "	.4byte _080F15BE @ case 35\n\t"
-        "	.4byte _080F14D0 @ case 36\n\t"
-        "	.4byte _080F15BE @ case 37\n\t"
-        "	.4byte _080F15BE @ case 38\n\t"
-        "	.4byte _080F15BE @ case 39\n\t"
-        "	.4byte _080F15B4 @ case 40\n\t"
-        "	.4byte _080F15BE @ case 41\n\t"
-        "_080F12CC:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F12F4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #0x12]\n\t"
-        "	lsls r5, r1, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F12F4: .4byte 0x000027CC\n\t"
-        "_080F12F8:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r4, r7, r2\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F1320\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #0x16]\n\t"
-        "	lsls r5, r2, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1320: .4byte 0x000027CC\n\t"
-        "_080F1324:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r1, r7, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080F1338\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	b _080F148C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1338: .4byte 0x000027CC\n\t"
-        "_080F133C:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080F1350\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	b _080F148E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1350: .4byte 0x000027CC\n\t"
-        "_080F1354:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080F1368\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	b _080F148E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1368: .4byte 0x000027CC\n\t"
-        "_080F136C:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F1394\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	lsls r5, r1, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1394: .4byte 0x000027CC\n\t"
-        "_080F1398:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080F13AC\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	b _080F148E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F13AC: .4byte 0x000027CC\n\t"
-        "_080F13B0:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F13D8\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	lsls r5, r1, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #0x14]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F13D8: .4byte 0x000027CC\n\t"
-        "_080F13DC:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080F13F0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #0x10]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	b _080F148E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F13F0: .4byte 0x000027CC\n\t"
-        "_080F13F4:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F141C\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #0xc]\n\t"
-        "	lsls r5, r1, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F141C: .4byte 0x000027CC\n\t"
-        "_080F1420:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _080F1434\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	b _080F148E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1434: .4byte 0x000027CC\n\t"
-        "_080F1438:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F144C\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	b _080F14AC\n\t"
-        "	.align 2, 0\n\t"
-        "_080F144C: .4byte 0x000027CC\n\t"
-        "_080F1450:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r4, r7, r2\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F1478\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	lsls r5, r2, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	b _080F14C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1478: .4byte 0x000027CC\n\t"
-        "_080F147C:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r1, r7, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080F1498\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "_080F148C:\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "_080F148E:\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_080F1600\n\t"
-        "	b _080F15BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1498: .4byte 0x000027CC\n\t"
-        "_080F149C:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, _080F14CC\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "_080F14AC:\n\t"
-        "	lsls r5, r1, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "_080F14C2:\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_080F1600\n\t"
-        "	b _080F15BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F14CC: .4byte 0x000027CC\n\t"
-        "_080F14D0:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r4, r7, r2\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r5, _080F151C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldrb r0, [r4, #0xd]\n\t"
-        "	subs r0, #1\n\t"
-        "	mov r6, r8\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bhi _080F15BE\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F1520\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F151C: .4byte 0x000027CC\n\t"
-        "_080F1520: .4byte 0x080F1524\n\t"
-        "_080F1524: @ jump table\n\t"
-        "	.4byte _080F1558 @ case 0\n\t"
-        "	.4byte _080F157C @ case 1\n\t"
-        "	.4byte _080F15BE @ case 2\n\t"
-        "	.4byte _080F15BE @ case 3\n\t"
-        "	.4byte _080F1558 @ case 4\n\t"
-        "	.4byte _080F1558 @ case 5\n\t"
-        "	.4byte _080F1558 @ case 6\n\t"
-        "	.4byte _080F1558 @ case 7\n\t"
-        "	.4byte _080F1558 @ case 8\n\t"
-        "	.4byte _080F1558 @ case 9\n\t"
-        "	.4byte _080F1558 @ case 10\n\t"
-        "	.4byte _080F1558 @ case 11\n\t"
-        "	.4byte _080F1558 @ case 12\n\t"
-        "_080F1558:\n\t"
-        "	ldr r0, _080F1574\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r0, r7, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F1578\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	lsrs r1, r6, #0x18\n\t"
-        "	bl sub_080F1600\n\t"
-        "	b _080F15BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1574: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1578: .4byte 0x000027CC\n\t"
-        "_080F157C:\n\t"
-        "	ldr r2, _080F15AC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r7, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r5, _080F15B0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	bl sub_080F1600\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl sub_080F1600\n\t"
-        "	b _080F15BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F15AC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F15B0: .4byte 0x000027CC\n\t"
-        "_080F15B4:\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl SetTvShowInactive\n\t"
-        "_080F15BE:\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	bhi _080F15CE\n\t"
-        "	b _080F11F2\n\t"
-        "_080F15CE:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 species;
+
+    for (i = 0; i < LAST_TVSHOW_IDX; i++)
+    {
+        switch (gSaveBlock1Ptr->tvShows[i].common.kind)
+        {
+        case TVSHOW_CONTEST_LIVE_UPDATES:
+            species = (&gSaveBlock1Ptr->tvShows[i])->contestLiveUpdates.winningSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->contestLiveUpdates.losingSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_BATTLE_UPDATE:
+            species = (&gSaveBlock1Ptr->tvShows[i])->battleUpdate.speciesPlayer;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->battleUpdate.speciesOpponent;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_FAN_CLUB_LETTER:
+            species = (&gSaveBlock1Ptr->tvShows[i])->fanclubLetter.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+            species = (&gSaveBlock1Ptr->tvShows[i])->fanclubOpinions.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_DUMMY:
+            species = (&gSaveBlock1Ptr->tvShows[i])->dummy.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_NAME_RATER_SHOW:
+            species = (&gSaveBlock1Ptr->tvShows[i])->nameRaterShow.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->nameRaterShow.randomSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+            species = (&gSaveBlock1Ptr->tvShows[i])->bravoTrainer.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+            species = (&gSaveBlock1Ptr->tvShows[i])->bravoTrainerTower.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->bravoTrainerTower.defeatedSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_POKEMON_TODAY_CAUGHT:
+            species = (&gSaveBlock1Ptr->tvShows[i])->pokemonToday.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_POKEMON_TODAY_FAILED:
+            species = (&gSaveBlock1Ptr->tvShows[i])->pokemonTodayFailed.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->pokemonTodayFailed.species2;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_FISHING_ADVICE:
+            species = (&gSaveBlock1Ptr->tvShows[i])->pokemonAngler.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_WORLD_OF_MASTERS:
+            species = (&gSaveBlock1Ptr->tvShows[i])->worldOfMasters.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->worldOfMasters.caughtPoke;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_BREAKING_NEWS:
+            species = (&gSaveBlock1Ptr->tvShows[i])->breakingNews.lastOpponentSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->breakingNews.poke1Species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_SECRET_BASE_VISIT:
+            species = (&gSaveBlock1Ptr->tvShows[i])->secretBaseVisit.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_BATTLE_SEMINAR:
+            species = (&gSaveBlock1Ptr->tvShows[i])->battleSeminar.species;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->battleSeminar.foeSpecies;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            break;
+        case TVSHOW_FRONTIER:
+            species = (&gSaveBlock1Ptr->tvShows[i])->frontier.species1;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            species = (&gSaveBlock1Ptr->tvShows[i])->frontier.species2;
+            DeactivateShowIfNotSeenSpecies(species, i);
+            // Species var re-used here
+            species = (&gSaveBlock1Ptr->tvShows[i])->frontier.facilityAndMode;
+            switch (species)
+            {
+            case FRONTIER_SHOW_TOWER_MULTIS:
+            case FRONTIER_SHOW_TOWER_LINK_MULTIS:
+                break;
+            case FRONTIER_SHOW_TOWER_SINGLES:
+            case FRONTIER_SHOW_DOME_SINGLES:
+            case FRONTIER_SHOW_DOME_DOUBLES:
+            case FRONTIER_SHOW_FACTORY_SINGLES:
+            case FRONTIER_SHOW_FACTORY_DOUBLES:
+            case FRONTIER_SHOW_PIKE:
+            case FRONTIER_SHOW_ARENA:
+            case FRONTIER_SHOW_PALACE_SINGLES:
+            case FRONTIER_SHOW_PALACE_DOUBLES:
+            case FRONTIER_SHOW_PYRAMID:
+                species = (&gSaveBlock1Ptr->tvShows[i])->frontier.species3;
+                DeactivateShowIfNotSeenSpecies(species, i);
+                break;
+            case FRONTIER_SHOW_TOWER_DOUBLES:
+                species = (&gSaveBlock1Ptr->tvShows[i])->frontier.species3;
+                DeactivateShowIfNotSeenSpecies(species, i);
+                species = (&gSaveBlock1Ptr->tvShows[i])->frontier.species4;
+                DeactivateShowIfNotSeenSpecies(species, i);
+                break;
+            }
+            break;
+        // Shows with no species
+        case TVSHOW_OFF_AIR:
+        case TVSHOW_RECENT_HAPPENINGS:
+        case TVSHOW_3_CHEERS_FOR_POKEBLOCKS:
+        case TVSHOW_TODAYS_RIVAL_TRAINER:
+        case TVSHOW_TREND_WATCHER:
+        case TVSHOW_TREASURE_INVESTIGATORS:
+        case TVSHOW_FIND_THAT_GAMER:
+        case TVSHOW_TRAINER_FAN_CLUB:
+        case TVSHOW_CUTIES:
+        case TVSHOW_SMART_SHOPPER:
+        case TVSHOW_FAN_CLUB_SPECIAL:
+        case TVSHOW_LILYCOVE_CONTEST_LADY:
+        case TVSHOW_LOTTO_WINNER:
+        case TVSHOW_NUMBER_ONE:
+        case TVSHOW_SECRET_BASE_SECRETS:
+        case TVSHOW_SAFARI_FAN_CLUB:
+        case TVSHOW_MASS_OUTBREAK:
+            break;
+        default:
+            DeactivateShow(i);
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void SetTvShowInactive(void)
+static void DeactivateShow(u8 showIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080F15F8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, _080F15FC\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080F15F8: .4byte gSaveBlock1Ptr\n\t"
-        "_080F15FC: .4byte 0x000027CD\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->tvShows[showIdx].common.active = FALSE;
 }
 
-__attribute__((naked)) void sub_080F1600(void)
+static void DeactivateShowIfNotSeenSpecies(u16 species, u8 showIdx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080F1632\n\t"
-        "	ldr r0, _080F1638\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080F163C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r2, [r1]\n\t"
-        "_080F1632:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1638: .4byte gSaveBlock1Ptr\n\t"
-        "_080F163C: .4byte 0x000027CD\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!GetSetPokedexFlag(SpeciesToNationalPokedexNum(species), FLAG_GET_SEEN))
+        gSaveBlock1Ptr->tvShows[showIdx].common.active = FALSE;
 }
 
-__attribute__((naked)) void sub_080F1640(void)
+static void DeactivateGameCompleteShowsIfNotUnlocked(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080F1684\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F167E\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _080F1688\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _080F168C\n\t"
-        "_080F1658:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r6, _080F1690\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _080F1670\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _080F1674\n\t"
-        "_080F1670:\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	strb r3, [r0]\n\t"
-        "_080F1674:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #0x17\n\t"
-        "	bls _080F1658\n\t"
-        "_080F167E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1684: .4byte 0x00000864\n\t"
-        "_080F1688: .4byte 0x000027CD\n\t"
-        "_080F168C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1690: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR) != TRUE)
+    {
+        for (i = 0; i < LAST_TVSHOW_IDX; i++)
+        {
+            if (gSaveBlock1Ptr->tvShows[i].common.kind == TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE)
+                gSaveBlock1Ptr->tvShows[i].common.active = FALSE;
+            else if (gSaveBlock1Ptr->tvShows[i].common.kind == TVSHOW_MASS_OUTBREAK)
+                gSaveBlock1Ptr->tvShows[i].common.active = FALSE;
+        }
+    }
 }
 
-__attribute__((naked)) void DeactivateAllNormalTVShows(void)
+void DeactivateAllNormalTVShows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _080F16D4\n\t"
-        "_080F169A:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, _080F16D8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bl GetTVGroupByShowId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080F16C2\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080F16DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080F16C2:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #4\n\t"
-        "	bls _080F169A\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F16D4: .4byte gSaveBlock1Ptr\n\t"
-        "_080F16D8: .4byte 0x000027CC\n\t"
-        "_080F16DC: .4byte 0x000027CD\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < NUM_NORMAL_TVSHOW_SLOTS; i++)
+    {
+        if (GetTVGroupByShowId(gSaveBlock1Ptr->tvShows[i].common.kind) == TVGROUP_NORMAL)
+            gSaveBlock1Ptr->tvShows[i].common.active = FALSE;
+    }
 }
 
-__attribute__((naked)) void sub_080F16E0(void)
+// Ensures a minimum of 5 empty record mixed show slots
+static void DeleteExcessMixedShows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #5\n\t"
-        "	ldr r0, _080F1750\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r5, _080F1754\n\t"
-        "_080F16EC:\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F170A\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x11\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "_080F170A:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	ble _080F16EC\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #5\n\t"
-        "	subs r0, r1, r0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _080F174A\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_080F1726:\n\t"
-        "	ldr r0, _080F1750\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F1754\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	asrs r4, r1, #0x18\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl DeleteTVShowInArrayByIdx\n\t"
-        "	adds r4, #1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r2, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	blt _080F1726\n\t"
-        "_080F174A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1750: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1754: .4byte 0x000027CC\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 i;
+    s8 numEmptyMixSlots = 0;
+    for (i = NUM_NORMAL_TVSHOW_SLOTS; i < LAST_TVSHOW_IDX; i++)
+    {
+        if (gSaveBlock1Ptr->tvShows[i].common.kind == TVSHOW_OFF_AIR)
+            numEmptyMixSlots++;
+    }
+    for (i = 0; i < NUM_NORMAL_TVSHOW_SLOTS - numEmptyMixSlots; i++)
+        DeleteTVShowInArrayByIdx(gSaveBlock1Ptr->tvShows, i + NUM_NORMAL_TVSHOW_SLOTS);
 }
 
-__attribute__((naked)) void ReceivePokeNewsData(void *src, u32 size, u8 playersLinkId)
+void ReceivePokeNewsData(void *src, u32 size, u8 playersLinkId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl Alloc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F1828\n\t"
-        "	movs r4, #0\n\t"
-        "_080F1776:\n\t"
-        "	lsls r0, r4, #6\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r7, r1\n\t"
-        "	add r1, r8\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080F1776\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080F17CC\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _080F179E\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080F17A8\n\t"
-        "	b _080F181A\n\t"
-        "_080F179E:\n\t"
-        "	cmp r6, #2\n\t"
-        "	beq _080F17E4\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _080F1804\n\t"
-        "	b _080F181A\n\t"
-        "_080F17A8:\n\t"
-        "	ldr r0, _080F17C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F17C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x40\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x80\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0xc0\n\t"
-        "	bl sub_080F183C\n\t"
-        "	b _080F181A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F17C4: .4byte gSaveBlock1Ptr\n\t"
-        "_080F17C8: .4byte 0x00002B50\n\t"
-        "_080F17CC:\n\t"
-        "	ldr r0, _080F17DC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080F17E0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x80\n\t"
-        "	b _080F17F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F17DC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F17E0: .4byte 0x00002B50\n\t"
-        "_080F17E4:\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldr r0, _080F17FC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _080F1800\n\t"
-        "	adds r2, r2, r0\n\t"
-        "_080F17F0:\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0xc0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F183C\n\t"
-        "	b _080F181A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F17FC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1800: .4byte 0x00002B50\n\t"
-        "_080F1804:\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x40\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x80\n\t"
-        "	ldr r0, _080F1834\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _080F1838\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F183C\n\t"
-        "_080F181A:\n\t"
-        "	bl sub_080F19C8\n\t"
-        "	bl TVShowGetFlagCount\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Free\n\t"
-        "_080F1828:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1834: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1838: .4byte 0x00002B50\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    PokeNews (*rmBuffer2)[MAX_LINK_PLAYERS][POKE_NEWS_COUNT];
+    PokeNews (*rmBuffer)[MAX_LINK_PLAYERS][POKE_NEWS_COUNT];
+
+    rmBuffer2 = Alloc(MAX_LINK_PLAYERS * POKE_NEWS_COUNT * sizeof(PokeNews));
+    if (rmBuffer2 != NULL)
+    {
+        for (i = 0; i < MAX_LINK_PLAYERS; i++)
+            memcpy((*rmBuffer2)[i], src + i * size, sizeof((*rmBuffer2)[i]));
+
+        rmBuffer = rmBuffer2;
+
+        // Position player's PokeNews in argument list depending on link id
+        switch (playersLinkId)
+        {
+        case 0:
+            SetMixedPokeNews(gSaveBlock1Ptr->pokeNews, (*rmBuffer)[1], (*rmBuffer)[2], (*rmBuffer)[3]);
+            break;
+        case 1:
+            SetMixedPokeNews((*rmBuffer)[0], gSaveBlock1Ptr->pokeNews, (*rmBuffer)[2], (*rmBuffer)[3]);
+            break;
+        case 2:
+            SetMixedPokeNews((*rmBuffer)[0], (*rmBuffer)[1], gSaveBlock1Ptr->pokeNews, (*rmBuffer)[3]);
+            break;
+        case 3:
+            SetMixedPokeNews((*rmBuffer)[0], (*rmBuffer)[1], (*rmBuffer)[2], gSaveBlock1Ptr->pokeNews);
+            break;
+        }
+        ClearInvalidPokeNews();
+        ClearPokeNewsIfGameNotComplete();
+        Free(rmBuffer2);
+    }
 }
 
-__attribute__((naked)) void sub_080F183C(void)
+static void SetMixedPokeNews(PokeNews player1[POKE_NEWS_COUNT], PokeNews player2[POKE_NEWS_COUNT], PokeNews player3[POKE_NEWS_COUNT], PokeNews player4[POKE_NEWS_COUNT])
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	add r0, sp, #0x18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	add r0, sp, #0x1c\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	ldr r1, _080F1878\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "_080F186C:\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r1, #1\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "	b _080F1904\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1878: .4byte sTVShowNewsMixingNumPlayers\n\t"
-        "_080F187C:\n\t"
-        "	lsls r4, r7, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r1, sl\n\t"
-        "	bl sub_080F19A8\n\t"
-        "	ldr r1, _080F1928\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	adds r1, r7, #1\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080F18FE\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r1, _080F192C\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _080F18FE\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_080F18B0:\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl sub_080EF934\n\t"
-        "	ldr r1, _080F1930\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080F18F0\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r1, sp\n\t"
-        "	add r1, r8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl sub_080F1934\n\t"
-        "_080F18F0:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _080F18B0\n\t"
-        "_080F18FE:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "_080F1904:\n\t"
-        "	ldr r0, _080F192C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r7, r0\n\t"
-        "	blo _080F187C\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _080F186C\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1928: .4byte sTVShowMixingCurSlot\n\t"
-        "_080F192C: .4byte sTVShowNewsMixingNumPlayers\n\t"
-        "_080F1930: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j, k;
+    PokeNews **pokeNews[MAX_LINK_PLAYERS];
+
+    pokeNews[0] = &player1;
+    pokeNews[1] = &player2;
+    pokeNews[2] = &player3;
+    pokeNews[3] = &player4;
+    sTVShowNewsMixingNumPlayers = GetLinkPlayerCount();
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        for (j = 0; j < sTVShowNewsMixingNumPlayers; j++)
+        {
+            sTVShowMixingCurSlot = GetPokeNewsSlotIfActive(*pokeNews[j], i);
+            if (sTVShowMixingCurSlot != -1)
+            {
+                for (k = 0; k < sTVShowNewsMixingNumPlayers - 1; k++)
+                {
+                    sCurTVShowSlot = GetFirstEmptyPokeNewsSlot(*pokeNews[(j + k + 1) % sTVShowNewsMixingNumPlayers]);
+                    if (sCurTVShowSlot != -1)
+                        InitTryMixPokeNewsShow(pokeNews[(j + k + 1) % sTVShowNewsMixingNumPlayers], pokeNews[j]);
+                }
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080F1934(void)
+static void InitTryMixPokeNewsShow(PokeNews *dest[POKE_NEWS_COUNT], PokeNews *src[POKE_NEWS_COUNT])
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _080F1958\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _080F195C\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	bl sub_080F1960\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1958: .4byte sTVShowMixingCurSlot\n\t"
-        "_080F195C: .4byte sCurTVShowSlot\n\t"
-        ".syntax divided\n\t"
-    );
+    PokeNews *ptr1 = *dest;
+    PokeNews *ptr2 = *src;
+    ptr2 += sTVShowMixingCurSlot;
+    TryMixPokeNewsShow(ptr1, ptr2, sCurTVShowSlot);
 }
 
-__attribute__((naked)) void sub_080F1960(void)
+static bool8 TryMixPokeNewsShow(PokeNews *dest, PokeNews *src, s8 slot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F1976\n\t"
-        "_080F1972:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080F19A2\n\t"
-        "_080F1976:\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_080F197C:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _080F1972\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _080F197C\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	asrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r2, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "_080F19A2:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    if (src->kind == POKENEWS_NONE)
+        return FALSE;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (dest[i].kind == src->kind)
+            return FALSE;
+    }
+    dest[slot].kind = src->kind;
+    dest[slot].state = POKENEWS_STATE_UPCOMING;
+    dest[slot].dayCountdown = src->dayCountdown;
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080F19A8(void)
+static s8 GetPokeNewsSlotIfActive(PokeNews *pokeNews, u8 idx)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F19BE\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _080F19C2\n\t"
-        "_080F19BE:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080F19C2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (pokeNews[idx].kind == POKENEWS_NONE)
+        return -1;
+
+    return idx;
 }
 
-__attribute__((naked)) void sub_080F19C8(void)
+static void ClearInvalidPokeNews(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080F19CC:\n\t"
-        "	ldr r0, _080F19F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080F19FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080F19E4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearPokemonNewsI\n\t"
-        "_080F19E4:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bls _080F19CC\n\t"
-        "	bl sub_080EF9BC\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F19F8: .4byte gSaveBlock1Ptr\n\t"
-        "_080F19FC: .4byte 0x00002B50\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < POKE_NEWS_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->pokeNews[i].kind > POKENEWS_BLENDMASTER)
+            ClearPokeNewsBySlot(i);
+    }
+    CompactPokeNews();
 }
 
-__attribute__((naked)) void TVShowGetFlagCount(void)
+static void ClearPokeNewsIfGameNotComplete(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080F1A34\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F1A2C\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r5, _080F1A38\n\t"
-        "	ldr r4, _080F1A3C\n\t"
-        "	movs r3, #0\n\t"
-        "_080F1A18:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080F1A18\n\t"
-        "_080F1A2C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1A34: .4byte 0x00000864\n\t"
-        "_080F1A38: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1A3C: .4byte 0x00002B51\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR) != TRUE)
+    {
+        for (i = 0; i < POKE_NEWS_COUNT; i++)
+            gSaveBlock1Ptr->pokeNews[i].state = POKENEWS_STATE_INACTIVE;
+    }
 }
 
-__attribute__((naked)) void TranslateShowNames(TVShow *show, u32 language)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r7, #0\n\t"
-        "_080F1A50:\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r1, #1\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0x28\n\t"
-        "	bls _080F1A64\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1A64:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _080F1A70\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1A70: .4byte 0x080F1A74\n\t"
-        "_080F1A74: @ jump table\n\t"
-        "	.4byte _080F1B18 @ case 0\n\t"
-        "	.4byte _080F1B18 @ case 1\n\t"
-        "	.4byte _080F1B36 @ case 2\n\t"
-        "	.4byte _080F1CD0 @ case 3\n\t"
-        "	.4byte _080F1C2E @ case 4\n\t"
-        "	.4byte _080F1BFA @ case 5\n\t"
-        "	.4byte _080F1BC2 @ case 6\n\t"
-        "	.4byte _080F1CD0 @ case 7\n\t"
-        "	.4byte _080F1CD0 @ case 8\n\t"
-        "	.4byte _080F1CD0 @ case 9\n\t"
-        "	.4byte _080F1CD0 @ case 10\n\t"
-        "	.4byte _080F1CD0 @ case 11\n\t"
-        "	.4byte _080F1CD0 @ case 12\n\t"
-        "	.4byte _080F1CD0 @ case 13\n\t"
-        "	.4byte _080F1CD0 @ case 14\n\t"
-        "	.4byte _080F1CD0 @ case 15\n\t"
-        "	.4byte _080F1CD0 @ case 16\n\t"
-        "	.4byte _080F1CD0 @ case 17\n\t"
-        "	.4byte _080F1CD0 @ case 18\n\t"
-        "	.4byte _080F1CD0 @ case 19\n\t"
-        "	.4byte _080F1B6E @ case 20\n\t"
-        "	.4byte _080F1BA2 @ case 21\n\t"
-        "	.4byte _080F1C66 @ case 22\n\t"
-        "	.4byte _080F1C86 @ case 23\n\t"
-        "	.4byte _080F1CA6 @ case 24\n\t"
-        "	.4byte _080F1CD0 @ case 25\n\t"
-        "	.4byte _080F1CD0 @ case 26\n\t"
-        "	.4byte _080F1CD0 @ case 27\n\t"
-        "	.4byte _080F1CD0 @ case 28\n\t"
-        "	.4byte _080F1CD0 @ case 29\n\t"
-        "	.4byte _080F1CD0 @ case 30\n\t"
-        "	.4byte _080F1CD0 @ case 31\n\t"
-        "	.4byte _080F1CD0 @ case 32\n\t"
-        "	.4byte _080F1CD0 @ case 33\n\t"
-        "	.4byte _080F1CD0 @ case 34\n\t"
-        "	.4byte _080F1CD0 @ case 35\n\t"
-        "	.4byte _080F1CD0 @ case 36\n\t"
-        "	.4byte _080F1CD0 @ case 37\n\t"
-        "	.4byte _080F1CD0 @ case 38\n\t"
-        "	.4byte _080F1CD0 @ case 39\n\t"
-        "	.4byte _080F1CC6 @ case 40\n\t"
-        "_080F1B18:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1B32\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x18]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1B32:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	b _080F1CCE\n\t"
-        "_080F1B36:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #4]\n\t"
-        "	adds r0, #5\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1B50\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	b _080F1B54\n\t"
-        "_080F1B50:\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	strb r5, [r0, #0xd]\n\t"
-        "_080F1B54:\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1B68\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1B68:\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	strb r5, [r0, #0xe]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1B6E:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x18]\n\t"
-        "	adds r0, #0x13\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1B88\n\t"
-        "	ldr r1, [r4, #0x18]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	b _080F1B8C\n\t"
-        "_080F1B88:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	strb r5, [r0, #2]\n\t"
-        "_080F1B8C:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, #4\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1B9C\n\t"
-        "	ldr r1, [r4, #0x18]\n\t"
-        "	b _080F1BB6\n\t"
-        "_080F1B9C:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	strb r5, [r0, #3]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1BA2:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	adds r0, #0x13\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1BBC\n\t"
-        "	ldr r1, [r4, #0x1c]\n\t"
-        "_080F1BB6:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1BBC:\n\t"
-        "	ldr r0, [r4, #0x1c]\n\t"
-        "	strb r5, [r0, #3]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1BC2:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x14]\n\t"
-        "	adds r0, #2\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1BDC\n\t"
-        "	ldr r1, [r4, #0x14]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x1d]\n\t"
-        "	b _080F1BE0\n\t"
-        "_080F1BDC:\n\t"
-        "	ldr r0, [r4, #0x14]\n\t"
-        "	strb r5, [r0, #0x1d]\n\t"
-        "_080F1BE0:\n\t"
-        "	ldr r0, [r4, #0x14]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1BF4\n\t"
-        "	ldr r1, [r4, #0x14]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x1e]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1BF4:\n\t"
-        "	ldr r0, [r4, #0x14]\n\t"
-        "	strb r5, [r0, #0x1e]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1BFA:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x10]\n\t"
-        "	adds r0, #0x16\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1C14\n\t"
-        "	ldr r1, [r4, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x1e]\n\t"
-        "	b _080F1C18\n\t"
-        "_080F1C14:\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	strb r5, [r0, #0x1e]\n\t"
-        "_080F1C18:\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	adds r0, #8\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1C28\n\t"
-        "	ldr r1, [r4, #0x10]\n\t"
-        "	b _080F1C5A\n\t"
-        "_080F1C28:\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	strb r5, [r0, #0x1f]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1C2E:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0xc]\n\t"
-        "	adds r0, #0xf\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1C48\n\t"
-        "	ldr r1, [r4, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x1e]\n\t"
-        "	b _080F1C4C\n\t"
-        "_080F1C48:\n\t"
-        "	ldr r0, [r4, #0xc]\n\t"
-        "	strb r5, [r0, #0x1e]\n\t"
-        "_080F1C4C:\n\t"
-        "	ldr r0, [r4, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1C60\n\t"
-        "	ldr r1, [r4, #0xc]\n\t"
-        "_080F1C5A:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x1f]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1C60:\n\t"
-        "	ldr r0, [r4, #0xc]\n\t"
-        "	strb r5, [r0, #0x1f]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1C66:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #8]\n\t"
-        "	adds r0, #0x13\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1C80\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1C80:\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	strb r5, [r0, #2]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1C86:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x20]\n\t"
-        "	adds r0, #0x13\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1CA0\n\t"
-        "	ldr r1, [r4, #0x20]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1CA0:\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	strb r5, [r0, #6]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1CA6:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x24]\n\t"
-        "	adds r0, #0x13\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F1CC0\n\t"
-        "	ldr r1, [r4, #0x24]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1CC0:\n\t"
-        "	ldr r0, [r4, #0x24]\n\t"
-        "	strb r5, [r0, #0xb]\n\t"
-        "	b _080F1CD0\n\t"
-        "_080F1CC6:\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [r4, #0x28]\n\t"
-        "_080F1CCE:\n\t"
-        "	strb r5, [r0, #0x18]\n\t"
-        "_080F1CD0:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #0x17\n\t"
-        "	bgt _080F1CD8\n\t"
-        "	b _080F1A50\n\t"
-        "_080F1CD8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Free\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+#define SetStrLanguage(strptr, langptr, langfix) \
+if (IsStringJapanese(strptr)) \
+{   \
+    (langptr) = LANGUAGE_JAPANESE; \
+} \
+else \
+{ \
+    (langptr) = langfix; \
 }
 
-__attribute__((naked)) void SanitizeTVShowLocationsForRuby(TVShow *shows)
+void TranslateShowNames(TVShow *show, u32 language)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	movs r6, #0x17\n\t"
-        "_080F1CEC:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	beq _080F1D08\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	bne _080F1D18\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	cmp r0, #0x58\n\t"
-        "	bls _080F1D18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x24\n\t"
-        "	bl memset\n\t"
-        "	b _080F1D18\n\t"
-        "_080F1D08:\n\t"
-        "	ldrb r0, [r4, #0x12]\n\t"
-        "	cmp r0, #0x58\n\t"
-        "	bls _080F1D18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x24\n\t"
-        "	bl memset\n\t"
-        "_080F1D18:\n\t"
-        "	adds r4, #0x24\n\t"
-        "	adds r5, #0x24\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _080F1CEC\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    TVShow **shows;
+
+    shows = AllocZeroed(sizeof(TVShow *) * 11);
+    for (i = 0; i < LAST_TVSHOW_IDX; i++)
+    {
+        switch (show[i].common.kind)
+        {
+        case TVSHOW_FAN_CLUB_LETTER:
+        case TVSHOW_RECENT_HAPPENINGS: // NOTE: These two shows are assumed to have the same struct layout
+            shows[0] = &show[i];
+            SetStrLanguage(shows[0]->fanclubLetter.playerName, shows[0]->fanclubLetter.language, language);
+            break;
+        case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+            shows[1] = &show[i];
+            SetStrLanguage(shows[1]->fanclubOpinions.playerName, shows[1]->fanclubOpinions.language, language);
+            SetStrLanguage(shows[1]->fanclubOpinions.nickname, shows[1]->fanclubOpinions.pokemonNameLanguage, language);
+            break;
+        case TVSHOW_POKEMON_TODAY_CAUGHT:
+            shows[6] = &show[i];
+            SetStrLanguage(shows[6]->pokemonToday.playerName, shows[6]->pokemonToday.language, language);
+            SetStrLanguage(shows[6]->pokemonToday.nickname, shows[6]->pokemonToday.language2, language);
+            break;
+        case TVSHOW_SMART_SHOPPER:
+            shows[7] = &show[i];
+            SetStrLanguage(shows[7]->smartshopperShow.playerName, shows[7]->smartshopperShow.language, language);
+            break;
+        case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+            shows[5] = &show[i];
+            SetStrLanguage(shows[5]->bravoTrainerTower.playerName, shows[5]->bravoTrainerTower.playerLanguage, language);
+            SetStrLanguage(shows[5]->bravoTrainerTower.opponentName, shows[5]->bravoTrainerTower.opponentLanguage, language);
+            break;
+        case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+            shows[4] = &show[i];
+            SetStrLanguage(shows[4]->bravoTrainer.playerName, shows[4]->bravoTrainer.language, language);
+            SetStrLanguage(shows[4]->bravoTrainer.pokemonNickname, shows[4]->bravoTrainer.pokemonNameLanguage, language);
+            break;
+        case TVSHOW_NAME_RATER_SHOW:
+            shows[3] = &show[i];
+            SetStrLanguage(shows[3]->nameRaterShow.trainerName, shows[3]->nameRaterShow.language, language);
+            SetStrLanguage(shows[3]->nameRaterShow.pokemonName, shows[3]->nameRaterShow.pokemonNameLanguage, language);
+            break;
+        case TVSHOW_POKEMON_TODAY_FAILED:
+            shows[2] = &show[i];
+            SetStrLanguage(shows[2]->pokemonTodayFailed.playerName, shows[2]->pokemonTodayFailed.language, language);
+            break;
+        case TVSHOW_FISHING_ADVICE:
+            shows[8] = &show[i];
+            SetStrLanguage(shows[8]->pokemonAngler.playerName, shows[8]->pokemonAngler.language, language);
+            break;
+        case TVSHOW_WORLD_OF_MASTERS:
+            shows[9] = &show[i];
+            SetStrLanguage(shows[9]->worldOfMasters.playerName, shows[9]->worldOfMasters.language, language);
+            break;
+        case TVSHOW_MASS_OUTBREAK:
+            shows[10] = &show[i];
+            shows[10]->massOutbreak.language = language;
+            break;
+        }
+    }
+    Free(shows);
 }
 
-__attribute__((naked)) void DoTVShow(void)
+void SanitizeTVShowLocationsForRuby(TVShow *shows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080F1D60\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _080F1D64\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, _080F1D68\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F1D46\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1D46:\n\t"
-        "	subs r1, #1\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	bls _080F1D54\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1D54:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F1D6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1D60: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1D64: .4byte gSpecialVar_0x8004\n\t"
-        "_080F1D68: .4byte 0x000027CD\n\t"
-        "_080F1D6C: .4byte 0x080F1D70\n\t"
-        "_080F1D70: @ jump table\n\t"
-        "	.4byte _080F1E14 @ case 0\n\t"
-        "	.4byte _080F1E1A @ case 1\n\t"
-        "	.4byte _080F1E20 @ case 2\n\t"
-        "	.4byte _080F1E26 @ case 3\n\t"
-        "	.4byte _080F1E4A @ case 4\n\t"
-        "	.4byte _080F1E32 @ case 5\n\t"
-        "	.4byte _080F1E38 @ case 6\n\t"
-        "	.4byte _080F1E50 @ case 7\n\t"
-        "	.4byte _080F1E5C @ case 8\n\t"
-        "	.4byte _080F1E56 @ case 9\n\t"
-        "	.4byte _080F1EA4 @ case 10\n\t"
-        "	.4byte _080F1ECE @ case 11\n\t"
-        "	.4byte _080F1ED2 @ case 12\n\t"
-        "	.4byte _080F1ED2 @ case 13\n\t"
-        "	.4byte _080F1ED2 @ case 14\n\t"
-        "	.4byte _080F1ED2 @ case 15\n\t"
-        "	.4byte _080F1ED2 @ case 16\n\t"
-        "	.4byte _080F1ED2 @ case 17\n\t"
-        "	.4byte _080F1ED2 @ case 18\n\t"
-        "	.4byte _080F1ED2 @ case 19\n\t"
-        "	.4byte _080F1E3E @ case 20\n\t"
-        "	.4byte _080F1E44 @ case 21\n\t"
-        "	.4byte _080F1E62 @ case 22\n\t"
-        "	.4byte _080F1E68 @ case 23\n\t"
-        "	.4byte _080F1E6E @ case 24\n\t"
-        "	.4byte _080F1E74 @ case 25\n\t"
-        "	.4byte _080F1E7A @ case 26\n\t"
-        "	.4byte _080F1E80 @ case 27\n\t"
-        "	.4byte _080F1E86 @ case 28\n\t"
-        "	.4byte _080F1E8C @ case 29\n\t"
-        "	.4byte _080F1E92 @ case 30\n\t"
-        "	.4byte _080F1E98 @ case 31\n\t"
-        "	.4byte _080F1E9E @ case 32\n\t"
-        "	.4byte _080F1EAA @ case 33\n\t"
-        "	.4byte _080F1EB0 @ case 34\n\t"
-        "	.4byte _080F1EB6 @ case 35\n\t"
-        "	.4byte _080F1EBC @ case 36\n\t"
-        "	.4byte _080F1EC2 @ case 37\n\t"
-        "	.4byte _080F1EC8 @ case 38\n\t"
-        "	.4byte _080F1ED2 @ case 39\n\t"
-        "	.4byte _080F1E2C @ case 40\n\t"
-        "_080F1E14:\n\t"
-        "	bl DoTVShowPokemonFanClubLetter\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E1A:\n\t"
-        "	bl DoTVShowRecentHappenings\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E20:\n\t"
-        "	bl DoTVShowPokemonFanClubOpinions\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E26:\n\t"
-        "	bl DoTVShowDummiedOut\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E2C:\n\t"
-        "	bl DoTVShowPokemonNewsMassOutbreak\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E32:\n\t"
-        "	bl DoTVShowBravoTrainerPokemonProfile\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E38:\n\t"
-        "	bl DoTVShowBravoTrainerBattleTower\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E3E:\n\t"
-        "	bl DoTVShowPokemonTodaySuccessfulCapture\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E44:\n\t"
-        "	bl DoTVShowTodaysSmartShopper\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E4A:\n\t"
-        "	bl DoTVShowTheNameRaterShow\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E50:\n\t"
-        "	bl DoTVShowPokemonContestLiveUpdates\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E56:\n\t"
-        "	bl DoTVShowPokemonBattleUpdate\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E5C:\n\t"
-        "	bl DoTVShow3CheersForPokeblocks\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E62:\n\t"
-        "	bl DoTVShowPokemonTodayFailedCapture\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E68:\n\t"
-        "	bl DoTVShowPokemonAngler\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E6E:\n\t"
-        "	bl DoTVShowTheWorldOfMasters\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E74:\n\t"
-        "	bl DoTVShowTodaysRivalTrainer\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E7A:\n\t"
-        "	bl DoTVShowDewfordTrendWatcherNetwork\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E80:\n\t"
-        "	bl DoTVShowHoennTreasureInvestigators\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E86:\n\t"
-        "	bl DoTVShowFindThatGamer\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E8C:\n\t"
-        "	bl DoTVShowBreakingNewsTV\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E92:\n\t"
-        "	bl DoTVShowSecretBaseVisit\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E98:\n\t"
-        "	bl DoTVShowPokemonLotteryWinnerFlashReport\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1E9E:\n\t"
-        "	bl DoTVShowThePokemonBattleSeminar\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EA4:\n\t"
-        "	bl DoTVShowTrainerFanClubSpecial\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EAA:\n\t"
-        "	bl DoTVShowTrainerFanClub\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EB0:\n\t"
-        "	bl DoTVShowSpotTheCuties\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EB6:\n\t"
-        "	bl DoTVShowPokemonNewsBattleFrontier\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EBC:\n\t"
-        "	bl DoTVShowWhatsNo1InHoennToday\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EC2:\n\t"
-        "	bl DoTVShowSecretBaseSecrets\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1EC8:\n\t"
-        "	bl DoTVShowSafariFanClub\n\t"
-        "	b _080F1ED2\n\t"
-        "_080F1ECE:\n\t"
-        "	bl DoTVShowPokemonContestLiveUpdates2\n\t"
-        "_080F1ED2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    for (i = 0; i < LAST_TVSHOW_IDX; i++)
+    {
+        switch (shows[i].common.kind)
+        {
+        case TVSHOW_WORLD_OF_MASTERS:
+            if (shows[i].worldOfMasters.location > KANTO_MAPSEC_START)
+                memset(&shows[i], 0, sizeof(TVShow));
+            break;
+        case TVSHOW_POKEMON_TODAY_FAILED:
+            if (shows[i].pokemonTodayFailed.location > KANTO_MAPSEC_START)
+                memset(&shows[i], 0, sizeof(TVShow));
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void DoTVShowBravoTrainerPokemonProfile(void)
+// gSpecialVar_0x8004 here is set from GetRandomActiveShowIdx in EventScript_TryDoTVShow
+void DoTVShow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F1F08\n\t"
-        "	ldr r0, _080F1F0C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F1F10\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F1F14\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F1F18\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #8\n\t"
-        "	bls _080F1EFE\n\t"
-        "	b _080F2140\n\t"
-        "_080F1EFE:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F1F1C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1F08: .4byte gSaveBlock1Ptr\n\t"
-        "_080F1F0C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F1F10: .4byte 0x000027CC\n\t"
-        "_080F1F14: .4byte gSpecialVar_Result\n\t"
-        "_080F1F18: .4byte sTVShowState\n\t"
-        "_080F1F1C: .4byte 0x080F1F20\n\t"
-        "_080F1F20: @ jump table\n\t"
-        "	.4byte _080F1F44 @ case 0\n\t"
-        "	.4byte _080F1F9C @ case 1\n\t"
-        "	.4byte _080F1FD4 @ case 2\n\t"
-        "	.4byte _080F2004 @ case 3\n\t"
-        "	.4byte _080F2038 @ case 4\n\t"
-        "	.4byte _080F206C @ case 5\n\t"
-        "	.4byte _080F20B0 @ case 6\n\t"
-        "	.4byte _080F20F8 @ case 7\n\t"
-        "	.4byte _080F2128 @ case 8\n\t"
-        "_080F1F44:\n\t"
-        "	ldr r0, _080F1F84\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyContestCategoryToStringVar\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyContestRankToStringVar\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _080F1F88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	bl StringCompare\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F1F90\n\t"
-        "	ldr r1, _080F1F8C\n\t"
-        "	movs r0, #8\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1F84: .4byte gStringVar1\n\t"
-        "_080F1F88: .4byte gSpeciesNames\n\t"
-        "_080F1F8C: .4byte sTVShowState\n\t"
-        "_080F1F90:\n\t"
-        "	ldr r1, _080F1F98\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1F98: .4byte sTVShowState\n\t"
-        "_080F1F9C:\n\t"
-        "	ldr r0, _080F1FC8\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F1FCC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F1FD0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyContestCategoryToStringVar\n\t"
-        "	b _080F213A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1FC8: .4byte gStringVar1\n\t"
-        "_080F1FCC: .4byte gSpeciesNames\n\t"
-        "_080F1FD0: .4byte gStringVar2\n\t"
-        "_080F1FD4:\n\t"
-        "	ldr r0, _080F1FF0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	movs r0, #0x60\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F1FF8\n\t"
-        "	ldr r1, _080F1FF4\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F1FF0: .4byte gStringVar1\n\t"
-        "_080F1FF4: .4byte sTVShowState\n\t"
-        "_080F1FF8:\n\t"
-        "	ldr r1, _080F2000\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2000: .4byte sTVShowState\n\t"
-        "_080F2004:\n\t"
-        "	ldr r0, _080F202C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2030\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F2034\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F202C: .4byte gStringVar1\n\t"
-        "_080F2030: .4byte gStringVar2\n\t"
-        "_080F2034: .4byte sTVShowState\n\t"
-        "_080F2038:\n\t"
-        "	ldr r0, _080F2060\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2064\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F2068\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2060: .4byte gStringVar1\n\t"
-        "_080F2064: .4byte gStringVar2\n\t"
-        "_080F2068: .4byte sTVShowState\n\t"
-        "_080F206C:\n\t"
-        "	ldr r0, _080F2098\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #0x13]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyContestCategoryToStringVar\n\t"
-        "	ldr r0, _080F209C\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrh r0, [r4, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F20A4\n\t"
-        "	ldr r1, _080F20A0\n\t"
-        "	movs r0, #6\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2098: .4byte gStringVar1\n\t"
-        "_080F209C: .4byte gStringVar3\n\t"
-        "_080F20A0: .4byte sTVShowState\n\t"
-        "_080F20A4:\n\t"
-        "	ldr r1, _080F20AC\n\t"
-        "	movs r0, #7\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F20AC: .4byte sTVShowState\n\t"
-        "_080F20B0:\n\t"
-        "	ldr r0, _080F20E0\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F20E4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F20E8\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F20EC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F20F0\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r1, _080F20F4\n\t"
-        "	movs r0, #7\n\t"
-        "	b _080F213E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F20E0: .4byte gStringVar1\n\t"
-        "_080F20E4: .4byte gSpeciesNames\n\t"
-        "_080F20E8: .4byte gStringVar2\n\t"
-        "_080F20EC: .4byte gMoveNames\n\t"
-        "_080F20F0: .4byte gStringVar3\n\t"
-        "_080F20F4: .4byte sTVShowState\n\t"
-        "_080F20F8:\n\t"
-        "	ldr r0, _080F211C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x16\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2120\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2124\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F2140\n\t"
-        "	.align 2, 0\n\t"
-        "_080F211C: .4byte gStringVar1\n\t"
-        "_080F2120: .4byte gStringVar2\n\t"
-        "_080F2124: .4byte gSpeciesNames\n\t"
-        "_080F2128:\n\t"
-        "	ldr r0, _080F2154\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2158\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "_080F213A:\n\t"
-        "	ldr r1, _080F215C\n\t"
-        "	movs r0, #2\n\t"
-        "_080F213E:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080F2140:\n\t"
-        "	ldr r0, _080F2160\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2154: .4byte gStringVar1\n\t"
-        "_080F2158: .4byte gSpeciesNames\n\t"
-        "_080F215C: .4byte sTVShowState\n\t"
-        "_080F2160: .4byte sTVBravoTrainerTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004].common.active)
+    {
+        switch (gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004].common.kind)
+        {
+        case TVSHOW_FAN_CLUB_LETTER:
+            DoTVShowPokemonFanClubLetter();
+            break;
+        case TVSHOW_RECENT_HAPPENINGS:
+            DoTVShowRecentHappenings();
+            break;
+        case TVSHOW_PKMN_FAN_CLUB_OPINIONS:
+            DoTVShowPokemonFanClubOpinions();
+            break;
+        case TVSHOW_DUMMY:
+            DoTVShowDummiedOut();
+            break;
+        case TVSHOW_MASS_OUTBREAK:
+            DoTVShowPokemonNewsMassOutbreak();
+            break;
+        case TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE:
+            DoTVShowBravoTrainerPokemonProfile();
+            break;
+        case TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE:
+            DoTVShowBravoTrainerBattleTower();
+            break;
+        case TVSHOW_POKEMON_TODAY_CAUGHT:
+            DoTVShowPokemonTodaySuccessfulCapture();
+            break;
+        case TVSHOW_SMART_SHOPPER:
+            DoTVShowTodaysSmartShopper();
+            break;
+        case TVSHOW_NAME_RATER_SHOW:
+            DoTVShowTheNameRaterShow();
+            break;
+        case TVSHOW_CONTEST_LIVE_UPDATES:
+            DoTVShowPokemonContestLiveUpdates();
+            break;
+        case TVSHOW_BATTLE_UPDATE:
+            DoTVShowPokemonBattleUpdate();
+            break;
+        case TVSHOW_3_CHEERS_FOR_POKEBLOCKS:
+            DoTVShow3CheersForPokeblocks();
+            break;
+        case TVSHOW_POKEMON_TODAY_FAILED:
+            DoTVShowPokemonTodayFailedCapture();
+            break;
+        case TVSHOW_FISHING_ADVICE:
+            DoTVShowPokemonAngler();
+            break;
+        case TVSHOW_WORLD_OF_MASTERS:
+            DoTVShowTheWorldOfMasters();
+            break;
+        case TVSHOW_TODAYS_RIVAL_TRAINER:
+            DoTVShowTodaysRivalTrainer();
+            break;
+        case TVSHOW_TREND_WATCHER:
+            DoTVShowDewfordTrendWatcherNetwork();
+            break;
+        case TVSHOW_TREASURE_INVESTIGATORS:
+            DoTVShowHoennTreasureInvestigators();
+            break;
+        case TVSHOW_FIND_THAT_GAMER:
+            DoTVShowFindThatGamer();
+            break;
+        case TVSHOW_BREAKING_NEWS:
+            DoTVShowBreakingNewsTV();
+            break;
+        case TVSHOW_SECRET_BASE_VISIT:
+            DoTVShowSecretBaseVisit();
+            break;
+        case TVSHOW_LOTTO_WINNER:
+            DoTVShowPokemonLotteryWinnerFlashReport();
+            break;
+        case TVSHOW_BATTLE_SEMINAR:
+            DoTVShowThePokemonBattleSeminar();
+            break;
+        case TVSHOW_FAN_CLUB_SPECIAL:
+            DoTVShowTrainerFanClubSpecial();
+            break;
+        case TVSHOW_TRAINER_FAN_CLUB:
+            DoTVShowTrainerFanClub();
+            break;
+        case TVSHOW_CUTIES:
+            DoTVShowSpotTheCuties();
+            break;
+        case TVSHOW_FRONTIER:
+            DoTVShowPokemonNewsBattleFrontier();
+            break;
+        case TVSHOW_NUMBER_ONE:
+            DoTVShowWhatsNo1InHoennToday();
+            break;
+        case TVSHOW_SECRET_BASE_SECRETS:
+            DoTVShowSecretBaseSecrets();
+            break;
+        case TVSHOW_SAFARI_FAN_CLUB:
+            DoTVShowSafariFanClub();
+            break;
+        case TVSHOW_LILYCOVE_CONTEST_LADY:
+            DoTVShowLilycoveContestLady();
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void DoTVShowBravoTrainerBattleTower(void)
+static void DoTVShowBravoTrainerPokemonProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F2198\n\t"
-        "	ldr r0, _080F219C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F21A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F21A4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F21A8\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #0xe\n\t"
-        "	bls _080F218C\n\t"
-        "	b _080F23CA\n\t"
-        "_080F218C:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F21AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2198: .4byte gSaveBlock1Ptr\n\t"
-        "_080F219C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F21A0: .4byte 0x000027CC\n\t"
-        "_080F21A4: .4byte gSpecialVar_Result\n\t"
-        "_080F21A8: .4byte sTVShowState\n\t"
-        "_080F21AC: .4byte 0x080F21B0\n\t"
-        "_080F21B0: @ jump table\n\t"
-        "	.4byte _080F21EC @ case 0\n\t"
-        "	.4byte _080F2230 @ case 1\n\t"
-        "	.4byte _080F2280 @ case 2\n\t"
-        "	.4byte _080F22A0 @ case 3\n\t"
-        "	.4byte _080F22CC @ case 4\n\t"
-        "	.4byte _080F2314 @ case 5\n\t"
-        "	.4byte _080F2320 @ case 6\n\t"
-        "	.4byte _080F232C @ case 7\n\t"
-        "	.4byte _080F2332 @ case 8\n\t"
-        "	.4byte _080F2332 @ case 9\n\t"
-        "	.4byte _080F2332 @ case 10\n\t"
-        "	.4byte _080F234C @ case 11\n\t"
-        "	.4byte _080F2378 @ case 12\n\t"
-        "	.4byte _080F2378 @ case 13\n\t"
-        "	.4byte _080F23AC @ case 14\n\t"
-        "_080F21EC:\n\t"
-        "	ldr r0, _080F2214\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2218\n\t"
-        "	ldrh r2, [r4, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F221C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r0, [r4, #0x16]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _080F2224\n\t"
-        "	ldr r1, _080F2220\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2214: .4byte gStringVar1\n\t"
-        "_080F2218: .4byte gStringVar2\n\t"
-        "_080F221C: .4byte gSpeciesNames\n\t"
-        "_080F2220: .4byte sTVShowState\n\t"
-        "_080F2224:\n\t"
-        "	ldr r1, _080F222C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F222C: .4byte sTVShowState\n\t"
-        "_080F2230:\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bne _080F2248\n\t"
-        "	ldr r0, _080F2240\n\t"
-        "	ldr r1, _080F2244\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F2250\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2240: .4byte gStringVar1\n\t"
-        "_080F2244: .4byte gText_Lv50\n\t"
-        "_080F2248:\n\t"
-        "	ldr r0, _080F2268\n\t"
-        "	ldr r1, _080F226C\n\t"
-        "	bl StringCopy\n\t"
-        "_080F2250:\n\t"
-        "	ldrh r1, [r4, #0x16]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrb r0, [r4, #0x1c]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F2274\n\t"
-        "	ldr r1, _080F2270\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2268: .4byte gStringVar1\n\t"
-        "_080F226C: .4byte gText_OpenLevel\n\t"
-        "_080F2270: .4byte sTVShowState\n\t"
-        "_080F2274:\n\t"
-        "	ldr r1, _080F227C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F227C: .4byte sTVShowState\n\t"
-        "_080F2280:\n\t"
-        "	ldr r0, _080F229C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #0x16]\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "_080F2294:\n\t"
-        "	ldrb r0, [r4, #0x1b]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F22EE\n\t"
-        "	b _080F2308\n\t"
-        "	.align 2, 0\n\t"
-        "_080F229C: .4byte gStringVar1\n\t"
-        "_080F22A0:\n\t"
-        "	ldr r0, _080F22C0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F22C4\n\t"
-        "	ldrh r2, [r4, #0x14]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F22C8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F2294\n\t"
-        "	.align 2, 0\n\t"
-        "_080F22C0: .4byte gStringVar1\n\t"
-        "_080F22C4: .4byte gStringVar2\n\t"
-        "_080F22C8: .4byte gSpeciesNames\n\t"
-        "_080F22CC:\n\t"
-        "	ldr r0, _080F22F8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F22FC\n\t"
-        "	ldrh r2, [r4, #0x14]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2300\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #0x1b]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F2308\n\t"
-        "_080F22EE:\n\t"
-        "	ldr r1, _080F2304\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F22F8: .4byte gStringVar1\n\t"
-        "_080F22FC: .4byte gStringVar2\n\t"
-        "_080F2300: .4byte gSpeciesNames\n\t"
-        "_080F2304: .4byte sTVShowState\n\t"
-        "_080F2308:\n\t"
-        "	ldr r1, _080F2310\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2310: .4byte sTVShowState\n\t"
-        "_080F2314:\n\t"
-        "	ldr r0, _080F231C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	b _080F2336\n\t"
-        "	.align 2, 0\n\t"
-        "_080F231C: .4byte gStringVar1\n\t"
-        "_080F2320:\n\t"
-        "	ldr r0, _080F2328\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	b _080F2336\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2328: .4byte gStringVar1\n\t"
-        "_080F232C:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F23CA\n\t"
-        "_080F2332:\n\t"
-        "	ldr r0, _080F2344\n\t"
-        "	adds r1, r4, #2\n\t"
-        "_080F2336:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F2348\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2344: .4byte gStringVar1\n\t"
-        "_080F2348: .4byte sTVShowState\n\t"
-        "_080F234C:\n\t"
-        "	ldr r0, _080F2364\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r0, [r4, #0x1b]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F236C\n\t"
-        "	ldr r1, _080F2368\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2364: .4byte gStringVar1\n\t"
-        "_080F2368: .4byte sTVShowState\n\t"
-        "_080F236C:\n\t"
-        "	ldr r1, _080F2374\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2374: .4byte sTVShowState\n\t"
-        "_080F2378:\n\t"
-        "	ldr r0, _080F239C\n\t"
-        "	ldrh r1, [r4, #0x18]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F23A0\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F23A4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F23A8\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F23CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080F239C: .4byte gStringVar1\n\t"
-        "_080F23A0: .4byte gStringVar2\n\t"
-        "_080F23A4: .4byte gStringVar3\n\t"
-        "_080F23A8: .4byte sTVShowState\n\t"
-        "_080F23AC:\n\t"
-        "	ldr r0, _080F23DC\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F23E0\n\t"
-        "	ldrh r2, [r4, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F23E4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F23CA:\n\t"
-        "	ldr r0, _080F23E8\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F23DC: .4byte gStringVar1\n\t"
-        "_080F23E0: .4byte gStringVar2\n\t"
-        "_080F23E4: .4byte gSpeciesNames\n\t"
-        "_080F23E8: .4byte sTVBravoTrainerBattleTowerTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        CopyContestCategoryToStringVar(1, show->bravoTrainer.contestCategory);
+        CopyContestRankToStringVar(2, show->bravoTrainer.contestRank);
+        if (!StringCompare(gSpeciesNames[show->bravoTrainer.species], show->bravoTrainer.pokemonNickname))
+            sTVShowState = 8;
+        else
+            sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar1, gSpeciesNames[show->bravoTrainer.species]);
+        StringCopy_Nickname(gStringVar2, show->bravoTrainer.pokemonNickname);
+        CopyContestCategoryToStringVar(2, show->bravoTrainer.contestCategory);
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        if (show->bravoTrainer.contestResult == 0) // placed first
+            sTVShowState = 3;
+        else
+            sTVShowState = 4;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        CopyEasyChatWord(gStringVar2, show->bravoTrainer.words[0]);
+        ConvertIntToDecimalString(2, show->bravoTrainer.contestResult + 1);
+        sTVShowState = 5;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        CopyEasyChatWord(gStringVar2, show->bravoTrainer.words[0]);
+        ConvertIntToDecimalString(2, show->bravoTrainer.contestResult + 1);
+        sTVShowState = 5;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        CopyContestCategoryToStringVar(1, show->bravoTrainer.contestCategory);
+        CopyEasyChatWord(gStringVar3, show->bravoTrainer.words[1]);
+        if (show->bravoTrainer.move)
+            sTVShowState = 6;
+        else
+            sTVShowState = 7;
+        break;
+    case 6:
+        StringCopy(gStringVar1, gSpeciesNames[show->bravoTrainer.species]);
+        StringCopy(gStringVar2, gMoveNames[show->bravoTrainer.move]);
+        CopyEasyChatWord(gStringVar3, show->bravoTrainer.words[1]);
+        sTVShowState = 7;
+        break;
+    case 7:
+        StringCopy(gStringVar1, show->bravoTrainer.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->bravoTrainer.species]);
+        TVShowDone();
+        break;
+    case 8:
+        StringCopy(gStringVar1, gSpeciesNames[show->bravoTrainer.species]);
+        sTVShowState = 2;
+        break;
+    }
+    ShowFieldMessage(sTVBravoTrainerTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTodaysSmartShopper(void)
+// This is the TV show triggered by accepting the reporter's interview in the lobby of Battle Tower.
+// The reporter had asked the player if they were satisfied or not with the challenge, and then asked
+// for a one word Easy Chat description of their feelings about the challenge.
+static void DoTVShowBravoTrainerBattleTower(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F2420\n\t"
-        "	ldr r0, _080F2424\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F2428\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F242C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2430\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0xc\n\t"
-        "	bls _080F2414\n\t"
-        "	b _080F2606\n\t"
-        "_080F2414:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F2434\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2420: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2424: .4byte gSpecialVar_0x8004\n\t"
-        "_080F2428: .4byte 0x000027CC\n\t"
-        "_080F242C: .4byte gSpecialVar_Result\n\t"
-        "_080F2430: .4byte sTVShowState\n\t"
-        "_080F2434: .4byte 0x080F2438\n\t"
-        "_080F2438: @ jump table\n\t"
-        "	.4byte _080F246C @ case 0\n\t"
-        "	.4byte _080F24A8 @ case 1\n\t"
-        "	.4byte _080F24F0 @ case 2\n\t"
-        "	.4byte _080F2502 @ case 3\n\t"
-        "	.4byte _080F24F0 @ case 4\n\t"
-        "	.4byte _080F24F0 @ case 5\n\t"
-        "	.4byte _080F252C @ case 6\n\t"
-        "	.4byte _080F255C @ case 7\n\t"
-        "	.4byte _080F258C @ case 8\n\t"
-        "	.4byte _080F2598 @ case 9\n\t"
-        "	.4byte _080F25A6 @ case 10\n\t"
-        "	.4byte _080F25B8 @ case 11\n\t"
-        "	.4byte _080F25F8 @ case 12\n\t"
-        "_080F246C:\n\t"
-        "	ldr r0, _080F2490\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2494\n\t"
-        "	ldrb r1, [r5, #0x12]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bls _080F249C\n\t"
-        "	ldr r1, _080F2498\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2490: .4byte gStringVar1\n\t"
-        "_080F2494: .4byte gStringVar2\n\t"
-        "_080F2498: .4byte sTVShowState\n\t"
-        "_080F249C:\n\t"
-        "	ldr r1, _080F24A4\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F24A4: .4byte sTVShowState\n\t"
-        "_080F24A8:\n\t"
-        "	ldr r0, _080F24E4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080F24E8\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r4, _080F24EC\n\t"
-        "	bl Random\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	adds r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F24E4: .4byte gStringVar1\n\t"
-        "_080F24E8: .4byte gStringVar2\n\t"
-        "_080F24EC: .4byte sTVShowState\n\t"
-        "_080F24F0:\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F24FC\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2606\n\t"
-        "_080F24FC:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2606\n\t"
-        "_080F2502:\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F2520\n\t"
-        "	ldr r1, _080F251C\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F251C: .4byte sTVShowState\n\t"
-        "_080F2520:\n\t"
-        "	ldr r1, _080F2528\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2528: .4byte sTVShowState\n\t"
-        "_080F252C:\n\t"
-        "	ldr r4, _080F2554\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F2574\n\t"
-        "	ldr r1, _080F2558\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2554: .4byte gStringVar2\n\t"
-        "_080F2558: .4byte sTVShowState\n\t"
-        "_080F255C:\n\t"
-        "	ldr r4, _080F2584\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #0x10]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "_080F2574:\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F25D8\n\t"
-        "	ldr r1, _080F2588\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2584: .4byte gStringVar2\n\t"
-        "_080F2588: .4byte sTVShowState\n\t"
-        "_080F258C:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bls _080F25B2\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2606\n\t"
-        "_080F2598:\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_080EFF10\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F2606\n\t"
-        "_080F25A6:\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F25B2\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2606\n\t"
-        "_080F25B2:\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F2606\n\t"
-        "_080F25B8:\n\t"
-        "	ldr r0, _080F25E0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080F25E4\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F25EC\n\t"
-        "_080F25D8:\n\t"
-        "	ldr r1, _080F25E8\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F25E0: .4byte gStringVar1\n\t"
-        "_080F25E4: .4byte gStringVar2\n\t"
-        "_080F25E8: .4byte sTVShowState\n\t"
-        "_080F25EC:\n\t"
-        "	ldr r1, _080F25F4\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2606\n\t"
-        "	.align 2, 0\n\t"
-        "_080F25F4: .4byte sTVShowState\n\t"
-        "_080F25F8:\n\t"
-        "	ldr r0, _080F2618\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F2606:\n\t"
-        "	ldr r0, _080F261C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2618: .4byte gStringVar1\n\t"
-        "_080F261C: .4byte sTVTodaysSmartShopperTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch(state)
+    {
+    case BRAVOTOWER_STATE_INTRO:
+        StringCopy(gStringVar1, show->bravoTrainerTower.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->bravoTrainerTower.species]);
+        if (show->bravoTrainerTower.numFights >= FRONTIER_STAGES_PER_CHALLENGE)
+            sTVShowState = BRAVOTOWER_STATE_NEW_RECORD;
+        else
+            sTVShowState = BRAVOTOWER_STATE_LOST;
+        break;
+    case BRAVOTOWER_STATE_NEW_RECORD:
+        // The TV show states a "new record" was achieved as long as all the battles in the challenge were attempted,
+        // regardless of any previous records or whether the final battle was won or lost.
+        if (show->bravoTrainerTower.btLevel == FRONTIER_MAX_LEVEL_50)
+            StringCopy(gStringVar1, gText_Lv50);
+        else
+            StringCopy(gStringVar1, gText_OpenLevel);
+        ConvertIntToDecimalString(1, show->bravoTrainerTower.numFights);
+        if (show->bravoTrainerTower.wonTheChallenge == TRUE)
+            sTVShowState = BRAVOTOWER_STATE_WON;
+        else
+            sTVShowState = BRAVOTOWER_STATE_LOST_FINAL;
+        break;
+    case BRAVOTOWER_STATE_LOST:
+        StringCopy(gStringVar1, show->bravoTrainerTower.opponentName);
+        ConvertIntToDecimalString(1, show->bravoTrainerTower.numFights + 1);
+        if (show->bravoTrainerTower.interviewResponse == 0)
+            sTVShowState = BRAVOTOWER_STATE_SATISFIED;
+        else
+            sTVShowState = BRAVOTOWER_STATE_UNSATISFIED;
+        break;
+    case BRAVOTOWER_STATE_WON:
+        StringCopy(gStringVar1, show->bravoTrainerTower.opponentName);
+        StringCopy(gStringVar2, gSpeciesNames[show->bravoTrainerTower.defeatedSpecies]);
+        if (show->bravoTrainerTower.interviewResponse == 0)
+            sTVShowState = BRAVOTOWER_STATE_SATISFIED;
+        else
+            sTVShowState = BRAVOTOWER_STATE_UNSATISFIED;
+        break;
+    case BRAVOTOWER_STATE_LOST_FINAL:
+        StringCopy(gStringVar1, show->bravoTrainerTower.opponentName);
+        StringCopy(gStringVar2, gSpeciesNames[show->bravoTrainerTower.defeatedSpecies]);
+        if (show->bravoTrainerTower.interviewResponse == 0)
+            sTVShowState = BRAVOTOWER_STATE_SATISFIED;
+        else
+            sTVShowState = BRAVOTOWER_STATE_UNSATISFIED;
+        break;
+    case BRAVOTOWER_STATE_SATISFIED:
+        StringCopy(gStringVar1, show->bravoTrainerTower.opponentName);
+        sTVShowState = BRAVOTOWER_STATE_RESPONSE;
+        break;
+    case BRAVOTOWER_STATE_UNSATISFIED:
+        StringCopy(gStringVar1, show->bravoTrainerTower.opponentName);
+        sTVShowState = BRAVOTOWER_STATE_RESPONSE;
+        break;
+    case BRAVOTOWER_STATE_UNUSED_1:
+        sTVShowState = BRAVOTOWER_STATE_RESPONSE;
+        break;
+    case BRAVOTOWER_STATE_UNUSED_2:
+    case BRAVOTOWER_STATE_UNUSED_3:
+    case BRAVOTOWER_STATE_UNUSED_4:
+        StringCopy(gStringVar1, show->bravoTrainerTower.playerName);
+        sTVShowState = BRAVOTOWER_STATE_RESPONSE;
+        break;
+    case BRAVOTOWER_STATE_RESPONSE:
+        CopyEasyChatWord(gStringVar1, show->bravoTrainerTower.words[0]);
+        if (show->bravoTrainerTower.interviewResponse == 0)
+            sTVShowState = BRAVOTOWER_STATE_RESPONSE_SATISFIED;
+        else
+            sTVShowState = BRAVOTOWER_STATE_RESPONSE_UNSATISFIED;
+        break;
+    case BRAVOTOWER_STATE_RESPONSE_SATISFIED:
+    case BRAVOTOWER_STATE_RESPONSE_UNSATISFIED:
+        CopyEasyChatWord(gStringVar1, show->bravoTrainerTower.words[0]);
+        StringCopy(gStringVar2, show->bravoTrainerTower.playerName);
+        StringCopy(gStringVar3, show->bravoTrainerTower.opponentName);
+        sTVShowState = BRAVOTOWER_STATE_OUTRO;
+        break;
+    case BRAVOTOWER_STATE_OUTRO:
+        StringCopy(gStringVar1, show->bravoTrainerTower.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->bravoTrainerTower.species]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVBravoTrainerBattleTowerTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTheNameRaterShow(void)
+static void DoTVShowTodaysSmartShopper(void)
+{
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch(state)
+    {
+    case SMARTSHOPPER_STATE_INTRO:
+        StringCopy(gStringVar1, show->smartshopperShow.playerName);
+        GetMapName(gStringVar2, show->smartshopperShow.shopLocation, 0);
+        if (show->smartshopperShow.itemAmounts[0] >= 255)
+            sTVShowState = SMARTSHOPPER_STATE_CLERK_MAX;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_CLERK_NORMAL;
+        break;
+    case SMARTSHOPPER_STATE_CLERK_NORMAL:
+        StringCopy(gStringVar1, show->smartshopperShow.playerName);
+        StringCopy(gStringVar2, GetItemName(show->smartshopperShow.itemIds[0]));
+        ConvertIntToDecimalString(2, show->smartshopperShow.itemAmounts[0]);
+        // Pick a random comment (SMARTSHOPPER_STATE_RAND_COMMENT_#)
+        sTVShowState += SMARTSHOPPER_STATE_CLERK_NORMAL + (Random() % (SMARTSHOPPER_STATE_RAND_COMMENT_4 - SMARTSHOPPER_STATE_RAND_COMMENT_1 + 1));
+        break;
+    case SMARTSHOPPER_STATE_RAND_COMMENT_1:
+    case SMARTSHOPPER_STATE_RAND_COMMENT_3:
+    case SMARTSHOPPER_STATE_RAND_COMMENT_4:
+        if (show->smartshopperShow.itemIds[1] != ITEM_NONE)
+            sTVShowState = SMARTSHOPPER_STATE_SECOND_ITEM;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_IS_VIP;
+        break;
+    case SMARTSHOPPER_STATE_RAND_COMMENT_2:
+        ConvertIntToDecimalString(2, show->smartshopperShow.itemAmounts[0] + 1);
+        if (show->smartshopperShow.itemIds[1] != ITEM_NONE)
+            sTVShowState = SMARTSHOPPER_STATE_SECOND_ITEM;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_IS_VIP;
+        break;
+    case SMARTSHOPPER_STATE_SECOND_ITEM:
+        // Clerk describes 2nd type of item player purchased
+        StringCopy(gStringVar2, GetItemName(show->smartshopperShow.itemIds[1]));
+        ConvertIntToDecimalString(2, show->smartshopperShow.itemAmounts[1]);
+        if (show->smartshopperShow.itemIds[2] != ITEM_NONE)
+            sTVShowState = SMARTSHOPPER_STATE_THIRD_ITEM;
+        else if (show->smartshopperShow.priceReduced == TRUE)
+            sTVShowState = SMARTSHOPPER_STATE_DURING_SALE;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_NORMAL;
+        break;
+    case SMARTSHOPPER_STATE_THIRD_ITEM:
+        // Clerk describes 3rd type of item player purchased
+        StringCopy(gStringVar2, GetItemName(show->smartshopperShow.itemIds[2]));
+        ConvertIntToDecimalString(2, show->smartshopperShow.itemAmounts[2]);
+        if (show->smartshopperShow.priceReduced == TRUE)
+            sTVShowState = SMARTSHOPPER_STATE_DURING_SALE;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_NORMAL;
+        break;
+    case SMARTSHOPPER_STATE_DURING_SALE:
+        if (show->smartshopperShow.itemAmounts[0] >= 255)
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_MAX;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_NORMAL;
+        break;
+    case SMARTSHOPPER_STATE_OUTRO_NORMAL:
+        SmartShopper_BufferPurchaseTotal(1, show);
+        TVShowDone();
+        break;
+    case SMARTSHOPPER_STATE_IS_VIP:
+        // Clerk says customer is a VIP
+        // Said if player only purchased one type of item
+        if (show->smartshopperShow.priceReduced == TRUE)
+            sTVShowState = SMARTSHOPPER_STATE_DURING_SALE;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_NORMAL;
+        break;
+    case SMARTSHOPPER_STATE_CLERK_MAX:
+        // Clerk's comments if player purchased maximum number of 1st item
+        StringCopy(gStringVar1, show->smartshopperShow.playerName);
+        StringCopy(gStringVar2, GetItemName(show->smartshopperShow.itemIds[0]));
+        if (show->smartshopperShow.priceReduced == TRUE)
+            sTVShowState = SMARTSHOPPER_STATE_DURING_SALE;
+        else
+            sTVShowState = SMARTSHOPPER_STATE_OUTRO_MAX;
+        break;
+    case SMARTSHOPPER_STATE_OUTRO_MAX:
+        // Outro comments if player purchased maximum number of 1st item
+        StringCopy(gStringVar1, show->smartshopperShow.playerName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVTodaysSmartShopperTextGroup[state]);
+}
+
+static __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -12713,7 +4457,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "_080F265C: .4byte 0x000027CC\n\t"
         "_080F2660: .4byte gSpecialVar_Result\n\t"
         "_080F2664: .4byte sTVShowState\n\t"
-        "_080F2668: .4byte 0x080F266C\n\t"
+        "_080F2668: .4byte _080F266C\n\t"
         "_080F266C: @ jump table\n\t"
         "	.4byte _080F26B8 @ case 0\n\t"
         "	.4byte _080F2700 @ case 1\n\t"
@@ -12752,7 +4496,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	bl StringCopy_Nickname\n\t"
         "	ldr r4, _080F26FC\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl TV_GetNicknameSumMod8\n\t"
+        "	bl GetRandomNameRaterStateFromName\n\t"
         "	adds r0, #1\n\t"
         "	strb r0, [r4]\n\t"
         "	b _080F28E0\n\t"
@@ -12829,14 +4573,14 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	str r4, [sp]\n\t"
         "	str r5, [sp, #4]\n\t"
         "	movs r0, #2\n\t"
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r1, _080F27A0\n\t"
         "	movs r0, #0xc\n\t"
         "	strb r0, [r1]\n\t"
@@ -12867,14 +4611,14 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #2\n\t"
         "	movs r3, #0\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	str r4, [sp]\n\t"
         "	str r5, [sp, #4]\n\t"
         "	movs r0, #2\n\t"
         "	movs r1, #0\n\t"
         "	movs r2, #3\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r1, _080F27F0\n\t"
         "	movs r0, #0xe\n\t"
         "	strb r0, [r1]\n\t"
@@ -12890,7 +4634,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #2\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	str r4, [sp]\n\t"
         "	str r5, [sp, #4]\n\t"
         "	movs r0, #2\n\t"
@@ -12905,7 +4649,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #2\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r0, _080F2850\n\t"
         "	ldrh r2, [r5, #2]\n\t"
         "	lsls r1, r2, #1\n\t"
@@ -12921,7 +4665,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #3\n\t"
         "	movs r3, #2\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r1, _080F2858\n\t"
         "	movs r0, #0x10\n\t"
         "	strb r0, [r1]\n\t"
@@ -12938,7 +4682,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #2\n\t"
         "	movs r3, #2\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	movs r0, #0\n\t"
         "	str r0, [sp]\n\t"
         "	str r5, [sp, #4]\n\t"
@@ -12946,7 +4690,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #3\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r1, _080F2888\n\t"
         "	movs r0, #0x11\n\t"
         "	strb r0, [r1]\n\t"
@@ -12960,7 +4704,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r1, #0\n\t"
         "	movs r2, #2\n\t"
         "	movs r3, #1\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r0, _080F28C8\n\t"
         "	ldrh r2, [r5, #0x1c]\n\t"
         "	lsls r1, r2, #1\n\t"
@@ -12977,7 +4721,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
         "	movs r2, #3\n\t"
         "	movs r3, #2\n\t"
         "_080F28BC:\n\t"
-        "	bl TV_GetNicknameSubstring\n\t"
+        "	bl GetNicknameSubstring\n\t"
         "	ldr r1, _080F28D0\n\t"
         "	movs r0, #0x12\n\t"
         "	strb r0, [r1]\n\t"
@@ -13008,7 +4752,7 @@ __attribute__((naked)) void DoTVShowTheNameRaterShow(void)
     );
 }
 
-__attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
+static __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -13044,7 +4788,7 @@ __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
         "_080F2938: .4byte 0x000027CC\n\t"
         "_080F293C: .4byte gSpecialVar_Result\n\t"
         "_080F2940: .4byte sTVShowState\n\t"
-        "_080F2944: .4byte 0x080F2948\n\t"
+        "_080F2944: .4byte _080F2948\n\t"
         "_080F2948: @ jump table\n\t"
         "	.4byte _080F2978 @ case 0\n\t"
         "	.4byte _080F29CC @ case 1\n\t"
@@ -13107,7 +4851,7 @@ __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
         "	bl StringCopy\n\t"
         "	ldrb r1, [r5, #0x12]\n\t"
         "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
+        "	bl ConvertIntToDecimalString\n\t"
         "	ldrb r0, [r5, #0x12]\n\t"
         "	cmp r0, #3\n\t"
         "	bhi _080F2A00\n\t"
@@ -13221,7 +4965,7 @@ __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
         "	bl StringCopy_Nickname\n\t"
         "	ldrh r1, [r5, #0x10]\n\t"
         "	movs r0, #2\n\t"
-        "	bl TV_GetSomeOtherSpeciesAlreadySeenByPlayer_AndPrintName\n\t"
+        "	bl GetRandomDifferentSpeciesAndNameSeenByPlayer\n\t"
         "	b _080F2B1A\n\t"
         "	.align 2, 0\n\t"
         "_080F2AF4: .4byte gStringVar1\n\t"
@@ -13266,707 +5010,197 @@ __attribute__((naked)) void DoTVShowPokemonTodaySuccessfulCapture(void)
     );
 }
 
-__attribute__((naked)) void DoTVShowPokemonTodayFailedCapture(void)
+static void DoTVShowPokemonTodayFailedCapture(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F2B80\n\t"
-        "	ldr r0, _080F2B84\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F2B88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F2B8C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2B90\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080F2B76\n\t"
-        "	b _080F2CA0\n\t"
-        "_080F2B76:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F2B94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2B80: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2B84: .4byte gSpecialVar_0x8004\n\t"
-        "_080F2B88: .4byte 0x000027CC\n\t"
-        "_080F2B8C: .4byte gSpecialVar_Result\n\t"
-        "_080F2B90: .4byte sTVShowState\n\t"
-        "_080F2B94: .4byte 0x080F2B98\n\t"
-        "_080F2B98: @ jump table\n\t"
-        "	.4byte _080F2BB4 @ case 0\n\t"
-        "	.4byte _080F2BE8 @ case 1\n\t"
-        "	.4byte _080F2C3C @ case 2\n\t"
-        "	.4byte _080F2C3C @ case 3\n\t"
-        "	.4byte _080F2C80 @ case 4\n\t"
-        "	.4byte _080F2C80 @ case 5\n\t"
-        "	.4byte _080F2C9C @ case 6\n\t"
-        "_080F2BB4:\n\t"
-        "	ldr r0, _080F2BD8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2BDC\n\t"
-        "	ldrh r2, [r4, #0xc]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2BE0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F2BE4\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2BD8: .4byte gStringVar1\n\t"
-        "_080F2BDC: .4byte gStringVar2\n\t"
-        "_080F2BE0: .4byte gSpeciesNames\n\t"
-        "_080F2BE4: .4byte sTVShowState\n\t"
-        "_080F2BE8:\n\t"
-        "	ldr r0, _080F2C1C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2C20\n\t"
-        "	ldrb r1, [r4, #0x12]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r0, _080F2C24\n\t"
-        "	ldrh r2, [r4, #0xe]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2C28\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #0x11]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F2C30\n\t"
-        "	ldr r1, _080F2C2C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2C1C: .4byte gStringVar1\n\t"
-        "_080F2C20: .4byte gStringVar2\n\t"
-        "_080F2C24: .4byte gStringVar3\n\t"
-        "_080F2C28: .4byte gSpeciesNames\n\t"
-        "_080F2C2C: .4byte sTVShowState\n\t"
-        "_080F2C30:\n\t"
-        "	ldr r1, _080F2C38\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2C38: .4byte sTVShowState\n\t"
-        "_080F2C3C:\n\t"
-        "	ldr r0, _080F2C6C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F2C74\n\t"
-        "	ldr r1, _080F2C70\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2C6C: .4byte gStringVar1\n\t"
-        "_080F2C70: .4byte sTVShowState\n\t"
-        "_080F2C74:\n\t"
-        "	ldr r1, _080F2C7C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2C7C: .4byte sTVShowState\n\t"
-        "_080F2C80:\n\t"
-        "	ldr r0, _080F2C94\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F2C98\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2CA0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2C94: .4byte gStringVar1\n\t"
-        "_080F2C98: .4byte sTVShowState\n\t"
-        "_080F2C9C:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F2CA0:\n\t"
-        "	ldr r0, _080F2CB4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2CB4: .4byte sTVPokemonTodayFailedTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->pokemonTodayFailed.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonTodayFailed.species]);
+        sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->pokemonTodayFailed.playerName);
+        GetMapName(gStringVar2, show->pokemonTodayFailed.location, 0);
+        StringCopy(gStringVar3, gSpeciesNames[show->pokemonTodayFailed.species2]);
+        if (show->pokemonTodayFailed.outcome == 1)
+            sTVShowState = 3;
+        else
+            sTVShowState = 2;
+        break;
+    case 2:
+    case 3:
+        StringCopy(gStringVar1, show->pokemonTodayFailed.playerName);
+        ConvertIntToDecimalString(1, show->pokemonTodayFailed.nBallsUsed);
+        if (Random() % 3 == 0)
+            sTVShowState = 5;
+        else
+            sTVShowState = 4;
+        break;
+    case 4:
+    case 5:
+        StringCopy(gStringVar1, show->pokemonTodayFailed.playerName);
+        sTVShowState = 6;
+        break;
+    case 6:
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVPokemonTodayFailedTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonFanClubLetter(void)
+static void DoTVShowPokemonFanClubLetter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _080F2CEC\n\t"
-        "	ldr r0, _080F2CF0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F2CF4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F2CF8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2CFC\n\t"
-        "	ldrb r7, [r0]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r7, #0x33\n\t"
-        "	bls _080F2CE0\n\t"
-        "	b _080F2ED0\n\t"
-        "_080F2CE0:\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	ldr r1, _080F2D00\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2CEC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2CF0: .4byte gSpecialVar_0x8004\n\t"
-        "_080F2CF4: .4byte 0x000027CC\n\t"
-        "_080F2CF8: .4byte gSpecialVar_Result\n\t"
-        "_080F2CFC: .4byte sTVShowState\n\t"
-        "_080F2D00: .4byte 0x080F2D04\n\t"
-        "_080F2D04: @ jump table\n\t"
-        "	.4byte _080F2DD4 @ case 0\n\t"
-        "	.4byte _080F2E08 @ case 1\n\t"
-        "	.4byte _080F2E34 @ case 2\n\t"
-        "	.4byte _080F2E3A @ case 3\n\t"
-        "	.4byte _080F2E52 @ case 4\n\t"
-        "	.4byte _080F2E52 @ case 5\n\t"
-        "	.4byte _080F2E52 @ case 6\n\t"
-        "	.4byte _080F2E64 @ case 7\n\t"
-        "	.4byte _080F2ED0 @ case 8\n\t"
-        "	.4byte _080F2ED0 @ case 9\n\t"
-        "	.4byte _080F2ED0 @ case 10\n\t"
-        "	.4byte _080F2ED0 @ case 11\n\t"
-        "	.4byte _080F2ED0 @ case 12\n\t"
-        "	.4byte _080F2ED0 @ case 13\n\t"
-        "	.4byte _080F2ED0 @ case 14\n\t"
-        "	.4byte _080F2ED0 @ case 15\n\t"
-        "	.4byte _080F2ED0 @ case 16\n\t"
-        "	.4byte _080F2ED0 @ case 17\n\t"
-        "	.4byte _080F2ED0 @ case 18\n\t"
-        "	.4byte _080F2ED0 @ case 19\n\t"
-        "	.4byte _080F2ED0 @ case 20\n\t"
-        "	.4byte _080F2ED0 @ case 21\n\t"
-        "	.4byte _080F2ED0 @ case 22\n\t"
-        "	.4byte _080F2ED0 @ case 23\n\t"
-        "	.4byte _080F2ED0 @ case 24\n\t"
-        "	.4byte _080F2ED0 @ case 25\n\t"
-        "	.4byte _080F2ED0 @ case 26\n\t"
-        "	.4byte _080F2ED0 @ case 27\n\t"
-        "	.4byte _080F2ED0 @ case 28\n\t"
-        "	.4byte _080F2ED0 @ case 29\n\t"
-        "	.4byte _080F2ED0 @ case 30\n\t"
-        "	.4byte _080F2ED0 @ case 31\n\t"
-        "	.4byte _080F2ED0 @ case 32\n\t"
-        "	.4byte _080F2ED0 @ case 33\n\t"
-        "	.4byte _080F2ED0 @ case 34\n\t"
-        "	.4byte _080F2ED0 @ case 35\n\t"
-        "	.4byte _080F2ED0 @ case 36\n\t"
-        "	.4byte _080F2ED0 @ case 37\n\t"
-        "	.4byte _080F2ED0 @ case 38\n\t"
-        "	.4byte _080F2ED0 @ case 39\n\t"
-        "	.4byte _080F2ED0 @ case 40\n\t"
-        "	.4byte _080F2ED0 @ case 41\n\t"
-        "	.4byte _080F2ED0 @ case 42\n\t"
-        "	.4byte _080F2ED0 @ case 43\n\t"
-        "	.4byte _080F2ED0 @ case 44\n\t"
-        "	.4byte _080F2ED0 @ case 45\n\t"
-        "	.4byte _080F2ED0 @ case 46\n\t"
-        "	.4byte _080F2ED0 @ case 47\n\t"
-        "	.4byte _080F2ED0 @ case 48\n\t"
-        "	.4byte _080F2ED0 @ case 49\n\t"
-        "	.4byte _080F2E86 @ case 50\n\t"
-        "	.4byte _080F2EAC @ case 51\n\t"
-        "_080F2DD4:\n\t"
-        "	ldr r0, _080F2DF8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x10\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F2DFC\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F2E00\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F2E04\n\t"
-        "	movs r0, #0x32\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2ED0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2DF8: .4byte gStringVar1\n\t"
-        "_080F2DFC: .4byte gStringVar2\n\t"
-        "_080F2E00: .4byte gSpeciesNames\n\t"
-        "_080F2E04: .4byte sTVShowState\n\t"
-        "_080F2E08:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r2, r0, #1\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _080F2E28\n\t"
-        "	ldr r1, _080F2E24\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2ED0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2E24: .4byte sTVShowState\n\t"
-        "_080F2E28:\n\t"
-        "	ldr r1, _080F2E30\n\t"
-        "	adds r0, r2, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2ED0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2E30: .4byte sTVShowState\n\t"
-        "_080F2E34:\n\t"
-        "	movs r0, #0x33\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F2ED0\n\t"
-        "_080F2E3A:\n\t"
-        "	bl Random\n\t"
-        "	ldrb r4, [r6]\n\t"
-        "	adds r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F2ED0\n\t"
-        "_080F2E52:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TV_FanClubLetter_RandomWordToStringVar3\n\t"
-        "	ldr r1, _080F2E60\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2ED0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2E60: .4byte sTVShowState\n\t"
-        "_080F2E64:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, #0x46\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F2ED0\n\t"
-        "_080F2E86:\n\t"
-        "	ldr r4, _080F2EA4\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	ldr r1, _080F2EA8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2EDC\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2EA4: .4byte gStringVar4\n\t"
-        "_080F2EA8: .4byte sTVShowState\n\t"
-        "_080F2EAC:\n\t"
-        "	ldr r4, _080F2EC8\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	ldr r1, _080F2ECC\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F2EDC\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2EC8: .4byte gStringVar4\n\t"
-        "_080F2ECC: .4byte sTVShowState\n\t"
-        "_080F2ED0:\n\t"
-        "	ldr r0, _080F2EE4\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "_080F2EDC:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2EE4: .4byte sTVFanClubTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+    u16 rval;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->fanclubLetter.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->fanclubLetter.species]);
+        sTVShowState = 50;
+        break;
+    case 1:
+        rval = (Random() % 4) + 1;
+        if (rval == 1)
+            sTVShowState = 2;
+        else
+            sTVShowState = rval + 2;
+        break;
+    case 2:
+        sTVShowState = 51;
+        break;
+    case 3:
+        sTVShowState += (Random() % 3) + 1;
+        break;
+    case 4:
+    case 5:
+    case 6:
+        GetRandomWordFromShow(show);
+        sTVShowState = 7;
+        break;
+    case 7:
+        rval = (Random() % 0x1f) + 0x46;
+        ConvertIntToDecimalString(2, rval);
+        TVShowDone();
+        break;
+    case 50:
+        ConvertEasyChatWordsToString(gStringVar4, show->fanclubLetter.words, 2, 2);
+        ShowFieldMessage(gStringVar4);
+        sTVShowState = 1;
+        return;
+    case 51:
+        ConvertEasyChatWordsToString(gStringVar4, show->fanclubLetter.words, 2, 2);
+        ShowFieldMessage(gStringVar4);
+        sTVShowState = 3;
+        return;
+    }
+    ShowFieldMessage(sTVFanClubTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowRecentHappenings(void)
+static void DoTVShowRecentHappenings(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _080F2F1C\n\t"
-        "	ldr r0, _080F2F20\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F2F24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F2F28\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F2F2C\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	cmp r6, #0x32\n\t"
-        "	bls _080F2F10\n\t"
-        "	b _080F3068\n\t"
-        "_080F2F10:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F2F30\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F2F1C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F2F20: .4byte gSpecialVar_0x8004\n\t"
-        "_080F2F24: .4byte 0x000027CC\n\t"
-        "_080F2F28: .4byte gSpecialVar_Result\n\t"
-        "_080F2F2C: .4byte sTVShowState\n\t"
-        "_080F2F30: .4byte 0x080F2F34\n\t"
-        "_080F2F34: @ jump table\n\t"
-        "	.4byte _080F3000 @ case 0\n\t"
-        "	.4byte _080F3020 @ case 1\n\t"
-        "	.4byte _080F3038 @ case 2\n\t"
-        "	.4byte _080F3038 @ case 3\n\t"
-        "	.4byte _080F3038 @ case 4\n\t"
-        "	.4byte _080F303E @ case 5\n\t"
-        "	.4byte _080F3068 @ case 6\n\t"
-        "	.4byte _080F3068 @ case 7\n\t"
-        "	.4byte _080F3068 @ case 8\n\t"
-        "	.4byte _080F3068 @ case 9\n\t"
-        "	.4byte _080F3068 @ case 10\n\t"
-        "	.4byte _080F3068 @ case 11\n\t"
-        "	.4byte _080F3068 @ case 12\n\t"
-        "	.4byte _080F3068 @ case 13\n\t"
-        "	.4byte _080F3068 @ case 14\n\t"
-        "	.4byte _080F3068 @ case 15\n\t"
-        "	.4byte _080F3068 @ case 16\n\t"
-        "	.4byte _080F3068 @ case 17\n\t"
-        "	.4byte _080F3068 @ case 18\n\t"
-        "	.4byte _080F3068 @ case 19\n\t"
-        "	.4byte _080F3068 @ case 20\n\t"
-        "	.4byte _080F3068 @ case 21\n\t"
-        "	.4byte _080F3068 @ case 22\n\t"
-        "	.4byte _080F3068 @ case 23\n\t"
-        "	.4byte _080F3068 @ case 24\n\t"
-        "	.4byte _080F3068 @ case 25\n\t"
-        "	.4byte _080F3068 @ case 26\n\t"
-        "	.4byte _080F3068 @ case 27\n\t"
-        "	.4byte _080F3068 @ case 28\n\t"
-        "	.4byte _080F3068 @ case 29\n\t"
-        "	.4byte _080F3068 @ case 30\n\t"
-        "	.4byte _080F3068 @ case 31\n\t"
-        "	.4byte _080F3068 @ case 32\n\t"
-        "	.4byte _080F3068 @ case 33\n\t"
-        "	.4byte _080F3068 @ case 34\n\t"
-        "	.4byte _080F3068 @ case 35\n\t"
-        "	.4byte _080F3068 @ case 36\n\t"
-        "	.4byte _080F3068 @ case 37\n\t"
-        "	.4byte _080F3068 @ case 38\n\t"
-        "	.4byte _080F3068 @ case 39\n\t"
-        "	.4byte _080F3068 @ case 40\n\t"
-        "	.4byte _080F3068 @ case 41\n\t"
-        "	.4byte _080F3068 @ case 42\n\t"
-        "	.4byte _080F3068 @ case 43\n\t"
-        "	.4byte _080F3068 @ case 44\n\t"
-        "	.4byte _080F3068 @ case 45\n\t"
-        "	.4byte _080F3068 @ case 46\n\t"
-        "	.4byte _080F3068 @ case 47\n\t"
-        "	.4byte _080F3068 @ case 48\n\t"
-        "	.4byte _080F3068 @ case 49\n\t"
-        "	.4byte _080F3044 @ case 50\n\t"
-        "_080F3000:\n\t"
-        "	ldr r0, _080F3018\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x10\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TV_FanClubLetter_RandomWordToStringVar3\n\t"
-        "	ldr r1, _080F301C\n\t"
-        "	movs r0, #0x32\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3068\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3018: .4byte gStringVar1\n\t"
-        "_080F301C: .4byte sTVShowState\n\t"
-        "_080F3020:\n\t"
-        "	bl Random\n\t"
-        "	ldrb r4, [r7]\n\t"
-        "	adds r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080F3068\n\t"
-        "_080F3038:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080F3068\n\t"
-        "_080F303E:\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F3068\n\t"
-        "_080F3044:\n\t"
-        "	ldr r4, _080F3060\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	ldr r1, _080F3064\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3074\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3060: .4byte gStringVar4\n\t"
-        "_080F3064: .4byte sTVShowState\n\t"
-        "_080F3068:\n\t"
-        "	ldr r0, _080F307C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "_080F3074:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F307C: .4byte sTVRecentHappeninssTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->recentHappenings.playerName);
+        GetRandomWordFromShow(show);
+        sTVShowState = 50;
+        break;
+    case 1:
+        sTVShowState += 1 + (Random() % 3);
+        break;
+    case 2:
+    case 3:
+    case 4:
+        sTVShowState = 5;
+        break;
+    case 5:
+        TVShowDone();
+        break;
+    case 50:
+        ConvertEasyChatWordsToString(gStringVar4, show->recentHappenings.words, 2, 2);
+        ShowFieldMessage(gStringVar4);
+        sTVShowState = 1;
+        return;
+    }
+    ShowFieldMessage(sTVRecentHappeninssTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonFanClubOpinions(void)
+static void DoTVShowPokemonFanClubOpinions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F30B0\n\t"
-        "	ldr r0, _080F30B4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F30B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F30BC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r6, _080F30C0\n\t"
-        "	ldrb r5, [r6]\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _080F30C4\n\t"
-        "	cmp r5, #1\n\t"
-        "	bge _080F3108\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F30CA\n\t"
-        "	b _080F3154\n\t"
-        "	.align 2, 0\n\t"
-        "_080F30B0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F30B4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F30B8: .4byte 0x000027CC\n\t"
-        "_080F30BC: .4byte gSpecialVar_Result\n\t"
-        "_080F30C0: .4byte sTVShowState\n\t"
-        "_080F30C4:\n\t"
-        "	cmp r5, #4\n\t"
-        "	beq _080F3140\n\t"
-        "	b _080F3154\n\t"
-        "_080F30CA:\n\t"
-        "	ldr r0, _080F30F8\n\t"
-        "	adds r1, r4, #5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F30FC\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3100\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3104\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x10\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F3154\n\t"
-        "	.align 2, 0\n\t"
-        "_080F30F8: .4byte gStringVar1\n\t"
-        "_080F30FC: .4byte gStringVar2\n\t"
-        "_080F3100: .4byte gSpeciesNames\n\t"
-        "_080F3104: .4byte gStringVar3\n\t"
-        "_080F3108:\n\t"
-        "	ldr r0, _080F3130\n\t"
-        "	adds r1, r4, #5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3134\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3138\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F313C\n\t"
-        "	ldrh r1, [r4, #0x1c]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F3154\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3130: .4byte gStringVar1\n\t"
-        "_080F3134: .4byte gStringVar2\n\t"
-        "_080F3138: .4byte gSpeciesNames\n\t"
-        "_080F313C: .4byte gStringVar3\n\t"
-        "_080F3140:\n\t"
-        "	ldr r0, _080F3168\n\t"
-        "	adds r1, r4, #5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F316C\n\t"
-        "	ldrh r1, [r4, #0x1e]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F3154:\n\t"
-        "	ldr r0, _080F3170\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3168: .4byte gStringVar1\n\t"
-        "_080F316C: .4byte gStringVar3\n\t"
-        "_080F3170: .4byte sTVFanClubOpinionsTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->fanclubOpinions.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->fanclubOpinions.species]);
+        StringCopy_Nickname(gStringVar3, show->fanclubOpinions.nickname);
+        sTVShowState = show->fanclubOpinions.questionAsked + 1;
+        break;
+    case 1:
+    case 2:
+    case 3:
+        StringCopy(gStringVar1, show->fanclubOpinions.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->fanclubOpinions.species]);
+        CopyEasyChatWord(gStringVar3, show->fanclubOpinions.words[0]);
+        sTVShowState = 4;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->fanclubOpinions.playerName);
+        CopyEasyChatWord(gStringVar3, show->fanclubOpinions.words[1]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVFanClubOpinionsTextGroup[state]);
 }
 
-void DoTVShowDummiedOut(void) {}
-
-__attribute__((naked)) void DoTVShowPokemonNewsMassOutbreak(void)
+static void DoTVShowDummiedOut(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _080F31C8\n\t"
-        "	ldr r0, _080F31CC\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F31D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _080F31D4\n\t"
-        "	ldrb r1, [r4, #0x10]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r0, _080F31D8\n\t"
-        "	ldrh r2, [r4, #0xc]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F31DC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "	bl StartMassOutbreak\n\t"
-        "	ldr r1, _080F31E0\n\t"
-        "	ldr r0, _080F31E4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F31C8: .4byte gSaveBlock1Ptr\n\t"
-        "_080F31CC: .4byte gSpecialVar_0x8004\n\t"
-        "_080F31D0: .4byte 0x000027CC\n\t"
-        "_080F31D4: .4byte gStringVar1\n\t"
-        "_080F31D8: .4byte gStringVar2\n\t"
-        "_080F31DC: .4byte gSpeciesNames\n\t"
-        "_080F31E0: .4byte sTVMassOutbreakTextGroup\n\t"
-        "_080F31E4: .4byte sTVShowState\n\t"
-        ".syntax divided\n\t"
-    );
+
 }
 
-__attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
+static void DoTVShowPokemonNewsMassOutbreak(void)
+{
+    TVShow *show;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    GetMapName(gStringVar1, show->massOutbreak.locationMapNum, 0);
+    StringCopy(gStringVar2, gSpeciesNames[show->massOutbreak.species]);
+    TVShowDone();
+    StartMassOutbreak();
+    ShowFieldMessage(sTVMassOutbreakTextGroup[sTVShowState]);
+}
+
+// TV Show that plays after a Link Contest.
+// First talks about the winner and something they did, then about a losing player and something they did
+// The show is only generated when the player wins, but can be record mixed to other games
+// Each state buffers any needed data for a message to print from sTVContestLiveUpdatesTextGroup
+// Many cases in this function are identical, and its size can be reduced a good deal by collapsing them
+// Can't get this to match while collapsing them though
+static __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -14002,7 +5236,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
         "_080F3224: .4byte 0x000027CC\n\t"
         "_080F3228: .4byte gSpecialVar_Result\n\t"
         "_080F322C: .4byte sTVShowState\n\t"
-        "_080F3230: .4byte 0x080F3234\n\t"
+        "_080F3230: .4byte _080F3234\n\t"
         "_080F3234: @ jump table\n\t"
         "	.4byte _080F32B8 @ case 0\n\t"
         "	.4byte _080F33A8 @ case 1\n\t"
@@ -14047,7 +5281,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F32C8: .4byte 0x080F32CC\n\t"
+        "_080F32C8: .4byte _080F32CC\n\t"
         "_080F32CC: @ jump table\n\t"
         "	.4byte _080F32E0 @ case 0\n\t"
         "	.4byte _080F32F4 @ case 1\n\t"
@@ -14238,7 +5472,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F3458: .4byte 0x080F345C\n\t"
+        "_080F3458: .4byte _080F345C\n\t"
         "_080F345C: @ jump table\n\t"
         "	.4byte _080F3470 @ case 0\n\t"
         "	.4byte _080F3484 @ case 1\n\t"
@@ -14438,7 +5672,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
         "	.align 2, 0\n\t"
         "_080F35F0: .4byte gStringVar2\n\t"
         "_080F35F4: .4byte gSpeciesNames\n\t"
-        "_080F35F8: .4byte 0x080F35FC\n\t"
+        "_080F35F8: .4byte _080F35FC\n\t"
         "_080F35FC: @ jump table\n\t"
         "	.4byte _080F3610 @ case 0\n\t"
         "	.4byte _080F361C @ case 1\n\t"
@@ -14557,7 +5791,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
         "	.align 2, 0\n\t"
         "_080F36E8: .4byte gStringVar2\n\t"
         "_080F36EC: .4byte gSpeciesNames\n\t"
-        "_080F36F0: .4byte 0x080F36F4\n\t"
+        "_080F36F0: .4byte _080F36F4\n\t"
         "_080F36F4: @ jump table\n\t"
         "	.4byte _080F3708 @ case 0\n\t"
         "	.4byte _080F3714 @ case 1\n\t"
@@ -14909,4424 +6143,1567 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates(void)
     );
 }
 
-__attribute__((naked)) void DoTVShowPokemonBattleUpdate(void)
+static void DoTVShowPokemonBattleUpdate(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F3A00\n\t"
-        "	ldr r0, _080F3A04\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3A08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F3A0C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F3A10\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _080F39F4\n\t"
-        "	b _080F3BD8\n\t"
-        "_080F39F4:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F3A14\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3A00: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3A04: .4byte gSpecialVar_0x8004\n\t"
-        "_080F3A08: .4byte 0x000027CC\n\t"
-        "_080F3A0C: .4byte gSpecialVar_Result\n\t"
-        "_080F3A10: .4byte sTVShowState\n\t"
-        "_080F3A14: .4byte 0x080F3A18\n\t"
-        "_080F3A18: @ jump table\n\t"
-        "	.4byte _080F3A38 @ case 0\n\t"
-        "	.4byte _080F3A56 @ case 1\n\t"
-        "	.4byte _080F3AA4 @ case 2\n\t"
-        "	.4byte _080F3AEC @ case 3\n\t"
-        "	.4byte _080F3B20 @ case 4\n\t"
-        "	.4byte _080F3B40 @ case 5\n\t"
-        "	.4byte _080F3B68 @ case 6\n\t"
-        "	.4byte _080F3BB0 @ case 7\n\t"
-        "_080F3A38:\n\t"
-        "	ldrb r1, [r4, #0x18]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _080F3A40\n\t"
-        "	b _080F3BD8\n\t"
-        "_080F3A40:\n\t"
-        "	cmp r1, #1\n\t"
-        "	ble _080F3A4A\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080F3A50\n\t"
-        "	b _080F3BD8\n\t"
-        "_080F3A4A:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F3BD8\n\t"
-        "_080F3A50:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F3BD8\n\t"
-        "_080F3A56:\n\t"
-        "	ldr r0, _080F3A78\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3A7C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #0x18]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F3A88\n\t"
-        "	ldr r0, _080F3A80\n\t"
-        "	ldr r1, _080F3A84\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3A90\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3A78: .4byte gStringVar1\n\t"
-        "_080F3A7C: .4byte gStringVar2\n\t"
-        "_080F3A80: .4byte gStringVar3\n\t"
-        "_080F3A84: .4byte gText_Single\n\t"
-        "_080F3A88:\n\t"
-        "	ldr r0, _080F3A98\n\t"
-        "	ldr r1, _080F3A9C\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3A90:\n\t"
-        "	ldr r1, _080F3AA0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3A98: .4byte gStringVar3\n\t"
-        "_080F3A9C: .4byte gText_Double\n\t"
-        "_080F3AA0: .4byte sTVShowState\n\t"
-        "_080F3AA4:\n\t"
-        "	ldr r0, _080F3AD4\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3AD8\n\t"
-        "	ldrh r2, [r4, #0x16]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3ADC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3AE0\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F3AE4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3AE8\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3AD4: .4byte gStringVar1\n\t"
-        "_080F3AD8: .4byte gStringVar2\n\t"
-        "_080F3ADC: .4byte gSpeciesNames\n\t"
-        "_080F3AE0: .4byte gStringVar3\n\t"
-        "_080F3AE4: .4byte gMoveNames\n\t"
-        "_080F3AE8: .4byte sTVShowState\n\t"
-        "_080F3AEC:\n\t"
-        "	ldr r0, _080F3B10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3B14\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3B18\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3B1C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3B10: .4byte gStringVar1\n\t"
-        "_080F3B14: .4byte gStringVar2\n\t"
-        "_080F3B18: .4byte gSpeciesNames\n\t"
-        "_080F3B1C: .4byte sTVShowState\n\t"
-        "_080F3B20:\n\t"
-        "	ldr r0, _080F3B38\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3B3C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3B38: .4byte gStringVar1\n\t"
-        "_080F3B3C: .4byte gStringVar2\n\t"
-        "_080F3B40:\n\t"
-        "	ldr r0, _080F3B5C\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3B60\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3B64\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3B5C: .4byte gStringVar1\n\t"
-        "_080F3B60: .4byte gStringVar2\n\t"
-        "_080F3B64: .4byte sTVShowState\n\t"
-        "_080F3B68:\n\t"
-        "	ldr r0, _080F3B98\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3B9C\n\t"
-        "	ldrh r2, [r4, #0x16]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3BA0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3BA4\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F3BA8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3BAC\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3B98: .4byte gStringVar1\n\t"
-        "_080F3B9C: .4byte gStringVar2\n\t"
-        "_080F3BA0: .4byte gSpeciesNames\n\t"
-        "_080F3BA4: .4byte gStringVar3\n\t"
-        "_080F3BA8: .4byte gMoveNames\n\t"
-        "_080F3BAC: .4byte sTVShowState\n\t"
-        "_080F3BB0:\n\t"
-        "	ldr r0, _080F3BEC\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3BF0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3BF4\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F3BF8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F3BD8:\n\t"
-        "	ldr r0, _080F3BFC\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3BEC: .4byte gStringVar1\n\t"
-        "_080F3BF0: .4byte gStringVar2\n\t"
-        "_080F3BF4: .4byte gStringVar3\n\t"
-        "_080F3BF8: .4byte gSpeciesNames\n\t"
-        "_080F3BFC: .4byte sTVPokemonBattleUpdateTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        switch (show->battleUpdate.battleType)
+        {
+        case 0:
+        case 1:
+            sTVShowState = 1;
+            break;
+        case 2:
+            sTVShowState = 5;
+            break;
+        }
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, show->battleUpdate.linkOpponentName);
+        if (show->battleUpdate.battleType == 0)
+        {
+            StringCopy(gStringVar3, gText_Single);
+        }
+        else
+        {
+            StringCopy(gStringVar3, gText_Double);
+        }
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->battleUpdate.speciesPlayer]);
+        StringCopy(gStringVar3, gMoveNames[show->battleUpdate.move]);
+        sTVShowState = 3;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->battleUpdate.linkOpponentName);
+        StringCopy(gStringVar2, gSpeciesNames[show->battleUpdate.speciesOpponent]);
+        sTVShowState = 4;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, show->battleUpdate.linkOpponentName);
+        TVShowDone();
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, show->battleUpdate.linkOpponentName);
+        sTVShowState = 6;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->battleUpdate.speciesPlayer]);
+        StringCopy(gStringVar3, gMoveNames[show->battleUpdate.move]);
+        sTVShowState = 7;
+        break;
+    case 7:
+        StringCopy(gStringVar1, show->battleUpdate.playerName);
+        StringCopy(gStringVar2, show->battleUpdate.linkOpponentName);
+        StringCopy(gStringVar3, gSpeciesNames[show->battleUpdate.speciesOpponent]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVPokemonBattleUpdateTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShow3CheersForPokeblocks(void)
+static void DoTVShow3CheersForPokeblocks(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F3C30\n\t"
-        "	ldr r0, _080F3C34\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3C38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F3C3C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F3C40\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _080F3C26\n\t"
-        "	b _080F3E94\n\t"
-        "_080F3C26:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F3C44\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3C30: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3C34: .4byte gSpecialVar_0x8004\n\t"
-        "_080F3C38: .4byte 0x000027CC\n\t"
-        "_080F3C3C: .4byte gSpecialVar_Result\n\t"
-        "_080F3C40: .4byte sTVShowState\n\t"
-        "_080F3C44: .4byte 0x080F3C48\n\t"
-        "_080F3C48: @ jump table\n\t"
-        "	.4byte _080F3C60 @ case 0\n\t"
-        "	.4byte _080F3C8C @ case 1\n\t"
-        "	.4byte _080F3D74 @ case 2\n\t"
-        "	.4byte _080F3D80 @ case 3\n\t"
-        "	.4byte _080F3E68 @ case 4\n\t"
-        "	.4byte _080F3E90 @ case 5\n\t"
-        "_080F3C60:\n\t"
-        "	ldr r0, _080F3C78\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bls _080F3C80\n\t"
-        "	ldr r1, _080F3C7C\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3E94\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3C78: .4byte gStringVar1\n\t"
-        "_080F3C7C: .4byte sTVShowState\n\t"
-        "_080F3C80:\n\t"
-        "	ldr r1, _080F3C88\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3E94\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3C88: .4byte sTVShowState\n\t"
-        "_080F3C8C:\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080F3D10\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3CA0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3CA0: .4byte 0x080F3CA4\n\t"
-        "_080F3CA4: @ jump table\n\t"
-        "	.4byte _080F3CB8 @ case 0\n\t"
-        "	.4byte _080F3CCC @ case 1\n\t"
-        "	.4byte _080F3CE0 @ case 2\n\t"
-        "	.4byte _080F3CF4 @ case 3\n\t"
-        "	.4byte _080F3D08 @ case 4\n\t"
-        "_080F3CB8:\n\t"
-        "	ldr r0, _080F3CC4\n\t"
-        "	ldr r1, _080F3CC8\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D10\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3CC4: .4byte gStringVar1\n\t"
-        "_080F3CC8: .4byte gText_Spicy2\n\t"
-        "_080F3CCC:\n\t"
-        "	ldr r0, _080F3CD8\n\t"
-        "	ldr r1, _080F3CDC\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D10\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3CD8: .4byte gStringVar1\n\t"
-        "_080F3CDC: .4byte gText_Dry2\n\t"
-        "_080F3CE0:\n\t"
-        "	ldr r0, _080F3CEC\n\t"
-        "	ldr r1, _080F3CF0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D10\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3CEC: .4byte gStringVar1\n\t"
-        "_080F3CF0: .4byte gText_Sweet2\n\t"
-        "_080F3CF4:\n\t"
-        "	ldr r0, _080F3D00\n\t"
-        "	ldr r1, _080F3D04\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D10\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D00: .4byte gStringVar1\n\t"
-        "_080F3D04: .4byte gText_Bitter2\n\t"
-        "_080F3D08:\n\t"
-        "	ldr r0, _080F3D20\n\t"
-        "	ldr r1, _080F3D24\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3D10:\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0x18\n\t"
-        "	bls _080F3D30\n\t"
-        "	ldr r0, _080F3D28\n\t"
-        "	ldr r1, _080F3D2C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D50\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D20: .4byte gStringVar1\n\t"
-        "_080F3D24: .4byte gText_Sour2\n\t"
-        "_080F3D28: .4byte gStringVar2\n\t"
-        "_080F3D2C: .4byte gText_Excellent\n\t"
-        "_080F3D30:\n\t"
-        "	cmp r0, #0x16\n\t"
-        "	bls _080F3D48\n\t"
-        "	ldr r0, _080F3D40\n\t"
-        "	ldr r1, _080F3D44\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3D50\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D40: .4byte gStringVar2\n\t"
-        "_080F3D44: .4byte gText_VeryGood\n\t"
-        "_080F3D48:\n\t"
-        "	ldr r0, _080F3D64\n\t"
-        "	ldr r1, _080F3D68\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3D50:\n\t"
-        "	ldr r0, _080F3D6C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3D70\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3E94\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D64: .4byte gStringVar2\n\t"
-        "_080F3D68: .4byte gText_Good\n\t"
-        "_080F3D6C: .4byte gStringVar3\n\t"
-        "_080F3D70: .4byte sTVShowState\n\t"
-        "_080F3D74:\n\t"
-        "	ldr r0, _080F3D7C\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	b _080F3E76\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D7C: .4byte gStringVar1\n\t"
-        "_080F3D80:\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080F3E04\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F3D94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3D94: .4byte 0x080F3D98\n\t"
-        "_080F3D98: @ jump table\n\t"
-        "	.4byte _080F3DAC @ case 0\n\t"
-        "	.4byte _080F3DC0 @ case 1\n\t"
-        "	.4byte _080F3DD4 @ case 2\n\t"
-        "	.4byte _080F3DE8 @ case 3\n\t"
-        "	.4byte _080F3DFC @ case 4\n\t"
-        "_080F3DAC:\n\t"
-        "	ldr r0, _080F3DB8\n\t"
-        "	ldr r1, _080F3DBC\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E04\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3DB8: .4byte gStringVar1\n\t"
-        "_080F3DBC: .4byte gText_Spicy2\n\t"
-        "_080F3DC0:\n\t"
-        "	ldr r0, _080F3DCC\n\t"
-        "	ldr r1, _080F3DD0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E04\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3DCC: .4byte gStringVar1\n\t"
-        "_080F3DD0: .4byte gText_Dry2\n\t"
-        "_080F3DD4:\n\t"
-        "	ldr r0, _080F3DE0\n\t"
-        "	ldr r1, _080F3DE4\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E04\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3DE0: .4byte gStringVar1\n\t"
-        "_080F3DE4: .4byte gText_Sweet2\n\t"
-        "_080F3DE8:\n\t"
-        "	ldr r0, _080F3DF4\n\t"
-        "	ldr r1, _080F3DF8\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E04\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3DF4: .4byte gStringVar1\n\t"
-        "_080F3DF8: .4byte gText_Bitter2\n\t"
-        "_080F3DFC:\n\t"
-        "	ldr r0, _080F3E14\n\t"
-        "	ldr r1, _080F3E18\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3E04:\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bls _080F3E24\n\t"
-        "	ldr r0, _080F3E1C\n\t"
-        "	ldr r1, _080F3E20\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E44\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3E14: .4byte gStringVar1\n\t"
-        "_080F3E18: .4byte gText_Sour2\n\t"
-        "_080F3E1C: .4byte gStringVar2\n\t"
-        "_080F3E20: .4byte gText_SoSo\n\t"
-        "_080F3E24:\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bls _080F3E3C\n\t"
-        "	ldr r0, _080F3E34\n\t"
-        "	ldr r1, _080F3E38\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F3E44\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3E34: .4byte gStringVar2\n\t"
-        "_080F3E38: .4byte gText_Bad\n\t"
-        "_080F3E3C:\n\t"
-        "	ldr r0, _080F3E58\n\t"
-        "	ldr r1, _080F3E5C\n\t"
-        "	bl StringCopy\n\t"
-        "_080F3E44:\n\t"
-        "	ldr r0, _080F3E60\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3E64\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3E94\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3E58: .4byte gStringVar2\n\t"
-        "_080F3E5C: .4byte gText_TheWorst\n\t"
-        "_080F3E60: .4byte gStringVar3\n\t"
-        "_080F3E64: .4byte sTVShowState\n\t"
-        "_080F3E68:\n\t"
-        "	ldr r0, _080F3E84\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3E88\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "_080F3E76:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F3E8C\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F3E94\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3E84: .4byte gStringVar1\n\t"
-        "_080F3E88: .4byte gStringVar2\n\t"
-        "_080F3E8C: .4byte sTVShowState\n\t"
-        "_080F3E90:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F3E94:\n\t"
-        "	ldr r0, _080F3EA8\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3EA8: .4byte sTV3CheersForPokeblocksTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->threeCheers.playerName);
+        if (show->threeCheers.sheen > 20)
+            sTVShowState = 1;
+        else
+            sTVShowState = 3;
+        break;
+    case 1:
+        switch (show->threeCheers.flavor)
+        {
+        case 0:
+            StringCopy(gStringVar1, gText_Spicy2);
+            break;
+        case 1:
+            StringCopy(gStringVar1, gText_Dry2);
+            break;
+        case 2:
+            StringCopy(gStringVar1, gText_Sweet2);
+            break;
+        case 3:
+            StringCopy(gStringVar1, gText_Bitter2);
+            break;
+        case 4:
+            StringCopy(gStringVar1, gText_Sour2);
+            break;
+        }
+        if (show->threeCheers.sheen > 24)
+        {
+            StringCopy(gStringVar2, gText_Excellent);
+        }
+        else if (show->threeCheers.sheen > 22)
+        {
+            StringCopy(gStringVar2, gText_VeryGood);
+        }
+        else
+        {
+            StringCopy(gStringVar2, gText_Good);
+        }
+        StringCopy(gStringVar3, show->threeCheers.playerName);
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->threeCheers.worstBlenderName);
+        sTVShowState = 5;
+        break;
+    case 3:
+        switch (show->threeCheers.flavor)
+        {
+        case 0:
+            StringCopy(gStringVar1, gText_Spicy2);
+            break;
+        case 1:
+            StringCopy(gStringVar1, gText_Dry2);
+            break;
+        case 2:
+            StringCopy(gStringVar1, gText_Sweet2);
+            break;
+        case 3:
+            StringCopy(gStringVar1, gText_Bitter2);
+            break;
+        case 4:
+            StringCopy(gStringVar1, gText_Sour2);
+            break;
+        }
+
+        if (show->threeCheers.sheen > 16)
+            StringCopy(gStringVar2, gText_SoSo);
+        else if (show->threeCheers.sheen > 13)
+            StringCopy(gStringVar2, gText_Bad);
+        else
+            StringCopy(gStringVar2, gText_TheWorst);
+
+        StringCopy(gStringVar3, show->threeCheers.playerName);
+        sTVShowState = 4;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->threeCheers.worstBlenderName);
+        StringCopy(gStringVar2, show->threeCheers.playerName);
+        sTVShowState = 5;
+        break;
+    case 5:
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTV3CheersForPokeblocksTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowInSearchOfTrainers(void)
+void DoTVShowInSearchOfTrainers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080F3ECC\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080F3ED0\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #8\n\t"
-        "	bls _080F3EC0\n\t"
-        "	b _080F4064\n\t"
-        "_080F3EC0:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F3ED4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3ECC: .4byte gSpecialVar_Result\n\t"
-        "_080F3ED0: .4byte sTVShowState\n\t"
-        "_080F3ED4: .4byte 0x080F3ED8\n\t"
-        "_080F3ED8: @ jump table\n\t"
-        "	.4byte _080F3EFC @ case 0\n\t"
-        "	.4byte _080F3F44 @ case 1\n\t"
-        "	.4byte _080F3F4A @ case 2\n\t"
-        "	.4byte _080F3F9C @ case 3\n\t"
-        "	.4byte _080F4010 @ case 4\n\t"
-        "	.4byte _080F4010 @ case 5\n\t"
-        "	.4byte _080F4010 @ case 6\n\t"
-        "	.4byte _080F4010 @ case 7\n\t"
-        "	.4byte _080F4016 @ case 8\n\t"
-        "_080F3EFC:\n\t"
-        "	ldr r0, _080F3F24\n\t"
-        "	ldr r4, _080F3F28\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F3F2C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080F3F30\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080F3F38\n\t"
-        "	ldr r1, _080F3F34\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4064\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3F24: .4byte gStringVar1\n\t"
-        "_080F3F28: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3F2C: .4byte 0x00002BAC\n\t"
-        "_080F3F30: .4byte 0x00002BAD\n\t"
-        "_080F3F34: .4byte sTVShowState\n\t"
-        "_080F3F38:\n\t"
-        "	ldr r1, _080F3F40\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4064\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3F40: .4byte sTVShowState\n\t"
-        "_080F3F44:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F3F4A:\n\t"
-        "	ldr r0, _080F3F64\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080F3F68\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F3F6C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3F64: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3F68: .4byte 0x00002BAE\n\t"
-        "_080F3F6C:\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F3F7A\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F3F7A:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F3F88\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F3F88:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F3F96\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F3F96:\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F3F9C:\n\t"
-        "	ldr r0, _080F3FE8\n\t"
-        "	ldr r4, _080F3FEC\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F3FF0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r5, _080F3FF4\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F3FF8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F3FFC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F4000\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4004\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F4008\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F400C\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4064\n\t"
-        "	.align 2, 0\n\t"
-        "_080F3FE8: .4byte gStringVar1\n\t"
-        "_080F3FEC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F3FF0: .4byte 0x00002BA4\n\t"
-        "_080F3FF4: .4byte gSpeciesNames\n\t"
-        "_080F3FF8: .4byte gStringVar2\n\t"
-        "_080F3FFC: .4byte 0x00002BA8\n\t"
-        "_080F4000: .4byte gMoveNames\n\t"
-        "_080F4004: .4byte gStringVar3\n\t"
-        "_080F4008: .4byte 0x00002BA6\n\t"
-        "_080F400C: .4byte sTVShowState\n\t"
-        "_080F4010:\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4064\n\t"
-        "_080F4016:\n\t"
-        "	ldr r0, _080F4078\n\t"
-        "	ldr r4, _080F407C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F4080\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F4084\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F4088\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r5, _080F408C\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4090\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080F4094\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4098\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080F409C\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl TakeTVShowInSearchOfTrainersOffTheAir\n\t"
-        "_080F4064:\n\t"
-        "	ldr r0, _080F40A0\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4078: .4byte gStringVar1\n\t"
-        "_080F407C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4080: .4byte 0x00002BAA\n\t"
-        "_080F4084: .4byte gStringVar2\n\t"
-        "_080F4088: .4byte 0x00002BA4\n\t"
-        "_080F408C: .4byte gSpeciesNames\n\t"
-        "_080F4090: .4byte gStringVar3\n\t"
-        "_080F4094: .4byte 0x00002BA6\n\t"
-        "_080F4098: .4byte gSpecialVar_Result\n\t"
-        "_080F409C: .4byte sTVShowState\n\t"
-        "_080F40A0: .4byte sTVInSearchOfTrainersTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 state;
+
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        GetMapName(gStringVar1, gSaveBlock1Ptr->gabbyAndTyData.mapnum, 0);
+        if (gSaveBlock1Ptr->gabbyAndTyData.battleNum > 1)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 1:
+        sTVShowState = 2;
+        break;
+    case 2:
+        if (!gSaveBlock1Ptr->gabbyAndTyData.battleTookMoreThanOneTurn)
+            sTVShowState = 4;
+        else if (gSaveBlock1Ptr->gabbyAndTyData.playerThrewABall)
+            sTVShowState = 5;
+        else if (gSaveBlock1Ptr->gabbyAndTyData.playerUsedHealingItem)
+            sTVShowState = 6;
+        else if (gSaveBlock1Ptr->gabbyAndTyData.playerLostAMon)
+            sTVShowState = 7;
+        else
+            sTVShowState = 3;
+        break;
+    case 3:
+        StringCopy(gStringVar1, gSpeciesNames[gSaveBlock1Ptr->gabbyAndTyData.mon1]);
+        StringCopy(gStringVar2, gMoveNames[gSaveBlock1Ptr->gabbyAndTyData.lastMove]);
+        StringCopy(gStringVar3, gSpeciesNames[gSaveBlock1Ptr->gabbyAndTyData.mon2]);
+        sTVShowState = 8;
+        break;
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+        sTVShowState = 8;
+        break;
+    case 8:
+        CopyEasyChatWord(gStringVar1, gSaveBlock1Ptr->gabbyAndTyData.quote[0]);
+        StringCopy(gStringVar2, gSpeciesNames[gSaveBlock1Ptr->gabbyAndTyData.mon1]);
+        StringCopy(gStringVar3, gSpeciesNames[gSaveBlock1Ptr->gabbyAndTyData.mon2]);
+        gSpecialVar_Result = TRUE;
+        sTVShowState = 0;
+        TakeGabbyAndTyOffTheAir();
+        break;
+    }
+    ShowFieldMessage(sTVInSearchOfTrainersTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonAngler(void)
+static void DoTVShowPokemonAngler(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F40D0\n\t"
-        "	ldr r0, _080F40D4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F40D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r0, _080F40DC\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	ldrb r2, [r4, #3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _080F40E4\n\t"
-        "	ldr r0, _080F40E0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080F40EC\n\t"
-        "	.align 2, 0\n\t"
-        "_080F40D0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F40D4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F40D8: .4byte 0x000027CC\n\t"
-        "_080F40DC: .4byte gSpecialVar_Result\n\t"
-        "_080F40E0: .4byte sTVShowState\n\t"
-        "_080F40E4:\n\t"
-        "	ldr r1, _080F40F8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "_080F40EC:\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F40FC\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080F4134\n\t"
-        "	b _080F415C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F40F8: .4byte sTVShowState\n\t"
-        "_080F40FC:\n\t"
-        "	ldr r0, _080F4128\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F412C\n\t"
-        "	ldrh r2, [r4, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4130\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F415C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4128: .4byte gStringVar1\n\t"
-        "_080F412C: .4byte gStringVar2\n\t"
-        "_080F4130: .4byte gSpeciesNames\n\t"
-        "_080F4134:\n\t"
-        "	ldr r0, _080F4170\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4174\n\t"
-        "	ldrh r2, [r4, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4178\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F415C:\n\t"
-        "	ldr r0, _080F417C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4170: .4byte gStringVar1\n\t"
-        "_080F4174: .4byte gStringVar2\n\t"
-        "_080F4178: .4byte gSpeciesNames\n\t"
-        "_080F417C: .4byte sTVPokemonAnglerTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    if (show->pokemonAngler.nBites < show->pokemonAngler.nFails)
+        sTVShowState = 0;
+    else
+        sTVShowState = 1;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->pokemonAngler.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonAngler.species]);
+        ConvertIntToDecimalString(2, show->pokemonAngler.nFails);
+        TVShowDone();
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->pokemonAngler.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->pokemonAngler.species]);
+        ConvertIntToDecimalString(2, show->pokemonAngler.nBites);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVPokemonAnglerTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTheWorldOfMasters(void)
+static void DoTVShowTheWorldOfMasters(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F41B0\n\t"
-        "	ldr r0, _080F41B4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F41B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F41BC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r6, _080F41C0\n\t"
-        "	ldrb r5, [r6]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080F41F0\n\t"
-        "	cmp r5, #1\n\t"
-        "	bgt _080F41C4\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F41CA\n\t"
-        "	b _080F423A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F41B0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F41B4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F41B8: .4byte 0x000027CC\n\t"
-        "_080F41BC: .4byte gSpecialVar_Result\n\t"
-        "_080F41C0: .4byte sTVShowState\n\t"
-        "_080F41C4:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080F4210\n\t"
-        "	b _080F423A\n\t"
-        "_080F41CA:\n\t"
-        "	ldr r0, _080F41EC\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F423A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F41EC: .4byte gStringVar1\n\t"
-        "_080F41F0:\n\t"
-        "	ldr r0, _080F4208\n\t"
-        "	ldrh r2, [r4, #8]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F420C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F423A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4208: .4byte gStringVar1\n\t"
-        "_080F420C: .4byte gSpeciesNames\n\t"
-        "_080F4210:\n\t"
-        "	ldr r0, _080F424C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4250\n\t"
-        "	ldrb r1, [r4, #0xa]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r0, _080F4254\n\t"
-        "	ldrh r2, [r4, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4258\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F423A:\n\t"
-        "	ldr r0, _080F425C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F424C: .4byte gStringVar1\n\t"
-        "_080F4250: .4byte gStringVar2\n\t"
-        "_080F4254: .4byte gStringVar3\n\t"
-        "_080F4258: .4byte gSpeciesNames\n\t"
-        "_080F425C: .4byte sTVWorldOfMastersTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->worldOfMasters.playerName);
+        ConvertIntToDecimalString(1, show->worldOfMasters.steps);
+        ConvertIntToDecimalString(2, show->worldOfMasters.numPokeCaught);
+        sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar1, gSpeciesNames[show->worldOfMasters.species]);
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->worldOfMasters.playerName);
+        GetMapName(gStringVar2, show->worldOfMasters.location, 0);
+        StringCopy(gStringVar3, gSpeciesNames[show->worldOfMasters.caughtPoke]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVWorldOfMastersTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTodaysRivalTrainer(void)
+static void DoTVShowTodaysRivalTrainer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F4294\n\t"
-        "	ldr r0, _080F4298\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F429C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F42A0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F42A4\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #0xa\n\t"
-        "	bls _080F4288\n\t"
-        "	b _080F4456\n\t"
-        "_080F4288:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F42A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4294: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4298: .4byte gSpecialVar_0x8004\n\t"
-        "_080F429C: .4byte 0x000027CC\n\t"
-        "_080F42A0: .4byte gSpecialVar_Result\n\t"
-        "_080F42A4: .4byte sTVShowState\n\t"
-        "_080F42A8: .4byte 0x080F42AC\n\t"
-        "_080F42AC: @ jump table\n\t"
-        "	.4byte _080F42D8 @ case 0\n\t"
-        "	.4byte _080F43A0 @ case 1\n\t"
-        "	.4byte _080F43C8 @ case 2\n\t"
-        "	.4byte _080F4400 @ case 3\n\t"
-        "	.4byte _080F4412 @ case 4\n\t"
-        "	.4byte _080F4434 @ case 5\n\t"
-        "	.4byte _080F4448 @ case 6\n\t"
-        "	.4byte _080F430E @ case 7\n\t"
-        "	.4byte _080F433C @ case 8\n\t"
-        "	.4byte _080F4354 @ case 9\n\t"
-        "	.4byte _080F436C @ case 10\n\t"
-        "_080F42D8:\n\t"
-        "	ldrb r0, [r4, #7]\n\t"
-        "	cmp r0, #0x56\n\t"
-        "	beq _080F42E8\n\t"
-        "	cmp r0, #0x57\n\t"
-        "	beq _080F42EE\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "_080F42E8:\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "_080F42EE:\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	ldr r0, _080F4304\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _080F4308\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080F4308\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4304: .4byte SPECIAL_CheckRelicanthWailord\n\t"
-        "_080F4308:\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "_080F430E:\n\t"
-        "	ldr r0, _080F4334\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r0, _080F4338\n\t"
-        "	ldrb r1, [r4, #7]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "_080F432A:\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4384\n\t"
-        "	b _080F4394\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4334: .4byte gStringVar1\n\t"
-        "_080F4338: .4byte gStringVar3\n\t"
-        "_080F433C:\n\t"
-        "	ldr r0, _080F4350\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	b _080F432A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4350: .4byte gStringVar1\n\t"
-        "_080F4354:\n\t"
-        "	ldr r0, _080F4368\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	b _080F432A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4368: .4byte gStringVar1\n\t"
-        "_080F436C:\n\t"
-        "	ldr r0, _080F438C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F4394\n\t"
-        "_080F4384:\n\t"
-        "	ldr r1, _080F4390\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F438C: .4byte gStringVar1\n\t"
-        "_080F4390: .4byte sTVShowState\n\t"
-        "_080F4394:\n\t"
-        "	ldr r1, _080F439C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F439C: .4byte sTVShowState\n\t"
-        "_080F43A0:\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r0, _080F43C0\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F443C\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	ldr r1, _080F43C4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F43DE\n\t"
-        "	b _080F43F4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F43C0: .4byte 0x000008A8\n\t"
-        "_080F43C4: .4byte 0x00FFFF00\n\t"
-        "_080F43C8:\n\t"
-        "	ldr r0, _080F43E8\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F443C\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	ldr r1, _080F43EC\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F43F4\n\t"
-        "_080F43DE:\n\t"
-        "	ldr r1, _080F43F0\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F43E8: .4byte 0x000008A8\n\t"
-        "_080F43EC: .4byte 0x00FFFF00\n\t"
-        "_080F43F0: .4byte sTVShowState\n\t"
-        "_080F43F4:\n\t"
-        "	ldr r1, _080F43FC\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F43FC: .4byte sTVShowState\n\t"
-        "_080F4400:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F440C\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "_080F440C:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4456\n\t"
-        "_080F4412:\n\t"
-        "	ldrb r1, [r4, #6]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F443C\n\t"
-        "	ldr r1, _080F4430\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4430: .4byte sTVShowState\n\t"
-        "_080F4434:\n\t"
-        "	ldrh r1, [r4, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "_080F443C:\n\t"
-        "	ldr r1, _080F4444\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4456\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4444: .4byte sTVShowState\n\t"
-        "_080F4448:\n\t"
-        "	ldr r0, _080F4468\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F4456:\n\t"
-        "	ldr r0, _080F446C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4468: .4byte gStringVar1\n\t"
-        "_080F446C: .4byte sTVTodaysRivalTrainerTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        switch (show->rivalTrainer.location)
+        {
+        default:
+            sTVShowState = 7;
+            break;
+        case MAPSEC_SECRET_BASE:
+            sTVShowState = 8;
+            break;
+        case MAPSEC_DYNAMIC:
+            switch (show->rivalTrainer.mapLayoutId)
+            {
+            case LAYOUT_SS_TIDAL_CORRIDOR:
+            case LAYOUT_SS_TIDAL_LOWER_DECK:
+            case LAYOUT_SS_TIDAL_ROOMS:
+                sTVShowState = 10;
+                break;
+            default:
+                sTVShowState = 9;
+                break;
+            }
+            break;
+        }
+        break;
+    case 7:
+        StringCopy(gStringVar1, show->rivalTrainer.playerName);
+        ConvertIntToDecimalString(1, show->rivalTrainer.dexCount);
+        GetMapName(gStringVar3, show->rivalTrainer.location, 0);
+        if (show->rivalTrainer.badgeCount != 0)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 8:
+        StringCopy(gStringVar1, show->rivalTrainer.playerName);
+        ConvertIntToDecimalString(1, show->rivalTrainer.dexCount);
+        if (show->rivalTrainer.badgeCount != 0)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 9:
+        StringCopy(gStringVar1, show->rivalTrainer.playerName);
+        ConvertIntToDecimalString(1, show->rivalTrainer.dexCount);
+        if (show->rivalTrainer.badgeCount != 0)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 10:
+        StringCopy(gStringVar1, show->rivalTrainer.playerName);
+        ConvertIntToDecimalString(1, show->rivalTrainer.dexCount);
+        if (show->rivalTrainer.badgeCount != 0)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 1:
+        ConvertIntToDecimalString(0, show->rivalTrainer.badgeCount);
+        if (FlagGet(FLAG_LANDMARK_BATTLE_FRONTIER))
+        {
+            if (show->rivalTrainer.nSilverSymbols || show->rivalTrainer.nGoldSymbols)
+                sTVShowState = 4;
+            else
+                sTVShowState = 3;
+        }
+        else
+        {
+            sTVShowState = 6;
+        }
+        break;
+    case 2:
+        if (FlagGet(FLAG_LANDMARK_BATTLE_FRONTIER))
+        {
+            if (show->rivalTrainer.nSilverSymbols || show->rivalTrainer.nGoldSymbols)
+                sTVShowState = 4;
+            else
+                sTVShowState = 3;
+        }
+        else
+        {
+            sTVShowState = 6;
+        }
+        break;
+    case 3:
+        if (show->rivalTrainer.battlePoints == 0)
+            sTVShowState = 6;
+        else
+            sTVShowState = 5;
+        break;
+    case 4:
+        ConvertIntToDecimalString(0, show->rivalTrainer.nGoldSymbols);
+        ConvertIntToDecimalString(1, show->rivalTrainer.nSilverSymbols);
+        if (show->rivalTrainer.battlePoints == 0)
+            sTVShowState = 6;
+        else
+            sTVShowState = 5;
+        break;
+    case 5:
+        ConvertIntToDecimalString(0, show->rivalTrainer.battlePoints);
+        sTVShowState = 6;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->rivalTrainer.playerName);
+        TVShowDone();
+    }
+    ShowFieldMessage(sTVTodaysRivalTrainerTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowDewfordTrendWatcherNetwork(void)
+static void DoTVShowDewfordTrendWatcherNetwork(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F44A0\n\t"
-        "	ldr r0, _080F44A4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F44A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F44AC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F44B0\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080F4496\n\t"
-        "	b _080F45C0\n\t"
-        "_080F4496:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F44B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F44A0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F44A4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F44A8: .4byte 0x000027CC\n\t"
-        "_080F44AC: .4byte gSpecialVar_Result\n\t"
-        "_080F44B0: .4byte sTVShowState\n\t"
-        "_080F44B4: .4byte 0x080F44B8\n\t"
-        "_080F44B8: @ jump table\n\t"
-        "	.4byte _080F44D4 @ case 0\n\t"
-        "	.4byte _080F450C @ case 1\n\t"
-        "	.4byte _080F450C @ case 2\n\t"
-        "	.4byte _080F4540 @ case 3\n\t"
-        "	.4byte _080F4578 @ case 4\n\t"
-        "	.4byte _080F4578 @ case 5\n\t"
-        "	.4byte _080F45AC @ case 6\n\t"
-        "_080F44D4:\n\t"
-        "	ldr r0, _080F44F4\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F44F8\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4500\n\t"
-        "	ldr r1, _080F44FC\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F44F4: .4byte gStringVar1\n\t"
-        "_080F44F8: .4byte gStringVar2\n\t"
-        "_080F44FC: .4byte sTVShowState\n\t"
-        "_080F4500:\n\t"
-        "	ldr r1, _080F4508\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4508: .4byte sTVShowState\n\t"
-        "_080F450C:\n\t"
-        "	ldr r0, _080F4530\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F4534\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F4538\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F453C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4530: .4byte gStringVar1\n\t"
-        "_080F4534: .4byte gStringVar2\n\t"
-        "_080F4538: .4byte gStringVar3\n\t"
-        "_080F453C: .4byte sTVShowState\n\t"
-        "_080F4540:\n\t"
-        "	ldr r0, _080F4560\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F4564\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F456C\n\t"
-        "	ldr r1, _080F4568\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4560: .4byte gStringVar1\n\t"
-        "_080F4564: .4byte gStringVar2\n\t"
-        "_080F4568: .4byte sTVShowState\n\t"
-        "_080F456C:\n\t"
-        "	ldr r1, _080F4574\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4574: .4byte sTVShowState\n\t"
-        "_080F4578:\n\t"
-        "	ldr r0, _080F459C\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F45A0\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F45A4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F45A8\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F45C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F459C: .4byte gStringVar1\n\t"
-        "_080F45A0: .4byte gStringVar2\n\t"
-        "_080F45A4: .4byte gStringVar3\n\t"
-        "_080F45A8: .4byte sTVShowState\n\t"
-        "_080F45AC:\n\t"
-        "	ldr r0, _080F45D4\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F45D8\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F45C0:\n\t"
-        "	ldr r0, _080F45DC\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F45D4: .4byte gStringVar1\n\t"
-        "_080F45D8: .4byte gStringVar2\n\t"
-        "_080F45DC: .4byte sTVDewfordTrendWatcherNetworkTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case TRENDWATCHER_STATE_INTRO:
+        CopyEasyChatWord(gStringVar1, show->trendWatcher.words[0]);
+        CopyEasyChatWord(gStringVar2, show->trendWatcher.words[1]);
+        if (show->trendWatcher.gender == MALE)
+            sTVShowState = TRENDWATCHER_STATE_TAUGHT_MALE;
+        else
+            sTVShowState = TRENDWATCHER_STATE_TAUGHT_FEMALE;
+        break;
+    case TRENDWATCHER_STATE_TAUGHT_MALE:
+    case TRENDWATCHER_STATE_TAUGHT_FEMALE:
+        CopyEasyChatWord(gStringVar1, show->trendWatcher.words[0]);
+        CopyEasyChatWord(gStringVar2, show->trendWatcher.words[1]);
+        StringCopy(gStringVar3, show->trendWatcher.playerName);
+        sTVShowState = TRENDWATCHER_STATE_PHRASE_HOPELESS;
+        break;
+    case TRENDWATCHER_STATE_PHRASE_HOPELESS:
+        CopyEasyChatWord(gStringVar1, show->trendWatcher.words[0]);
+        CopyEasyChatWord(gStringVar2, show->trendWatcher.words[1]);
+        if (show->trendWatcher.gender == MALE)
+            sTVShowState = TRENDWATCHER_STATE_BIGGER_MALE;
+        else
+            sTVShowState = TRENDWATCHER_STATE_BIGGER_FEMALE;
+        break;
+    case TRENDWATCHER_STATE_BIGGER_MALE:
+    case TRENDWATCHER_STATE_BIGGER_FEMALE:
+        CopyEasyChatWord(gStringVar1, show->trendWatcher.words[0]);
+        CopyEasyChatWord(gStringVar2, show->trendWatcher.words[1]);
+        StringCopy(gStringVar3, show->trendWatcher.playerName);
+        sTVShowState = TRENDWATCHER_STATE_OUTRO;
+        break;
+    case TRENDWATCHER_STATE_OUTRO:
+        CopyEasyChatWord(gStringVar1, show->trendWatcher.words[0]);
+        CopyEasyChatWord(gStringVar2, show->trendWatcher.words[1]);
+        TVShowDone();
+    }
+    ShowFieldMessage(sTVDewfordTrendWatcherNetworkTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowHoennTreasureInvestigators(void)
+static void DoTVShowHoennTreasureInvestigators(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _080F4610\n\t"
-        "	ldr r0, _080F4614\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F4618\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F461C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r7, _080F4620\n\t"
-        "	ldrb r6, [r7]\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080F466E\n\t"
-        "	cmp r6, #1\n\t"
-        "	bgt _080F4624\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080F462A\n\t"
-        "	b _080F46C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4610: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4614: .4byte gSpecialVar_0x8004\n\t"
-        "_080F4618: .4byte 0x000027CC\n\t"
-        "_080F461C: .4byte gSpecialVar_Result\n\t"
-        "_080F4620: .4byte sTVShowState\n\t"
-        "_080F4624:\n\t"
-        "	cmp r6, #2\n\t"
-        "	beq _080F46A4\n\t"
-        "	b _080F46C2\n\t"
-        "_080F462A:\n\t"
-        "	ldr r4, _080F4654\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #4]\n\t"
-        "	cmp r0, #0x57\n\t"
-        "	bne _080F4668\n\t"
-        "	ldrh r1, [r5, #6]\n\t"
-        "	ldr r0, _080F4658\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _080F465C\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080F465C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080F46C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4654: .4byte gStringVar1\n\t"
-        "_080F4658: .4byte SPECIAL_CheckRelicanthWailord\n\t"
-        "_080F465C:\n\t"
-        "	ldr r1, _080F4664\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F46C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4664: .4byte sTVShowState\n\t"
-        "_080F4668:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080F46C2\n\t"
-        "_080F466E:\n\t"
-        "	ldr r4, _080F4698\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F469C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F46A0\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F46C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4698: .4byte gStringVar1\n\t"
-        "_080F469C: .4byte gStringVar2\n\t"
-        "_080F46A0: .4byte gStringVar3\n\t"
-        "_080F46A4:\n\t"
-        "	ldr r4, _080F46D4\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F46D8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F46C2:\n\t"
-        "	ldr r0, _080F46DC\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F46D4: .4byte gStringVar1\n\t"
-        "_080F46D8: .4byte gStringVar2\n\t"
-        "_080F46DC: .4byte sTVHoennTreasureInvestisatorsTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, GetItemName(show->treasureInvestigators.item));
+        if (show->treasureInvestigators.location == MAPSEC_DYNAMIC)
+        {
+            switch (show->treasureInvestigators.mapLayoutId)
+            {
+            case LAYOUT_SS_TIDAL_CORRIDOR:
+            case LAYOUT_SS_TIDAL_LOWER_DECK:
+            case LAYOUT_SS_TIDAL_ROOMS:
+                sTVShowState = 2;
+                break;
+            default:
+                sTVShowState = 1;
+                break;
+            }
+        }
+        else
+        {
+            sTVShowState = 1;
+        }
+        break;
+    case 1:
+        StringCopy(gStringVar1, GetItemName(show->treasureInvestigators.item));
+        StringCopy(gStringVar2, show->treasureInvestigators.playerName);
+        GetMapName(gStringVar3, show->treasureInvestigators.location, 0);
+        TVShowDone();
+        break;
+    case 2:
+        StringCopy(gStringVar1, GetItemName(show->treasureInvestigators.item));
+        StringCopy(gStringVar2, show->treasureInvestigators.playerName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVHoennTreasureInvestisatorsTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowFindThatGamer(void)
+static void DoTVShowFindThatGamer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F4710\n\t"
-        "	ldr r0, _080F4714\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F4718\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F471C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F4720\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080F478C\n\t"
-        "	cmp r5, #1\n\t"
-        "	bgt _080F4724\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F4730\n\t"
-        "	b _080F486C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4710: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4714: .4byte gSpecialVar_0x8004\n\t"
-        "_080F4718: .4byte 0x000027CC\n\t"
-        "_080F471C: .4byte gSpecialVar_Result\n\t"
-        "_080F4720: .4byte sTVShowState\n\t"
-        "_080F4724:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080F47DC\n\t"
-        "	cmp r5, #3\n\t"
-        "	bne _080F472E\n\t"
-        "	b _080F4830\n\t"
-        "_080F472E:\n\t"
-        "	b _080F486C\n\t"
-        "_080F4730:\n\t"
-        "	ldr r0, _080F4748\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F474C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F4760\n\t"
-        "	b _080F4768\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4748: .4byte gStringVar1\n\t"
-        "_080F474C:\n\t"
-        "	ldr r0, _080F4758\n\t"
-        "	ldr r1, _080F475C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F4768\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4758: .4byte gStringVar2\n\t"
-        "_080F475C: .4byte gText_Slots\n\t"
-        "_080F4760:\n\t"
-        "	ldr r0, _080F4774\n\t"
-        "	ldr r1, _080F4778\n\t"
-        "	bl StringCopy\n\t"
-        "_080F4768:\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080F4780\n\t"
-        "	ldr r0, _080F477C\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080F486C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4774: .4byte gStringVar2\n\t"
-        "_080F4778: .4byte gText_Roulette\n\t"
-        "_080F477C: .4byte sTVShowState\n\t"
-        "_080F4780:\n\t"
-        "	ldr r1, _080F4788\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F486C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4788: .4byte sTVShowState\n\t"
-        "_080F478C:\n\t"
-        "	ldr r0, _080F47A4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F47A8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F47BC\n\t"
-        "	b _080F47C4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F47A4: .4byte gStringVar1\n\t"
-        "_080F47A8:\n\t"
-        "	ldr r0, _080F47B4\n\t"
-        "	ldr r1, _080F47B8\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F47C4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F47B4: .4byte gStringVar2\n\t"
-        "_080F47B8: .4byte gText_Slots\n\t"
-        "_080F47BC:\n\t"
-        "	ldr r0, _080F47D4\n\t"
-        "	ldr r1, _080F47D8\n\t"
-        "	bl StringCopy\n\t"
-        "_080F47C4:\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F486C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F47D4: .4byte gStringVar2\n\t"
-        "_080F47D8: .4byte gText_Roulette\n\t"
-        "_080F47DC:\n\t"
-        "	ldr r0, _080F47F4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F47F8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F480C\n\t"
-        "	b _080F4814\n\t"
-        "	.align 2, 0\n\t"
-        "_080F47F4: .4byte gStringVar1\n\t"
-        "_080F47F8:\n\t"
-        "	ldr r0, _080F4804\n\t"
-        "	ldr r1, _080F4808\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F4814\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4804: .4byte gStringVar2\n\t"
-        "_080F4808: .4byte gText_Slots\n\t"
-        "_080F480C:\n\t"
-        "	ldr r0, _080F4824\n\t"
-        "	ldr r1, _080F4828\n\t"
-        "	bl StringCopy\n\t"
-        "_080F4814:\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F482C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F486C\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4824: .4byte gStringVar2\n\t"
-        "_080F4828: .4byte gText_Roulette\n\t"
-        "_080F482C: .4byte sTVShowState\n\t"
-        "_080F4830:\n\t"
-        "	ldr r0, _080F4848\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080F484C\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080F4860\n\t"
-        "	b _080F4868\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4848: .4byte gStringVar1\n\t"
-        "_080F484C:\n\t"
-        "	ldr r0, _080F4858\n\t"
-        "	ldr r1, _080F485C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F4868\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4858: .4byte gStringVar2\n\t"
-        "_080F485C: .4byte gText_Roulette\n\t"
-        "_080F4860:\n\t"
-        "	ldr r0, _080F4880\n\t"
-        "	ldr r1, _080F4884\n\t"
-        "	bl StringCopy\n\t"
-        "_080F4868:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F486C:\n\t"
-        "	ldr r0, _080F4888\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4880: .4byte gStringVar2\n\t"
-        "_080F4884: .4byte gText_Slots\n\t"
-        "_080F4888: .4byte sTVFindThatGamerTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->findThatGamer.playerName);
+        switch (show->findThatGamer.whichGame)
+        {
+        case 0:
+            StringCopy(gStringVar2, gText_Slots);
+            break;
+        case 1:
+            StringCopy(gStringVar2, gText_Roulette);
+            break;
+        }
+        if (show->findThatGamer.won == TRUE)
+            sTVShowState = 1;
+        else
+            sTVShowState = 2;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->findThatGamer.playerName);
+        switch (show->findThatGamer.whichGame)
+        {
+        case 0:
+            StringCopy(gStringVar2, gText_Slots);
+            break;
+        case 1:
+            StringCopy(gStringVar2, gText_Roulette);
+            break;
+        }
+        ConvertIntToDecimalString(2, show->findThatGamer.nCoins);
+        TVShowDone(); break;
+    case 2:
+        StringCopy(gStringVar1, show->findThatGamer.playerName);
+        switch (show->findThatGamer.whichGame)
+        {
+        case 0:
+            StringCopy(gStringVar2, gText_Slots);
+            break;
+        case 1:
+            StringCopy(gStringVar2, gText_Roulette);
+            break;
+        }
+        ConvertIntToDecimalString(2, show->findThatGamer.nCoins);
+        sTVShowState = 3;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->findThatGamer.playerName);
+        switch (show->findThatGamer.whichGame)
+        {
+        case 0:
+            StringCopy(gStringVar2, gText_Roulette);
+            break;
+        case 1:
+            StringCopy(gStringVar2, gText_Slots);
+            break;
+        }
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVFindThatGamerTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowBreakingNewsTV(void)
+static void DoTVShowBreakingNewsTV(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F48C0\n\t"
-        "	ldr r0, _080F48C4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F48C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F48CC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F48D0\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0xc\n\t"
-        "	bls _080F48B4\n\t"
-        "	b _080F4BA2\n\t"
-        "_080F48B4:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F48D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F48C0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F48C4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F48C8: .4byte 0x000027CC\n\t"
-        "_080F48CC: .4byte gSpecialVar_Result\n\t"
-        "_080F48D0: .4byte sTVShowState\n\t"
-        "_080F48D4: .4byte 0x080F48D8\n\t"
-        "_080F48D8: @ jump table\n\t"
-        "	.4byte _080F490C @ case 0\n\t"
-        "	.4byte _080F491E @ case 1\n\t"
-        "	.4byte _080F4960 @ case 2\n\t"
-        "	.4byte _080F49A8 @ case 3\n\t"
-        "	.4byte _080F49D0 @ case 4\n\t"
-        "	.4byte _080F49F4 @ case 5\n\t"
-        "	.4byte _080F4A38 @ case 6\n\t"
-        "	.4byte _080F4AC0 @ case 7\n\t"
-        "	.4byte _080F4B38 @ case 8\n\t"
-        "	.4byte _080F4B50 @ case 9\n\t"
-        "	.4byte _080F4B50 @ case 10\n\t"
-        "	.4byte _080F4B94 @ case 11\n\t"
-        "	.4byte _080F4AF0 @ case 12\n\t"
-        "_080F490C:\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4918\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4BA2\n\t"
-        "_080F4918:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4BA2\n\t"
-        "_080F491E:\n\t"
-        "	ldr r0, _080F494C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4950\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4954\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4958\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r1, _080F495C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F494C: .4byte gStringVar1\n\t"
-        "_080F4950: .4byte gStringVar2\n\t"
-        "_080F4954: .4byte gSpeciesNames\n\t"
-        "_080F4958: .4byte gStringVar3\n\t"
-        "_080F495C: .4byte sTVShowState\n\t"
-        "_080F4960:\n\t"
-        "	ldr r0, _080F4994\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4998\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F499C\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F49A0\n\t"
-        "	ldrh r2, [r5, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F49A4\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4994: .4byte gStringVar1\n\t"
-        "_080F4998: .4byte gStringVar2\n\t"
-        "_080F499C: .4byte gSpeciesNames\n\t"
-        "_080F49A0: .4byte gStringVar3\n\t"
-        "_080F49A4: .4byte sTVShowState\n\t"
-        "_080F49A8:\n\t"
-        "	ldrh r1, [r5, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r4, _080F49C8\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F49CC\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F49C8: .4byte gStringVar2\n\t"
-        "_080F49CC: .4byte sTVShowState\n\t"
-        "_080F49D0:\n\t"
-        "	ldr r0, _080F49EC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F49F0\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F49EC: .4byte gStringVar1\n\t"
-        "_080F49F0: .4byte gStringVar2\n\t"
-        "_080F49F4:\n\t"
-        "	ldr r0, _080F4A24\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4A28\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4A2C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4A30\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r1, _080F4A34\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4A24: .4byte gStringVar1\n\t"
-        "_080F4A28: .4byte gStringVar2\n\t"
-        "_080F4A2C: .4byte gSpeciesNames\n\t"
-        "_080F4A30: .4byte gStringVar3\n\t"
-        "_080F4A34: .4byte sTVShowState\n\t"
-        "_080F4A38:\n\t"
-        "	ldr r0, _080F4A74\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4A78\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F4A7C\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4A80\n\t"
-        "	ldrh r2, [r5, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080F4AA8\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _080F4A84\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080F4A8A\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4A74: .4byte gStringVar1\n\t"
-        "_080F4A78: .4byte gStringVar2\n\t"
-        "_080F4A7C: .4byte gSpeciesNames\n\t"
-        "_080F4A80: .4byte gStringVar3\n\t"
-        "_080F4A84:\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080F4AB4\n\t"
-        "	b _080F4BA2\n\t"
-        "_080F4A8A:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4A9C\n\t"
-        "	ldr r1, _080F4A98\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4A98: .4byte sTVShowState\n\t"
-        "_080F4A9C:\n\t"
-        "	ldr r1, _080F4AA4\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4AA4: .4byte sTVShowState\n\t"
-        "_080F4AA8:\n\t"
-        "	ldr r1, _080F4AB0\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4AB0: .4byte sTVShowState\n\t"
-        "_080F4AB4:\n\t"
-        "	ldr r1, _080F4ABC\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4ABC: .4byte sTVShowState\n\t"
-        "_080F4AC0:\n\t"
-        "	ldr r0, _080F4AE0\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F4AE4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4AE8\n\t"
-        "	ldrh r2, [r5, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4AEC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _080F4B18\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4AE0: .4byte gStringVar1\n\t"
-        "_080F4AE4: .4byte gMoveNames\n\t"
-        "_080F4AE8: .4byte gStringVar2\n\t"
-        "_080F4AEC: .4byte gSpeciesNames\n\t"
-        "_080F4AF0:\n\t"
-        "	ldr r0, _080F4B24\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4B28\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F4B2C\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4B30\n\t"
-        "	ldrh r2, [r5, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "_080F4B18:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4B34\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4B24: .4byte gStringVar1\n\t"
-        "_080F4B28: .4byte gStringVar2\n\t"
-        "_080F4B2C: .4byte gSpeciesNames\n\t"
-        "_080F4B30: .4byte gStringVar3\n\t"
-        "_080F4B34: .4byte sTVShowState\n\t"
-        "_080F4B38:\n\t"
-        "	ldr r0, _080F4B48\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4B4C\n\t"
-        "	b _080F4B6E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4B48: .4byte gStringVar1\n\t"
-        "_080F4B4C: .4byte gStringVar2\n\t"
-        "_080F4B50:\n\t"
-        "	ldr r0, _080F4B80\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4B84\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4B88\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4B8C\n\t"
-        "_080F4B6E:\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMapName\n\t"
-        "	ldr r1, _080F4B90\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4BA2\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4B80: .4byte gStringVar1\n\t"
-        "_080F4B84: .4byte gStringVar2\n\t"
-        "_080F4B88: .4byte gSpeciesNames\n\t"
-        "_080F4B8C: .4byte gStringVar3\n\t"
-        "_080F4B90: .4byte sTVShowState\n\t"
-        "_080F4B94:\n\t"
-        "	ldr r0, _080F4BB4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F4BA2:\n\t"
-        "	ldr r0, _080F4BB8\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4BB4: .4byte gStringVar1\n\t"
-        "_080F4BB8: .4byte sTVBreakingNewsTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        if (show->breakingNews.outcome == 0)
+            sTVShowState = 1;
+        else
+            sTVShowState = 5;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        GetMapName(gStringVar3, show->breakingNews.location, 0);
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        StringCopy(gStringVar3, gSpeciesNames[show->breakingNews.poke1Species]);
+        sTVShowState = 3;
+        break;
+    case 3:
+        ConvertIntToDecimalString(0, show->breakingNews.balls);
+        StringCopy(gStringVar2, GetItemName(show->breakingNews.caughtMonBall));
+        sTVShowState = 4;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        GetMapName(gStringVar2, show->breakingNews.location, 0);
+        TVShowDone();
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        GetMapName(gStringVar3, show->breakingNews.location, 0);
+        sTVShowState = 6;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        StringCopy(gStringVar3, gSpeciesNames[show->breakingNews.poke1Species]);
+        switch (show->breakingNews.outcome)
+        {
+        case 1:
+            if (show->breakingNews.lastUsedMove == MOVE_NONE)
+                sTVShowState = 12;
+            else
+                sTVShowState = 7;
+            break;
+        case 2:
+            sTVShowState = 9;
+            break;
+        case 3:
+            sTVShowState = 10;
+            break;
+        }
+        break;
+    case 7:
+        StringCopy(gStringVar1, gMoveNames[show->breakingNews.lastUsedMove]);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.poke1Species]);
+        sTVShowState = 8;
+        break;
+    case 12:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        StringCopy(gStringVar3, gSpeciesNames[show->breakingNews.poke1Species]);
+        sTVShowState = 8;
+        break;
+    case 8:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        GetMapName(gStringVar2, show->breakingNews.location, 0);
+        sTVShowState = 11;
+        break;
+    case 9:
+    case 10:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->breakingNews.lastOpponentSpecies]);
+        GetMapName(gStringVar3, show->breakingNews.location, 0);
+        sTVShowState = 11;
+        break;
+    case 11:
+        StringCopy(gStringVar1, show->breakingNews.playerName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVBreakingNewsTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowSecretBaseVisit(void)
+static void DoTVShowSecretBaseVisit(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F4BF0\n\t"
-        "	ldr r0, _080F4BF4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F4BF8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F4BFC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F4C00\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0xd\n\t"
-        "	bls _080F4BE4\n\t"
-        "	b _080F4DF4\n\t"
-        "_080F4BE4:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F4C04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4BF0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4BF4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F4BF8: .4byte 0x000027CC\n\t"
-        "_080F4BFC: .4byte gSpecialVar_Result\n\t"
-        "_080F4C00: .4byte sTVShowState\n\t"
-        "_080F4C04: .4byte 0x080F4C08\n\t"
-        "_080F4C08: @ jump table\n\t"
-        "	.4byte _080F4C40 @ case 0\n\t"
-        "	.4byte _080F4C6C @ case 1\n\t"
-        "	.4byte _080F4D50 @ case 2\n\t"
-        "	.4byte _080F4CA4 @ case 3\n\t"
-        "	.4byte _080F4D50 @ case 4\n\t"
-        "	.4byte _080F4CFC @ case 5\n\t"
-        "	.4byte _080F4D28 @ case 6\n\t"
-        "	.4byte _080F4D50 @ case 7\n\t"
-        "	.4byte _080F4D56 @ case 8\n\t"
-        "	.4byte _080F4DA4 @ case 9\n\t"
-        "	.4byte _080F4DA4 @ case 10\n\t"
-        "	.4byte _080F4DA4 @ case 11\n\t"
-        "	.4byte _080F4DA4 @ case 12\n\t"
-        "	.4byte _080F4DF0 @ case 13\n\t"
-        "_080F4C40:\n\t"
-        "	ldr r0, _080F4C58\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4C60\n\t"
-        "	ldr r1, _080F4C5C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4C58: .4byte gStringVar1\n\t"
-        "_080F4C5C: .4byte sTVShowState\n\t"
-        "_080F4C60:\n\t"
-        "	ldr r1, _080F4C68\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4C68: .4byte sTVShowState\n\t"
-        "_080F4C6C:\n\t"
-        "	ldr r0, _080F4C8C\n\t"
-        "	ldrb r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080F4C90\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080F4C98\n\t"
-        "	ldr r1, _080F4C94\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4C8C: .4byte gStringVar2\n\t"
-        "_080F4C90: .4byte gDecorations + 1\n\t"
-        "_080F4C94: .4byte sTVShowState\n\t"
-        "_080F4C98:\n\t"
-        "	ldr r1, _080F4CA0\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4CA0: .4byte sTVShowState\n\t"
-        "_080F4CA4:\n\t"
-        "	ldr r0, _080F4CC8\n\t"
-        "	ldrb r2, [r5, #5]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080F4CCC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #3]\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080F4CE4\n\t"
-        "	cmp r1, #3\n\t"
-        "	bgt _080F4CD0\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080F4CD6\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4CC8: .4byte gStringVar2\n\t"
-        "_080F4CCC: .4byte gDecorations + 1\n\t"
-        "_080F4CD0:\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _080F4CF0\n\t"
-        "	b _080F4DF4\n\t"
-        "_080F4CD6:\n\t"
-        "	ldr r1, _080F4CE0\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4CE0: .4byte sTVShowState\n\t"
-        "_080F4CE4:\n\t"
-        "	ldr r1, _080F4CEC\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4CEC: .4byte sTVShowState\n\t"
-        "_080F4CF0:\n\t"
-        "	ldr r1, _080F4CF8\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4CF8: .4byte sTVShowState\n\t"
-        "_080F4CFC:\n\t"
-        "	ldr r0, _080F4D1C\n\t"
-        "	ldrb r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r4, _080F4D20\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4D24\n\t"
-        "	ldrb r2, [r5, #7]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _080F4D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4D1C: .4byte gStringVar2\n\t"
-        "_080F4D20: .4byte gDecorations + 1\n\t"
-        "_080F4D24: .4byte gStringVar3\n\t"
-        "_080F4D28:\n\t"
-        "	ldr r0, _080F4D44\n\t"
-        "	ldrb r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080F4D48\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080F4D36:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4D4C\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4D44: .4byte gStringVar2\n\t"
-        "_080F4D48: .4byte gDecorations + 1\n\t"
-        "_080F4D4C: .4byte sTVShowState\n\t"
-        "_080F4D50:\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F4DF4\n\t"
-        "_080F4D56:\n\t"
-        "	ldr r0, _080F4D70\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	cmp r1, #0x18\n\t"
-        "	bhi _080F4D78\n\t"
-        "	ldr r1, _080F4D74\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4D70: .4byte gStringVar1\n\t"
-        "_080F4D74: .4byte sTVShowState\n\t"
-        "_080F4D78:\n\t"
-        "	cmp r1, #0x31\n\t"
-        "	bhi _080F4D88\n\t"
-        "	ldr r1, _080F4D84\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4D84: .4byte sTVShowState\n\t"
-        "_080F4D88:\n\t"
-        "	cmp r1, #0x45\n\t"
-        "	bhi _080F4D98\n\t"
-        "	ldr r1, _080F4D94\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4D94: .4byte sTVShowState\n\t"
-        "_080F4D98:\n\t"
-        "	ldr r1, _080F4DA0\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4DA0: .4byte sTVShowState\n\t"
-        "_080F4DA4:\n\t"
-        "	ldr r0, _080F4DD8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4DDC\n\t"
-        "	ldrh r2, [r5, #8]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4DE0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4DE4\n\t"
-        "	ldrh r1, [r5, #0xa]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F4DE8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4DEC\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F4DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4DD8: .4byte gStringVar1\n\t"
-        "_080F4DDC: .4byte gStringVar2\n\t"
-        "_080F4DE0: .4byte gSpeciesNames\n\t"
-        "_080F4DE4: .4byte gStringVar3\n\t"
-        "_080F4DE8: .4byte gMoveNames\n\t"
-        "_080F4DEC: .4byte sTVShowState\n\t"
-        "_080F4DF0:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F4DF4:\n\t"
-        "	ldr r0, _080F4E08\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4E08: .4byte sTVSecretBaseVisitTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->secretBaseVisit.playerName);
+        if (show->secretBaseVisit.numDecorations == 0)
+            sTVShowState = 2;
+        else
+            sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar2, gDecorations[show->secretBaseVisit.decorations[0]].name);
+        if (show->secretBaseVisit.numDecorations == 1)
+            sTVShowState = 4;
+        else
+            sTVShowState = 3;
+        break;
+    case 3:
+        StringCopy(gStringVar2, gDecorations[show->secretBaseVisit.decorations[1]].name);
+        switch (show->secretBaseVisit.numDecorations)
+        {
+        case 2:
+            sTVShowState = 7;
+            break;
+        case 3:
+            sTVShowState = 6;
+            break;
+        case 4:
+            sTVShowState = 5;
+            break;
+        }
+        break;
+    case 5:
+        StringCopy(gStringVar2, gDecorations[show->secretBaseVisit.decorations[2]].name);
+        StringCopy(gStringVar3, gDecorations[show->secretBaseVisit.decorations[3]].name);
+        sTVShowState = 8;
+        break;
+    case 6:
+        StringCopy(gStringVar2, gDecorations[show->secretBaseVisit.decorations[2]].name);
+        sTVShowState = 8;
+        break;
+    case 2:
+    case 4:
+    case 7:
+        sTVShowState = 8;
+        break;
+    case 8:
+        StringCopy(gStringVar1, show->secretBaseVisit.playerName);
+        if (show->secretBaseVisit.avgLevel < 25)
+            sTVShowState = 12;
+        else if (show->secretBaseVisit.avgLevel < 50)
+            sTVShowState = 11;
+        else if (show->secretBaseVisit.avgLevel < 70)
+            sTVShowState = 10;
+        else
+            sTVShowState = 9;
+        break;
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+        StringCopy(gStringVar1, show->secretBaseVisit.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->secretBaseVisit.species]);
+        StringCopy(gStringVar3, gMoveNames[show->secretBaseVisit.move]);
+        sTVShowState = 13;
+        break;
+    case 13:
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVSecretBaseVisitTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonLotteryWinnerFlashReport(void)
+static void DoTVShowPokemonLotteryWinnerFlashReport(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F4E48\n\t"
-        "	ldr r0, _080F4E4C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F4E50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F4E54\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F4E58\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	ldr r0, _080F4E5C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r5, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F4E68\n\t"
-        "	ldr r0, _080F4E60\n\t"
-        "	ldr r1, _080F4E64\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080F4E70\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4E48: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4E4C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F4E50: .4byte 0x000027CC\n\t"
-        "_080F4E54: .4byte gSpecialVar_Result\n\t"
-        "_080F4E58: .4byte sTVShowState\n\t"
-        "_080F4E5C: .4byte gStringVar1\n\t"
-        "_080F4E60: .4byte gStringVar2\n\t"
-        "_080F4E64: .4byte gText_Jackpot\n\t"
-        "_080F4E68:\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "_080F4E70:\n\t"
-        "	ldr r4, _080F4E98\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "	ldr r1, _080F4E9C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4E98: .4byte gStringVar3\n\t"
-        "_080F4E9C: .4byte sTVPokemonLotteryWinnerFlashReportTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    StringCopy(gStringVar1, show->lottoWinner.playerName);
+    if (show->lottoWinner.whichPrize == 0)
+        StringCopy(gStringVar2, gText_Jackpot);
+    else
+        ConvertIntToDecimalString(1, show->lottoWinner.whichPrize);
+    StringCopy(gStringVar3, GetItemName(show->lottoWinner.item));
+    TVShowDone();
+    ShowFieldMessage(sTVPokemonLotteryWinnerFlashReportTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowThePokemonBattleSeminar(void)
+static void DoTVShowThePokemonBattleSeminar(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F4ED0\n\t"
-        "	ldr r0, _080F4ED4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F4ED8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F4EDC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F4EE0\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	cmp r6, #6\n\t"
-        "	bls _080F4EC6\n\t"
-        "	b _080F508A\n\t"
-        "_080F4EC6:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F4EE4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4ED0: .4byte gSaveBlock1Ptr\n\t"
-        "_080F4ED4: .4byte gSpecialVar_0x8004\n\t"
-        "_080F4ED8: .4byte 0x000027CC\n\t"
-        "_080F4EDC: .4byte gSpecialVar_Result\n\t"
-        "_080F4EE0: .4byte sTVShowState\n\t"
-        "_080F4EE4: .4byte 0x080F4EE8\n\t"
-        "_080F4EE8: @ jump table\n\t"
-        "	.4byte _080F4F04 @ case 0\n\t"
-        "	.4byte _080F4F4C @ case 1\n\t"
-        "	.4byte _080F4F98 @ case 2\n\t"
-        "	.4byte _080F4FF0 @ case 3\n\t"
-        "	.4byte _080F5024 @ case 4\n\t"
-        "	.4byte _080F5048 @ case 5\n\t"
-        "	.4byte _080F506C @ case 6\n\t"
-        "_080F4F04:\n\t"
-        "	ldr r0, _080F4F38\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4F3C\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F4F40\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4F44\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4F48\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4F38: .4byte gStringVar1\n\t"
-        "_080F4F3C: .4byte gStringVar2\n\t"
-        "_080F4F40: .4byte gSpeciesNames\n\t"
-        "_080F4F44: .4byte gStringVar3\n\t"
-        "_080F4F48: .4byte sTVShowState\n\t"
-        "_080F4F4C:\n\t"
-        "	ldr r0, _080F4F80\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4F84\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4F88\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F4F8C\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F4F90\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F4F94\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4F80: .4byte gStringVar1\n\t"
-        "_080F4F84: .4byte gStringVar2\n\t"
-        "_080F4F88: .4byte gSpeciesNames\n\t"
-        "_080F4F8C: .4byte gStringVar3\n\t"
-        "_080F4F90: .4byte gMoveNames\n\t"
-        "_080F4F94: .4byte sTVShowState\n\t"
-        "_080F4F98:\n\t"
-        "	ldr r0, _080F4FBC\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F4FC0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r5, #0x10]\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080F4FD8\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _080F4FC4\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080F4FCA\n\t"
-        "	b _080F5056\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4FBC: .4byte gStringVar1\n\t"
-        "_080F4FC0: .4byte gSpeciesNames\n\t"
-        "_080F4FC4:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080F4FE4\n\t"
-        "	b _080F5056\n\t"
-        "_080F4FCA:\n\t"
-        "	ldr r1, _080F4FD4\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4FD4: .4byte sTVShowState\n\t"
-        "_080F4FD8:\n\t"
-        "	ldr r1, _080F4FE0\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4FE0: .4byte sTVShowState\n\t"
-        "_080F4FE4:\n\t"
-        "	ldr r0, _080F4FEC\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F4FEC: .4byte sTVShowState\n\t"
-        "_080F4FF0:\n\t"
-        "	ldr r0, _080F5014\n\t"
-        "	ldrh r1, [r5, #8]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r4, _080F5018\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F501C\n\t"
-        "	ldrh r1, [r5, #0xa]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5020\n\t"
-        "	ldrh r1, [r5, #0xc]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _080F5052\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5014: .4byte gStringVar1\n\t"
-        "_080F5018: .4byte gMoveNames\n\t"
-        "_080F501C: .4byte gStringVar2\n\t"
-        "_080F5020: .4byte gStringVar3\n\t"
-        "_080F5024:\n\t"
-        "	ldr r0, _080F503C\n\t"
-        "	ldrh r1, [r5, #8]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r4, _080F5040\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5044\n\t"
-        "	ldrh r1, [r5, #0xa]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _080F5052\n\t"
-        "	.align 2, 0\n\t"
-        "_080F503C: .4byte gStringVar1\n\t"
-        "_080F5040: .4byte gMoveNames\n\t"
-        "_080F5044: .4byte gStringVar2\n\t"
-        "_080F5048:\n\t"
-        "	ldr r0, _080F5060\n\t"
-        "	ldrh r1, [r5, #8]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080F5064\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080F5052:\n\t"
-        "	bl StringCopy\n\t"
-        "_080F5056:\n\t"
-        "	ldr r1, _080F5068\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F508A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5060: .4byte gStringVar2\n\t"
-        "_080F5064: .4byte gMoveNames\n\t"
-        "_080F5068: .4byte sTVShowState\n\t"
-        "_080F506C:\n\t"
-        "	ldr r0, _080F509C\n\t"
-        "	ldrh r1, [r5, #0xe]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r4, _080F50A0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F50A4\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F508A:\n\t"
-        "	ldr r0, _080F50A8\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F509C: .4byte gStringVar1\n\t"
-        "_080F50A0: .4byte gMoveNames\n\t"
-        "_080F50A4: .4byte gStringVar2\n\t"
-        "_080F50A8: .4byte sTVThePokemonBattleSeminarTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->battleSeminar.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->battleSeminar.species]);
+        StringCopy(gStringVar3, gSpeciesNames[show->battleSeminar.foeSpecies]);
+        sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->battleSeminar.playerName);
+        StringCopy(gStringVar2, gSpeciesNames[show->battleSeminar.foeSpecies]);
+        StringCopy(gStringVar3, gMoveNames[show->battleSeminar.move]);
+        sTVShowState = 2;
+        break;
+    case 2:
+        StringCopy(gStringVar1, gSpeciesNames[show->battleSeminar.species]);
+        switch (show->battleSeminar.nOtherMoves)
+        {
+        case 1:
+            sTVShowState = 5;
+            break;
+        case 2:
+            sTVShowState = 4;
+            break;
+        case 3:
+            sTVShowState = 3;
+            break;
+        default:
+            sTVShowState = 6;
+            break;
+        }
+        break;
+    case 3:
+        StringCopy(gStringVar1, gMoveNames[show->battleSeminar.otherMoves[0]]);
+        StringCopy(gStringVar2, gMoveNames[show->battleSeminar.otherMoves[1]]);
+        StringCopy(gStringVar3, gMoveNames[show->battleSeminar.otherMoves[2]]);
+        sTVShowState = 6;
+        break;
+    case 4:
+        StringCopy(gStringVar1, gMoveNames[show->battleSeminar.otherMoves[0]]);
+        StringCopy(gStringVar2, gMoveNames[show->battleSeminar.otherMoves[1]]);
+        sTVShowState = 6;
+        break;
+    case 5:
+        StringCopy(gStringVar2, gMoveNames[show->battleSeminar.otherMoves[0]]);
+        sTVShowState = 6;
+        break;
+    case 6:
+        StringCopy(gStringVar1, gMoveNames[show->battleSeminar.betterMove]);
+        StringCopy(gStringVar2, gMoveNames[show->battleSeminar.move]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVThePokemonBattleSeminarTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTrainerFanClubSpecial(void)
+static void DoTVShowTrainerFanClubSpecial(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F50DC\n\t"
-        "	ldr r0, _080F50E0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F50E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F50E8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F50EC\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _080F50D2\n\t"
-        "	b _080F51BE\n\t"
-        "_080F50D2:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F50F0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F50DC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F50E0: .4byte gSpecialVar_0x8004\n\t"
-        "_080F50E4: .4byte 0x000027CC\n\t"
-        "_080F50E8: .4byte gSpecialVar_Result\n\t"
-        "_080F50EC: .4byte sTVShowState\n\t"
-        "_080F50F0: .4byte 0x080F50F4\n\t"
-        "_080F50F4: @ jump table\n\t"
-        "	.4byte _080F510C @ case 0\n\t"
-        "	.4byte _080F5170 @ case 1\n\t"
-        "	.4byte _080F5170 @ case 2\n\t"
-        "	.4byte _080F5170 @ case 3\n\t"
-        "	.4byte _080F5170 @ case 4\n\t"
-        "	.4byte _080F51A0 @ case 5\n\t"
-        "_080F510C:\n\t"
-        "	ldr r0, _080F5134\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5138\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F513C\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldrb r1, [r4, #0x16]\n\t"
-        "	cmp r1, #0x59\n\t"
-        "	bls _080F5144\n\t"
-        "	ldr r1, _080F5140\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F51BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5134: .4byte gStringVar1\n\t"
-        "_080F5138: .4byte gStringVar2\n\t"
-        "_080F513C: .4byte gStringVar3\n\t"
-        "_080F5140: .4byte sTVShowState\n\t"
-        "_080F5144:\n\t"
-        "	cmp r1, #0x45\n\t"
-        "	bls _080F5154\n\t"
-        "	ldr r1, _080F5150\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F51BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5150: .4byte sTVShowState\n\t"
-        "_080F5154:\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bls _080F5164\n\t"
-        "	ldr r1, _080F5160\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F51BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5160: .4byte sTVShowState\n\t"
-        "_080F5164:\n\t"
-        "	ldr r1, _080F516C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F51BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F516C: .4byte sTVShowState\n\t"
-        "_080F5170:\n\t"
-        "	ldr r0, _080F5194\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5198\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #0x16]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F519C\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F51BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5194: .4byte gStringVar1\n\t"
-        "_080F5198: .4byte gStringVar2\n\t"
-        "_080F519C: .4byte sTVShowState\n\t"
-        "_080F51A0:\n\t"
-        "	ldr r0, _080F51D0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F51D4\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F51D8\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F51BE:\n\t"
-        "	ldr r0, _080F51DC\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F51D0: .4byte gStringVar1\n\t"
-        "_080F51D4: .4byte gStringVar2\n\t"
-        "_080F51D8: .4byte gStringVar3\n\t"
-        "_080F51DC: .4byte sTVTrainerFanClubSpecialTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        CopyEasyChatWord(gStringVar3, show->fanClubSpecial.words[0]);
+        if (show->fanClubSpecial.score >= 90)
+            sTVShowState = 1;
+        else if (show->fanClubSpecial.score >= 70)
+            sTVShowState = 2;
+        else if (show->fanClubSpecial.score >= 30)
+            sTVShowState = 3;
+        else
+            sTVShowState = 4;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        ConvertIntToDecimalString(2, show->fanClubSpecial.score);
+        sTVShowState = 5;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        ConvertIntToDecimalString(2, show->fanClubSpecial.score);
+        sTVShowState = 5;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        ConvertIntToDecimalString(2, show->fanClubSpecial.score);
+        sTVShowState = 5;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        ConvertIntToDecimalString(2, show->fanClubSpecial.score);
+        sTVShowState = 5;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->fanClubSpecial.idolName);
+        StringCopy(gStringVar2, show->fanClubSpecial.playerName);
+        CopyEasyChatWord(gStringVar3, show->fanClubSpecial.words[0]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVTrainerFanClubSpecialTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowTrainerFanClub(void)
+static void DoTVShowTrainerFanClub(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F5214\n\t"
-        "	ldr r0, _080F5218\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F521C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F5220\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F5224\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #0xb\n\t"
-        "	bls _080F5208\n\t"
-        "	b _080F5358\n\t"
-        "_080F5208:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F5228\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5214: .4byte gSaveBlock1Ptr\n\t"
-        "_080F5218: .4byte gSpecialVar_0x8004\n\t"
-        "_080F521C: .4byte 0x000027CC\n\t"
-        "_080F5220: .4byte gSpecialVar_Result\n\t"
-        "_080F5224: .4byte sTVShowState\n\t"
-        "_080F5228: .4byte 0x080F522C\n\t"
-        "_080F522C: @ jump table\n\t"
-        "	.4byte _080F525C @ case 0\n\t"
-        "	.4byte _080F5334 @ case 1\n\t"
-        "	.4byte _080F5334 @ case 2\n\t"
-        "	.4byte _080F5334 @ case 3\n\t"
-        "	.4byte _080F5334 @ case 4\n\t"
-        "	.4byte _080F5334 @ case 5\n\t"
-        "	.4byte _080F5334 @ case 6\n\t"
-        "	.4byte _080F5334 @ case 7\n\t"
-        "	.4byte _080F5334 @ case 8\n\t"
-        "	.4byte _080F5334 @ case 9\n\t"
-        "	.4byte _080F5334 @ case 10\n\t"
-        "	.4byte _080F533A @ case 11\n\t"
-        "_080F525C:\n\t"
-        "	ldr r0, _080F528C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x23\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x22\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _080F5282\n\t"
-        "	b _080F5358\n\t"
-        "_080F5282:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5290\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F528C: .4byte gStringVar1\n\t"
-        "_080F5290: .4byte 0x080F5294\n\t"
-        "_080F5294: @ jump table\n\t"
-        "	.4byte _080F52BC @ case 0\n\t"
-        "	.4byte _080F52C8 @ case 1\n\t"
-        "	.4byte _080F52D4 @ case 2\n\t"
-        "	.4byte _080F52E0 @ case 3\n\t"
-        "	.4byte _080F52EC @ case 4\n\t"
-        "	.4byte _080F52F8 @ case 5\n\t"
-        "	.4byte _080F5304 @ case 6\n\t"
-        "	.4byte _080F5310 @ case 7\n\t"
-        "	.4byte _080F531C @ case 8\n\t"
-        "	.4byte _080F5328 @ case 9\n\t"
-        "_080F52BC:\n\t"
-        "	ldr r1, _080F52C4\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F52C4: .4byte sTVShowState\n\t"
-        "_080F52C8:\n\t"
-        "	ldr r1, _080F52D0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F52D0: .4byte sTVShowState\n\t"
-        "_080F52D4:\n\t"
-        "	ldr r1, _080F52DC\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F52DC: .4byte sTVShowState\n\t"
-        "_080F52E0:\n\t"
-        "	ldr r1, _080F52E8\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F52E8: .4byte sTVShowState\n\t"
-        "_080F52EC:\n\t"
-        "	ldr r1, _080F52F4\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F52F4: .4byte sTVShowState\n\t"
-        "_080F52F8:\n\t"
-        "	ldr r1, _080F5300\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5300: .4byte sTVShowState\n\t"
-        "_080F5304:\n\t"
-        "	ldr r1, _080F530C\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F530C: .4byte sTVShowState\n\t"
-        "_080F5310:\n\t"
-        "	ldr r1, _080F5318\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5318: .4byte sTVShowState\n\t"
-        "_080F531C:\n\t"
-        "	ldr r1, _080F5324\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5324: .4byte sTVShowState\n\t"
-        "_080F5328:\n\t"
-        "	ldr r1, _080F5330\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5358\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5330: .4byte sTVShowState\n\t"
-        "_080F5334:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5358\n\t"
-        "_080F533A:\n\t"
-        "	ldr r0, _080F536C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5370\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	ldr r0, _080F5374\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F5358:\n\t"
-        "	ldr r0, _080F5378\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F536C: .4byte gStringVar1\n\t"
-        "_080F5370: .4byte gStringVar2\n\t"
-        "_080F5374: .4byte gStringVar3\n\t"
-        "_080F5378: .4byte sTVTrainerFanClubTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+    u32 playerId;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->trainerFanClub.playerName);
+        playerId = ((show->common.trainerIdHi << 8) + show->common.trainerIdLo);
+        switch (playerId % 10)
+        {
+        case 0:
+            sTVShowState = 1;
+            break;
+        case 1:
+            sTVShowState = 2;
+            break;
+        case 2:
+            sTVShowState = 3;
+            break;
+        case 3:
+            sTVShowState = 4;
+            break;
+        case 4:
+            sTVShowState = 5;
+            break;
+        case 5:
+            sTVShowState = 6;
+            break;
+        case 6:
+            sTVShowState = 7;
+            break;
+        case 7:
+            sTVShowState = 8;
+            break;
+        case 8:
+            sTVShowState = 9;
+            break;
+        case 9:
+            sTVShowState = 10;
+            break;
+        }
+        break;
+    case 1:
+        sTVShowState = 11;
+        break;
+    case 2:
+        sTVShowState = 11;
+        break;
+    case 3:
+        sTVShowState = 11;
+        break;
+    case 4:
+        sTVShowState = 11;
+        break;
+    case 5:
+        sTVShowState = 11;
+        break;
+    case 6:
+        sTVShowState = 11;
+        break;
+    case 7:
+        sTVShowState = 11;
+        break;
+    case 8:
+        sTVShowState = 11;
+        break;
+    case 9:
+        sTVShowState = 11;
+        break;
+    case 10:
+        sTVShowState = 11;
+        break;
+    case 11:
+        StringCopy(gStringVar1, show->trainerFanClub.playerName);
+        CopyEasyChatWord(gStringVar2, show->trainerFanClub.words[0]);
+        CopyEasyChatWord(gStringVar3, show->trainerFanClub.words[1]);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVTrainerFanClubTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowSpotTheCuties(void)
+static void DoTVShowSpotTheCuties(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F53AC\n\t"
-        "	ldr r0, _080F53B0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F53B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F53B8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F53BC\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bls _080F53A2\n\t"
-        "	b _080F5598\n\t"
-        "_080F53A2:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F53C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F53AC: .4byte gSaveBlock1Ptr\n\t"
-        "_080F53B0: .4byte gSpecialVar_0x8004\n\t"
-        "_080F53B4: .4byte 0x000027CC\n\t"
-        "_080F53B8: .4byte gSpecialVar_Result\n\t"
-        "_080F53BC: .4byte sTVShowState\n\t"
-        "_080F53C0: .4byte 0x080F53C4\n\t"
-        "_080F53C4: @ jump table\n\t"
-        "	.4byte _080F5404 @ case 0\n\t"
-        "	.4byte _080F544C @ case 1\n\t"
-        "	.4byte _080F544C @ case 2\n\t"
-        "	.4byte _080F544C @ case 3\n\t"
-        "	.4byte _080F547C @ case 4\n\t"
-        "	.4byte _080F557C @ case 5\n\t"
-        "	.4byte _080F557C @ case 6\n\t"
-        "	.4byte _080F557C @ case 7\n\t"
-        "	.4byte _080F557C @ case 8\n\t"
-        "	.4byte _080F557C @ case 9\n\t"
-        "	.4byte _080F557C @ case 10\n\t"
-        "	.4byte _080F557C @ case 11\n\t"
-        "	.4byte _080F557C @ case 12\n\t"
-        "	.4byte _080F557C @ case 13\n\t"
-        "	.4byte _080F557C @ case 14\n\t"
-        "	.4byte _080F5594 @ case 15\n\t"
-        "_080F5404:\n\t"
-        "	ldr r0, _080F5424\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5428\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	cmp r1, #9\n\t"
-        "	bhi _080F5430\n\t"
-        "	ldr r1, _080F542C\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5424: .4byte gStringVar1\n\t"
-        "_080F5428: .4byte gStringVar2\n\t"
-        "_080F542C: .4byte sTVShowState\n\t"
-        "_080F5430:\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bhi _080F5440\n\t"
-        "	ldr r1, _080F543C\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F543C: .4byte sTVShowState\n\t"
-        "_080F5440:\n\t"
-        "	ldr r1, _080F5448\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5448: .4byte sTVShowState\n\t"
-        "_080F544C:\n\t"
-        "	ldr r0, _080F5470\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5474\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5478\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5470: .4byte gStringVar1\n\t"
-        "_080F5474: .4byte gStringVar2\n\t"
-        "_080F5478: .4byte sTVShowState\n\t"
-        "_080F547C:\n\t"
-        "	ldr r0, _080F5498\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0x18\n\t"
-        "	bls _080F548C\n\t"
-        "	b _080F5598\n\t"
-        "_080F548C:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F549C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5498: .4byte gStringVar2\n\t"
-        "_080F549C: .4byte 0x080F54A0\n\t"
-        "_080F54A0: @ jump table\n\t"
-        "	.4byte _080F5504 @ case 0\n\t"
-        "	.4byte _080F5510 @ case 1\n\t"
-        "	.4byte _080F5510 @ case 2\n\t"
-        "	.4byte _080F5510 @ case 3\n\t"
-        "	.4byte _080F5510 @ case 4\n\t"
-        "	.4byte _080F551C @ case 5\n\t"
-        "	.4byte _080F551C @ case 6\n\t"
-        "	.4byte _080F551C @ case 7\n\t"
-        "	.4byte _080F551C @ case 8\n\t"
-        "	.4byte _080F5528 @ case 9\n\t"
-        "	.4byte _080F5528 @ case 10\n\t"
-        "	.4byte _080F5528 @ case 11\n\t"
-        "	.4byte _080F5528 @ case 12\n\t"
-        "	.4byte _080F5534 @ case 13\n\t"
-        "	.4byte _080F5534 @ case 14\n\t"
-        "	.4byte _080F5534 @ case 15\n\t"
-        "	.4byte _080F5534 @ case 16\n\t"
-        "	.4byte _080F5540 @ case 17\n\t"
-        "	.4byte _080F5540 @ case 18\n\t"
-        "	.4byte _080F5540 @ case 19\n\t"
-        "	.4byte _080F5540 @ case 20\n\t"
-        "	.4byte _080F554C @ case 21\n\t"
-        "	.4byte _080F5558 @ case 22\n\t"
-        "	.4byte _080F5564 @ case 23\n\t"
-        "	.4byte _080F5570 @ case 24\n\t"
-        "_080F5504:\n\t"
-        "	ldr r1, _080F550C\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F550C: .4byte sTVShowState\n\t"
-        "_080F5510:\n\t"
-        "	ldr r1, _080F5518\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5518: .4byte sTVShowState\n\t"
-        "_080F551C:\n\t"
-        "	ldr r1, _080F5524\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5524: .4byte sTVShowState\n\t"
-        "_080F5528:\n\t"
-        "	ldr r1, _080F5530\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5530: .4byte sTVShowState\n\t"
-        "_080F5534:\n\t"
-        "	ldr r1, _080F553C\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F553C: .4byte sTVShowState\n\t"
-        "_080F5540:\n\t"
-        "	ldr r1, _080F5548\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5548: .4byte sTVShowState\n\t"
-        "_080F554C:\n\t"
-        "	ldr r1, _080F5554\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5554: .4byte sTVShowState\n\t"
-        "_080F5558:\n\t"
-        "	ldr r1, _080F5560\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5560: .4byte sTVShowState\n\t"
-        "_080F5564:\n\t"
-        "	ldr r1, _080F556C\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F556C: .4byte sTVShowState\n\t"
-        "_080F5570:\n\t"
-        "	ldr r1, _080F5578\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5578: .4byte sTVShowState\n\t"
-        "_080F557C:\n\t"
-        "	ldr r0, _080F558C\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F5590\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5598\n\t"
-        "	.align 2, 0\n\t"
-        "_080F558C: .4byte gStringVar2\n\t"
-        "_080F5590: .4byte sTVShowState\n\t"
-        "_080F5594:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F5598:\n\t"
-        "	ldr r0, _080F55AC\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F55AC: .4byte sTVCutiesTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+
+    // For each state, in addition to the switch a message
+    // is printed from the table at the bottom
+    state = sTVShowState;
+    switch (state)
+    {
+    case SPOTCUTIES_STATE_INTRO:
+        StringCopy(gStringVar1, show->cuties.playerName);
+        StringCopy(gStringVar2, show->cuties.nickname);
+
+        // Comments following the intro depend on how many ribbons the Pokémon has
+        if (show->cuties.nRibbons < 10)
+            sTVShowState = SPOTCUTIES_STATE_RIBBONS_LOW;
+        else if (show->cuties.nRibbons < 20)
+            sTVShowState = SPOTCUTIES_STATE_RIBBONS_MID;
+        else
+            sTVShowState = SPOTCUTIES_STATE_RIBBONS_HIGH;
+        break;
+    case SPOTCUTIES_STATE_RIBBONS_LOW:
+    case SPOTCUTIES_STATE_RIBBONS_MID:
+    case SPOTCUTIES_STATE_RIBBONS_HIGH:
+        StringCopy(gStringVar1, show->cuties.playerName);
+        StringCopy(gStringVar2, show->cuties.nickname);
+        ConvertIntToDecimalString(2, show->cuties.nRibbons);
+        sTVShowState = SPOTCUTIES_STATE_RIBBON_INTRO;
+        break;
+    case SPOTCUTIES_STATE_RIBBON_INTRO:
+        StringCopy(gStringVar2, show->cuties.nickname);
+        switch (show->cuties.selectedRibbon)
+        {
+        case CHAMPION_RIBBON:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_CHAMPION;
+            break;
+        case COOL_RIBBON_NORMAL:
+        case COOL_RIBBON_SUPER:
+        case COOL_RIBBON_HYPER:
+        case COOL_RIBBON_MASTER:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_COOL;
+            break;
+        case BEAUTY_RIBBON_NORMAL:
+        case BEAUTY_RIBBON_SUPER:
+        case BEAUTY_RIBBON_HYPER:
+        case BEAUTY_RIBBON_MASTER:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_BEAUTY;
+            break;
+        case CUTE_RIBBON_NORMAL:
+        case CUTE_RIBBON_SUPER:
+        case CUTE_RIBBON_HYPER:
+        case CUTE_RIBBON_MASTER:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_CUTE;
+            break;
+        case SMART_RIBBON_NORMAL:
+        case SMART_RIBBON_SUPER:
+        case SMART_RIBBON_HYPER:
+        case SMART_RIBBON_MASTER:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_SMART;
+            break;
+        case TOUGH_RIBBON_NORMAL:
+        case TOUGH_RIBBON_SUPER:
+        case TOUGH_RIBBON_HYPER:
+        case TOUGH_RIBBON_MASTER:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_TOUGH;
+            break;
+        case WINNING_RIBBON:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_WINNING;
+            break;
+        case VICTORY_RIBBON:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_VICTORY;
+            break;
+        case ARTIST_RIBBON:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_ARTIST;
+            break;
+        case EFFORT_RIBBON:
+            sTVShowState = SPOTCUTIES_STATE_RIBBON_EFFORT;
+            break;
+        // No comment is made for any of the gift ribbons.
+        // If the show is created for a gift ribbon
+        // then this state will repeat indefinitely
+        }
+        break;
+    case SPOTCUTIES_STATE_RIBBON_CHAMPION:
+    case SPOTCUTIES_STATE_RIBBON_COOL:
+    case SPOTCUTIES_STATE_RIBBON_BEAUTY:
+    case SPOTCUTIES_STATE_RIBBON_CUTE:
+    case SPOTCUTIES_STATE_RIBBON_SMART:
+    case SPOTCUTIES_STATE_RIBBON_TOUGH:
+    case SPOTCUTIES_STATE_RIBBON_WINNING:
+    case SPOTCUTIES_STATE_RIBBON_VICTORY:
+    case SPOTCUTIES_STATE_RIBBON_ARTIST:
+    case SPOTCUTIES_STATE_RIBBON_EFFORT:
+        StringCopy(gStringVar2, show->cuties.nickname);
+        sTVShowState = SPOTCUTIES_STATE_OUTRO;
+        break;
+    case SPOTCUTIES_STATE_OUTRO:
+        TVShowDone();
+    }
+    ShowFieldMessage(sTVCutiesTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonNewsBattleFrontier(void)
+static void DoTVShowPokemonNewsBattleFrontier(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F55E4\n\t"
-        "	ldr r0, _080F55E8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F55EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F55F0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F55F4\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r6, #0x12\n\t"
-        "	bls _080F55D8\n\t"
-        "	b _080F583E\n\t"
-        "_080F55D8:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080F55F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F55E4: .4byte gSaveBlock1Ptr\n\t"
-        "_080F55E8: .4byte gSpecialVar_0x8004\n\t"
-        "_080F55EC: .4byte 0x000027CC\n\t"
-        "_080F55F0: .4byte gSpecialVar_Result\n\t"
-        "_080F55F4: .4byte sTVShowState\n\t"
-        "_080F55F8: .4byte 0x080F55FC\n\t"
-        "_080F55FC: @ jump table\n\t"
-        "	.4byte _080F5648 @ case 0\n\t"
-        "	.4byte _080F5728 @ case 1\n\t"
-        "	.4byte _080F56E2 @ case 2\n\t"
-        "	.4byte _080F5704 @ case 3\n\t"
-        "	.4byte _080F5704 @ case 4\n\t"
-        "	.4byte _080F5728 @ case 5\n\t"
-        "	.4byte _080F5728 @ case 6\n\t"
-        "	.4byte _080F5728 @ case 7\n\t"
-        "	.4byte _080F5728 @ case 8\n\t"
-        "	.4byte _080F5728 @ case 9\n\t"
-        "	.4byte _080F5728 @ case 10\n\t"
-        "	.4byte _080F5728 @ case 11\n\t"
-        "	.4byte _080F5728 @ case 12\n\t"
-        "	.4byte _080F5728 @ case 13\n\t"
-        "	.4byte _080F574C @ case 14\n\t"
-        "	.4byte _080F578C @ case 15\n\t"
-        "	.4byte _080F57B8 @ case 16\n\t"
-        "	.4byte _080F5808 @ case 17\n\t"
-        "	.4byte _080F5830 @ case 18\n\t"
-        "_080F5648:\n\t"
-        "	ldrb r0, [r5, #0xd]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bls _080F5652\n\t"
-        "	b _080F583E\n\t"
-        "_080F5652:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F565C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F565C: .4byte 0x080F5660\n\t"
-        "_080F5660: @ jump table\n\t"
-        "	.4byte _080F5694 @ case 0\n\t"
-        "	.4byte _080F569A @ case 1\n\t"
-        "	.4byte _080F56A0 @ case 2\n\t"
-        "	.4byte _080F56A6 @ case 3\n\t"
-        "	.4byte _080F56AC @ case 4\n\t"
-        "	.4byte _080F56B2 @ case 5\n\t"
-        "	.4byte _080F56B8 @ case 6\n\t"
-        "	.4byte _080F56BE @ case 7\n\t"
-        "	.4byte _080F56C4 @ case 8\n\t"
-        "	.4byte _080F56CA @ case 9\n\t"
-        "	.4byte _080F56D0 @ case 10\n\t"
-        "	.4byte _080F56D6 @ case 11\n\t"
-        "	.4byte _080F56DC @ case 12\n\t"
-        "_080F5694:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F569A:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56A0:\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56A6:\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56AC:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56B2:\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56B8:\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56BE:\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56C4:\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56CA:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56D0:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56D6:\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56DC:\n\t"
-        "	movs r0, #0xd\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F583E\n\t"
-        "_080F56E2:\n\t"
-        "	ldr r0, _080F56FC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5700\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F583E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F56FC: .4byte gStringVar1\n\t"
-        "_080F5700: .4byte sTVShowState\n\t"
-        "_080F5704:\n\t"
-        "	ldr r0, _080F5720\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5724\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F583E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5720: .4byte gStringVar1\n\t"
-        "_080F5724: .4byte sTVShowState\n\t"
-        "_080F5728:\n\t"
-        "	ldr r0, _080F5744\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5748\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F583E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5744: .4byte gStringVar1\n\t"
-        "_080F5748: .4byte sTVShowState\n\t"
-        "_080F574C:\n\t"
-        "	ldr r0, _080F577C\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F5780\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5784\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5788\n\t"
-        "	ldrh r2, [r5, #8]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _080F5816\n\t"
-        "	.align 2, 0\n\t"
-        "_080F577C: .4byte gStringVar1\n\t"
-        "_080F5780: .4byte gSpeciesNames\n\t"
-        "_080F5784: .4byte gStringVar2\n\t"
-        "_080F5788: .4byte gStringVar3\n\t"
-        "_080F578C:\n\t"
-        "	ldr r0, _080F57AC\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F57B0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F57B4\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	b _080F5816\n\t"
-        "	.align 2, 0\n\t"
-        "_080F57AC: .4byte gStringVar1\n\t"
-        "_080F57B0: .4byte gSpeciesNames\n\t"
-        "_080F57B4: .4byte gStringVar2\n\t"
-        "_080F57B8:\n\t"
-        "	ldr r0, _080F57F4\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080F57F8\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F57FC\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5800\n\t"
-        "	ldrh r2, [r5, #8]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F5804\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F583E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F57F4: .4byte gStringVar1\n\t"
-        "_080F57F8: .4byte gSpeciesNames\n\t"
-        "_080F57FC: .4byte gStringVar2\n\t"
-        "_080F5800: .4byte gStringVar3\n\t"
-        "_080F5804: .4byte sTVShowState\n\t"
-        "_080F5808:\n\t"
-        "	ldr r0, _080F5824\n\t"
-        "	ldrh r2, [r5, #0xa]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _080F5828\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_080F5816:\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F582C\n\t"
-        "	movs r0, #0x12\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F583E\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5824: .4byte gStringVar1\n\t"
-        "_080F5828: .4byte gSpeciesNames\n\t"
-        "_080F582C: .4byte sTVShowState\n\t"
-        "_080F5830:\n\t"
-        "	ldr r0, _080F5850\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F583E:\n\t"
-        "	ldr r0, _080F5854\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5850: .4byte gStringVar1\n\t"
-        "_080F5854: .4byte sTVPokemonNewsBattleFrontierTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        switch (show->frontier.facilityAndMode)
+        {
+        case 1:
+            sTVShowState = 1;
+            break;
+        case 2:
+            sTVShowState = 2;
+            break;
+        case 3:
+            sTVShowState = 3;
+            break;
+        case 4:
+            sTVShowState = 4;
+            break;
+        case 5:
+            sTVShowState = 5;
+            break;
+        case 6:
+            sTVShowState = 6;
+            break;
+        case 7:
+            sTVShowState = 7;
+            break;
+        case 8:
+            sTVShowState = 8;
+            break;
+        case 9:
+            sTVShowState = 9;
+            break;
+        case 10:
+            sTVShowState = 10;
+            break;
+        case 11:
+            sTVShowState = 11;
+            break;
+        case 12:
+            sTVShowState = 12;
+            break;
+        case 13:
+            sTVShowState = 13;
+            break;
+        }
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 16;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 15;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 15;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 7:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 8:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 9:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 10:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 11:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 12:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 13:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        ConvertIntToDecimalString(1, show->frontier.winStreak);
+        sTVShowState = 14;
+        break;
+    case 14:
+        StringCopy(gStringVar1, gSpeciesNames[show->frontier.species1]);
+        StringCopy(gStringVar2, gSpeciesNames[show->frontier.species2]);
+        StringCopy(gStringVar3, gSpeciesNames[show->frontier.species3]);
+        sTVShowState = 18;
+        break;
+    case 15:
+        StringCopy(gStringVar1, gSpeciesNames[show->frontier.species1]);
+        StringCopy(gStringVar2, gSpeciesNames[show->frontier.species2]);
+        sTVShowState = 18;
+        break;
+    case 16:
+        StringCopy(gStringVar1, gSpeciesNames[show->frontier.species1]);
+        StringCopy(gStringVar2, gSpeciesNames[show->frontier.species2]);
+        StringCopy(gStringVar3, gSpeciesNames[show->frontier.species3]);
+        sTVShowState = 17;
+        break;
+    case 17:
+        StringCopy(gStringVar1, gSpeciesNames[show->frontier.species4]);
+        sTVShowState = 18;
+        break;
+    case 18:
+        StringCopy(gStringVar1, show->frontier.playerName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVPokemonNewsBattleFrontierTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowWhatsNo1InHoennToday(void)
+static void DoTVShowWhatsNo1InHoennToday(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F5888\n\t"
-        "	ldr r0, _080F588C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5890\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F5894\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F5898\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r5, #8\n\t"
-        "	bls _080F587E\n\t"
-        "	b _080F598A\n\t"
-        "_080F587E:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F589C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5888: .4byte gSaveBlock1Ptr\n\t"
-        "_080F588C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F5890: .4byte 0x000027CC\n\t"
-        "_080F5894: .4byte gSpecialVar_Result\n\t"
-        "_080F5898: .4byte sTVShowState\n\t"
-        "_080F589C: .4byte 0x080F58A0\n\t"
-        "_080F58A0: @ jump table\n\t"
-        "	.4byte _080F58C4 @ case 0\n\t"
-        "	.4byte _080F5958 @ case 1\n\t"
-        "	.4byte _080F5958 @ case 2\n\t"
-        "	.4byte _080F5958 @ case 3\n\t"
-        "	.4byte _080F5958 @ case 4\n\t"
-        "	.4byte _080F5958 @ case 5\n\t"
-        "	.4byte _080F5958 @ case 6\n\t"
-        "	.4byte _080F5958 @ case 7\n\t"
-        "	.4byte _080F597C @ case 8\n\t"
-        "_080F58C4:\n\t"
-        "	ldr r0, _080F58E0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bhi _080F598A\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F58E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F58E0: .4byte gStringVar1\n\t"
-        "_080F58E4: .4byte 0x080F58E8\n\t"
-        "_080F58E8: @ jump table\n\t"
-        "	.4byte _080F5904 @ case 0\n\t"
-        "	.4byte _080F5910 @ case 1\n\t"
-        "	.4byte _080F591C @ case 2\n\t"
-        "	.4byte _080F5928 @ case 3\n\t"
-        "	.4byte _080F5934 @ case 4\n\t"
-        "	.4byte _080F5940 @ case 5\n\t"
-        "	.4byte _080F594C @ case 6\n\t"
-        "_080F5904:\n\t"
-        "	ldr r1, _080F590C\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F590C: .4byte sTVShowState\n\t"
-        "_080F5910:\n\t"
-        "	ldr r1, _080F5918\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5918: .4byte sTVShowState\n\t"
-        "_080F591C:\n\t"
-        "	ldr r1, _080F5924\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5924: .4byte sTVShowState\n\t"
-        "_080F5928:\n\t"
-        "	ldr r1, _080F5930\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5930: .4byte sTVShowState\n\t"
-        "_080F5934:\n\t"
-        "	ldr r1, _080F593C\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F593C: .4byte sTVShowState\n\t"
-        "_080F5940:\n\t"
-        "	ldr r1, _080F5948\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5948: .4byte sTVShowState\n\t"
-        "_080F594C:\n\t"
-        "	ldr r1, _080F5954\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5954: .4byte sTVShowState\n\t"
-        "_080F5958:\n\t"
-        "	ldr r0, _080F5974\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5978\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F598A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5974: .4byte gStringVar1\n\t"
-        "_080F5978: .4byte sTVShowState\n\t"
-        "_080F597C:\n\t"
-        "	ldr r0, _080F599C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F598A:\n\t"
-        "	ldr r0, _080F59A0\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F599C: .4byte gStringVar1\n\t"
-        "_080F59A0: .4byte sTVWhatsNo1InHoennTodayTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        switch (show->numberOne.actionIdx)
+        {
+        case 0:
+            sTVShowState = 1;
+            break;
+        case 1:
+            sTVShowState = 2;
+            break;
+        case 2:
+            sTVShowState = 3;
+            break;
+        case 3:
+            sTVShowState = 4;
+            break;
+        case 4:
+            sTVShowState = 5;
+            break;
+        case 5:
+            sTVShowState = 6;
+            break;
+        case 6:
+            sTVShowState = 7;
+            break;
+        }
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 2:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 3:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 7:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        ConvertIntToDecimalString(1, show->numberOne.count);
+        sTVShowState = 8;
+        break;
+    case 8:
+        StringCopy(gStringVar1, show->numberOne.playerName);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVWhatsNo1InHoennTodayTextGroup[state]);
 }
 
-__attribute__((naked)) void sub_080F59A4(void)
+u8 SecretBaseSecrets_GetNumActionsTaken(TVShow *show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	movs r4, #1\n\t"
-        "_080F59AE:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	lsrs r0, r1\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F59BE\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080F59BE:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x1f\n\t"
-        "	bls _080F59AE\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 flagsSet;
+
+    for (i = 0, flagsSet = 0; i < NUM_SECRET_BASE_FLAGS; i++)
+    {
+        if ((show->secretBaseSecrets.flags >> i) & 1)
+            flagsSet++;
+    }
+    return flagsSet;
 }
 
-__attribute__((naked)) void SecretBaseSecrets_GetStateForFlagNumber(void)
+static u8 SecretBaseSecrets_GetStateByFlagNumber(TVShow *show, u8 flagId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r5, #1\n\t"
-        "	ldr r6, _080F59F4\n\t"
-        "_080F59E0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	lsrs r0, r2\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F59FE\n\t"
-        "	cmp r3, r4\n\t"
-        "	bne _080F59F8\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _080F5A0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080F59F4: .4byte sTVSecretBaseSecretsActions\n\t"
-        "_080F59F8:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "_080F59FE:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x1f\n\t"
-        "	bls _080F59E0\n\t"
-        "	movs r0, #0\n\t"
-        "_080F5A0A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 flagsSet;
+
+    for (i = 0, flagsSet = 0; i < NUM_SECRET_BASE_FLAGS; i++)
+    {
+        if ((show->secretBaseSecrets.flags >> i) & 1)
+        {
+            if (flagsSet == flagId)
+                return sTVSecretBaseSecretsActions[i];
+
+            flagsSet++;
+        }
+    }
+    return 0;
 }
 
-__attribute__((naked)) void DoTVShowSecretBaseSecrets(void)
+static void DoTVShowSecretBaseSecrets(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r2, _080F5A4C\n\t"
-        "	ldr r0, _080F5A50\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5A54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldr r1, _080F5A58\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F5A5C\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #0x2b\n\t"
-        "	bls _080F5A42\n\t"
-        "	b _080F5D36\n\t"
-        "_080F5A42:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5A60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5A4C: .4byte gSaveBlock1Ptr\n\t"
-        "_080F5A50: .4byte gSpecialVar_0x8004\n\t"
-        "_080F5A54: .4byte 0x000027CC\n\t"
-        "_080F5A58: .4byte gSpecialVar_Result\n\t"
-        "_080F5A5C: .4byte sTVShowState\n\t"
-        "_080F5A60: .4byte 0x080F5A64\n\t"
-        "_080F5A64: @ jump table\n\t"
-        "	.4byte _080F5B14 @ case 0\n\t"
-        "	.4byte _080F5B68 @ case 1\n\t"
-        "	.4byte _080F5BE0 @ case 2\n\t"
-        "	.4byte _080F5C5C @ case 3\n\t"
-        "	.4byte _080F5CAC @ case 4\n\t"
-        "	.4byte _080F5CAC @ case 5\n\t"
-        "	.4byte _080F5CAC @ case 6\n\t"
-        "	.4byte _080F5CD4 @ case 7\n\t"
-        "	.4byte _080F5CF4 @ case 8\n\t"
-        "	.4byte _080F5CF8 @ case 9\n\t"
-        "	.4byte _080F5D32 @ case 10\n\t"
-        "	.4byte _080F5D32 @ case 11\n\t"
-        "	.4byte _080F5D32 @ case 12\n\t"
-        "	.4byte _080F5D32 @ case 13\n\t"
-        "	.4byte _080F5D32 @ case 14\n\t"
-        "	.4byte _080F5D32 @ case 15\n\t"
-        "	.4byte _080F5D32 @ case 16\n\t"
-        "	.4byte _080F5D32 @ case 17\n\t"
-        "	.4byte _080F5D32 @ case 18\n\t"
-        "	.4byte _080F5CFC @ case 19\n\t"
-        "	.4byte _080F5D1C @ case 20\n\t"
-        "	.4byte _080F5D32 @ case 21\n\t"
-        "	.4byte _080F5D32 @ case 22\n\t"
-        "	.4byte _080F5D32 @ case 23\n\t"
-        "	.4byte _080F5D32 @ case 24\n\t"
-        "	.4byte _080F5D32 @ case 25\n\t"
-        "	.4byte _080F5D32 @ case 26\n\t"
-        "	.4byte _080F5D32 @ case 27\n\t"
-        "	.4byte _080F5D32 @ case 28\n\t"
-        "	.4byte _080F5D32 @ case 29\n\t"
-        "	.4byte _080F5D32 @ case 30\n\t"
-        "	.4byte _080F5D32 @ case 31\n\t"
-        "	.4byte _080F5D32 @ case 32\n\t"
-        "	.4byte _080F5D32 @ case 33\n\t"
-        "	.4byte _080F5D32 @ case 34\n\t"
-        "	.4byte _080F5D32 @ case 35\n\t"
-        "	.4byte _080F5D32 @ case 36\n\t"
-        "	.4byte _080F5D32 @ case 37\n\t"
-        "	.4byte _080F5D32 @ case 38\n\t"
-        "	.4byte _080F5D32 @ case 39\n\t"
-        "	.4byte _080F5D32 @ case 40\n\t"
-        "	.4byte _080F5D32 @ case 41\n\t"
-        "	.4byte _080F5D32 @ case 42\n\t"
-        "	.4byte _080F5D32 @ case 43\n\t"
-        "_080F5B14:\n\t"
-        "	ldr r0, _080F5B3C\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5B40\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F59A4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080F5B48\n\t"
-        "	ldr r1, _080F5B44\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5B3C: .4byte gStringVar1\n\t"
-        "_080F5B40: .4byte gStringVar2\n\t"
-        "_080F5B44: .4byte sTVShowState\n\t"
-        "_080F5B48:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5, #0x12]\n\t"
-        "	bl Random\n\t"
-        "	ldr r4, _080F5B64\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	b _080F5C42\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5B64: .4byte sTVSecretBaseSecretsRandomValues\n\t"
-        "_080F5B68:\n\t"
-        "	ldr r0, _080F5B88\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F59A4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080F5BF8\n\t"
-        "	cmp r6, #2\n\t"
-        "	beq _080F5B8C\n\t"
-        "	movs r4, #0\n\t"
-        "	b _080F5BA6\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5B88: .4byte gStringVar2\n\t"
-        "_080F5B8C:\n\t"
-        "	strb r6, [r5, #0x12]\n\t"
-        "	ldr r0, _080F5B9C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F5BA0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	b _080F5C44\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5B9C: .4byte sTVSecretBaseSecretsRandomValues\n\t"
-        "_080F5BA0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	b _080F5C44\n\t"
-        "_080F5BA6:\n\t"
-        "	bl Random\n\t"
-        "	ldr r7, _080F5BD8\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080F5BCE\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _080F5BDC\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _080F5BA6\n\t"
-        "_080F5BCE:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r5, #0x12]\n\t"
-        "	ldrb r1, [r7, #1]\n\t"
-        "	b _080F5C42\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5BD8: .4byte sTVSecretBaseSecretsRandomValues\n\t"
-        "_080F5BDC: .4byte 0x0000FFFE\n\t"
-        "_080F5BE0:\n\t"
-        "	ldr r0, _080F5C00\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080F59A4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bne _080F5C08\n\t"
-        "_080F5BF8:\n\t"
-        "	ldr r1, _080F5C04\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5C00: .4byte gStringVar2\n\t"
-        "_080F5C04: .4byte sTVShowState\n\t"
-        "_080F5C08:\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _080F5C50\n\t"
-        "	ldr r2, _080F5C54\n\t"
-        "	mov r8, r2\n\t"
-        "_080F5C10:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	strb r0, [r7, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080F5C30\n\t"
-        "	ldrb r2, [r7, #1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080F5C3A\n\t"
-        "_080F5C30:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, r8\n\t"
-        "	bls _080F5C10\n\t"
-        "_080F5C3A:\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r5, #0x12]\n\t"
-        "	ldr r0, _080F5C50\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "_080F5C42:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "_080F5C44:\n\t"
-        "	bl SecretBaseSecrets_GetStateForFlagNumber\n\t"
-        "	ldr r1, _080F5C58\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5C50: .4byte sTVSecretBaseSecretsRandomValues\n\t"
-        "_080F5C54: .4byte 0x0000FFFE\n\t"
-        "_080F5C58: .4byte sTVShowState\n\t"
-        "_080F5C5C:\n\t"
-        "	ldr r0, _080F5C84\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5C88\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r5, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	cmp r0, #0x1e\n\t"
-        "	bhi _080F5C90\n\t"
-        "	ldr r1, _080F5C8C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5C84: .4byte gStringVar1\n\t"
-        "_080F5C88: .4byte gStringVar2\n\t"
-        "_080F5C8C: .4byte sTVShowState\n\t"
-        "_080F5C90:\n\t"
-        "	cmp r0, #0x64\n\t"
-        "	bhi _080F5CA0\n\t"
-        "	ldr r1, _080F5C9C\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5C9C: .4byte sTVShowState\n\t"
-        "_080F5CA0:\n\t"
-        "	ldr r1, _080F5CA8\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5CA8: .4byte sTVShowState\n\t"
-        "_080F5CAC:\n\t"
-        "	ldr r0, _080F5CC8\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5CCC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F5CD0\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5CC8: .4byte gStringVar1\n\t"
-        "_080F5CCC: .4byte gStringVar2\n\t"
-        "_080F5CD0: .4byte sTVShowState\n\t"
-        "_080F5CD4:\n\t"
-        "	ldr r0, _080F5CEC\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080F5CF0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	bl TVShowDone\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5CEC: .4byte gStringVar1\n\t"
-        "_080F5CF0: .4byte gStringVar2\n\t"
-        "_080F5CF4:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080F5D34\n\t"
-        "_080F5CF8:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080F5D34\n\t"
-        "_080F5CFC:\n\t"
-        "	ldr r4, _080F5D14\n\t"
-        "	ldrh r0, [r5, #0x10]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F5D18\n\t"
-        "	ldrb r0, [r5, #0x12]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5D36\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5D14: .4byte gStringVar2\n\t"
-        "_080F5D18: .4byte sTVShowState\n\t"
-        "_080F5D1C:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x22\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F5D2E\n\t"
-        "	movs r0, #0x16\n\t"
-        "	b _080F5D34\n\t"
-        "_080F5D2E:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _080F5D34\n\t"
-        "_080F5D32:\n\t"
-        "	ldrb r0, [r5, #0x12]\n\t"
-        "_080F5D34:\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080F5D36:\n\t"
-        "	ldr r0, _080F5D50\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5D50: .4byte sTVSecretBaseSecretsTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+    u8 numActions;
+    u16 i;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case SBSECRETS_STATE_INTRO:
+        StringCopy(gStringVar1, show->secretBaseSecrets.baseOwnersName);
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        numActions = SecretBaseSecrets_GetNumActionsTaken(show);
+        if (numActions == 0)
+        {
+            sTVShowState = SBSECRETS_STATE_NOTHING_USED1;
+        }
+        else
+        {
+            show->secretBaseSecrets.savedState = SBSECRETS_STATE_DO_NEXT1;
+            sTVSecretBaseSecretsRandomValues[0] = Random() % numActions;
+            sTVShowState = SecretBaseSecrets_GetStateByFlagNumber(show, sTVSecretBaseSecretsRandomValues[0]);
+        }
+        break;
+    case SBSECRETS_STATE_DO_NEXT1:
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        numActions = SecretBaseSecrets_GetNumActionsTaken(show);
+        switch (numActions)
+        {
+        case 1:
+            sTVShowState = SBSECRETS_STATE_NOTHING_USED2;
+            break;
+        case 2:
+            show->secretBaseSecrets.savedState = SBSECRETS_STATE_DO_NEXT2;
+            if (sTVSecretBaseSecretsRandomValues[0] == 0)
+                sTVShowState = SecretBaseSecrets_GetStateByFlagNumber(show, 1);
+            else
+                sTVShowState = SecretBaseSecrets_GetStateByFlagNumber(show, 0);
+            break;
+        default:
+            for (i = 0; i < 0xFFFF; i++)
+            {
+                sTVSecretBaseSecretsRandomValues[1] = Random() % numActions;
+                if (sTVSecretBaseSecretsRandomValues[1] != sTVSecretBaseSecretsRandomValues[0])
+                    break;
+            }
+            show->secretBaseSecrets.savedState = SBSECRETS_STATE_DO_NEXT2;
+            sTVShowState = SecretBaseSecrets_GetStateByFlagNumber(show, sTVSecretBaseSecretsRandomValues[1]);
+            break;
+        }
+        break;
+    case SBSECRETS_STATE_DO_NEXT2:
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        numActions = SecretBaseSecrets_GetNumActionsTaken(show);
+        if (numActions == 2)
+        {
+            sTVShowState = SBSECRETS_STATE_NOTHING_USED2;
+        }
+        else
+        {
+            for (i = 0; i < 0xFFFF; i++)
+            {
+                sTVSecretBaseSecretsRandomValues[2] = Random() % numActions;
+                if (sTVSecretBaseSecretsRandomValues[2] != sTVSecretBaseSecretsRandomValues[0] && sTVSecretBaseSecretsRandomValues[2] != sTVSecretBaseSecretsRandomValues[1])
+                    break;
+            }
+            show->secretBaseSecrets.savedState = SBSECRETS_STATE_TOOK_X_STEPS;
+            sTVShowState = SecretBaseSecrets_GetStateByFlagNumber(show, sTVSecretBaseSecretsRandomValues[2]);
+        }
+        break;
+    case SBSECRETS_STATE_TOOK_X_STEPS:
+        StringCopy(gStringVar1, show->secretBaseSecrets.baseOwnersName);
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        ConvertIntToDecimalString(2, show->secretBaseSecrets.stepsInBase);
+        if (show->secretBaseSecrets.stepsInBase <= 30)
+            sTVShowState = SBSECRETS_STATE_BASE_INTEREST_LOW;
+        else if (show->secretBaseSecrets.stepsInBase <= 100)
+            sTVShowState = SBSECRETS_STATE_BASE_INTEREST_MED;
+        else
+            sTVShowState = SBSECRETS_STATE_BASE_INTEREST_HIGH;
+        break;
+    case SBSECRETS_STATE_BASE_INTEREST_LOW ... SBSECRETS_STATE_BASE_INTEREST_HIGH:
+        StringCopy(gStringVar1, show->secretBaseSecrets.baseOwnersName);
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        sTVShowState = SBSECRETS_STATE_OUTRO;
+        break;
+    case SBSECRETS_STATE_OUTRO:
+        StringCopy(gStringVar1, show->secretBaseSecrets.baseOwnersName);
+        StringCopy(gStringVar2, show->secretBaseSecrets.playerName);
+        TVShowDone();
+        break;
+    // All below states are descriptions of what the player interacted with while in the secret base
+    case SBSECRETS_STATE_NOTHING_USED1:
+        sTVShowState = SBSECRETS_STATE_TOOK_X_STEPS;
+        break;
+    case SBSECRETS_STATE_NOTHING_USED2:
+        sTVShowState = SBSECRETS_STATE_TOOK_X_STEPS;
+        break;
+    case SBSECRETS_STATE_USED_CHAIR ... SBSECRETS_STATE_USED_MUD_BALL:
+        sTVShowState = show->secretBaseSecrets.savedState;
+        break;
+    case SBSECRETS_STATE_USED_BAG:
+        StringCopy(gStringVar2, GetItemName(show->secretBaseSecrets.item));
+        sTVShowState = show->secretBaseSecrets.savedState;
+        break;
+    case SBSECRETS_STATE_USED_CUSHION:
+        // Randomly decide based on trainer ID if the player hugged or hit the cushion
+        if (show->common.trainerIdLo & 1)
+            sTVShowState = SBSECRETS_STATE_HUGGED_CUSHION;
+        else
+            sTVShowState = SBSECRETS_STATE_HIT_CUSHION;
+        break;
+    case SBSECRETS_STATE_HIT_CUSHION ... SBSECRETS_NUM_STATES:
+        sTVShowState = show->secretBaseSecrets.savedState;
+        break;
+    }
+    ShowFieldMessage(sTVSecretBaseSecretsTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowSafariFanClub(void)
+static void DoTVShowSafariFanClub(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _080F5D88\n\t"
-        "	ldr r0, _080F5D8C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5D90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F5D94\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080F5D98\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r5, #0xa\n\t"
-        "	bls _080F5D7C\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5D7C:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _080F5D9C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5D88: .4byte gSaveBlock1Ptr\n\t"
-        "_080F5D8C: .4byte gSpecialVar_0x8004\n\t"
-        "_080F5D90: .4byte 0x000027CC\n\t"
-        "_080F5D94: .4byte gSpecialVar_Result\n\t"
-        "_080F5D98: .4byte sTVShowState\n\t"
-        "_080F5D9C: .4byte 0x080F5DA0\n\t"
-        "_080F5DA0: @ jump table\n\t"
-        "	.4byte _080F5DCC @ case 0\n\t"
-        "	.4byte _080F5DE8 @ case 1\n\t"
-        "	.4byte _080F5E1C @ case 2\n\t"
-        "	.4byte _080F5E30 @ case 3\n\t"
-        "	.4byte _080F5E9A @ case 4\n\t"
-        "	.4byte _080F5E36 @ case 5\n\t"
-        "	.4byte _080F5E54 @ case 6\n\t"
-        "	.4byte _080F5E80 @ case 7\n\t"
-        "	.4byte _080F5E94 @ case 8\n\t"
-        "	.4byte _080F5E9A @ case 9\n\t"
-        "	.4byte _080F5EB4 @ case 10\n\t"
-        "_080F5DCC:\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080F5DD8\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5DD8:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bhi _080F5DE2\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5DE2:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5DE8:\n\t"
-        "	ldr r0, _080F5E08\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F5E10\n\t"
-        "	ldr r1, _080F5E0C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E08: .4byte gStringVar1\n\t"
-        "_080F5E0C: .4byte sTVShowState\n\t"
-        "_080F5E10:\n\t"
-        "	ldr r1, _080F5E18\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E18: .4byte sTVShowState\n\t"
-        "_080F5E1C:\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5E2C\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E2C: .4byte sTVShowState\n\t"
-        "_080F5E30:\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5E36:\n\t"
-        "	ldr r0, _080F5E50\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080F5E64\n\t"
-        "	b _080F5E74\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E50: .4byte gStringVar1\n\t"
-        "_080F5E54:\n\t"
-        "	ldr r0, _080F5E6C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080F5E74\n\t"
-        "_080F5E64:\n\t"
-        "	ldr r1, _080F5E70\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E6C: .4byte gStringVar1\n\t"
-        "_080F5E70: .4byte sTVShowState\n\t"
-        "_080F5E74:\n\t"
-        "	ldr r1, _080F5E7C\n\t"
-        "	movs r0, #7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E7C: .4byte sTVShowState\n\t"
-        "_080F5E80:\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl TV_PrintIntToStringVar\n\t"
-        "	ldr r1, _080F5E90\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5E90: .4byte sTVShowState\n\t"
-        "_080F5E94:\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080F5EB8\n\t"
-        "_080F5E9A:\n\t"
-        "	ldr r0, _080F5EAC\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x13\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080F5EB0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080F5EB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5EAC: .4byte gStringVar1\n\t"
-        "_080F5EB0: .4byte sTVShowState\n\t"
-        "_080F5EB4:\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F5EB8:\n\t"
-        "	ldr r0, _080F5ECC\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5ECC: .4byte sTVSafariFanClubTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case 0:
+        if (show->safariFanClub.monsCaught == 0)
+            sTVShowState = 6;
+        else if (show->safariFanClub.monsCaught < 4)
+            sTVShowState = 5;
+        else
+            sTVShowState = 1;
+        break;
+    case 1:
+        StringCopy(gStringVar1, show->safariFanClub.playerName);
+        ConvertIntToDecimalString(1, show->safariFanClub.monsCaught);
+        if (show->safariFanClub.pokeblocksUsed == 0)
+            sTVShowState = 3;
+        else
+            sTVShowState = 2;
+        break;
+    case 2:
+        ConvertIntToDecimalString(1, show->safariFanClub.pokeblocksUsed);
+        sTVShowState = 4;
+        break;
+    case 3:
+        sTVShowState = 4;
+        break;
+    case 4:
+        StringCopy(gStringVar1, show->safariFanClub.playerName);
+        sTVShowState = 10;
+        break;
+    case 5:
+        StringCopy(gStringVar1, show->safariFanClub.playerName);
+        ConvertIntToDecimalString(1, show->safariFanClub.monsCaught);
+        if (show->safariFanClub.pokeblocksUsed == 0)
+            sTVShowState = 8;
+        else
+            sTVShowState = 7;
+        break;
+    case 6:
+        StringCopy(gStringVar1, show->safariFanClub.playerName);
+        if (show->safariFanClub.pokeblocksUsed == 0)
+            sTVShowState = 8;
+        else
+            sTVShowState = 7;
+        break;
+    case 7:
+        ConvertIntToDecimalString(1, show->safariFanClub.pokeblocksUsed);
+        sTVShowState = 9;
+        break;
+    case 8:
+        sTVShowState = 9;
+        break;
+    case 9:
+        StringCopy(gStringVar1, show->safariFanClub.playerName);
+        sTVShowState = 10;
+        break;
+    case 10:
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVSafariFanClubTextGroup[state]);
 }
 
-__attribute__((naked)) void DoTVShowPokemonContestLiveUpdates2(void)
+// This show is a version of Contest Live Updates for the Lilycove Contest Lady
+static void DoTVShowLilycoveContestLady(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _080F5F00\n\t"
-        "	ldr r0, _080F5F04\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080F5F08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, _080F5F0C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r6, _080F5F10\n\t"
-        "	ldrb r5, [r6]\n\t"
-        "	cmp r5, #2\n\t"
-        "	bgt _080F5F14\n\t"
-        "	cmp r5, #1\n\t"
-        "	bge _080F5F40\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080F5F1A\n\t"
-        "	b _080F5F56\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5F00: .4byte gSaveBlock1Ptr\n\t"
-        "_080F5F04: .4byte gSpecialVar_0x8004\n\t"
-        "_080F5F08: .4byte 0x000027CC\n\t"
-        "_080F5F0C: .4byte gSpecialVar_Result\n\t"
-        "_080F5F10: .4byte sTVShowState\n\t"
-        "_080F5F14:\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _080F5F48\n\t"
-        "	b _080F5F56\n\t"
-        "_080F5F1A:\n\t"
-        "	ldr r0, _080F5F2C\n\t"
-        "	ldrb r1, [r4, #0xa]\n\t"
-        "	bl sub_0818E4C4\n\t"
-        "	ldrb r1, [r4, #0x16]\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080F5F30\n\t"
-        "	strb r1, [r6]\n\t"
-        "	b _080F5F56\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5F2C: .4byte gStringVar1\n\t"
-        "_080F5F30:\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080F5F3A\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F5F56\n\t"
-        "_080F5F3A:\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080F5F56\n\t"
-        "_080F5F40:\n\t"
-        "	ldr r0, _080F5F68\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "_080F5F48:\n\t"
-        "	ldr r0, _080F5F6C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xb\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	bl TVShowDone\n\t"
-        "_080F5F56:\n\t"
-        "	ldr r0, _080F5F70\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5F68: .4byte gStringVar3\n\t"
-        "_080F5F6C: .4byte gStringVar2\n\t"
-        "_080F5F70: .4byte sTVLilycoveContestLadyTextGroup\n\t"
-        ".syntax divided\n\t"
-    );
+    TVShow *show;
+    u8 state;
+
+    show = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004];
+    gSpecialVar_Result = FALSE;
+    state = sTVShowState;
+    switch (state)
+    {
+    case CONTESTLADYLIVE_STATE_INTRO:
+        BufferContestName(gStringVar1, show->contestLady.contestCategory);
+        if (show->contestLady.pokeblockState == CONTEST_LADY_GOOD)
+            sTVShowState = CONTESTLADYLIVE_STATE_WON;
+        else if (show->contestLady.pokeblockState == CONTEST_LADY_NORMAL)
+            sTVShowState = CONTESTLADYLIVE_STATE_LOST;
+        else // CONTEST_LADY_BAD
+            sTVShowState = CONTESTLADYLIVE_STATE_LOST_BADLY;
+        break;
+    case CONTESTLADYLIVE_STATE_WON:
+    case CONTESTLADYLIVE_STATE_LOST:
+        StringCopy_PlayerName(gStringVar3, show->contestLady.playerName);
+    case CONTESTLADYLIVE_STATE_LOST_BADLY:
+        StringCopy_Nickname(gStringVar2, show->contestLady.nickname);
+        TVShowDone();
+        break;
+    }
+    ShowFieldMessage(sTVLilycoveContestLadyTextGroup[state]);
 }
 
-__attribute__((naked)) void TVShowDone(void)
+static void TVShowDone(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _080F5F9C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080F5FA0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080F5FA4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _080F5FA8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _080F5FAC\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080F5F9C: .4byte gSpecialVar_Result\n\t"
-        "_080F5FA0: .4byte sTVShowState\n\t"
-        "_080F5FA4: .4byte gSaveBlock1Ptr\n\t"
-        "_080F5FA8: .4byte gSpecialVar_0x8004\n\t"
-        "_080F5FAC: .4byte 0x000027CD\n\t"
-        ".syntax divided\n\t"
-    );
+    gSpecialVar_Result = TRUE;
+    sTVShowState = 0;
+    gSaveBlock1Ptr->tvShows[gSpecialVar_0x8004].common.active = FALSE;
 }
 
 void ResetTVShowState(void)

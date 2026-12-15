@@ -3708,7 +3708,7 @@ __attribute__((naked)) void sub_08141034(void)
         "	push {r4, lr}\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
-        "	bl sub_080EF7A8\n\t"
+        "	bl IncrementDailyRouletteUses\n\t"
         "	ldr r0, _08141054\n\t"
         "	ldr r1, [r0]\n\t"
         "	movs r0, #0xff\n\t"

@@ -2051,7 +2051,7 @@ __attribute__((naked)) void sub_0818E3F0(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E43C(void)
+__attribute__((naked)) void BufferContestLadyMonName(u8 *category, u8 *nickname)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2084,7 +2084,7 @@ __attribute__((naked)) void sub_0818E43C(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E478(void)
+__attribute__((naked)) void BufferContestLadyPlayerName(u8 *dest)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2110,7 +2110,7 @@ __attribute__((naked)) void sub_0818E478(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E4A4(void)
+__attribute__((naked)) void BufferContestLadyLanguage(u8 *dest)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2131,7 +2131,7 @@ __attribute__((naked)) void sub_0818E4A4(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E4C4(void)
+__attribute__((naked)) void BufferContestName(u8 *dest, u8 category)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2150,7 +2150,7 @@ __attribute__((naked)) void sub_0818E4C4(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E4DC(void)
+__attribute__((naked)) u8 GetContestLadyPokeblockState(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

@@ -34,9 +34,6 @@ EWRAM_DATA static u8 sSafariZoneCaughtMons = 0;
 EWRAM_DATA static u8 sSafariZonePkblkUses = 0;
 EWRAM_DATA static struct PokeblockFeeder sPokeblockFeeders[NUM_POKEBLOCK_FEEDERS] = {0};
 
-// JP asm name for the still-asm tv.s helper; US name: TryPutSafariFanClubOnAir.
-void sub_080EEF6C(u8 monsCaught, u8 pokeblocksUsed);
-
 static void ClearAllPokeblockFeeders(void);
 static void DecrementFeederStepCounters(void);
 
@@ -68,7 +65,7 @@ void EnterSafariMode(void)
 
 void ExitSafariMode(void)
 {
-    sub_080EEF6C(sSafariZoneCaughtMons, sSafariZonePkblkUses);
+    TryPutSafariFanClubOnAir(sSafariZoneCaughtMons, sSafariZonePkblkUses);
     ResetSafariZoneFlag();
     ClearAllPokeblockFeeders();
     gNumSafariBalls = 0;

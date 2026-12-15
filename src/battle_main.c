@@ -8527,7 +8527,7 @@ static __attribute__((naked)) void HandleEndTurn_FinishBattle(void)
         "	cmp r0, r1\n\t"
         "	blo _0803D950\n\t"
         "_0803D9F2:\n\t"
-        "	bl PutPokemonTodayCaughtOnAir\n\t"
+        "	bl TryPutPokemonTodayOnAir\n\t"
         "_0803D9F6:\n\t"
         "	ldr r0, _0803DA34\n\t"
         "	ldr r0, [r0]\n\t"
