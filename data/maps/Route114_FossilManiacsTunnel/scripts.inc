@@ -1,29 +1,27 @@
-@ Route114_FossilManiacsTunnel scripts (JP map g20 m1 @ 0x0821228D)
-
 Route114_FossilManiacsTunnel_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route114_FossilManiacsTunnel_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route114_FossilManiacsTunnel_OnLoad
 	.byte 0
 
-Route114_FossilManiacsTunnel_OnTransition:: @ 0x08212298
+Route114_FossilManiacsTunnel_OnTransition:
 	call_if_set FLAG_SYS_GAME_CLEAR, Route114_FossilManiacsTunnel_EventScript_MoveFossilManiac
 	end
 
-Route114_FossilManiacsTunnel_EventScript_MoveFossilManiac:: @ 0x082122A2
+Route114_FossilManiacsTunnel_EventScript_MoveFossilManiac::
 	setobjectxyperm LOCALID_FOSSIL_MANIAC, 6, 5
 	setobjectmovementtype LOCALID_FOSSIL_MANIAC, MOVEMENT_TYPE_FACE_DOWN
 	return
 
-Route114_FossilManiacsTunnel_OnLoad:: @ 0x082122AE
+Route114_FossilManiacsTunnel_OnLoad:
 	call_if_unset FLAG_SYS_GAME_CLEAR, Route114_FossilManiacsTunnel_EventScript_CloseDesertUnderpass
 	end
 
-Route114_FossilManiacsTunnel_EventScript_CloseDesertUnderpass:: @ 0x082122B8
+Route114_FossilManiacsTunnel_EventScript_CloseDesertUnderpass::
 	setmetatile 6, 1, METATILE_Fallarbor_RedRockWall, TRUE
 	setmetatile 6, 2, METATILE_Fallarbor_RedRockWall, TRUE
 	return
 
-Route114_FossilManiacsTunnel_EventScript_ManiacMentionCaveIn:: @ 0x082122CB
+Route114_FossilManiacsTunnel_EventScript_ManiacMentionCaveIn::
 	lockall
 	applymovement LOCALID_FOSSIL_MANIAC, Common_Movement_WalkInPlaceFasterUp
 	applymovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
@@ -33,7 +31,7 @@ Route114_FossilManiacsTunnel_EventScript_ManiacMentionCaveIn:: @ 0x082122CB
 	releaseall
 	end
 
-Route114_FossilManiacsTunnel_EventScript_FossilManiac:: @ 0x082122EC
+Route114_FossilManiacsTunnel_EventScript_FossilManiac::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_REVIVED_FOSSIL_MON, Route114_FossilManiacsTunnel_EventScript_PlayerRevivedFossil
@@ -45,17 +43,17 @@ Route114_FossilManiacsTunnel_EventScript_FossilManiac:: @ 0x082122EC
 	release
 	end
 
-Route114_FossilManiacsTunnel_EventScript_PlayerHasFossil:: @ 0x08212321
+Route114_FossilManiacsTunnel_EventScript_PlayerHasFossil::
 	msgbox Route114_FossilManiacsTunnel_Text_DevonCorpRevivingFossils, MSGBOX_DEFAULT
 	release
 	end
 
-Route114_FossilManiacsTunnel_EventScript_PlayerRevivedFossil:: @ 0x0821232B
+Route114_FossilManiacsTunnel_EventScript_PlayerRevivedFossil::
 	msgbox Route114_FossilManiacsTunnel_Text_FossilsAreWonderful, MSGBOX_DEFAULT
 	release
 	end
 
-Route114_FossilManiacsTunnel_Text_LookInDesertForFossils: @ 0x08212335
+Route114_FossilManiacsTunnel_Text_LookInDesertForFossils:
 	.string "ぼく　かせきマニア⋯⋯\n"
 	.string "かせき　だいすき　ナイスガイ　さ⋯⋯\p"
 	.string "きみも　カセキが　ほしいの⋯⋯？\p"
@@ -66,7 +64,7 @@ Route114_FossilManiacsTunnel_Text_LookInDesertForFossils: @ 0x08212335
 	.string "いわや　すなが　おおい　さばくでも\l"
 	.string "さがして　みなよ⋯⋯$"
 
-Route114_FossilManiacsTunnel_Text_DevonCorpRevivingFossils: @ 0x082123BF
+Route114_FossilManiacsTunnel_Text_DevonCorpRevivingFossils:
 	.string "きみも　カセキを　みつけたんだね⋯⋯\n"
 	.string "すてき⋯⋯　うっとり　しちゃうよ⋯⋯\p"
 	.string "きみ　その　カセキ　どうするの⋯⋯？\p"
@@ -76,11 +74,11 @@ Route114_FossilManiacsTunnel_Text_DevonCorpRevivingFossils: @ 0x082123BF
 	.string "ぼくは　カセキが　すきだから\n"
 	.string "そんなこと　しないけどね⋯⋯$"
 
-Route114_FossilManiacsTunnel_Text_FossilsAreWonderful: @ 0x0821244C
+Route114_FossilManiacsTunnel_Text_FossilsAreWonderful:
 	.string "カセキって⋯⋯\n"
 	.string "すてき⋯⋯　うっとり　しちゃうよ⋯⋯$"
 
-Route114_FossilManiacsTunnel_Text_NotSafeThatWay: @ 0x08212467
+Route114_FossilManiacsTunnel_Text_NotSafeThatWay:
 	.string "あ⋯⋯\n"
 	.string "そっちに　いくと　あぶないよ⋯⋯\p"
 	.string "ほりまくって　いたら\n"

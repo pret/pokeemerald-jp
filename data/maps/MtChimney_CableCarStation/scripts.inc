@@ -1,24 +1,22 @@
-@ MtChimney_CableCarStation scripts (JP map g19 m1 @ 0x0821201F)
-
 MtChimney_CableCarStation_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, MtChimney_CableCarStation_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, MtChimney_CableCarStation_OnFrame
 	.byte 0
 
-MtChimney_CableCarStation_OnTransition:: @ 0x0821202A
+MtChimney_CableCarStation_OnTransition:
 	call_if_eq VAR_CABLE_CAR_STATION_STATE, 1, MtChimney_CableCarStation_EventScript_MoveAttendantAside
 	end
 
-MtChimney_CableCarStation_EventScript_MoveAttendantAside:: @ 0x08212036
+MtChimney_CableCarStation_EventScript_MoveAttendantAside::
 	setobjectxyperm LOCALID_MT_CHIMNEY_CABLE_CAR_ATTENDANT, 5, 4
 	setobjectmovementtype LOCALID_MT_CHIMNEY_CABLE_CAR_ATTENDANT, MOVEMENT_TYPE_FACE_RIGHT
 	return
 
-MtChimney_CableCarStation_OnFrame:: @ 0x08212042
+MtChimney_CableCarStation_OnFrame:
 	map_script_2 VAR_CABLE_CAR_STATION_STATE, 1, MtChimney_CableCarStation_EventScript_ExitCableCar
 	.2byte 0
 
-MtChimney_CableCarStation_EventScript_ExitCableCar:: @ 0x0821204C
+MtChimney_CableCarStation_EventScript_ExitCableCar::
 	lockall
 	applymovement LOCALID_PLAYER, MtChimney_CableCarStation_Movement_ExitCableCar
 	applymovement LOCALID_MT_CHIMNEY_CABLE_CAR_ATTENDANT, MtChimney_CableCarStation_Movement_FollowPlayerOutFromCableCar
@@ -29,7 +27,7 @@ MtChimney_CableCarStation_EventScript_ExitCableCar:: @ 0x0821204C
 	releaseall
 	end
 
-MtChimney_CableCarStation_EventScript_Attendant:: @ 0x08212070
+MtChimney_CableCarStation_EventScript_Attendant::
 	lock
 	faceplayer
 	msgbox MtChimney_CableCarStation_Text_CableCarReadyGetOn, MSGBOX_YESNO
@@ -37,7 +35,7 @@ MtChimney_CableCarStation_EventScript_Attendant:: @ 0x08212070
 	goto_if_eq VAR_RESULT, NO, MtChimney_CableCarStation_EventScript_DeclineRide
 	end
 
-MtChimney_CableCarStation_EventScript_RideCableCar:: @ 0x08212091
+MtChimney_CableCarStation_EventScript_RideCableCar::
 	msgbox MtChimney_CableCarStation_Text_StepThisWay, MSGBOX_DEFAULT
 	closemessage
 	applymovement LOCALID_MT_CHIMNEY_CABLE_CAR_ATTENDANT, MtChimney_CableCarStation_Movement_LeadPlayerToCableCar
@@ -51,7 +49,7 @@ MtChimney_CableCarStation_EventScript_RideCableCar:: @ 0x08212091
 	release
 	end
 
-MtChimney_CableCarStation_EventScript_DeclineRide:: @ 0x082120C0
+MtChimney_CableCarStation_EventScript_DeclineRide::
 	msgbox MtChimney_CableCarStation_Text_RideAnotherTime, MSGBOX_DEFAULT
 	release
 	end
@@ -84,14 +82,14 @@ MtChimney_CableCarStation_Movement_ExitCableCar:
 	delay_16
 	step_end
 
-MtChimney_CableCarStation_Text_CableCarReadyGetOn: @ 0x082120DE
+MtChimney_CableCarStation_Text_CableCarReadyGetOn:
 	.string "くだり　ロープウェイ\n"
 	.string "まもなく　しゅっぱつ　です\l"
 	.string "ごりように　なられますか？$"
 
-MtChimney_CableCarStation_Text_StepThisWay: @ 0x08212105
+MtChimney_CableCarStation_Text_StepThisWay:
 	.string "では　こちらに　どうぞ！$"
 
-MtChimney_CableCarStation_Text_RideAnotherTime: @ 0x08212112
+MtChimney_CableCarStation_Text_RideAnotherTime:
 	.string "またの　ごりようを\n"
 	.string "よろしく　おねがい　しまーす！$"

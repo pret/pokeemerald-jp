@@ -1,9 +1,7 @@
-@ Route111_WinstrateFamilysHouse scripts (JP map g18 m0 @ 0x08211AF4)
-
 Route111_WinstrateFamilysHouse_MapScripts::
 	.byte 0
 
-Route111_WinstrateFamilysHouse_EventScript_Victor:: @ 0x08211AF5
+Route111_WinstrateFamilysHouse_EventScript_Victor::
 	lock
 	faceplayer
 	setvar VAR_0x8008, LOCALID_WINSTRATE_HOUSE_VICTOR
@@ -11,7 +9,7 @@ Route111_WinstrateFamilysHouse_EventScript_Victor:: @ 0x08211AF5
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_Victoria:: @ 0x08211B0A
+Route111_WinstrateFamilysHouse_EventScript_Victoria::
 	lock
 	faceplayer
 	setvar VAR_0x8008, LOCALID_WINSTRATE_HOUSE_VICTORIA
@@ -23,12 +21,12 @@ Route111_WinstrateFamilysHouse_EventScript_Victoria:: @ 0x08211B0A
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_ReceivedMachoBrace:: @ 0x08211B42
+Route111_WinstrateFamilysHouse_EventScript_ReceivedMachoBrace::
 	msgbox Route111_WinstrateFamilysHouse_Text_PassionateAboutBattles, MSGBOX_DEFAULT
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_Vivi:: @ 0x08211B50
+Route111_WinstrateFamilysHouse_EventScript_Vivi::
 	lock
 	faceplayer
 	setvar VAR_0x8008, LOCALID_WINSTRATE_HOUSE_VIVI
@@ -36,7 +34,7 @@ Route111_WinstrateFamilysHouse_EventScript_Vivi:: @ 0x08211B50
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_Vicky:: @ 0x08211B65
+Route111_WinstrateFamilysHouse_EventScript_Vicky::
 	lock
 	faceplayer
 	setvar VAR_0x8008, LOCALID_WINSTRATE_HOUSE_VICKY
@@ -46,18 +44,18 @@ Route111_WinstrateFamilysHouse_EventScript_Vicky:: @ 0x08211B65
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_AlreadySpokenTo:: @ 0x08211B86
+Route111_WinstrateFamilysHouse_EventScript_AlreadySpokenTo::
 	msgbox Route111_WinstrateFamilysHouse_Text_GrandsonStrongShort, MSGBOX_DEFAULT
 	goto Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection
 	end
 
-Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection:: @ 0x08211B94
+Route111_WinstrateFamilysHouse_EventScript_FaceOriginalDirection::
 	closemessage
 	applywaitmovement VAR_0x8008, Common_Movement_FaceOriginalDirection
 	release
 	end
 
-Route111_WinstrateFamilysHouse_Text_MySonIsStrongerThanYou: @ 0x08211BA1
+Route111_WinstrateFamilysHouse_Text_MySonIsStrongerThanYou:
 	.string "きみほど　ポケモンを　じょうずに\n"
 	.string "つかいこなす　トレーナーは　はじめてだ！\p"
 	.string "だが　きみよりも\n"
@@ -65,7 +63,7 @@ Route111_WinstrateFamilysHouse_Text_MySonIsStrongerThanYou: @ 0x08211BA1
 	.string "なんたって　ポケモン　リーグへ\n"
 	.string "ちょうせんに　いった　ぐらい　だからな！$"
 
-Route111_WinstrateFamilysHouse_Text_LikeYouToHaveMachoBrace: @ 0x08211C09
+Route111_WinstrateFamilysHouse_Text_LikeYouToHaveMachoBrace:
 	.string "この　きょうせいギプスを　つかって\n"
 	.string "わたしたち　かぞくは\l"
 	.string "ポケモンを　きたえて　います！\p"
@@ -73,18 +71,18 @@ Route111_WinstrateFamilysHouse_Text_LikeYouToHaveMachoBrace: @ 0x08211C09
 	.string "あなたには　ひつようない　かもしれませんが\l"
 	.string "ぜひ　うけとって　くださいな！$"
 
-Route111_WinstrateFamilysHouse_Text_PassionateAboutBattles: @ 0x08211C70
+Route111_WinstrateFamilysHouse_Text_PassionateAboutBattles:
 	.string "わたしたちは　ポケモンでの　しょうぶに\n"
 	.string "じょうねつを　そそいで　います！$"
 
-Route111_WinstrateFamilysHouse_Text_StrongerFamilyMembers: @ 0x08211C95
+Route111_WinstrateFamilysHouse_Text_StrongerFamilyMembers:
 	.string "パパより　ママが　つよくて\p"
 	.string "ママより　あたしが　つよくて\p"
 	.string "あたしより　おばあちゃんが　つよくて\p"
 	.string "でも　おばあちゃんより　つよかったのが\n"
 	.string "あたしの　あにき　なの！$"
 
-Route111_WinstrateFamilysHouse_Text_GrandsonStrong: @ 0x08211CE6
+Route111_WinstrateFamilysHouse_Text_GrandsonStrong:
 	.string "あんたが　いくら　つよくても\n"
 	.string "わしの　まごに　あったら\l"
 	.string "かてなくて　なきだすこと　じゃろう⋯⋯\p"
@@ -96,7 +94,7 @@ Route111_WinstrateFamilysHouse_Text_GrandsonStrong: @ 0x08211CE6
 	.string "それとも　わしの　まご　じゃから\n"
 	.string "もう　チャンピオン　かもな⋯⋯　ウヒヒ！$"
 
-Route111_WinstrateFamilysHouse_Text_GrandsonStrongShort: @ 0x08211D95
+Route111_WinstrateFamilysHouse_Text_GrandsonStrongShort:
 	.string "まごの　やつも　いまごろは\n"
 	.string "ポケモンリーグの　チャンピオンに\l"
 	.string "ちょうせん　しているの　じゃろうか？\p"

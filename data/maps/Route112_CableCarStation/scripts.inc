@@ -1,25 +1,23 @@
-@ Route112_CableCarStation scripts (JP map g19 m0 @ 0x08211F0A)
-
 Route112_CableCarStation_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route112_CableCarStation_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route112_CableCarStation_OnFrame
 	.byte 0
 
-Route112_CableCarStation_OnTransition:: @ 0x08211F15
+Route112_CableCarStation_OnTransition:
 	setescapewarp MAP_ROUTE112, 28, 28
 	call_if_eq VAR_CABLE_CAR_STATION_STATE, 2, Route112_CableCarStation_EventScript_MoveAttendantAside
 	end
 
-Route112_CableCarStation_EventScript_MoveAttendantAside:: @ 0x08211F29
+Route112_CableCarStation_EventScript_MoveAttendantAside::
 	setobjectxyperm LOCALID_ROUTE112_CABLE_CAR_ATTENDANT, 7, 4
 	setobjectmovementtype LOCALID_ROUTE112_CABLE_CAR_ATTENDANT, MOVEMENT_TYPE_FACE_LEFT
 	return
 
-Route112_CableCarStation_OnFrame:: @ 0x08211F35
+Route112_CableCarStation_OnFrame:
 	map_script_2 VAR_CABLE_CAR_STATION_STATE, 2, Route112_CableCarStation_EventScript_ExitCableCar
 	.2byte 0
 
-Route112_CableCarStation_EventScript_ExitCableCar:: @ 0x08211F3F
+Route112_CableCarStation_EventScript_ExitCableCar::
 	lockall
 	applymovement LOCALID_PLAYER, Route112_CableCarStation_Movement_ExitCableCar
 	applymovement LOCALID_ROUTE112_CABLE_CAR_ATTENDANT, Route112_CableCarStation_Movement_FollowPlayerOutFromCableCar
@@ -30,7 +28,7 @@ Route112_CableCarStation_EventScript_ExitCableCar:: @ 0x08211F3F
 	releaseall
 	end
 
-Route112_CableCarStation_EventScript_Attendant:: @ 0x08211F63
+Route112_CableCarStation_EventScript_Attendant::
 	lock
 	faceplayer
 	msgbox Route112_CableCarStation_Text_CableCarReadyGetOn, MSGBOX_YESNO
@@ -38,7 +36,7 @@ Route112_CableCarStation_EventScript_Attendant:: @ 0x08211F63
 	goto_if_eq VAR_RESULT, NO, Route112_CableCarStation_EventScript_DeclineRide
 	end
 
-Route112_CableCarStation_EventScript_RideCableCar:: @ 0x08211F84
+Route112_CableCarStation_EventScript_RideCableCar::
 	msgbox Route112_CableCarStation_Text_StepThisWay, MSGBOX_DEFAULT
 	closemessage
 	applymovement LOCALID_ROUTE112_CABLE_CAR_ATTENDANT, Route112_CableCarStation_Movement_LeadPlayerToCableCar
@@ -52,7 +50,7 @@ Route112_CableCarStation_EventScript_RideCableCar:: @ 0x08211F84
 	release
 	end
 
-Route112_CableCarStation_EventScript_DeclineRide:: @ 0x08211FB3
+Route112_CableCarStation_EventScript_DeclineRide::
 	msgbox Route112_CableCarStation_Text_RideAnotherTime, MSGBOX_DEFAULT
 	release
 	end
@@ -85,14 +83,14 @@ Route112_CableCarStation_Movement_ExitCableCar:
 	delay_16
 	step_end
 
-Route112_CableCarStation_Text_CableCarReadyGetOn: @ 0x08211FD1
+Route112_CableCarStation_Text_CableCarReadyGetOn:
 	.string "のぼり　ロープウェイ\n"
 	.string "まもなく　しゅっぱつ　です\l"
 	.string "ごりように　なられますか？$"
 
-Route112_CableCarStation_Text_StepThisWay: @ 0x08211FF8
+Route112_CableCarStation_Text_StepThisWay:
 	.string "では　こちらに　どうぞ！$"
 
-Route112_CableCarStation_Text_RideAnotherTime: @ 0x08212005
+Route112_CableCarStation_Text_RideAnotherTime:
 	.string "またの　ごりようを\n"
 	.string "よろしく　おねがい　しまーす！$"

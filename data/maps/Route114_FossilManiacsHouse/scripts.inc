@@ -1,14 +1,12 @@
-@ Route114_FossilManiacsHouse scripts (JP map g20 m0 @ 0x0821212C)
-
 Route114_FossilManiacsHouse_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route114_FossilManiacsHouse_OnTransition
 	.byte 0
 
-Route114_FossilManiacsHouse_OnTransition:: @ 0x08212132
+Route114_FossilManiacsHouse_OnTransition:
 	setflag FLAG_LANDMARK_FOSSIL_MANIACS_HOUSE
 	end
 
-Route114_FossilManiacsHouse_EventScript_FossilManiacsBrother:: @ 0x08212136
+Route114_FossilManiacsHouse_EventScript_FossilManiacsBrother::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_TM_DIG, Route114_FossilManiacsHouse_EventScript_ReceivedDig
@@ -19,20 +17,20 @@ Route114_FossilManiacsHouse_EventScript_FossilManiacsBrother:: @ 0x08212136
 	release
 	end
 
-Route114_FossilManiacsHouse_EventScript_ReceivedDig:: @ 0x08212165
+Route114_FossilManiacsHouse_EventScript_ReceivedDig::
 	msgbox Route114_FossilManiacsHouse_Text_DigReturnsYouToEntrance, MSGBOX_DEFAULT
 	release
 	end
 
-Route114_FossilManiacsHouse_EventScript_RockDisplay:: @ 0x0821216F
+Route114_FossilManiacsHouse_EventScript_RockDisplay::
 	msgbox Route114_FossilManiacsHouse_Text_RocksFillDisplayCase, MSGBOX_SIGN
 	end
 
-Route114_FossilManiacsHouse_EventScript_Bookshelf:: @ 0x08212178
+Route114_FossilManiacsHouse_EventScript_Bookshelf::
 	msgbox Route114_FossilManiacsHouse_Text_CrammedWithBooks, MSGBOX_SIGN
 	end
 
-Route114_FossilManiacsHouse_Text_HaveThisToDigLikeMyBrother: @ 0x08212181
+Route114_FossilManiacsHouse_Text_HaveThisToDigLikeMyBrother:
 	.string "ぼくの　にいちゃん　かせきマニア⋯⋯\n"
 	.string "かせき　だいすき　ナイスガイ　さ⋯⋯\p"
 	.string "ちなみに　あなを　ほるのも　だいすきで⋯⋯\n"
@@ -41,16 +39,16 @@ Route114_FossilManiacsHouse_Text_HaveThisToDigLikeMyBrother: @ 0x08212181
 	.string "きみも　にいちゃん　みたいに\l"
 	.string "あなを　ほってみなよ⋯⋯$"
 
-Route114_FossilManiacsHouse_Text_DigReturnsYouToEntrance: @ 0x082121F9
+Route114_FossilManiacsHouse_Text_DigReturnsYouToEntrance:
 	.string "ちなみに　ポケモンが　あなをほると\n"
 	.string "どうくつの　いりぐち　まで\l"
 	.string "いっしゅんで　もどれるんだ⋯⋯$"
 
-Route114_FossilManiacsHouse_Text_RocksFillDisplayCase: @ 0x08212229
+Route114_FossilManiacsHouse_Text_RocksFillDisplayCase:
 	.string "ケースのなかに　かわった　かたちの　いしが\n"
 	.string "いくつも　かざってある⋯⋯$"
 
-Route114_FossilManiacsHouse_Text_CrammedWithBooks: @ 0x0821224D
+Route114_FossilManiacsHouse_Text_CrammedWithBooks:
 	.string "“ちそうが　できるまで”\n"
 	.string "“あめ　ふって　じめん　かたまる”\l"
 	.string "“いしと　つちと　がんせきと”\p"

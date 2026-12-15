@@ -1,14 +1,12 @@
-@ Route114_LanettesHouse scripts (JP map g20 m2 @ 0x082124D1)
-
 Route114_LanettesHouse_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route114_LanettesHouse_OnTransition
 	.byte 0
 
-Route114_LanettesHouse_OnTransition:: @ 0x082124D7
+Route114_LanettesHouse_OnTransition:
 	setflag FLAG_LANDMARK_LANETTES_HOUSE
 	end
 
-Route114_LanettesHouse_EventScript_Lanette:: @ 0x082124DB
+Route114_LanettesHouse_EventScript_Lanette::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_DOLL_LANETTE, Route114_LanettesHouse_EventScript_OfferAdvice
@@ -20,12 +18,12 @@ Route114_LanettesHouse_EventScript_Lanette:: @ 0x082124DB
 	release
 	end
 
-Route114_LanettesHouse_EventScript_OfferAdvice:: @ 0x08212508
+Route114_LanettesHouse_EventScript_OfferAdvice::
 	msgbox Route114_LanettesHouse_Text_OrganizeYourBoxes, MSGBOX_DEFAULT
 	release
 	end
 
-Route114_LanettesHouse_EventScript_Notebook:: @ 0x08212512
+Route114_LanettesHouse_EventScript_Notebook::
 	lockall
 	msgbox Route114_LanettesHouse_Text_ResearchNotesPage1, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, Route114_LanettesHouse_EventScript_NotebookPage2
@@ -33,21 +31,21 @@ Route114_LanettesHouse_EventScript_Notebook:: @ 0x08212512
 	releaseall
 	end
 
-Route114_LanettesHouse_EventScript_NotebookPage2:: @ 0x08212530
+Route114_LanettesHouse_EventScript_NotebookPage2::
 	msgbox Route114_LanettesHouse_Text_ResearchNotesPage2, MSGBOX_YESNO
 	call_if_eq VAR_RESULT, YES, Route114_LanettesHouse_EventScript_NotebookPage3
 	releaseall
 	end
 
-Route114_LanettesHouse_EventScript_NotebookPage3:: @ 0x08212545
+Route114_LanettesHouse_EventScript_NotebookPage3::
 	msgbox Route114_LanettesHouse_Text_ResearchNotesPage3, MSGBOX_DEFAULT
 	return
 
-Route114_LanettesHouse_EventScript_PC:: @ 0x0821254E
+Route114_LanettesHouse_EventScript_PC::
 	msgbox Route114_LanettesHouse_Text_EmailFromBill, MSGBOX_SIGN
 	end
 
-Route114_LanettesHouse_Text_EverythingClutteredKeepThis: @ 0x08212557
+Route114_LanettesHouse_Text_EverythingClutteredKeepThis:
 	.string "マユミ“あっ！　{PLAYER}{KUN}\p"
 	.string "ちらかっていて　ごめんなさい⋯⋯\n"
 	.string "けんきゅうに　むちゅうに　なると\l"
@@ -55,14 +53,14 @@ Route114_LanettesHouse_Text_EverythingClutteredKeepThis: @ 0x08212557
 	.string "はずかしいから　ヒミツに　してくださいね\n"
 	.string "これ　あげますから⋯⋯$"
 
-Route114_LanettesHouse_Text_OrganizeYourBoxes: @ 0x082125B8
+Route114_LanettesHouse_Text_OrganizeYourBoxes:
 	.string "あずかりシステムを　つくった\n"
 	.string "あたしからの　アドバイス　です\p"
 	.string "どの　ボックスに　どの　ポケモンを\n"
 	.string "あずけたか　わかるように\l"
 	.string "きちんと　せいり　したほうが　いいですよ！$"
 
-Route114_LanettesHouse_Text_ResearchNotesPage1: @ 0x0821260C
+Route114_LanettesHouse_Text_ResearchNotesPage1:
 	.string "けんきゅう　ようの　ノートだ\n"
 	.string "ボックスに　ついて　かかれている！\p"
 	.string "ボックス1つに　30ぴきの\n"
@@ -71,7 +69,7 @@ Route114_LanettesHouse_Text_ResearchNotesPage1: @ 0x0821260C
 	.string "ポケモンを　あずけられる　ようにする\p"
 	.string "つづきを　よみますか？$"
 
-Route114_LanettesHouse_Text_ResearchNotesPage2: @ 0x08212680
+Route114_LanettesHouse_Text_ResearchNotesPage2:
 	.string "ポケモンを　マーキングすると　ボックスが\n"
 	.string "せいり　しやすくなる　ようにする\p"
 	.string "ボックスの　なまえ　かべがみを\n"
@@ -79,7 +77,7 @@ Route114_LanettesHouse_Text_ResearchNotesPage2: @ 0x08212680
 	.string "ポケモンが　よろこぶ　ようにする\p"
 	.string "つづきを　よみますか？$"
 
-Route114_LanettesHouse_Text_ResearchNotesPage3: @ 0x082126E6
+Route114_LanettesHouse_Text_ResearchNotesPage3:
 	.string "ポケモンが　てんそう　される　ボックスは\n"
 	.string "さいごに　みた　ボックスにする\p"
 	.string "その　ボックスが　いっぱいの　ときは\n"
@@ -88,10 +86,10 @@ Route114_LanettesHouse_Text_ResearchNotesPage3: @ 0x082126E6
 	.string "ポケモンを　てんそう　したい　ボックスに\l"
 	.string "きりかえられる　ようにする$"
 
-Route114_LanettesHouse_Text_ClosedTheNotebook: @ 0x08212763
+Route114_LanettesHouse_Text_ClosedTheNotebook:
 	.string "{PLAYER}は　ノートを　とじた$"
 
-Route114_LanettesHouse_Text_EmailFromBill: @ 0x08212770
+Route114_LanettesHouse_Text_EmailFromBill:
 	.string "パソコンを　みると\n"
 	.string "なんと　でんしメールが　きていた！\p"
 	.string "‘⋯⋯　⋯⋯　⋯⋯\p"

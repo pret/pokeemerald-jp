@@ -1,14 +1,12 @@
-@ Route121_SafariZoneEntrance scripts (JP map g23 m0 @ 0x082129E5)
-
 Route121_SafariZoneEntrance_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route121_SafariZoneEntrance_OnFrame
 	.byte 0
 
-Route121_SafariZoneEntrance_OnFrame:: @ 0x082129EB
+Route121_SafariZoneEntrance_OnFrame:
 	map_script_2 VAR_SAFARI_ZONE_STATE, 1, Route121_SafariZoneEntrance_EventScript_ExitSafariZone
 	.2byte 0
 
-Route121_SafariZoneEntrance_EventScript_ExitSafariZone:: @ 0x082129F5
+Route121_SafariZoneEntrance_EventScript_ExitSafariZone::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Route121_SafariZoneEntrance_Movement_ExitSafariZone
 	setvar VAR_SAFARI_ZONE_STATE, 0
@@ -26,11 +24,11 @@ Route121_SafariZoneEntrance_Movement_ExitSafariZone:
 	walk_right
 	step_end
 
-Route121_SafariZoneEntrance_EventScript_WelcomeAttendant:: @ 0x08212A10
+Route121_SafariZoneEntrance_EventScript_WelcomeAttendant::
 	msgbox Route121_SafariZoneEntrance_Text_WelcomeToSafariZone, MSGBOX_NPC
 	end
 
-Route121_SafariZoneEntrance_EventScript_InfoAttendant:: @ 0x08212A19
+Route121_SafariZoneEntrance_EventScript_InfoAttendant::
 	lock
 	faceplayer
 	msgbox Route121_SafariZoneEntrance_Text_WelcomeFirstTime, MSGBOX_YESNO
@@ -39,12 +37,12 @@ Route121_SafariZoneEntrance_EventScript_InfoAttendant:: @ 0x08212A19
 	release
 	end
 
-Route121_SafariZoneEntrance_EventScript_FirstTimeInfo:: @ 0x08212A38
+Route121_SafariZoneEntrance_EventScript_FirstTimeInfo::
 	msgbox Route121_SafariZoneEntrance_Text_FirstTimeInfo, MSGBOX_DEFAULT
 	release
 	end
 
-Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger:: @ 0x08212A42
+Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
 	showmoneybox 0, 0
@@ -54,12 +52,12 @@ Route121_SafariZoneEntrance_EventScript_EntranceCounterTrigger:: @ 0x08212A42
 	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
 	end
 
-Route121_SafariZoneEntrance_EventScript_TryEnterSafariZone:: @ 0x08212A72
+Route121_SafariZoneEntrance_EventScript_TryEnterSafariZone::
 	checkitem ITEM_POKEBLOCK_CASE
 	goto_if_eq VAR_RESULT, 0, Route121_SafariZoneEntrance_EventScript_NoPokeblockCase
 	call Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon
 	checkmoney 500
-	goto_if_eq VAR_RESULT, FALSE, Route121_SafariZoneEntrance_EventScript_NotEnoughMoney
+	goto_if_eq VAR_RESULT, 0, Route121_SafariZoneEntrance_EventScript_NotEnoughMoney
 	playse SE_SHOP
 	msgbox Route121_SafariZoneEntrance_Text_ThatWillBe500Please, MSGBOX_DEFAULT
 	removemoney 500
@@ -79,7 +77,7 @@ Route121_SafariZoneEntrance_EventScript_TryEnterSafariZone:: @ 0x08212A72
 	waitstate
 	end
 
-Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon:: @ 0x08212AE9
+Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon::
 	getpartysize
 	goto_if_ne VAR_RESULT, PARTY_SIZE, Route121_SafariZoneEntrance_EventScript_HasRoomForPokemon
 	specialvar VAR_RESULT, ScriptCheckFreePokemonStorageSpace
@@ -88,20 +86,20 @@ Route121_SafariZoneEntrance_EventScript_CheckHasRoomForPokemon:: @ 0x08212AE9
 	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
 	end
 
-Route121_SafariZoneEntrance_EventScript_HasRoomForPokemon:: @ 0x08212B13
+Route121_SafariZoneEntrance_EventScript_HasRoomForPokemon::
 	return
 
-Route121_SafariZoneEntrance_EventScript_NoPokeblockCase:: @ 0x08212B14
+Route121_SafariZoneEntrance_EventScript_NoPokeblockCase::
 	msgbox Route121_SafariZoneEntrance_Text_YouNeedPokeblockCase, MSGBOX_DEFAULT
 	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
 	end
 
-Route121_SafariZoneEntrance_EventScript_NotEnoughMoney:: @ 0x08212B22
+Route121_SafariZoneEntrance_EventScript_NotEnoughMoney::
 	msgbox Route121_SafariZoneEntrance_Text_NotEnoughMoney, MSGBOX_DEFAULT
 	goto Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter
 	end
 
-Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter:: @ 0x08212B30
+Route121_SafariZoneEntrance_EventScript_MovePlayerBackFromCounter::
 	closemessage
 	hidemoneybox
 	applywaitmovement LOCALID_PLAYER, Route121_SafariZoneEntrance_Movement_BackAwayFromCounter
@@ -123,6 +121,6 @@ Route121_SafariZoneEntrance_Movement_EnterSafariZone:
 	delay_16
 	step_end
 
-Route121_SafariZoneEntrance_EventScript_TrainerTipSign:: @ 0x08212B4B
+Route121_SafariZoneEntrance_EventScript_TrainerTipSign::
 	msgbox Route121_SafariZoneEntrance_Text_TrainerTip, MSGBOX_SIGN
 	end
