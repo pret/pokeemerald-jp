@@ -490,6 +490,7 @@ SECTIONS {
         src/text_window.o(.rodata);
         src/script_vm.o(.rodata);
         src/scrcmd.o(.rodata);
+        src/field_control_avatar.o(.rodata);
         src/coord_event_weather.o(.rodata);
         src/field_tasks.o(.rodata);
         src/reset_rtc_screen.o(.rodata);
