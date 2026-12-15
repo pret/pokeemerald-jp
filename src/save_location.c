@@ -60,22 +60,16 @@ static const u16 sSaveLocationPokeCenterList[] =
     LIST_END,
 };
 
-static const u16 sSaveLocationReloadLocList[] =
-{
-    MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY,
-    LIST_END,
-};
-
-static const u16 sEmptyMapList[] =
-{
-    LIST_END,
-};
-
-
 static bool32 IsCurMapPokeCenter(void)
 {
     return IsCurMapInLocationList(sSaveLocationPokeCenterList);
 }
+
+static const u16 sSaveLocationReloadLocList[] = // There's only 1 location, and it's presumed its for the save reload feature for battle tower.
+{
+    MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY,
+    LIST_END,
+};
 
 static bool32 IsCurMapReloadLocation(void)
 {
@@ -83,6 +77,11 @@ static bool32 IsCurMapReloadLocation(void)
 }
 
 // Nulled out list. Unknown what this would have been.
+static const u16 sEmptyMapList[] =
+{
+    LIST_END,
+};
+
 static bool32 IsCurMapInEmptyList(void)
 {
     return IsCurMapInLocationList(sEmptyMapList);
@@ -120,6 +119,9 @@ void TrySetMapSaveWarpStatus(void)
     TrySetUnknownWarpStatus();
 }
 
+// In FRLG, only bits 0, 4, and 5 are set when the Pokédex is received.
+// Bits 1, 2, 3, and 15 are instead set by SetPostgameFlags.
+// These flags are read by Pokémon Colosseum/XD for linking. XD Additionally requires FLAG_SYS_GAME_CLEAR
 void SetUnlockedPokedexFlags(void)
 {
     gSaveBlock2Ptr->gcnLinkFlags |= (1 << 15);
