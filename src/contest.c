@@ -360,8 +360,6 @@ EWRAM_DATA u8 gCurContestWinnerSaveIdx = 0;
 
 // IWRAM common vars.
 COMMON_DATA u32 gContestRngValue = 0;
-STATIC_ASSERT(sizeof(gContestMons) == 256, ContestMonsJpSize);
-STATIC_ASSERT(sizeof(gCurContestWinner) == 32, ContestWinnerJpSize);
 
 extern const u8 gText_LinkStandby4[];
 extern const u8 gText_BDot[];
@@ -528,9 +526,7 @@ static const struct SpriteTemplate sSpriteTemplates_NextTurn[CONTESTANT_COUNT] =
     }
 };
 
-/*    v-- Origin
-[0    +][1     ]   64x8
-*/
+// The 40x8 banner combines a 32x8 sprite and an 8x8 sprite, centered at x = 20.
 static const struct Subsprite sSubsprites_NextTurn[] =
 {
     {

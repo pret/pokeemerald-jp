@@ -283,12 +283,14 @@ static void PrintContestPaintingCaption(u8 contestType, bool8 isForArtist)
 {
     u8 category;
 
+    // Artist's painting has no caption
     if (isForArtist == TRUE)
         return;
 
     category = gContestPaintingWinner->contestCategory;
     if (contestType < MUSEUM_CONTEST_WINNERS_START)
     {
+        // Contest Hall caption
         StringCopy(gStringVar1, sContestCategoryNames[category]);
         StringAppend(gStringVar1, gContestPaintingContest);
         StringAppend(gStringVar1, gText_Space);
@@ -300,6 +302,7 @@ static void PrintContestPaintingCaption(u8 contestType, bool8 isForArtist)
     }
     else
     {
+        // Museum caption
         StringCopy(gStringVar1, gContestPaintingWinner->monName);
         StringExpandPlaceholders(gStringVar4, sMuseumCaptions[category]);
         AddTextPrinterParameterized(sWindowId, FONT_NORMAL, gStringVar4, 0, 1, 0, 0);
