@@ -1580,5 +1580,4 @@ static const u8 *const sMusicNames[] =
     [MUS_RG_TEACHY_TV_MENU - SOUND_CHECK_MUSIC_ID_BASE] = sText_MusRgTvnoize,
 };
 
-
 #endif // GUARD_DATA_SOUND_CHECK_H

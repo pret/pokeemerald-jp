@@ -19,6 +19,7 @@
 
 // Music index 0 is reserved for Stop.
 #define SOUND_CHECK_MUSIC_ID_BASE (MUS_LITTLEROOT_TEST - 1)
+#define SOUND_CHECK_MAX_MUSIC_INDEX (MUS_RG_TEACHY_TV_MENU - SOUND_CHECK_MUSIC_ID_BASE)
 #define SOUND_CHECK_MAX_SE_ID SE_SUDOWOODO_SHAKE
 #define SOUND_CHECK_ASM_STRINGIFY_(value) #value
 #define SOUND_CHECK_ASM_STRINGIFY(value) SOUND_CHECK_ASM_STRINGIFY_(value)
@@ -506,7 +507,7 @@ static __attribute__((naked)) bool8 SoundCheck_HandleInput(u8 taskId)
         "	subs r0, r1, #1\n\t"
         "	b _080E8842\n\t"
         "_080E880A:\n\t"
-        "	movs r0, #0xd1\n\t"
+        "	movs r0, #" SOUND_CHECK_ASM_STRINGIFY(SOUND_CHECK_MAX_MUSIC_INDEX) "\n\t"
         "	b _080E8842\n\t"
         "_080E880E:\n\t"
         "	movs r0, #0x20\n\t"
@@ -520,7 +521,7 @@ static __attribute__((naked)) bool8 SoundCheck_HandleInput(u8 taskId)
         "	ldrh r2, [r5, #0xc]\n\t"
         "	movs r0, #0xc\n\t"
         "	ldrsh r1, [r5, r0]\n\t"
-        "	movs r0, #0x86\n\t"
+        "	movs r0, #" SOUND_CHECK_ASM_STRINGIFY((SOUND_CHECK_MAX_SE_ID - 1) / 2) "\n\t"
         "	lsls r0, r0, #1\n\t"
         "	cmp r1, r0\n\t"
         "	bgt _080E8832\n\t"
@@ -534,7 +535,7 @@ static __attribute__((naked)) bool8 SoundCheck_HandleInput(u8 taskId)
         "	ldrh r2, [r5, #0xa]\n\t"
         "	movs r3, #0xa\n\t"
         "	ldrsh r0, [r5, r3]\n\t"
-        "	cmp r0, #0xd0\n\t"
+        "	cmp r0, #" SOUND_CHECK_ASM_STRINGIFY(SOUND_CHECK_MAX_MUSIC_INDEX - 1) "\n\t"
         "	bgt _080E8846\n\t"
         "	adds r0, r2, #1\n\t"
         "_080E8842:\n\t"
