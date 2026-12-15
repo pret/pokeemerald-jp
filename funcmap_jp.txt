@@ -14589,9 +14589,9 @@ src/mirage_tower.c
 081beee4 SpriteCB_FallingFossil SpriteCB_FallingFossil
 081bef54 UpdateDisintegrationEffect UpdateDisintegrationEffect
 src/berry_fix_program.c
-081bf020 berry_fix_program.s berry_fix_bg_hide
-081bf0b0 berry_fix_program.s berry_fix_text_print
-081bf0bc berry_fix_program.s berry_fix_main
+081bf020 CB2_InitBerryFixProgram CB2_InitBerryFixProgram
+081bf0b0 CB2_RunBerryFixTasks CB2_RunBerryFixTasks
+081bf0bc Task_BerryFix Task_BerryFix
 src/pokemon_summary_screen.c
 081bf280 ShowPokemonSummaryScreen ShowPokemonSummaryScreen
 081bf3cc ShowSelectMovePokemonSummaryScreen ShowSelectMovePokemonSummaryScreen

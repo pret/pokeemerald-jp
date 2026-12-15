@@ -1,4 +1,5 @@
 #include "global.h"
+#include "berry_fix_program.h"
 #include "gba/m4a_internal.h"
 #include "gpu_regs.h"
 #include "main.h"
@@ -16,12 +17,10 @@ COMMON_DATA s32 gBerryFixResult = 0;
 COMMON_DATA u32 gBerryFixProgramSize = 0;
 COMMON_DATA struct MultiBootParam gBerryFixMultiBoot = {0};
 
-void berry_fix_main(u8 taskId);
-void berry_fix_text_print(void);
+static void Task_BerryFix(u8 taskId);
+static void CB2_RunBerryFixTasks(void);
 
-// JP byte-exact berry glitch fix multiboot program.
-
-void berry_fix_bg_hide(void)
+void CB2_InitBerryFixProgram(void)
 {
     volatile u32 zero;
     vu32 *dma;
@@ -49,17 +48,17 @@ void berry_fix_bg_hide(void)
     ResetTasks();
     ScanlineEffect_Stop();
 
-    taskId = CreateTask(berry_fix_main, 0);
+    taskId = CreateTask(Task_BerryFix, 0);
     gTasks[taskId].data[0] = 0;
-    SetMainCallback2(berry_fix_text_print);
+    SetMainCallback2(CB2_RunBerryFixTasks);
 }
 
-void berry_fix_text_print(void)
+static void CB2_RunBerryFixTasks(void)
 {
     RunTasks();
 }
 
-void berry_fix_main(u8 taskId)
+static void Task_BerryFix(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
 

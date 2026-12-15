@@ -35,10 +35,6 @@ enum {
 #define VERSION_BANNER_Y_GOAL 48
 #define START_BANNER_X 128
 
-// The "Press Start" and copyright graphics are each 5 32x8 segments long.
-#define NUM_PRESS_START_FRAMES 5
-#define NUM_COPYRIGHT_FRAMES 5
-
 #define CLEAR_SAVE_BUTTON_COMBO (B_BUTTON | SELECT_BUTTON | DPAD_UP)
 #define RESET_RTC_BUTTON_COMBO (B_BUTTON | SELECT_BUTTON | DPAD_LEFT)
 #define BERRY_UPDATE_BUTTON_COMBO (B_BUTTON | SELECT_BUTTON)
@@ -60,10 +56,7 @@ static void SpriteCB_VersionBannerRight(struct Sprite *sprite);
 static void SpriteCB_PressStartCopyrightBanner(struct Sprite *sprite);
 static void SpriteCB_PokemonLogoShine(struct Sprite *sprite);
 
-
-
-
-// The localized JP Press Start tile stream is byte-exact source data.
+// const rom data
 const u16 gTitleScreenPressStartPal[] = INCGFX_U16("graphics/title_screen/press_start.png", ".gbapal");
 const u32 gTitleScreenPressStartGfx[] = INCGFX_U32("graphics/title_screen/press_start.png", ".4bpp.lz", "-mwidth 4 -mheight 1 -num_tiles 48 -Wnum_tiles");
 
@@ -286,6 +279,10 @@ static const union AnimCmd sAnim_Copyright_4[] =
     ANIMCMD_END,
 };
 
+// The "Press Start" and copyright graphics are each 5 32x8 segments long
+#define NUM_PRESS_START_FRAMES 5
+#define NUM_COPYRIGHT_FRAMES 5
+
 static const union AnimCmd *const sStartCopyrightBannerAnimTable[NUM_PRESS_START_FRAMES + NUM_COPYRIGHT_FRAMES] =
 {
     sAnim_PressStart_0,
@@ -380,11 +377,10 @@ static const struct CompressedSpriteSheet sPokemonLogoShineSpriteSheet[] =
     {},
 };
 
-
 // Task data for the main title screen tasks (Task_TitleScreenPhase#)
 #define tCounter    data[0]
 #define tSkipToNext data[1]
-#define tPointless  data[2] // Incremented but never used to do anything.
+#define tBg2X       data[2]
 #define tBg2Y       data[3]
 #define tBg1Y       data[4]
 
@@ -443,7 +439,7 @@ static void SpriteCB_PressStartCopyrightBanner(struct Sprite *sprite)
     }
 }
 
-void CreatePressStartBanner(s16 x, s16 y)
+static void CreatePressStartBanner(s16 x, s16 y)
 {
     u8 i;
     u8 spriteId;
@@ -457,7 +453,7 @@ void CreatePressStartBanner(s16 x, s16 y)
     }
 }
 
-void CreateCopyrightBanner(s16 x, s16 y)
+static void CreateCopyrightBanner(s16 x, s16 y)
 {
     u8 i;
     u8 spriteId;
@@ -647,7 +643,7 @@ void CB2_InitTitleScreen(void)
 
         gTasks[taskId].tCounter = 256;
         gTasks[taskId].tSkipToNext = FALSE;
-        gTasks[taskId].tPointless = -16;
+        gTasks[taskId].tBg2X = -16;
         gTasks[taskId].tBg2Y = -32;
         gMain.state = 3;
         break;
@@ -705,7 +701,7 @@ static void MainCB2(void)
     UpdatePaletteFade();
 }
 
-// Shine the PokÃ©mon logo two more times, and fade in the version banner
+// Shine the Pokémon logo two more times, and fade in the version banner
 static void Task_TitleScreenPhase1(u8 taskId)
 {
     // Skip to next phase when A, B, Start, or Select is pressed
@@ -753,7 +749,7 @@ static void Task_TitleScreenPhase1(u8 taskId)
 #undef sParentTaskId
 #undef sAlphaBlendIdx
 
-// JP phase 2 retains its original register flow as matching assembly.
+// In JP, both BG2 axes scroll during the logo animation.
 __attribute__((naked)) static void Task_TitleScreenPhase2(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
@@ -977,7 +973,7 @@ static void CB2_GoToBerryFixScreen(void)
     if (!UpdatePaletteFade())
     {
         m4aMPlayAllStop();
-        SetMainCallback2(berry_fix_bg_hide);
+        SetMainCallback2(CB2_InitBerryFixProgram);
     }
 }
 
@@ -997,6 +993,6 @@ static void UpdateLegendaryMarkingColor(u8 frameNum)
 
 #undef tCounter
 #undef tSkipToNext
-#undef tPointless
+#undef tBg2X
 #undef tBg2Y
 #undef tBg1Y
