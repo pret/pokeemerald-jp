@@ -136,8 +136,6 @@ static const u16 sUnusedPokenavGraph_Pal[16] =
 
 static const u32 sGraphData_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph_data.bin", ".lz");
 
-void SpriteCB_Condition(struct Sprite *sprite);
-
 static const u16 sUnusedPokenavOutline_Pal[16] =
 {
     RGB(31, 31, 31), RGB(25, 25, 26), RGB(21, 21, 23), RGB(0, 0, 0),
