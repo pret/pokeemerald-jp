@@ -10892,7 +10892,7 @@ src/pokedex_cry_screen.c
 08145714 AdvancePlayhead AdvancePlayhead
 08145774 DrawWaveformSegment DrawWaveformSegment
 081458e0 DrawWaveformWindow DrawWaveformWindow
-081458f0 sub_081458F0_jp ShiftWaveformOver
+081458f0 ShiftWaveformOver ShiftWaveformOver
 0814591c LoadCryMeter LoadCryMeter
 081459e0 FreeCryScreen FreeCryScreen
 08145a38 SpriteCB_CryMeterNeedle SpriteCB_CryMeterNeedle
