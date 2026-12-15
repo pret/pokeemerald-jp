@@ -124,7 +124,7 @@ __attribute__((naked)) void InitLilycoveLady()
     );
 }
 
-__attribute__((naked)) void sub_0818D7A4(void)
+__attribute__((naked)) void ResetLilycoveLadyForRecordMix(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1704,7 +1704,7 @@ __attribute__((naked)) void sub_0818E1C0(void)
     );
 }
 
-__attribute__((naked)) void sub_0818E1CC(void)
+__attribute__((naked)) void QuizLadyClearQuestionForRecordMix(const LilycoveLady *lilycoveLady)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

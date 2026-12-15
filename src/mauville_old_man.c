@@ -1522,7 +1522,7 @@ __attribute__((naked)) void SetMauvilleOldManObjEventGfx(void)
     );
 }
 
-__attribute__((naked)) void SanitizeReceivedEmeraldOldMan(union OldMan *oldMan, u32 version, u32 language)
+__attribute__((naked)) void SanitizeMauvilleOldManForRuby(union OldMan *oldMan)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1583,7 +1583,7 @@ __attribute__((naked)) void SanitizeReceivedEmeraldOldMan(union OldMan *oldMan, 
     );
 }
 
-__attribute__((naked)) void sub_08120E90(void)
+__attribute__((naked)) void SetMauvilleOldManLanguage(union OldMan *oldMan, u32 language1, u32 language2, u32 language3)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

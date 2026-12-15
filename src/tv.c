@@ -9541,14 +9541,14 @@ __attribute__((naked)) void ReceiveTvShowsData(void *src, u32 size, u8 playersLi
         "	muls r0, r6, r0\n\t"
         "	adds r0, r7, r0\n\t"
         "	movs r1, #2\n\t"
-        "	bl sub_080F1A40\n\t"
+        "	bl TranslateShowNames\n\t"
         "	b _080F0D42\n\t"
         "_080F0D36:\n\t"
         "	adds r0, r4, #0\n\t"
         "	muls r0, r6, r0\n\t"
         "	adds r0, r7, r0\n\t"
         "	ldrh r1, [r1, #0x1a]\n\t"
-        "	bl sub_080F1A40\n\t"
+        "	bl TranslateShowNames\n\t"
         "_080F0D42:\n\t"
         "	adds r0, r4, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -10765,7 +10765,7 @@ __attribute__((naked)) void sub_080F1640(void)
     );
 }
 
-__attribute__((naked)) void sub_080F1694(void)
+__attribute__((naked)) void DeactivateAllNormalTVShows(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -11298,7 +11298,7 @@ __attribute__((naked)) void TVShowGetFlagCount(void)
     );
 }
 
-__attribute__((naked)) void sub_080F1A40(void)
+__attribute__((naked)) void TranslateShowNames(TVShow *show, u32 language)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -11624,7 +11624,7 @@ __attribute__((naked)) void sub_080F1A40(void)
     );
 }
 
-__attribute__((naked)) void sub_080F1CE4(void)
+__attribute__((naked)) void SanitizeTVShowLocationsForRuby(TVShow *shows)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

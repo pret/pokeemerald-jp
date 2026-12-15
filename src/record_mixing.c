@@ -1,10 +1,88 @@
 #include "global.h"
+#include "malloc.h"
+#include "random.h"
+#include "constants/items.h"
+#include "text.h"
+#include "item.h"
 #include "task.h"
+#include "save.h"
+#include "load_save.h"
+#include "pokemon.h"
+#include "cable_club.h"
+#include "link.h"
+#include "link_rfu.h"
+#include "tv.h"
+#include "battle_tower.h"
+#include "window.h"
+#include "mystery_event_script.h"
+#include "secret_base.h"
+#include "mauville_old_man.h"
+#include "sound.h"
+#include "constants/songs.h"
+#include "menu.h"
+#include "overworld.h"
+#include "field_screen_effect.h"
+#include "fldeff_misc.h"
+#include "script.h"
+#include "event_data.h"
+#include "lilycove_lady.h"
 #include "strings.h"
+#include "string_util.h"
 #include "record_mixing.h"
+#include "new_game.h"
 #include "daycare.h"
+#include "international_string_util.h"
+#include "constants/battle_frontier.h"
+#include "dewford_trend.h"
 
-union PlayerRecord;
+// Number of bytes of the record transferred at a time
+#define BUFFER_CHUNK_SIZE 200
+
+#define NUM_SWAP_COMBOS 3
+
+// Used by several tasks in this file
+#define tState        data[0]
+
+struct RecordMixingHallRecords
+{
+    struct RankingHall1P hallRecords1P[HALL_FACILITIES_COUNT][FRONTIER_LVL_MODE_COUNT][HALL_RECORDS_COUNT * 2];
+    struct RankingHall2P hallRecords2P[FRONTIER_LVL_MODE_COUNT][HALL_RECORDS_COUNT * 2];
+};
+
+struct PlayerRecordRS
+{
+    struct SecretBase secretBases[SECRET_BASES_COUNT];
+    TVShow tvShows[TV_SHOWS_COUNT];
+    PokeNews pokeNews[POKE_NEWS_COUNT];
+    OldMan oldMan;
+    struct DewfordTrend dewfordTrends[SAVED_TRENDS_COUNT];
+    struct RecordMixingDaycareMail daycareMail;
+    struct RSBattleTowerRecord battleTowerRecord;
+    u16 giftItem;
+    u16 filler[50];
+};
+
+struct PlayerRecordEmerald
+{
+    /* 0x0000 */ struct SecretBase secretBases[SECRET_BASES_COUNT];
+    /* 0x0C80 */ TVShow tvShows[TV_SHOWS_COUNT];
+    /* 0x1004 */ PokeNews pokeNews[POKE_NEWS_COUNT];
+    /* 0x1044 */ OldMan oldMan;
+    /* 0x1084 */ struct DewfordTrend dewfordTrends[SAVED_TRENDS_COUNT];
+    /* 0x10AC */ struct RecordMixingDaycareMail daycareMail;
+    /* 0x1124 */ struct EmeraldBattleTowerRecord battleTowerRecord;
+    /* 0x1210 */ u16 giftItem;
+    /* 0x1214 */ LilycoveLady lilycoveLady;
+    /* 0x1254 */ struct Apprentice apprentices[2];
+    /* 0x12DC */ struct PlayerHallRecords hallRecords;
+    /* 0x1434 */ u8 filler_1434[16];
+}; // 0x1444
+
+union PlayerRecord
+{
+    struct PlayerRecordRS ruby;
+    struct PlayerRecordEmerald emerald;
+};
 
 static bool8 sReadyToReceive;
 static struct SecretBase *sSecretBasesSave;
@@ -20,9 +98,33 @@ static void *sBattleTowerSave_Duplicate;
 static u32 sRecordStructSize;
 static u8 sDaycareMailRandSum;
 static struct PlayerHallRecords *sPartnerHallRecords[HALL_RECORDS_COUNT];
+
 static EWRAM_DATA struct RecordMixingDaycareMail sRecordMixMail = {0};
 static EWRAM_DATA union PlayerRecord *sReceivedRecords = NULL;
 static EWRAM_DATA union PlayerRecord *sSentRecord = NULL;
+
+static void Task_RecordMixing_Main(u8);
+static void Task_MixingRecordsRecv(u8);
+static void Task_SendPacket(u8);
+static void Task_CopyReceiveBuffer(u8);
+static void Task_SendPacket_SwitchToReceive(u8);
+static void *LoadPtrFromTaskData(const u16 *);
+static void StorePtrInTaskData(void *, u16 *);
+static u8 GetMultiplayerId_(void);
+static void *GetPlayerRecvBuffer(u8);
+static void ReceiveOldManData(OldMan *, size_t, u8);
+static void ReceiveBattleTowerData(void *, size_t, u8);
+static void ReceiveLilycoveLadyData(LilycoveLady *, size_t, u8);
+static void CalculateDaycareMailRandSum(const u8 *);
+static void ReceiveDaycareMailData(struct RecordMixingDaycareMail *, size_t, u8, TVShow *);
+static void ReceiveGiftItem(u16 *, u8 );
+static void Task_DoRecordMixing(u8);
+static void GetSavedApprentices(struct Apprentice *, struct Apprentice *);
+static void ReceiveApprenticeData(struct Apprentice *, size_t, u32);
+static void ReceiveRankingHallRecords(struct PlayerHallRecords *, size_t, u32);
+static void GetRecordMixingDaycareMail(struct RecordMixingDaycareMail *);
+static void SanitizeDaycareMailForRuby(struct RecordMixingDaycareMail *);
+static void SanitizeRubyBattleTowerRecord(struct RSBattleTowerRecord *);
 
 const u8 gText_MixingRecords[] = _("レコードを　まぜています");
 
@@ -30,133 +132,63 @@ const u8 gText_RecordMixingComplete[] = _(
     "しゅうりょう　しました\n"
     "おつかれさまでした");
 
-#define NUM_SWAP_COMBOS 3
-
-// These tables retain the original JP ordering at 0x08566CC7.
-static const u8 sPlayerIdxOrders_2Player[] = { 1, 0 };
+static const u8 sPlayerIdxOrders_2Player[] = {1, 0};
 
 static const u8 sPlayerIdxOrders_3Player[][3] =
 {
-    { 1, 2, 0 },
-    { 2, 0, 1 },
+    {1, 2, 0},
+    {2, 0, 1},
 };
 
 static const u8 sPlayerIdxOrders_4Player[][4] =
 {
-    { 1, 0, 3, 2 },
-    { 3, 0, 1, 2 },
-    { 2, 0, 3, 1 },
-    { 1, 3, 0, 2 },
-    { 2, 3, 0, 1 },
-    { 3, 2, 0, 1 },
-    { 1, 2, 3, 0 },
-    { 2, 3, 1, 0 },
-    { 3, 2, 1, 0 },
+    {1, 0, 3, 2},
+    {3, 0, 1, 2},
+    {2, 0, 3, 1},
+    {1, 3, 0, 2},
+    {2, 3, 0, 1},
+    {3, 2, 0, 1},
+    {1, 2, 3, 0},
+    {2, 3, 1, 0},
+    {3, 2, 1, 0},
 };
 
+// When 3 players can swap mail 2 players are randomly selected and the 3rd is left out
 static const u8 sDaycareMailSwapIds_3Player[NUM_SWAP_COMBOS][2] =
 {
-    { 0, 1 },
-    { 1, 2 },
-    { 2, 0 },
+    {0, 1},
+    {1, 2},
+    {2, 0},
 };
 
 static const u8 sDaycareMailSwapIds_4Player[NUM_SWAP_COMBOS][4] =
 {
-    { 0, 1, 2, 3 },
-    { 0, 2, 1, 3 },
-    { 0, 3, 2, 1 },
+    {0, 1,   2, 3}, // 0 swaps with 1, 2 swaps with 3
+    {0, 2,   1, 3},
+    {0, 3,   2, 1},
 };
 
-__attribute__((naked)) void RecordMixingPlayerSpotTriggered()
+void RecordMixingPlayerSpotTriggered(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E63D0\n\t"
-        "	bl CreateTask_EnterCableClubSeat\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E63D0: .4byte Task_RecordMixing_Main + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateTask_EnterCableClubSeat(Task_RecordMixing_Main);
 }
 
-__attribute__((naked)) void SetSrcLookupPointers(void)
+// these variables were const in R/S, but had to become changeable because of saveblocks changing RAM position
+static void SetSrcLookupPointers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _080E642C\n\t"
-        "	ldr r0, _080E6430\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _080E6434\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6438\n\t"
-        "	ldr r4, _080E643C\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6440\n\t"
-        "	ldr r3, _080E6444\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6448\n\t"
-        "	ldr r4, _080E644C\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6450\n\t"
-        "	ldr r3, _080E6454\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6458\n\t"
-        "	ldr r0, _080E645C\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r2, _080E6460\n\t"
-        "	ldr r0, _080E6464\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _080E6468\n\t"
-        "	adds r3, r0, r4\n\t"
-        "	str r3, [r2]\n\t"
-        "	ldr r2, _080E646C\n\t"
-        "	ldr r4, _080E6470\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _080E6474\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _080E6478\n\t"
-        "	str r3, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E642C: .4byte sSecretBasesSave\n\t"
-        "_080E6430: .4byte gSaveBlock1Ptr\n\t"
-        "_080E6434: .4byte 0x00001A9C\n\t"
-        "_080E6438: .4byte sTvShowsSave\n\t"
-        "_080E643C: .4byte 0x000027CC\n\t"
-        "_080E6440: .4byte sPokeNewsSave\n\t"
-        "_080E6444: .4byte 0x00002B50\n\t"
-        "_080E6448: .4byte sOldManSave\n\t"
-        "_080E644C: .4byte 0x00002E28\n\t"
-        "_080E6450: .4byte sDewfordTrendsSave\n\t"
-        "_080E6454: .4byte 0x00002E68\n\t"
-        "_080E6458: .4byte sRecordMixMailSave\n\t"
-        "_080E645C: .4byte sRecordMixMail\n\t"
-        "_080E6460: .4byte sBattleTowerSave\n\t"
-        "_080E6464: .4byte gSaveBlock2Ptr\n\t"
-        "_080E6468: .4byte 0x0000064C\n\t"
-        "_080E646C: .4byte sLilycoveLadySave\n\t"
-        "_080E6470: .4byte 0x00003B58\n\t"
-        "_080E6474: .4byte sApprenticesSave\n\t"
-        "_080E6478: .4byte sBattleTowerSave_Duplicate\n\t"
-        ".syntax divided\n\t"
-    );
+    sSecretBasesSave = gSaveBlock1Ptr->secretBases;
+    sTvShowsSave = gSaveBlock1Ptr->tvShows;
+    sPokeNewsSave = gSaveBlock1Ptr->pokeNews;
+    sOldManSave = &gSaveBlock1Ptr->oldMan;
+    sDewfordTrendsSave = gSaveBlock1Ptr->dewfordTrends;
+    sRecordMixMailSave = &sRecordMixMail;
+    sBattleTowerSave = &gSaveBlock2Ptr->frontier.towerPlayer;
+    sLilycoveLadySave = &gSaveBlock1Ptr->lilycoveLady;
+    sApprenticesSave = gSaveBlock2Ptr->apprentices;
+    sBattleTowerSave_Duplicate = &gSaveBlock2Ptr->frontier.towerPlayer;
 }
 
-__attribute__((naked)) void PrepareUnknownExchangePacket(void)
+static __attribute__((naked)) void PrepareUnknownExchangePacket(struct PlayerRecordRS *dest)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -177,7 +209,7 @@ __attribute__((naked)) void PrepareUnknownExchangePacket(void)
         "	adds r0, r4, #0\n\t"
         "	bl memcpy\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F1CE4\n\t"
+        "	bl SanitizeTVShowLocationsForRuby\n\t"
         "	ldr r1, _080E6508\n\t"
         "	adds r0, r5, r1\n\t"
         "	ldr r1, _080E650C\n\t"
@@ -198,7 +230,7 @@ __attribute__((naked)) void PrepareUnknownExchangePacket(void)
         "	bl memcpy\n\t"
         "	ldr r2, _080E6520\n\t"
         "	adds r0, r5, r2\n\t"
-        "	bl sub_080E81E0\n\t"
+        "	bl GetRecordMixingDaycareMail\n\t"
         "	ldr r0, _080E6524\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldr r2, _080E6528\n\t"
@@ -233,7 +265,7 @@ __attribute__((naked)) void PrepareUnknownExchangePacket(void)
     );
 }
 
-__attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
+static __attribute__((naked)) void PrepareExchangePacketForRubySapphire(struct PlayerRecordRS *dest)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -257,7 +289,7 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
         "	bl memcpy\n\t"
         "	adds r0, r4, #0\n\t"
         "	movs r1, #2\n\t"
-        "	bl sub_080F1A40\n\t"
+        "	bl TranslateShowNames\n\t"
         "	ldr r1, _080E65DC\n\t"
         "	adds r0, r5, r1\n\t"
         "	ldr r1, _080E65E0\n\t"
@@ -272,7 +304,7 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
         "	movs r2, #0x40\n\t"
         "	bl memcpy\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl SanitizeReceivedEmeraldOldMan\n\t"
+        "	bl SanitizeMauvilleOldManForRuby\n\t"
         "	ldr r1, _080E65EC\n\t"
         "	adds r0, r5, r1\n\t"
         "	ldr r1, _080E65F0\n\t"
@@ -282,9 +314,9 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
         "	ldr r2, _080E65F4\n\t"
         "	adds r4, r5, r2\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080E81E0\n\t"
+        "	bl GetRecordMixingDaycareMail\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl SanitizeEmeraldBattleTowerRecord\n\t"
+        "	bl SanitizeDaycareMailForRuby\n\t"
         "	ldr r0, _080E65F8\n\t"
         "	adds r4, r5, r0\n\t"
         "	ldr r0, _080E65FC\n\t"
@@ -292,7 +324,7 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
         "	adds r0, r4, #0\n\t"
         "	bl EmeraldBattleTowerRecordToRuby\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080E8290\n\t"
+        "	bl SanitizeRubyBattleTowerRecord\n\t"
         "	bl GetMultiplayerId\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
@@ -322,13 +354,13 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
     );
 }
 
-__attribute__((naked)) void PrepareExchangePacket(void)
+static __attribute__((naked)) void PrepareExchangePacket(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {r4, r5, lr}\n\t"
         "	bl SetPlayerSecretBaseParty\n\t"
-        "	bl sub_080F1694\n\t"
+        "	bl DeactivateAllNormalTVShows\n\t"
         "	bl SetSrcLookupPointers\n\t"
         "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
         "	cmp r0, #0\n\t"
@@ -396,7 +428,7 @@ __attribute__((naked)) void PrepareExchangePacket(void)
         "	ldr r0, [r5]\n\t"
         "	ldr r1, _080E671C\n\t"
         "	adds r0, r0, r1\n\t"
-        "	bl sub_080E81E0\n\t"
+        "	bl GetRecordMixingDaycareMail\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldr r2, _080E6720\n\t"
         "	adds r0, r0, r2\n\t"
@@ -419,7 +451,7 @@ __attribute__((naked)) void PrepareExchangePacket(void)
         "	adds r0, r0, r1\n\t"
         "	ldr r1, _080E6730\n\t"
         "	ldr r1, [r1]\n\t"
-        "	bl sub_080E78F8\n\t"
+        "	bl GetSavedApprentices\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldr r2, _080E6734\n\t"
         "	adds r0, r0, r2\n\t"
@@ -451,1213 +483,383 @@ __attribute__((naked)) void PrepareExchangePacket(void)
     );
 }
 
-__attribute__((naked)) void ReceiveExchangePacket(void)
+static void ReceiveExchangePacket(u32 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E67EC\n\t"
-        "	ldr r5, _080E67CC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	bl sub_080E72FC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r6, _080E67D0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveSecretBasesData\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r1, _080E67D4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	add r3, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveDaycareMailData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E67D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveBattleTowerData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	add r0, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveTvShowsData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E67DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceivePokeNewsData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E67E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveOldManData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E67E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveDewfordTrendData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E67E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl ReceiveGiftItem\n\t"
-        "	b _080E6896\n\t"
-        "	.align 2, 0\n\t"
-        "_080E67CC: .4byte sReceivedRecords\n\t"
-        "_080E67D0: .4byte 0x00001230\n\t"
-        "_080E67D4: .4byte 0x000010AC\n\t"
-        "_080E67D8: .4byte 0x00001124\n\t"
-        "_080E67DC: .4byte 0x00001004\n\t"
-        "_080E67E0: .4byte 0x00001044\n\t"
-        "_080E67E4: .4byte 0x00001084\n\t"
-        "_080E67E8: .4byte 0x000011C8\n\t"
-        "_080E67EC:\n\t"
-        "	ldr r5, _080E68A0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	bl sub_080E72FC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r6, _080E68A4\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveSecretBasesData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	add r0, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveTvShowsData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceivePokeNewsData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveOldManData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveDewfordTrendData\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r1, _080E68B4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	add r3, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveDaycareMailData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveBattleTowerData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl ReceiveGiftItem\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveLilycoveLadyData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveApprenticeData\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E68C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ReceiveRankingHallRecords\n\t"
-        "_080E6896:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E68A0: .4byte sReceivedRecords\n\t"
-        "_080E68A4: .4byte 0x00001444\n\t"
-        "_080E68A8: .4byte 0x00001004\n\t"
-        "_080E68AC: .4byte 0x00001044\n\t"
-        "_080E68B0: .4byte 0x00001084\n\t"
-        "_080E68B4: .4byte 0x000010AC\n\t"
-        "_080E68B8: .4byte 0x00001124\n\t"
-        "_080E68BC: .4byte 0x00001210\n\t"
-        "_080E68C0: .4byte 0x00001214\n\t"
-        "_080E68C4: .4byte 0x00001254\n\t"
-        "_080E68C8: .4byte 0x000012DC\n\t"
-        ".syntax divided\n\t"
-    );
+    if (Link_AnyPartnersPlayingRubyOrSapphire())
+    {
+        // Ruby/Sapphire
+        CalculateDaycareMailRandSum((void *)sReceivedRecords->ruby.tvShows);
+        ReceiveSecretBasesData(sReceivedRecords->ruby.secretBases, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceiveDaycareMailData(&sReceivedRecords->ruby.daycareMail, sizeof(sReceivedRecords->ruby), multiplayerId, sReceivedRecords->ruby.tvShows);
+        ReceiveBattleTowerData(&sReceivedRecords->ruby.battleTowerRecord, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceiveTvShowsData(sReceivedRecords->ruby.tvShows, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceivePokeNewsData(sReceivedRecords->ruby.pokeNews, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceiveOldManData(&sReceivedRecords->ruby.oldMan, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceiveDewfordTrendData(sReceivedRecords->ruby.dewfordTrends, sizeof(sReceivedRecords->ruby), multiplayerId);
+        ReceiveGiftItem(&sReceivedRecords->ruby.giftItem, multiplayerId);
+    }
+    else
+    {
+        // Emerald
+        CalculateDaycareMailRandSum((void *)sReceivedRecords->emerald.tvShows);
+        ReceiveSecretBasesData(sReceivedRecords->emerald.secretBases, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveTvShowsData(sReceivedRecords->emerald.tvShows, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceivePokeNewsData(sReceivedRecords->emerald.pokeNews, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveOldManData(&sReceivedRecords->emerald.oldMan, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveDewfordTrendData(sReceivedRecords->emerald.dewfordTrends, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveDaycareMailData(&sReceivedRecords->emerald.daycareMail, sizeof(sReceivedRecords->emerald), multiplayerId, sReceivedRecords->emerald.tvShows);
+        ReceiveBattleTowerData(&sReceivedRecords->emerald.battleTowerRecord, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveGiftItem(&sReceivedRecords->emerald.giftItem, multiplayerId);
+        ReceiveLilycoveLadyData(&sReceivedRecords->emerald.lilycoveLady, sizeof(sReceivedRecords->emerald), multiplayerId);
+        ReceiveApprenticeData(sReceivedRecords->emerald.apprentices, sizeof(sReceivedRecords->emerald), (u8)multiplayerId);
+        ReceiveRankingHallRecords(&sReceivedRecords->emerald.hallRecords, sizeof(sReceivedRecords->emerald), (u8)multiplayerId);
+    }
 }
 
-__attribute__((naked)) void PrintTextOnRecordMixing(void)
+static void PrintTextOnRecordMixing(const u8 *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawDialogueFrame(0, FALSE);
+    AddTextPrinterParameterized(0, FONT_NORMAL, src, 0, 2, 0, NULL);
+    CopyWindowToVram(0, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void Task_RecordMixing_SoundEffect(void)
+#define tCounter data[0]
+
+static void Task_RecordMixing_SoundEffect(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080E6930\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bne _080E6928\n\t"
-        "	movs r0, #0xe2\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_080E6928:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6930: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    if (++gTasks[taskId].tCounter == 50)
+    {
+        PlaySE(SE_M_ATTRACT);
+        gTasks[taskId].tCounter = 0;
+    }
 }
 
-__attribute__((naked)) void Task_RecordMixing_Main(void)
+#undef tCounter
+
+#define tTimer       data[8]
+#define tLinkTaskId  data[10]
+#define tSoundTaskId data[15]
+
+// Note: gSpecialVar_0x8005 here contains the player's spot id.
+static void Task_RecordMixing_Main(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E6958\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080E694E\n\t"
-        "	b _080E6AE2\n\t"
-        "_080E694E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080E695C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6958: .4byte gTasks + 0x8\n\t"
-        "_080E695C: .4byte _080E6960\n\t"
-        "_080E6960:\n\t"
-        "	.4byte _080E6978\n\t"
-        "	.4byte _080E69F0\n\t"
-        "	.4byte _080E6A24\n\t"
-        "	.4byte _080E6A44\n\t"
-        "	.4byte _080E6A84\n\t"
-        "	.4byte _080E6A98\n\t"
-        "_080E6978:\n\t"
-        "	ldr r4, _080E69D0\n\t"
-        "	ldr r0, _080E69D4\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r4, _080E69D8\n\t"
-        "	ldr r0, _080E69DC\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _080E69E0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetLocalLinkPlayerId\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	movs r1, #1\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, _080E69E4\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl PrepareExchangePacket\n\t"
-        "	bl CreateRecordMixingLights\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r0, _080E69E8\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	ldr r0, _080E69EC\n\t"
-        "	movs r1, #0x51\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x1e]\n\t"
-        "	b _080E6AE2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E69D0: .4byte sSentRecord\n\t"
-        "_080E69D4: .4byte 0x00001444\n\t"
-        "_080E69D8: .4byte sReceivedRecords\n\t"
-        "_080E69DC: .4byte 0x00005110\n\t"
-        "_080E69E0: .4byte gSpecialVar_0x8005\n\t"
-        "_080E69E4: .4byte sReadyToReceive\n\t"
-        "_080E69E8: .4byte Task_MixingRecordsRecv + 1\n\t"
-        "_080E69EC: .4byte Task_RecordMixing_SoundEffect + 1\n\t"
-        "_080E69F0:\n\t"
-        "	ldr r2, _080E6A1C\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6AE2\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r0, _080E6A20\n\t"
-        "	bl FlagSet\n\t"
-        "	bl DestroyRecordMixingLights\n\t"
-        "	ldrb r0, [r5, #0x1e]\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _080E6AE2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6A1C: .4byte gTasks\n\t"
-        "_080E6A20: .4byte 0x00000894\n\t"
-        "_080E6A24:\n\t"
-        "	ldr r0, _080E6A40\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080E6AE2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6A40: .4byte Task_DoRecordMixing + 1\n\t"
-        "_080E6A44:\n\t"
-        "	ldr r2, _080E6A78\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r4, [r0, #4]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080E6AE2\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r0, _080E6A7C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6A6E\n\t"
-        "	bl CreateTask_ReestablishCableClubLink\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "_080E6A6E:\n\t"
-        "	ldr r0, _080E6A80\n\t"
-        "	bl PrintTextOnRecordMixing\n\t"
-        "	strh r4, [r5, #0x10]\n\t"
-        "	b _080E6AE2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6A78: .4byte gTasks\n\t"
-        "_080E6A7C: .4byte gWirelessCommType\n\t"
-        "_080E6A80: .4byte gText_RecordMixingComplete\n\t"
-        "_080E6A84:\n\t"
-        "	ldrh r0, [r5, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	ble _080E6AE2\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r5]\n\t"
-        "	b _080E6AE2\n\t"
-        "_080E6A98:\n\t"
-        "	ldr r2, _080E6AE8\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6AE2\n\t"
-        "	ldr r0, _080E6AEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, _080E6AF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	bl SetLinkWaitingForScript\n\t"
-        "	ldr r0, _080E6AF4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E6AD0\n\t"
-        "	ldr r0, _080E6AF8\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "_080E6AD0:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_080E6AE2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6AE8: .4byte gTasks\n\t"
-        "_080E6AEC: .4byte sReceivedRecords\n\t"
-        "_080E6AF0: .4byte sSentRecord\n\t"
-        "_080E6AF4: .4byte gWirelessCommType\n\t"
-        "_080E6AF8: .4byte Task_ReturnToFieldRecordMixing + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    switch (tState)
+    {
+    case 0: // init
+        sSentRecord = Alloc(sizeof(*sSentRecord));
+        sReceivedRecords = Alloc(sizeof(*sReceivedRecords) * MAX_LINK_PLAYERS);
+        SetLocalLinkPlayerId(gSpecialVar_0x8005);
+        VarSet(VAR_TEMP_MIXED_RECORDS, 1);
+        sReadyToReceive = FALSE;
+        PrepareExchangePacket();
+        CreateRecordMixingLights();
+        tState = 1;
+        tLinkTaskId = CreateTask(Task_MixingRecordsRecv, 80);
+        tSoundTaskId = CreateTask(Task_RecordMixing_SoundEffect, 81);
+        break;
+    case 1: // wait for Task_MixingRecordsRecv
+        if (!gTasks[tLinkTaskId].isActive)
+        {
+            tState = 2;
+            FlagSet(FLAG_SYS_MIX_RECORD);
+            DestroyRecordMixingLights();
+            DestroyTask(tSoundTaskId);
+        }
+        break;
+    case 2:
+        tLinkTaskId = CreateTask(Task_DoRecordMixing, 10);
+        tState = 3;
+        PlaySE(SE_M_BATON_PASS);
+        break;
+    case 3: // wait for Task_DoRecordMixing
+        if (!gTasks[tLinkTaskId].isActive)
+        {
+            tState = 4;
+            if (gWirelessCommType == 0)
+                tLinkTaskId = CreateTask_ReestablishCableClubLink();
+
+            PrintTextOnRecordMixing(gText_RecordMixingComplete);
+            tTimer = 0;
+        }
+        break;
+    case 4: // wait 60 frames
+        if (++tTimer > 60)
+            tState = 5;
+        break;
+    case 5: // Wait for the task created by CreateTask_ReestablishCableClubLink
+        if (!gTasks[tLinkTaskId].isActive)
+        {
+            Free(sReceivedRecords);
+            Free(sSentRecord);
+            SetLinkWaitingForScript();
+            if (gWirelessCommType != 0)
+                CreateTask(Task_ReturnToFieldRecordMixing, 10);
+            ClearDialogWindowAndFrame(0, TRUE);
+            DestroyTask(taskId);
+            ScriptContext_Enable();
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_MixingRecordsRecv(void)
+#undef tTimer
+#undef tLinkTaskId
+#undef tSoundTaskId
+
+// Task data for Task_MixingRecordsRecv and subsequent tasks
+#define tSentRecord    data[2] // Used to store a ptr, so data[2] and data[3]
+#define tNumChunksSent data[4]
+#define tMultiplayerId data[5]
+#define tCopyTaskId    data[10]
+
+// Task data for Task_CopyReceiveBuffer
+#define tParentTaskId     data[0]
+#define tNumChunksRecv(i) data[1 + (i)] // Number of chunks of the record received per player
+#define tRecvRecords      data[5] // Used to store a ptr, so data[5] and data[6]
+
+static void Task_MixingRecordsRecv(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r6, _080E6B28\n\t"
-        "	adds r5, r0, r6\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	cmp r1, #0x64\n\t"
-        "	beq _080E6B78\n\t"
-        "	cmp r1, #0x64\n\t"
-        "	bgt _080E6B3A\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080E6B1E\n\t"
-        "	b _080E6C3C\n\t"
-        "_080E6B1E:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _080E6B2C\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E6B5C\n\t"
-        "	b _080E6D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6B28: .4byte gTasks\n\t"
-        "_080E6B2C:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _080E6B32\n\t"
-        "	b _080E6C68\n\t"
-        "_080E6B32:\n\t"
-        "	cmp r1, #5\n\t"
-        "	bne _080E6B38\n\t"
-        "	b _080E6D28\n\t"
-        "_080E6B38:\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6B3A:\n\t"
-        "	cmp r1, #0xc9\n\t"
-        "	beq _080E6BD0\n\t"
-        "	cmp r1, #0xc9\n\t"
-        "	bgt _080E6B48\n\t"
-        "	cmp r1, #0x65\n\t"
-        "	beq _080E6B90\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6B48:\n\t"
-        "	ldr r0, _080E6B58\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080E6C0A\n\t"
-        "	adds r0, #0x63\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080E6C22\n\t"
-        "	b _080E6D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6B58: .4byte SPECIAL_IsStarterInParty\n\t"
-        "_080E6B5C:\n\t"
-        "	ldr r0, _080E6B74\n\t"
-        "	bl PrintTextOnRecordMixing\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r5, #0x18]\n\t"
-        "	movs r0, #0xc8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	bl ClearLinkCallback_2\n\t"
-        "	b _080E6D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6B74: .4byte gText_MixingRecords\n\t"
-        "_080E6B78:\n\t"
-        "	ldrh r0, [r5, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bgt _080E6B88\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6B88:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	movs r0, #0x65\n\t"
-        "	b _080E6D3C\n\t"
-        "_080E6B90:\n\t"
-        "	bl GetLinkPlayerCount_2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl IsLinkMaster\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E6BC2\n\t"
-        "	bl GetSavedPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080E6BB2\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6BB2:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0xc9\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	strh r1, [r5, #0x20]\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6BC2:\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080E6BCC\n\t"
-        "	b _080E6D3C\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6BCC: .4byte SPECIAL_IsStarterInParty\n\t"
-        "_080E6BD0:\n\t"
-        "	bl GetSavedPlayerCount\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetLinkPlayerCount_2\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080E6BE4\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6BE4:\n\t"
-        "	ldrh r4, [r5, #0x20]\n\t"
-        "	adds r4, #1\n\t"
-        "	strh r4, [r5, #0x20]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	bl GetLinkPlayerCount_2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	cmp r4, r1\n\t"
-        "	bgt _080E6C02\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6C02:\n\t"
-        "	bl CheckShouldAdvanceLinkState\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E6D3C\n\t"
-        "_080E6C0A:\n\t"
-        "	bl GetSavedPlayerCount\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetLinkPlayerCount_2\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080E6C1E\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6C1E:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E6D3C\n\t"
-        "_080E6C22:\n\t"
-        "	ldrh r0, [r5, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bgt _080E6C32\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6C32:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6C3C:\n\t"
-        "	ldr r0, _080E6C60\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6C46\n\t"
-        "	b _080E6D3E\n\t"
-        "_080E6C46:\n\t"
-        "	ldr r4, _080E6C64\n\t"
-        "	bl GetMultiplayerId_\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080E6D3C\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6C60: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080E6C64: .4byte gStringVar1\n\t"
-        "_080E6C68:\n\t"
-        "	bl GetLinkPlayerCount_2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r5, #0x14]\n\t"
-        "	strh r1, [r5, #8]\n\t"
-        "	bl GetMultiplayerId_\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x12]\n\t"
-        "	ldr r0, _080E6CC4\n\t"
-        "	str r0, [r5]\n\t"
-        "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E6CDC\n\t"
-        "	ldr r0, _080E6CC8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StorePtrInTaskData\n\t"
-        "	ldr r0, _080E6CCC\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	strh r4, [r0, #8]\n\t"
-        "	ldr r0, _080E6CD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r1, #0x12\n\t"
-        "	bl StorePtrInTaskData\n\t"
-        "	ldr r1, _080E6CD4\n\t"
-        "	ldr r0, _080E6CD8\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080E6D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6CC4: .4byte Task_SendPacket + 1\n\t"
-        "_080E6CC8: .4byte sSentRecord\n\t"
-        "_080E6CCC: .4byte Task_CopyReceiveBuffer + 1\n\t"
-        "_080E6CD0: .4byte sReceivedRecords\n\t"
-        "_080E6CD4: .4byte sRecordStructSize\n\t"
-        "_080E6CD8: .4byte 0x00001230\n\t"
-        "_080E6CDC:\n\t"
-        "	ldr r0, _080E6D14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	bl StorePtrInTaskData\n\t"
-        "	ldr r0, _080E6D18\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	strh r4, [r0, #8]\n\t"
-        "	ldr r0, _080E6D1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r1, #0x12\n\t"
-        "	bl StorePtrInTaskData\n\t"
-        "	ldr r1, _080E6D20\n\t"
-        "	ldr r0, _080E6D24\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080E6D3E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6D14: .4byte sSentRecord\n\t"
-        "_080E6D18: .4byte Task_CopyReceiveBuffer + 1\n\t"
-        "_080E6D1C: .4byte sReceivedRecords\n\t"
-        "_080E6D20: .4byte sRecordStructSize\n\t"
-        "_080E6D24: .4byte 0x00001444\n\t"
-        "_080E6D28:\n\t"
-        "	ldrh r0, [r5, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	ble _080E6D3E\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	movs r0, #2\n\t"
-        "_080E6D3C:\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "_080E6D3E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    switch (task->tState)
+    {
+    case 0:
+        PrintTextOnRecordMixing(gText_MixingRecords);
+        task->data[8] = 0x708;
+        task->tState = 400;
+        ClearLinkCallback_2();
+        break;
+    case 100: // wait 20 frames
+        if (++task->data[12] > 20)
+        {
+            task->data[12] = 0;
+            task->tState = 101;
+        }
+        break;
+    case 101:
+        {
+            u8 players = GetLinkPlayerCount_2();
+            if (IsLinkMaster() == TRUE)
+            {
+                if (players == GetSavedPlayerCount())
+                {
+                    PlaySE(SE_PIN);
+                    task->tState = 201;
+                    task->data[12] = 0;
+                }
+            }
+            else
+            {
+                PlaySE(SE_BOO);
+                task->tState = 301;
+            }
+        }
+        break;
+    case 201:
+        // We're the link master. Delay for 30 frames per connected player.
+        if (GetSavedPlayerCount() == GetLinkPlayerCount_2() && ++task->data[12] > (GetLinkPlayerCount_2() * 30))
+        {
+            CheckShouldAdvanceLinkState();
+            task->tState = 1;
+        }
+        break;
+    case 301:
+        if (GetSavedPlayerCount() == GetLinkPlayerCount_2())
+            task->tState = 1;
+        break;
+    case 400: // wait 20 frames
+        if (++task->data[12] > 20)
+        {
+            task->tState = 1;
+            task->data[12] = 0;
+        }
+        break;
+    case 1: // wait for handshake
+        if (gReceivedRemoteLinkPlayers)
+        {
+            ConvertIntToDecimalStringN(gStringVar1, GetMultiplayerId_(), STR_CONV_MODE_LEADING_ZEROS, 2);
+            task->tState = 5;
+        }
+        break;
+    case 2:
+        {
+            u8 subTaskId;
+
+            task->data[6] = GetLinkPlayerCount_2();
+            task->tState = 0;
+            task->tMultiplayerId = GetMultiplayerId_();
+            task->func = Task_SendPacket;
+            if (Link_AnyPartnersPlayingRubyOrSapphire())
+            {
+                StorePtrInTaskData(sSentRecord, &task->tSentRecord);
+                subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
+                task->tCopyTaskId = subTaskId;
+                gTasks[subTaskId].tParentTaskId = taskId;
+                StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
+                sRecordStructSize = sizeof(struct PlayerRecordRS);
+            }
+            else
+            {
+                StorePtrInTaskData(sSentRecord, &task->tSentRecord);
+                subTaskId = CreateTask(Task_CopyReceiveBuffer, 80);
+                task->tCopyTaskId = subTaskId;
+                gTasks[subTaskId].tParentTaskId = taskId;
+                StorePtrInTaskData(sReceivedRecords, &gTasks[subTaskId].tRecvRecords);
+                sRecordStructSize = sizeof(struct PlayerRecordEmerald);
+            }
+        }
+        break;
+    case 5: // wait 60 frames
+        if (++task->data[10] > 60)
+        {
+            task->data[10] = 0;
+            task->tState = 2;
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_SendPacket(void)
+static void Task_SendPacket(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080E6D68\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	bhi _080E6DFC\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _080E6D6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6D68: .4byte gTasks\n\t"
-        "_080E6D6C: .4byte _080E6D70\n\t"
-        "_080E6D70:\n\t"
-        "	.4byte _080E6D84\n\t"
-        "	.4byte _080E6DA8\n\t"
-        "	.4byte _080E6DFC\n\t"
-        "	.4byte _080E6DBA\n\t"
-        "	.4byte _080E6DE6\n\t"
-        "_080E6D84:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	bl LoadPtrFromTaskData\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsh r2, [r5, r0]\n\t"
-        "	movs r0, #0xc8\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E6DA4\n\t"
-        "	movs r2, #0xc8\n\t"
-        "	bl memcpy\n\t"
-        "	b _080E6DD4\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6DA4: .4byte gBlockSendBuffer\n\t"
-        "_080E6DA8:\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6DD4\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SendBlockRequest\n\t"
-        "	b _080E6DD4\n\t"
-        "_080E6DBA:\n\t"
-        "	ldrh r0, [r5, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r4, [r5, r1]\n\t"
-        "	ldr r0, _080E6DDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E6DE0\n\t"
-        "_080E6DD4:\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080E6DFC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6DDC: .4byte sRecordStructSize\n\t"
-        "_080E6DE0:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080E6DFC\n\t"
-        "_080E6DE6:\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6DFC\n\t"
-        "	ldr r0, _080E6E04\n\t"
-        "	str r0, [r5]\n\t"
-        "_080E6DFC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6E04: .4byte Task_SendPacket_SwitchToReceive + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+    switch (task->tState)
+    {
+    case 0: // Copy record data chunk to send buffer
+        {
+            void *recordData = LoadPtrFromTaskData(&task->tSentRecord) + task->tNumChunksSent * BUFFER_CHUNK_SIZE;
+
+            memcpy(gBlockSendBuffer, recordData, BUFFER_CHUNK_SIZE);
+            task->tState++;
+        }
+        break;
+    case 1:
+        if (GetMultiplayerId() == 0)
+            SendBlockRequest(BLOCK_REQ_SIZE_200);
+        task->tState++;
+        break;
+    case 2:
+        break;
+    case 3:
+        // If sent final chunk of record, move on to next state.
+        // Otherwise return to first state and send next chunk.
+        task->tNumChunksSent++;
+        if (task->tNumChunksSent == sRecordStructSize / BUFFER_CHUNK_SIZE + 1)
+            task->tState++;
+        else
+            task->tState = 0;
+        break;
+    case 4:
+        if (!gTasks[task->tCopyTaskId].isActive)
+            task->func = Task_SendPacket_SwitchToReceive;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_CopyReceiveBuffer(void)
+static void Task_CopyReceiveBuffer(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E6E4C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov sl, r0\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	bl GetLinkPlayerCountAsBitFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _080E6F16\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r8, r4\n\t"
-        "	b _080E6EF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6E4C: .4byte gTasks\n\t"
-        "_080E6E50:\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	asrs r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r2, #1\n\t"
-        "	add r2, r8\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E6EEC\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #0x12\n\t"
-        "	bl LoadPtrFromTaskData\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r4, r3, #1\n\t"
-        "	mov r5, sl\n\t"
-        "	adds r5, #8\n\t"
-        "	adds r4, r5, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r7, #0xc8\n\t"
-        "	muls r1, r7, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _080E6EB0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	mov r2, r8\n\t"
-        "	muls r2, r1, r2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	mov r0, r8\n\t"
-        "	bl GetPlayerRecvBuffer\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r4, r3]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r4, _080E6EB0\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bls _080E6EB4\n\t"
-        "	muls r2, r7, r2\n\t"
-        "	subs r2, r3, r2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl memcpy\n\t"
-        "	b _080E6EBC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6EB0: .4byte sRecordStructSize\n\t"
-        "_080E6EB4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0xc8\n\t"
-        "	bl memcpy\n\t"
-        "_080E6EBC:\n\t"
-        "	mov r0, r8\n\t"
-        "	bl ResetBlockReceivedFlag\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r4, [r1, r2]\n\t"
-        "	ldr r3, _080E6F3C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E6EEC\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "_080E6EEC:\n\t"
-        "	mov r4, sb\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "_080E6EF4:\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r8, r0\n\t"
-        "	blo _080E6E50\n\t"
-        "	ldr r2, _080E6F40\n\t"
-        "	mov r0, sl\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_080E6F16:\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, [sp, #8]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E6F2A\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E6F2A:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6F3C: .4byte sRecordStructSize\n\t"
-        "_080E6F40: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+    u8 status = GetBlockReceivedStatus();
+    u8 handledPlayers = 0;
+
+    if (status == GetLinkPlayerCountAsBitFlags())
+    {
+        u8 i;
+        for (i = 0; i < GetLinkPlayerCount(); i++)
+        {
+            if ((status >> i) & 1)
+            {
+                void *dest = LoadPtrFromTaskData(&task->tRecvRecords) + task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE + sRecordStructSize * i;
+                void *src = GetPlayerRecvBuffer(i);
+                if ((task->tNumChunksRecv(i) + 1) * BUFFER_CHUNK_SIZE > sRecordStructSize)
+                    memcpy(dest, src, sRecordStructSize - task->tNumChunksRecv(i) * BUFFER_CHUNK_SIZE);
+                else
+                    memcpy(dest, src, BUFFER_CHUNK_SIZE);
+                ResetBlockReceivedFlag(i);
+                task->tNumChunksRecv(i)++;
+                if (task->tNumChunksRecv(i) == sRecordStructSize / BUFFER_CHUNK_SIZE + 1)
+                    handledPlayers++;
+            }
+        }
+        gTasks[task->tParentTaskId].tState++;
+    }
+
+    if (handledPlayers == GetLinkPlayerCount())
+        DestroyTask(taskId);
 }
 
-__attribute__((naked)) void sub_080E6F44(void)
+static void Task_WaitReceivePacket(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _080E6F74\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r4, #0x1c\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E6F6C\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E6F6C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6F74: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    // Wait for Task_CopyReceiveBuffer to finish
+    if (!gTasks[task->tCopyTaskId].isActive)
+        DestroyTask(taskId);
 }
 
-__attribute__((naked)) void Task_ReceivePacket(void)
+static void Task_ReceivePacket(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080E6FA0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E6FA4\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _080E6FA8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E6F9C\n\t"
-        "	movs r2, #0x12\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	bl ReceiveExchangePacket\n\t"
-        "_080E6F9C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6FA0: .4byte gTasks\n\t"
-        "_080E6FA4: .4byte sub_080E6F44 + 1\n\t"
-        "_080E6FA8: .4byte sReadyToReceive\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    task->func = Task_WaitReceivePacket;
+    if (sReadyToReceive == TRUE)
+        ReceiveExchangePacket(task->tMultiplayerId);
 }
 
-__attribute__((naked)) void Task_SendPacket_SwitchToReceive(void)
+static void Task_SendPacket_SwitchToReceive(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080E6FC8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _080E6FCC\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _080E6FD0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080E6FC8: .4byte gTasks\n\t"
-        "_080E6FCC: .4byte Task_ReceivePacket + 1\n\t"
-        "_080E6FD0: .4byte sReadyToReceive\n\t"
-        ".syntax divided\n\t"
-    );
+    gTasks[taskId].func = Task_ReceivePacket;
+    sReadyToReceive = TRUE;
 }
 
-void *LoadPtrFromTaskData(const u16 *asShort)
+static void *LoadPtrFromTaskData(const u16 *asShort)
 {
     return (void *)(asShort[0] | (asShort[1] << 16));
 }
 
-
-
-void StorePtrInTaskData(void *records, u16 *asShort)
+static void StorePtrInTaskData(void *records, u16 *asShort)
 {
     asShort[0] = (u32)records;
     asShort[1] = ((u32)records >> 16);
 }
 
-
-__attribute__((naked)) void GetMultiplayerId_(void)
+static u8 GetMultiplayerId_(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetMultiplayerId();
 }
 
-__attribute__((naked)) void GetPlayerRecvBuffer(void)
+static void *GetPlayerRecvBuffer(u8 id)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _080E7004\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7004: .4byte gBlockRecvBuffer\n\t"
-        ".syntax divided\n\t"
-    );
+    return gBlockRecvBuffer[id];
 }
 
-__attribute__((naked)) void ShufflePlayerIndices(void)
+static void ShufflePlayerIndices(u32 *data)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080E7040\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080E7022\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080E7028\n\t"
-        "	b _080E7090\n\t"
-        "_080E7022:\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080E706C\n\t"
-        "	b _080E7090\n\t"
-        "_080E7028:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _080E703C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "_080E702E:\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	stm r1!, {r0}\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #1\n\t"
-        "	bls _080E702E\n\t"
-        "	b _080E7090\n\t"
-        "	.align 2, 0\n\t"
-        "_080E703C: .4byte sPlayerIdxOrders_2Player\n\t"
-        "_080E7040:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetLinkPlayerTrainerId\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r2, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, _080E7068\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_080E7058:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	stm r2!, {r0}\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #2\n\t"
-        "	bls _080E7058\n\t"
-        "	b _080E7090\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7068: .4byte sPlayerIdxOrders_3Player\n\t"
-        "_080E706C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetLinkPlayerTrainerId\n\t"
-        "	movs r1, #9\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, _080E7098\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_080E7084:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	stm r2!, {r0}\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080E7084\n\t"
-        "_080E7090:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7098: .4byte sPlayerIdxOrders_4Player\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u32 linkTrainerId;
+    u32 players = GetLinkPlayerCount();
+
+    switch (players)
+    {
+    case 2:
+        for (i = 0; i < ARRAY_COUNT(sPlayerIdxOrders_2Player); i++)
+            data[i] = sPlayerIdxOrders_2Player[i];
+        break;
+    case 3:
+        linkTrainerId = GetLinkPlayerTrainerId(0) % ARRAY_COUNT(sPlayerIdxOrders_3Player);
+        for (i = 0; i < ARRAY_COUNT(sPlayerIdxOrders_3Player[0]); i++)
+            data[i] = sPlayerIdxOrders_3Player[linkTrainerId][i];
+        break;
+    case 4:
+        linkTrainerId = GetLinkPlayerTrainerId(0) % ARRAY_COUNT(sPlayerIdxOrders_4Player);
+        for (i = 0; i < ARRAY_COUNT(sPlayerIdxOrders_4Player[0]); i++)
+            data[i] = sPlayerIdxOrders_4Player[linkTrainerId][i];
+        break;
+    }
 }
 
-__attribute__((naked)) void ReceiveOldManData(void)
+static __attribute__((naked)) void ReceiveOldManData(OldMan *records, size_t recordSize, u8 multiplayerId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1692,7 +894,7 @@ __attribute__((naked)) void ReceiveOldManData(void)
         "	ldrh r3, [r1, #0x1a]\n\t"
         "	movs r1, #1\n\t"
         "	movs r2, #2\n\t"
-        "	bl sub_08120E90\n\t"
+        "	bl SetMauvilleOldManLanguage\n\t"
         "	b _080E70F8\n\t"
         "	.align 2, 0\n\t"
         "_080E70E4: .4byte gLinkPlayers\n\t"
@@ -1703,7 +905,7 @@ __attribute__((naked)) void ReceiveOldManData(void)
         "	ldrh r3, [r1, #0x1a]\n\t"
         "	movs r1, #1\n\t"
         "	adds r2, r3, #0\n\t"
-        "	bl sub_08120E90\n\t"
+        "	bl SetMauvilleOldManLanguage\n\t"
         "_080E70F8:\n\t"
         "	ldr r0, _080E7118\n\t"
         "	ldr r0, [r0]\n\t"
@@ -1725,7 +927,7 @@ __attribute__((naked)) void ReceiveOldManData(void)
     );
 }
 
-__attribute__((naked)) void ReceiveBattleTowerData(void)
+static __attribute__((naked)) void ReceiveBattleTowerData(void *records, size_t recordSize, u8 multiplayerId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1831,87 +1033,49 @@ __attribute__((naked)) void ReceiveBattleTowerData(void)
     );
 }
 
-__attribute__((naked)) void ReceiveLilycoveLadyData(void)
+static void ReceiveLilycoveLadyData(LilycoveLady *records, size_t recordSize, u8 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ShufflePlayerIndices\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r6, _080E722C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	bl GetLilycoveLadyId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E7230\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl Alloc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080E725A\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	b _080E7232\n\t"
-        "	.align 2, 0\n\t"
-        "_080E722C: .4byte sLilycoveLadySave\n\t"
-        "_080E7230:\n\t"
-        "	movs r4, #0\n\t"
-        "_080E7232:\n\t"
-        "	ldr r0, _080E7268\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	add r1, sp\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	muls r1, r7, r1\n\t"
-        "	add r1, r8\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	bl sub_0818D7A4\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080E725A\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0818E1CC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Free\n\t"
-        "_080E725A:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7268: .4byte sLilycoveLadySave\n\t"
-        ".syntax divided\n\t"
-    );
+    LilycoveLady *lilycoveLady;
+    u32 mixIndices[MAX_LINK_PLAYERS];
+
+    ShufflePlayerIndices(mixIndices);
+    memcpy((void *)records + recordSize * multiplayerId, sLilycoveLadySave, sizeof(LilycoveLady));
+
+    if (GetLilycoveLadyId() == 0)
+    {
+        lilycoveLady = Alloc(sizeof(*lilycoveLady));
+        if (lilycoveLady == NULL)
+            return;
+
+        memcpy(lilycoveLady, sLilycoveLadySave, sizeof(LilycoveLady));
+    }
+    else
+    {
+        lilycoveLady = NULL;
+    }
+
+    memcpy(sLilycoveLadySave, (void *)records + recordSize * mixIndices[multiplayerId], sizeof(LilycoveLady));
+    ResetLilycoveLadyForRecordMix();
+    if (lilycoveLady != NULL)
+    {
+        QuizLadyClearQuestionForRecordMix(lilycoveLady);
+        Free(lilycoveLady);
+    }
 }
 
-__attribute__((naked)) void sub_080E726C(void)
+static u8 GetDaycareMailItemId(struct DaycareMail *mail)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    return mail->message.itemId;
 }
 
-__attribute__((naked)) void sub_080E7274(void)
+// Indexes for a 2 element array used to store the multiplayer id and daycare
+// slot that correspond to a daycare Pokémon that can hold an item.
+enum {
+    MULTIPLAYER_ID,
+    DAYCARE_SLOT,
+};
+
+static __attribute__((naked)) void SwapDaycareMail(struct RecordMixingDaycareMail *records, size_t recordSize, u8 (*idxs)[2], u8 playerSlot1, u8 playerSlot2)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1984,48 +1148,26 @@ __attribute__((naked)) void sub_080E7274(void)
     );
 }
 
-__attribute__((naked)) void sub_080E72FC(void)
+// This sum is used to determine which players will swap daycare mail if there are more than 2 players who can.
+// The TV show data is used to calculate this sum.
+static void CalculateDaycareMailRandSum(const u8 *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r4, _080E7320\n\t"
-        "_080E7306:\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	ble _080E7306\n\t"
-        "	strb r2, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7320: .4byte sDaycareMailRandSum\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 sum;
+    s32 i;
+
+    sum = 0;
+    for (i = 0; i < 256; i++)
+        sum += src[i];
+
+    sDaycareMailRandSum = sum;
 }
 
-__attribute__((naked)) void sub_080E7324(void)
+static u8 GetDaycareMailRandSum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080E732C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080E732C: .4byte sDaycareMailRandSum\n\t"
-        ".syntax divided\n\t"
-    );
+    return sDaycareMailRandSum;
 }
 
-__attribute__((naked)) void ReceiveDaycareMailData(void)
+static __attribute__((naked)) void ReceiveDaycareMailData(struct RecordMixingDaycareMail *records, size_t recordSize, u8 multiplayerId, TVShow *shows)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2398,13 +1540,13 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	mov r2, r8\n\t"
         "	strb r2, [r0]\n\t"
         "	adds r0, r7, #0\n\t"
-        "	bl sub_080E726C\n\t"
+        "	bl GetDaycareMailItemId\n\t"
         "	adds r4, r0, #0\n\t"
         "	lsls r4, r4, #0x18\n\t"
         "	lsrs r4, r4, #0x18\n\t"
         "	adds r0, r7, #0\n\t"
         "	adds r0, #0x38\n\t"
-        "	bl sub_080E726C\n\t"
+        "	bl GetDaycareMailItemId\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r1, r0, #0x18\n\t"
         "	cmp r4, #0\n\t"
@@ -2468,7 +1610,7 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	mov r8, r0\n\t"
         "	cmp r0, #3\n\t"
         "	bls _080E765C\n\t"
-        "	bl sub_080E7324\n\t"
+        "	bl GetDaycareMailRandSum\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	movs r1, #3\n\t"
@@ -2495,7 +1637,7 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	ldr r0, [sp, #0x2c]\n\t"
         "	ldr r1, [sp, #0x30]\n\t"
         "	movs r3, #0\n\t"
-        "	bl sub_080E7274\n\t"
+        "	bl SwapDaycareMail\n\t"
         "	b _080E7704\n\t"
         "_080E76AE:\n\t"
         "	ldr r0, _080E76CC\n\t"
@@ -2509,7 +1651,7 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	str r0, [sp]\n\t"
         "	ldr r0, [sp, #0x2c]\n\t"
         "	ldr r1, [sp, #0x30]\n\t"
-        "	bl sub_080E7274\n\t"
+        "	bl SwapDaycareMail\n\t"
         "	b _080E7704\n\t"
         "	.align 2, 0\n\t"
         "_080E76CC: .4byte sDaycareMailSwapIds_3Player\n\t"
@@ -2526,7 +1668,7 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	ldr r0, [sp, #0x2c]\n\t"
         "	ldr r1, [sp, #0x30]\n\t"
         "	adds r2, r6, #0\n\t"
-        "	bl sub_080E7274\n\t"
+        "	bl SwapDaycareMail\n\t"
         "	adds r0, r4, #2\n\t"
         "	adds r0, r5, r0\n\t"
         "	ldrb r3, [r0]\n\t"
@@ -2537,7 +1679,7 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
         "	ldr r0, [sp, #0x2c]\n\t"
         "	ldr r1, [sp, #0x30]\n\t"
         "	adds r2, r6, #0\n\t"
-        "	bl sub_080E7274\n\t"
+        "	bl SwapDaycareMail\n\t"
         "_080E7704:\n\t"
         "	ldr r1, [sp, #0x2c]\n\t"
         "	ldr r2, [sp, #0x40]\n\t"
@@ -2575,1562 +1717,450 @@ __attribute__((naked)) void ReceiveDaycareMailData(void)
     );
 }
 
-__attribute__((naked)) void ReceiveGiftItem(void)
+
+static void ReceiveGiftItem(u16 *item, u8 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E77D4\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E77D4\n\t"
-        "	bl GetPocketByItemId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _080E77D4\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CheckBagHasItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E77CC\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CheckPCHasItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E77CC\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E77CC\n\t"
-        "	ldr r0, _080E77B8\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080E77BC\n\t"
-        "	ldr r1, _080E77C0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r0, _080E77C4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E77D4\n\t"
-        "	ldr r0, _080E77C8\n\t"
-        "	bl FlagSet\n\t"
-        "	b _080E77D4\n\t"
-        "	.align 2, 0\n\t"
-        "_080E77B8: .4byte 0x00004001\n\t"
-        "_080E77BC: .4byte gStringVar1\n\t"
-        "_080E77C0: .4byte gLinkPlayers + 8\n\t"
-        "_080E77C4: .4byte SPECIAL_SpawnCameraObject\n\t"
-        "_080E77C8: .4byte 0x000008B3\n\t"
-        "_080E77CC:\n\t"
-        "	ldr r0, _080E77DC\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080E77D4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E77DC: .4byte 0x00004001\n\t"
-        ".syntax divided\n\t"
-    );
+    if (multiplayerId != 0 && *item != ITEM_NONE && GetPocketByItemId(*item) == POCKET_KEY_ITEMS)
+    {
+        if (!CheckBagHasItem(*item, 1) && !CheckPCHasItem(*item, 1) && AddBagItem(*item, 1))
+        {
+            VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, *item);
+            StringCopy(gStringVar1, gLinkPlayers[0].name);
+            if (*item == ITEM_EON_TICKET)
+                FlagSet(FLAG_ENABLE_SHIP_SOUTHERN_ISLAND);
+        }
+        else
+        {
+            VarSet(VAR_TEMP_RECORD_MIX_GIFT_ITEM, ITEM_NONE);
+        }
+    }
 }
 
-__attribute__((naked)) void Task_DoRecordMixing(void)
+static void Task_DoRecordMixing(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E7804\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _080E77FA\n\t"
-        "	b _080E78F2\n\t"
-        "_080E77FA:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080E7808\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7804: .4byte gTasks\n\t"
-        "_080E7808: .4byte _080E780C\n\t"
-        "_080E780C:\n\t"
-        "	.4byte _080E78DA\n\t"
-        "	.4byte _080E7834\n\t"
-        "	.4byte _080E7842\n\t"
-        "	.4byte _080E784C\n\t"
-        "	.4byte _080E7864\n\t"
-        "	.4byte _080E7878\n\t"
-        "	.4byte _080E788C\n\t"
-        "	.4byte _080E78A8\n\t"
-        "	.4byte _080E78D6\n\t"
-        "	.4byte _080E78E2\n\t"
-        "_080E7834:\n\t"
-        "	bl Link_AnyPartnersPlayingRubyOrSapphire\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E78DA\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080E78F2\n\t"
-        "_080E7842:\n\t"
-        "	bl SetContinueGameWarpStatusToDynamicWarp\n\t"
-        "	bl WriteSaveBlock2\n\t"
-        "	b _080E78DA\n\t"
-        "_080E784C:\n\t"
-        "	bl WriteSaveBlock1Sector\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E78F2\n\t"
-        "	bl ClearContinueGameWarpStatus2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "	b _080E78F2\n\t"
-        "_080E7864:\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	ble _080E78F2\n\t"
-        "	bl SetCloseLinkCallback\n\t"
-        "	b _080E78DA\n\t"
-        "_080E7878:\n\t"
-        "	ldr r0, _080E7888\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E78F2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _080E78F2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7888: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080E788C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Rfu_SetLinkRecovery\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E78F2\n\t"
-        "	ldr r0, _080E78A4\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	b _080E78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E78A4: .4byte Task_LinkFullSave + 1\n\t"
-        "_080E78A8:\n\t"
-        "	ldr r0, _080E78C8\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E78F2\n\t"
-        "	ldr r0, _080E78CC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E78D0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Rfu_SetLinkRecovery\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080E78F2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E78C8: .4byte Task_LinkFullSave + 1\n\t"
-        "_080E78CC: .4byte gWirelessCommType\n\t"
-        "_080E78D0:\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080E78F2\n\t"
-        "_080E78D6:\n\t"
-        "	bl SetLinkStandbyCallback\n\t"
-        "_080E78DA:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080E78F2\n\t"
-        "_080E78E2:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E78F2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E78F2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Task *task = &gTasks[taskId];
+
+    switch (task->tState)
+    {
+    case 0:
+        task->tState++;
+        break;
+    case 1:
+        if (Link_AnyPartnersPlayingRubyOrSapphire())
+            task->tState++;
+        else
+            task->tState = 6;
+        break;
+    case 2:
+        // Mixing Ruby/Sapphire records.
+        SetContinueGameWarpStatusToDynamicWarp();
+        WriteSaveBlock2();
+        task->tState++;
+        break;
+    case 3:
+        if (WriteSaveBlock1Sector())
+        {
+            ClearContinueGameWarpStatus2();
+            task->tState = 4;
+            task->data[1] = 0;
+        }
+        break;
+    case 4: // Wait 10 frames
+        if (++task->data[1] > 10)
+        {
+            SetCloseLinkCallback();
+            task->tState++;
+        }
+        break;
+    case 5:
+        // Finish mixing Ruby/Sapphire records
+        if (gReceivedRemoteLinkPlayers == FALSE)
+            DestroyTask(taskId);
+        break;
+
+    // Mixing Emerald records.
+    case 6:
+        if (!Rfu_SetLinkRecovery(FALSE))
+        {
+            CreateTask(Task_LinkFullSave, 5);
+            task->tState++;
+        }
+        break;
+    case 7: // wait for Task_LinkFullSave to finish.
+        if (!FuncIsActiveTask(Task_LinkFullSave))
+        {
+            if (gWirelessCommType)
+            {
+                Rfu_SetLinkRecovery(TRUE);
+                task->tState = 8;
+            }
+            else
+            {
+                task->tState = 4;
+            }
+        }
+        break;
+    case 8:
+        SetLinkStandbyCallback();
+        task->tState++;
+        break;
+    case 9:
+        if (IsLinkTaskFinished())
+            DestroyTask(taskId);
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080E78F8(void)
+static void GetSavedApprentices(struct Apprentice *dst, struct Apprentice *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov sl, r1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x38\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r1, #0x7c\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	mov r1, sl\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memcpy\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _080E79C4\n\t"
-        "	mov sb, r0\n\t"
-        "_080E7938:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xb2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r6, r0, #1\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080E79A0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r5, #0x34\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	bl GetTrainerId\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080E7982\n\t"
-        "	movs r2, #1\n\t"
-        "	add r8, r2\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "_080E7982:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	bl GetTrainerId\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E79A0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "_080E79A0:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #1\n\t"
-        "	ble _080E7938\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E79B8\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E79B8\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "_080E79B8:\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E79C8\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080E79D4\n\t"
-        "	b _080E7A34\n\t"
-        "	.align 2, 0\n\t"
-        "_080E79C4: .4byte gSaveBlock2Ptr\n\t"
-        "_080E79C8:\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	b _080E79F6\n\t"
-        "_080E79D4:\n\t"
-        "	bl Random2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080E7A04\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _080E7A0C\n\t"
-        "	ldr r0, _080E7A08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xb2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	adds r1, #0x44\n\t"
-        "_080E79F6:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	adds r0, #0x44\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memcpy\n\t"
-        "	b _080E7A34\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7A04: .4byte 0x33330000\n\t"
-        "_080E7A08: .4byte gSaveBlock2Ptr\n\t"
-        "_080E7A0C:\n\t"
-        "	ldr r0, _080E7A44\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xb2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	adds r1, #0x44\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	adds r0, #0x44\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memcpy\n\t"
-        "_080E7A34:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7A44: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, id;
+    s32 apprenticeSaveId, oldPlayerApprenticeSaveId;
+    s32 numOldPlayerApprentices, numMixApprentices;
+
+    dst[0].playerName[0] = EOS;
+    dst[1].playerName[0] = EOS;
+
+    dst[0] = src[0];
+
+    oldPlayerApprenticeSaveId = 0;
+    numOldPlayerApprentices = 0;
+    apprenticeSaveId = 0;
+    numMixApprentices = 0;
+    for (i = 0; i < 2; i++)
+    {
+        id = (i + gSaveBlock2Ptr->playerApprentice.saveId) % (APPRENTICE_COUNT - 1) + 1;
+        if (src[id].playerName[0] != EOS)
+        {
+            if (GetTrainerId(src[id].playerId) != GetTrainerId(gSaveBlock2Ptr->playerTrainerId))
+            {
+                numMixApprentices++;
+                apprenticeSaveId = id;
+            }
+            if (GetTrainerId(src[id].playerId) == GetTrainerId(gSaveBlock2Ptr->playerTrainerId))
+            {
+                numOldPlayerApprentices++;
+                oldPlayerApprenticeSaveId = id;
+            }
+        }
+    }
+
+    // Prefer passing on other mixed Apprentices rather than old player's Apprentices
+    if (numMixApprentices == 0 && numOldPlayerApprentices != 0)
+    {
+        numMixApprentices = numOldPlayerApprentices;
+        apprenticeSaveId = oldPlayerApprenticeSaveId;
+    }
+
+    switch (numMixApprentices)
+    {
+    case 1:
+        dst[1] = src[apprenticeSaveId];
+        break;
+    case 2:
+        if (Random2() > 0x3333)
+            dst[1] = src[gSaveBlock2Ptr->playerApprentice.saveId + 1];
+        else
+            dst[1] = src[((gSaveBlock2Ptr->playerApprentice.saveId + 1) % (APPRENTICE_COUNT - 1) + 1)];
+        break;
+    }
 }
 
-__attribute__((naked)) void GetPlayerHallRecords(struct PlayerHallRecords *dst)
+void GetPlayerHallRecords(struct PlayerHallRecords *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080E7BDC\n\t"
-        "	mov sl, r0\n\t"
-        "_080E7A5C:\n\t"
-        "	movs r7, #0\n\t"
-        "	lsls r0, r6, #5\n\t"
-        "	adds r6, #1\n\t"
-        "	mov sb, r6\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r0, #6\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	adds r5, r4, #0\n\t"
-        "_080E7A6E:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyTrainerId\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #0xe]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r4, #0x10\n\t"
-        "	adds r6, #0x10\n\t"
-        "	adds r5, #0x10\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #1\n\t"
-        "	ble _080E7A6E\n\t"
-        "	mov r6, sb\n\t"
-        "	cmp r6, #8\n\t"
-        "	ble _080E7A5C\n\t"
-        "	ldr r1, _080E7BDC\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _080E7BE0\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r4, #0x99\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	add r4, r8\n\t"
-        "	movs r0, #0x95\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _080E7BE4\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r6, #0x92\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	add r6, r8\n\t"
-        "	movs r5, #0x90\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	add r5, r8\n\t"
-        "	movs r7, #1\n\t"
-        "_080E7AC2:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyTrainerId\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CopyTrainerId\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	adds r1, #8\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r2, #0x1c\n\t"
-        "	add sb, r2\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r6, #0x1c\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _080E7AC2\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080E7BDC\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r1, #0xc4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r2, #0x84\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r0, #0x44\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r7, r4, #4\n\t"
-        "	movs r1, #0xcf\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r2, _080E7BE8\n\t"
-        "	adds r5, r3, r2\n\t"
-        "_080E7B3E:\n\t"
-        "	lsls r2, r6, #1\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r7]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r7, #0x20]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080E7BEC\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	movs r1, #0xdd\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080E7BF0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, _080E7BF4\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080E7BF8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, _080E7BFC\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sl\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _080E7C00\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r2, #0x94\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	movs r0, #0x10\n\t"
-        "	add sb, r0\n\t"
-        "	add r8, r0\n\t"
-        "	add ip, r0\n\t"
-        "	adds r7, #0x10\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	add sl, r0\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #1\n\t"
-        "	ble _080E7B3E\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7BDC: .4byte gSaveBlock2Ptr\n\t"
-        "_080E7BE0: .4byte 0x00000EE1\n\t"
-        "_080E7BE4: .4byte 0x00000EF1\n\t"
-        "_080E7BE8: .4byte 0x00000CF4\n\t"
-        "_080E7BEC: .4byte 0x00000D14\n\t"
-        "_080E7BF0: .4byte 0x00000DDE\n\t"
-        "_080E7BF4: .4byte 0x00000DEA\n\t"
-        "_080E7BF8: .4byte 0x00000E08\n\t"
-        "_080E7BFC: .4byte 0x00000E1E\n\t"
-        "_080E7C00: .4byte 0x00000CFC\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    for (i = 0; i < HALL_FACILITIES_COUNT; i++)
+    {
+        for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+        {
+            CopyTrainerId(dst->onePlayer[i][j].id, gSaveBlock2Ptr->playerTrainerId);
+            dst->onePlayer[i][j].language = GAME_LANGUAGE;
+            StringCopy(dst->onePlayer[i][j].name, gSaveBlock2Ptr->playerName);
+        }
+    }
+
+    for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+    {
+        dst->twoPlayers[j].language = GAME_LANGUAGE;
+        CopyTrainerId(dst->twoPlayers[j].id1, gSaveBlock2Ptr->playerTrainerId);
+        CopyTrainerId(dst->twoPlayers[j].id2, gSaveBlock2Ptr->frontier.opponentTrainerIds[j]);
+        StringCopy(dst->twoPlayers[j].name1, gSaveBlock2Ptr->playerName);
+        StringCopy(dst->twoPlayers[j].name2, gSaveBlock2Ptr->frontier.opponentNames[j]);
+    }
+
+    for (i = 0; i < FRONTIER_LVL_MODE_COUNT; i++)
+    {
+        dst->onePlayer[RANKING_HALL_TOWER_SINGLES][i].winStreak = gSaveBlock2Ptr->frontier.towerRecordWinStreaks[FRONTIER_MODE_SINGLES][i];
+        dst->onePlayer[RANKING_HALL_TOWER_DOUBLES][i].winStreak = gSaveBlock2Ptr->frontier.towerRecordWinStreaks[FRONTIER_MODE_DOUBLES][i];
+        dst->onePlayer[RANKING_HALL_TOWER_MULTIS][i].winStreak = gSaveBlock2Ptr->frontier.towerRecordWinStreaks[FRONTIER_MODE_MULTIS][i];
+        dst->onePlayer[RANKING_HALL_DOME][i].winStreak = gSaveBlock2Ptr->frontier.domeRecordWinStreaks[FRONTIER_MODE_SINGLES][i];
+        dst->onePlayer[RANKING_HALL_PALACE][i].winStreak = gSaveBlock2Ptr->frontier.palaceRecordWinStreaks[FRONTIER_MODE_SINGLES][i];
+        dst->onePlayer[RANKING_HALL_ARENA][i].winStreak = gSaveBlock2Ptr->frontier.arenaRecordStreaks[i];
+        dst->onePlayer[RANKING_HALL_FACTORY][i].winStreak = gSaveBlock2Ptr->frontier.factoryRecordWinStreaks[FRONTIER_MODE_SINGLES][i];
+        dst->onePlayer[RANKING_HALL_PIKE][i].winStreak = gSaveBlock2Ptr->frontier.pikeRecordStreaks[i];
+        dst->onePlayer[RANKING_HALL_PYRAMID][i].winStreak = gSaveBlock2Ptr->frontier.pyramidRecordStreaks[i];
+
+        dst->twoPlayers[i].winStreak = gSaveBlock2Ptr->frontier.towerRecordWinStreaks[FRONTIER_MODE_LINK_MULTIS][i];
+    }
 }
 
-__attribute__((naked)) void sub_080E7C04(void)
+static bool32 IsApprenticeAlreadySaved(struct Apprentice *mixApprentice, struct Apprentice *apprentices)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r6, #0x34\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_080E7C16:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0x34\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetTrainerId\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E7C36\n\t"
-        "	ldrb r0, [r7, #2]\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080E7C36\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E7C46\n\t"
-        "_080E7C36:\n\t"
-        "	adds r6, #0x44\n\t"
-        "	adds r5, #0x44\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #3\n\t"
-        "	ble _080E7C16\n\t"
-        "	movs r0, #0\n\t"
-        "_080E7C46:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < APPRENTICE_COUNT; i++)
+    {
+        if (GetTrainerId(mixApprentice->playerId) == GetTrainerId(apprentices[i].playerId)
+            && mixApprentice->number == apprentices[i].number)
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void ReceiveApprenticeData(void)
+static void ReceiveApprenticeData(struct Apprentice *records, size_t recordSize, u32 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ShufflePlayerIndices\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r3, r6, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r6, #0x38\n\t"
-        "	adds r4, r3, #0\n\t"
-        "_080E7C7E:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080E7C9C\n\t"
-        "	ldr r0, _080E7CB0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	bl sub_080E7C04\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E7C9C\n\t"
-        "	adds r7, #1\n\t"
-        "	mov r8, r5\n\t"
-        "_080E7C9C:\n\t"
-        "	adds r6, #0x44\n\t"
-        "	adds r4, #0x44\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _080E7C7E\n\t"
-        "	cmp r7, #1\n\t"
-        "	beq _080E7CB4\n\t"
-        "	cmp r7, #2\n\t"
-        "	beq _080E7CF0\n\t"
-        "	b _080E7D4E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7CB0: .4byte gSaveBlock2Ptr\n\t"
-        "_080E7CB4:\n\t"
-        "	ldr r4, _080E7CEC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0xb2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	adds r4, #0xb2\n\t"
-        "	ldrb r5, [r4]\n\t"
-        "	lsls r0, r5, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080E7D38\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7CEC: .4byte gSaveBlock2Ptr\n\t"
-        "_080E7CF0:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "_080E7CF4:\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r0, r5\n\t"
-        "	ldr r7, _080E7D5C\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xb2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1e\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r2, r0, #1\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, #0xdc\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memcpy\n\t"
-        "	adds r6, #0x44\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _080E7CF4\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	adds r4, #0xb2\n\t"
-        "	ldrb r5, [r4]\n\t"
-        "	lsls r0, r5, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r0, #2\n\t"
-        "_080E7D38:\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	movs r1, #0x19\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r5\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "_080E7D4E:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7D5C: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, numApprentices, apprenticeId;
+    struct Apprentice *mixApprentice;
+    u32 mixIndices[MAX_LINK_PLAYERS];
+    u32 apprenticeSaveId;
+
+    ShufflePlayerIndices(mixIndices);
+    mixApprentice = (void *)records + (recordSize * mixIndices[multiplayerId]);
+    numApprentices = 0;
+    apprenticeId = 0;
+    for (i = 0; i < 2; i++)
+    {
+        if (mixApprentice[i].playerName[0] != EOS && !IsApprenticeAlreadySaved(&mixApprentice[i], &gSaveBlock2Ptr->apprentices[0]))
+        {
+            numApprentices++;
+            apprenticeId = i;
+        }
+    }
+
+    switch (numApprentices)
+    {
+    case 1:
+        apprenticeSaveId = gSaveBlock2Ptr->playerApprentice.saveId + 1;
+        gSaveBlock2Ptr->apprentices[apprenticeSaveId] = mixApprentice[apprenticeId];
+        gSaveBlock2Ptr->playerApprentice.saveId = (gSaveBlock2Ptr->playerApprentice.saveId + 1) % (APPRENTICE_COUNT - 1);
+        break;
+    case 2:
+        for (i = 0; i < 2; i++)
+        {
+            apprenticeSaveId = ((i ^ 1) + gSaveBlock2Ptr->playerApprentice.saveId) % (APPRENTICE_COUNT - 1) + 1;
+            gSaveBlock2Ptr->apprentices[apprenticeSaveId] = mixApprentice[i];
+        }
+        gSaveBlock2Ptr->playerApprentice.saveId = (gSaveBlock2Ptr->playerApprentice.saveId + 2) % (APPRENTICE_COUNT - 1);
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080E7D60(void)
+static void GetNewHallRecords(struct RecordMixingHallRecords *dst, void *records, size_t recordSize, u32 multiplayerId, s32 linkPlayerCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x54\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, [sp, #0x74]\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r8, r4\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r4, _080E7D7C\n\t"
-        "	b _080E7D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080E7D7C: .4byte sPartnerHallRecords\n\t"
-        "_080E7D80:\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r6, [sp, #4]\n\t"
-        "	adds r6, #1\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "_080E7D88:\n\t"
-        "	ldr r5, [sp, #4]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _080E7D9E\n\t"
-        "	cmp r5, r3\n\t"
-        "	beq _080E7D98\n\t"
-        "	stm r4!, {r1}\n\t"
-        "	movs r6, #1\n\t"
-        "	add r8, r6\n\t"
-        "_080E7D98:\n\t"
-        "	mov r5, r8\n\t"
-        "	cmp r5, #3\n\t"
-        "	bne _080E7D80\n\t"
-        "_080E7D9E:\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	subs r0, #1\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "_080E7DA6:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	adds r1, #1\n\t"
-        "	str r1, [sp, #0x28]\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	str r2, [sp, #0x34]\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	adds r3, r2, r3\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #0x44]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #0x48]\n\t"
-        "_080E7DC4:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r8, r6\n\t"
-        "	ldr r0, _080E805C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	lsls r0, r2, #5\n\t"
-        "	ldr r3, [sp, #0x48]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	lsls r0, r2, #6\n\t"
-        "	ldr r4, [sp, #0x44]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r5, [sp]\n\t"
-        "	adds r2, r0, r5\n\t"
-        "_080E7DE0:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r6, #0x87\n\t"
-        "	lsls r6, r6, #2\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	ldm r1!, {r4, r5, r6}\n\t"
-        "	stm r0!, {r4, r5, r6}\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #0x10\n\t"
-        "	adds r2, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #2\n\t"
-        "	ble _080E7DE0\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	cmp r8, r3\n\t"
-        "	bge _080E7EC4\n\t"
-        "	ldr r4, [sp, #4]\n\t"
-        "	lsls r4, r4, #5\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	lsls r7, r5, #4\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r3, [sp, #0x44]\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	ldr r4, [sp, #0x14]\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x30\n\t"
-        "	mov sl, r0\n\t"
-        "_080E7E32:\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r6, r8\n\t"
-        "	lsls r6, r6, #2\n\t"
-        "	str r6, [sp, #0x38]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	adds r5, r0, r4\n\t"
-        "	ldr r0, _080E8060\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [sp, #0x50]\n\t"
-        "_080E7E4E:\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	ldr r6, [sp, #0x1c]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r3, [sp, #0x4c]\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r1, [sp, #0x50]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	bl GetTrainerId\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E7E90\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	ldr r4, [sp, #0x50]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	mov r6, sb\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	ldrh r2, [r1, #4]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _080E7E90\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldm r1!, {r2, r4, r6}\n\t"
-        "	stm r0!, {r2, r4, r6}\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "_080E7E90:\n\t"
-        "	adds r5, #0x10\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #2\n\t"
-        "	ble _080E7E4E\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080E7EB6\n\t"
-        "	ldr r0, _080E8060\n\t"
-        "	ldr r4, [sp, #0x38]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r5, sb\n\t"
-        "	adds r2, r7, r5\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "_080E7EB6:\n\t"
-        "	movs r4, #0x10\n\t"
-        "	add sl, r4\n\t"
-        "	movs r5, #1\n\t"
-        "	add r8, r5\n\t"
-        "	ldr r6, [sp, #0x24]\n\t"
-        "	cmp r8, r6\n\t"
-        "	blt _080E7E32\n\t"
-        "_080E7EC4:\n\t"
-        "	ldr r0, [sp, #0x44]\n\t"
-        "	adds r0, #0x60\n\t"
-        "	str r0, [sp, #0x44]\n\t"
-        "	ldr r1, [sp, #0x48]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	str r1, [sp, #0x48]\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bgt _080E7EDC\n\t"
-        "	b _080E7DC4\n\t"
-        "_080E7EDC:\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	cmp r3, #8\n\t"
-        "	bgt _080E7EE6\n\t"
-        "	b _080E7DA6\n\t"
-        "_080E7EE6:\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "_080E7EEA:\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	adds r5, #1\n\t"
-        "	str r5, [sp, #0x2c]\n\t"
-        "	ldr r0, _080E805C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x54\n\t"
-        "	ldr r6, [sp, #8]\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	movs r4, #2\n\t"
-        "	mov r8, r4\n\t"
-        "_080E7F08:\n\t"
-        "	movs r5, #0xd8\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldr r6, _080E8064\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	ldm r1!, {r4, r5, r6}\n\t"
-        "	stm r0!, {r4, r5, r6}\n\t"
-        "	ldm r1!, {r4, r5, r6}\n\t"
-        "	stm r0!, {r4, r5, r6}\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	add r8, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _080E7F08\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	cmp r8, r3\n\t"
-        "	blt _080E7F3A\n\t"
-        "	b _080E8042\n\t"
-        "_080E7F3A:\n\t"
-        "	ldr r4, [sp, #8]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	muls r5, r0, r5\n\t"
-        "	str r5, [sp, #0x20]\n\t"
-        "	str r5, [sp, #0x3c]\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	mov sl, r1\n\t"
-        "_080E7F4E:\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #1\n\t"
-        "	str r1, [sp, #0x30]\n\t"
-        "	ldr r0, _080E8060\n\t"
-        "	ldr r2, [sp, #0x38]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	movs r4, #0xd8\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldr r5, [sp, #0x3c]\n\t"
-        "	adds r7, r5, r0\n\t"
-        "	str r6, [sp, #0x40]\n\t"
-        "	movs r3, #2\n\t"
-        "_080E7F76:\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	movs r2, #0xd8\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r6, [sp, #0x40]\n\t"
-        "	adds r5, r0, r6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	str r3, [sp, #0x4c]\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r6, #0x90\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	add r6, sl\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl GetTrainerId\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E7FF0\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	bl GetTrainerId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #4\n\t"
-        "	bl GetTrainerId\n\t"
-        "	ldr r3, [sp, #0x4c]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080E7FF0\n\t"
-        "	ldr r4, [sp, #0xc]\n\t"
-        "	adds r4, #1\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	mov r6, sl\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	movs r0, #0x94\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrh r0, [r7, #8]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhs _080E7FF0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r4, #0x90\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldm r1!, {r2, r5, r6}\n\t"
-        "	stm r0!, {r2, r5, r6}\n\t"
-        "	ldm r1!, {r4, r5, r6}\n\t"
-        "	stm r0!, {r4, r5, r6}\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "_080E7FF0:\n\t"
-        "	adds r7, #0x1c\n\t"
-        "	ldr r0, [sp, #0x40]\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	str r0, [sp, #0x40]\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _080E7F76\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080E8038\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #3\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldr r0, _080E8060\n\t"
-        "	ldr r4, [sp, #0x38]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r0, sl\n\t"
-        "	movs r5, #0xd8\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r6, #0x90\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r5, r6}\n\t"
-        "	stm r1!, {r2, r5, r6}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "_080E8038:\n\t"
-        "	ldr r3, [sp, #0x30]\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	cmp r8, r4\n\t"
-        "	blt _080E7F4E\n\t"
-        "_080E8042:\n\t"
-        "	ldr r5, [sp, #0x2c]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	cmp r5, #1\n\t"
-        "	bgt _080E804C\n\t"
-        "	b _080E7EEA\n\t"
-        "_080E804C:\n\t"
-        "	add sp, #0x54\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E805C: .4byte gSaveBlock2Ptr\n\t"
-        "_080E8060: .4byte sPartnerHallRecords\n\t"
-        "_080E8064: .4byte 0x0000057C\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j, k, l;
+    s32 repeatTrainers;
+
+    // Load sPartnerHallRecords with link partners' hall records
+    k = 0;
+    for (i = 0; i < linkPlayerCount; i++)
+    {
+        if (i != multiplayerId)
+            sPartnerHallRecords[k++] = records;
+        if (k == HALL_RECORDS_COUNT)
+            break;
+        records += recordSize;
+    }
+
+    // Get improved 1P hall records
+    for (i = 0; i < HALL_FACILITIES_COUNT; i++)
+    {
+        for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+        {
+            // First get the existing saved records
+            for (k = 0; k < HALL_RECORDS_COUNT; k++)
+                dst->hallRecords1P[i][j][k] = gSaveBlock2Ptr->hallRecords1P[i][j][k];
+
+            // Then read the new mixed records
+            for (k = 0; k < linkPlayerCount - 1; k++)
+            {
+                repeatTrainers = 0;
+                for (l = 0; l < HALL_RECORDS_COUNT; l++)
+                {
+                    // If the new trainer is already in the existing saved records, only
+                    // use the new one if the win streak is better
+                    if (GetTrainerId(dst->hallRecords1P[i][j][l].id) == GetTrainerId(sPartnerHallRecords[k]->onePlayer[i][j].id))
+                    {
+                        repeatTrainers++;
+                        if (dst->hallRecords1P[i][j][l].winStreak < sPartnerHallRecords[k]->onePlayer[i][j].winStreak)
+                            dst->hallRecords1P[i][j][l] = sPartnerHallRecords[k]->onePlayer[i][j];
+                    }
+                }
+
+                // If all of the mixed records are new trainers, just save them
+                if (repeatTrainers == 0)
+                    dst->hallRecords1P[i][j][k + HALL_RECORDS_COUNT] = sPartnerHallRecords[k]->onePlayer[i][j];
+            }
+        }
+    }
+
+    // Get improved 2P hall records
+    for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+    {
+        // First get the existing saved records
+        for (k = 0; k < HALL_RECORDS_COUNT; k++)
+            dst->hallRecords2P[j][k] = gSaveBlock2Ptr->hallRecords2P[j][k];
+
+        // Then read the new mixed records
+        for (k = 0; k < linkPlayerCount - 1; k++)
+        {
+            repeatTrainers = 0;
+            for (l = 0; l < HALL_RECORDS_COUNT; l++)
+            {
+                // If the new trainer pair is already in the existing saved records, only
+                // use the new pair if the win streak is better
+                if (GetTrainerId(dst->hallRecords2P[j][l].id1) == GetTrainerId(sPartnerHallRecords[k]->twoPlayers[j].id1)
+                 && GetTrainerId(dst->hallRecords2P[j][l].id2) == GetTrainerId(sPartnerHallRecords[k]->twoPlayers[j].id2))
+                {
+                    repeatTrainers++;
+                    if (dst->hallRecords2P[j][l].winStreak < sPartnerHallRecords[k]->twoPlayers[j].winStreak)
+                        dst->hallRecords2P[j][l] = sPartnerHallRecords[k]->twoPlayers[j];
+                }
+            }
+
+            // If all of the mixed records are new trainer pairs, just save them
+            if (repeatTrainers == 0)
+                dst->hallRecords2P[j][k + HALL_RECORDS_COUNT] = sPartnerHallRecords[k]->twoPlayers[j];
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080E8068(void)
+static void FillWinStreakRecords1P(struct RankingHall1P *playerRecords, struct RankingHall1P *mixRecords)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080E8070:\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r6, r5, #1\n\t"
-        "	adds r3, r7, #0\n\t"
-        "_080E807C:\n\t"
-        "	ldrh r0, [r3, #4]\n\t"
-        "	cmp r0, r2\n\t"
-        "	ble _080E8086\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_080E8086:\n\t"
-        "	adds r3, #0x10\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #5\n\t"
-        "	ble _080E807C\n\t"
-        "	cmp r4, #0\n\t"
-        "	blt _080E80A8\n\t"
-        "	lsls r1, r5, #4\n\t"
-        "	lsls r2, r4, #4\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	add r1, ip\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #4]\n\t"
-        "_080E80A8:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _080E8070\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    // Fill the player's 1P records with the highest win streaks from the mixed records
+    for (i = 0; i < HALL_RECORDS_COUNT; i++)
+    {
+        // Get the highest remaining win streak in the mixed hall records
+        s32 highestWinStreak = 0;
+        s32 highestId = -1;
+        for (j = 0; j < HALL_RECORDS_COUNT * 2; j++)
+        {
+            if (mixRecords[j].winStreak > highestWinStreak)
+            {
+                highestId = j;
+                highestWinStreak = mixRecords[j].winStreak;
+            }
+        }
+
+        // Save the win streak to the player's records, then clear it from the mixed records
+        if (highestId >= 0)
+        {
+            playerRecords[i] = mixRecords[highestId];
+            mixRecords[highestId].winStreak = 0;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080E80B4(void)
+static void FillWinStreakRecords2P(struct RankingHall2P *playerRecords, struct RankingHall2P *mixRecords)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080E80BC:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	adds r1, r6, #0\n\t"
-        "_080E80C8:\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	cmp r0, r3\n\t"
-        "	ble _080E80D2\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_080E80D2:\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #5\n\t"
-        "	ble _080E80C8\n\t"
-        "	cmp r4, #0\n\t"
-        "	blt _080E8100\n\t"
-        "	lsls r1, r5, #3\n\t"
-        "	subs r1, r1, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	lsls r2, r4, #3\n\t"
-        "	subs r2, r2, r4\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	add r1, ip\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldm r0!, {r3, r4, r5}\n\t"
-        "	stm r1!, {r3, r4, r5}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "_080E8100:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _080E80BC\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    // Fill the player's 2P records with the highest win streaks from the mixed records
+    for (i = 0; i < HALL_RECORDS_COUNT; i++)
+    {
+        // Get the highest remaining win streak in the mixed hall records
+        s32 highestWinStreak = 0;
+        s32 highestId = -1;
+        for (j = 0; j < HALL_RECORDS_COUNT * 2; j++)
+        {
+            if (mixRecords[j].winStreak > highestWinStreak)
+            {
+                highestId = j;
+                highestWinStreak = mixRecords[j].winStreak;
+            }
+        }
+
+        // Save the win streak to the player's records, then clear it from the mixed records
+        if (highestId >= 0)
+        {
+            playerRecords[i] = mixRecords[highestId];
+            mixRecords[highestId].winStreak = 0;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080E810C(void)
+static void SaveHighestWinStreakRecords(struct RecordMixingHallRecords *mixHallRecords)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r1, _080E818C\n\t"
-        "	mov sl, r1\n\t"
-        "_080E811E:\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r2, r0, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r1, #5\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r7, r0, r2\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #1\n\t"
-        "_080E8138:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_080E8068\n\t"
-        "	adds r4, #0x60\n\t"
-        "	adds r6, #0x30\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _080E8138\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #8\n\t"
-        "	ble _080E811E\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _080E818C\n\t"
-        "_080E815A:\n\t"
-        "	movs r0, #0x54\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r2, _080E8190\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xa8\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	movs r2, #0xd8\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	add r1, sb\n\t"
-        "	bl sub_080E80B4\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _080E815A\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E818C: .4byte gSaveBlock2Ptr\n\t"
-        "_080E8190: .4byte 0x0000057C\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    for (i = 0; i < HALL_FACILITIES_COUNT; i++)
+    {
+        for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+            FillWinStreakRecords1P(gSaveBlock2Ptr->hallRecords1P[i][j], mixHallRecords->hallRecords1P[i][j]);
+    }
+    for (j = 0; j < FRONTIER_LVL_MODE_COUNT; j++)
+        FillWinStreakRecords2P(gSaveBlock2Ptr->hallRecords2P[j], mixHallRecords->hallRecords2P[j]);
 }
 
-__attribute__((naked)) void ReceiveRankingHallRecords(void)
+static void ReceiveRankingHallRecords(struct PlayerHallRecords *records, size_t recordSize, u32 multiplayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sb, r2\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	mov r3, sb\n\t"
-        "	bl sub_080E7D60\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080E810C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Free\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 linkPlayerCount = GetLinkPlayerCount();
+    struct RecordMixingHallRecords *mixHallRecords = AllocZeroed(sizeof(*mixHallRecords));
+
+    GetNewHallRecords(mixHallRecords, records, recordSize, multiplayerId, linkPlayerCount);
+    SaveHighestWinStreakRecords(mixHallRecords);
+
+    Free(mixHallRecords);
 }
 
-__attribute__((naked)) void sub_080E81E0(void)
+static void GetRecordMixingDaycareMail(struct RecordMixingDaycareMail *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r5, _080E8228\n\t"
-        "	ldr r4, _080E822C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xc2\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080E8230\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080E8234\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl InitDaycareMailRecordMixing\n\t"
-        "	ldr r0, _080E8238\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	bl memcpy\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8228: .4byte sRecordMixMail\n\t"
-        "_080E822C: .4byte gSaveBlock1Ptr\n\t"
-        "_080E8230: .4byte 0x0000310C\n\t"
-        "_080E8234: .4byte 0x00003030\n\t"
-        "_080E8238: .4byte sRecordMixMailSave\n\t"
-        ".syntax divided\n\t"
-    );
+    sRecordMixMail.mail[0] = gSaveBlock1Ptr->daycare.mons[0].mail;
+    sRecordMixMail.mail[1] = gSaveBlock1Ptr->daycare.mons[1].mail;
+    InitDaycareMailRecordMixing(&gSaveBlock1Ptr->daycare, &sRecordMixMail);
+    *dst = *sRecordMixMailSave;
 }
 
-__attribute__((naked)) void SanitizeEmeraldBattleTowerRecord(void)
+static void SanitizeDaycareMailForRuby(struct RecordMixingDaycareMail *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, [r6, #0x70]\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhs _080E8280\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	adds r5, #0x2c\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	adds r4, #0x24\n\t"
-        "_080E8250:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E8262\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _080E8288\n\t"
-        "	bl StringCopy\n\t"
-        "_080E8262:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E8274\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _080E828C\n\t"
-        "	bl StringCopy\n\t"
-        "_080E8274:\n\t"
-        "	adds r5, #0x38\n\t"
-        "	adds r4, #0x38\n\t"
-        "	adds r7, #1\n\t"
-        "	ldr r0, [r6, #0x70]\n\t"
-        "	cmp r7, r0\n\t"
-        "	blo _080E8250\n\t"
-        "_080E8280:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E8288: .4byte gText_Friend\n\t"
-        "_080E828C: .4byte gText_Pokemon3\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    for (i = 0; i < src->numDaycareMons; i++)
+    {
+        struct DaycareMail *mail = &src->mail[i];
+
+        if (IsStringJapanese(mail->otName))
+            StringCopy(mail->otName, gText_Friend);
+        // JP writes both replacements to otName.
+        if (IsStringJapanese(mail->monName))
+            StringCopy(mail->otName, gText_Pokemon3);
+    }
 }
 
-__attribute__((naked)) void sub_080E8290(void)
+static void SanitizeRubyBattleTowerRecord(struct RSBattleTowerRecord *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E82D4\n\t"
-        "	adds r0, r6, #4\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	rsbs r1, r0, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsrs r5, r1, #0x1f\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080E82CA\n\t"
-        "	movs r4, #0\n\t"
-        "	b _080E82B0\n\t"
-        "_080E82AE:\n\t"
-        "	adds r4, #1\n\t"
-        "_080E82B0:\n\t"
-        "	cmp r4, #2\n\t"
-        "	bgt _080E82C6\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	bl IsStringJapanese\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E82AE\n\t"
-        "	adds r5, #1\n\t"
-        "_080E82C6:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080E82D4\n\t"
-        "_080E82CA:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xa4\n\t"
-        "	bl memset\n\t"
-        "_080E82D4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    bool32 clear;
+
+    if (src->winStreak != 0)
+    {
+        clear = 0;
+        if (IsStringJapanese(src->name))
+            clear++;
+        if (!clear)
+        {
+            for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+            {
+                if (IsStringJapanese(src->party[i].nickname))
+                {
+                    clear++;
+                    break;
+                }
+            }
+        }
+        if (clear)
+            memset(src, 0, sizeof(*src));
+    }
 }
