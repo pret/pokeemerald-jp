@@ -11304,7 +11304,7 @@ src/save.c
 0815309c ReadFlashSector ReadFlashSector
 081530b4 CalculateChecksum CalculateChecksum
 081530e0 UpdateSaveAddresses UpdateSaveAddresses
-08153154 save.s HandleSavingData
+08153154 HandleSavingData HandleSavingData
 08153274 TrySavingData TrySavingData
 081532bc LinkFullSave_Init LinkFullSave_Init
 081532e8 LinkFullSave_WriteSector LinkFullSave_WriteSector
