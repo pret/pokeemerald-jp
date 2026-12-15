@@ -27,7 +27,6 @@ static void AnimTask_RotateMonSpriteToSide_Step(u8 taskId);
 static void AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step(u8 taskId);
 static void AnimTask_SlideOffScreen_Step(u8 taskId);
 
-
 const struct SpriteTemplate gHorizontalLungeSpriteTemplate =
 {
     .tileTag = 0,
@@ -82,7 +81,6 @@ const struct SpriteTemplate gSlideMonToOffsetAndBackSpriteTemplate =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SlideMonToOffsetAndBack,
 };
-
 
 // Task to facilitate simple shaking of a pokemon's picture in battle.
 // The shaking alternates between the original position and the target position.
@@ -343,7 +341,7 @@ static void AnimTask_ShakeAndSinkMon_Step(u8 taskId)
 
     gTasks[taskId].data[1] = x;
     gTasks[taskId].data[9] += gTasks[taskId].data[3];
-    gSprites[spriteId].y2 = (s8)(gTasks[taskId].data[9] >> 8);
+    gSprites[spriteId].y2 = gTasks[taskId].data[9] >> 8;
     if (--gTasks[taskId].data[4] == 0)
     {
         DestroyAnimVisualTask(taskId);
@@ -537,7 +535,7 @@ static void SlideMonToOriginalPos_Step(struct Sprite *sprite)
 }
 
 // Linearly translates a mon to a target offset. The horizontal offset
-// is mirrored for the opponent's PokÃ©mon, and the vertical offset
+// is mirrored for the opponent's Pokémon, and the vertical offset
 // is only mirrored if arg 3 is set to 1.
 // arg 0: 0 = attacker, 1 = target
 // arg 1: target x pixel offset
@@ -618,6 +616,7 @@ static void SlideMonToOffsetAndBack(struct Sprite *sprite)
     sprite->callback = TranslateSpriteLinearByIdFixedPoint;
 }
 
+
 static void SlideMonToOffsetAndBack_End(struct Sprite *sprite)
 {
     gSprites[sprite->data[5]].x2 = 0;
@@ -659,7 +658,7 @@ static void AnimTask_WindUpLunge_Step1(u8 taskId)
     u8 spriteId;
     spriteId = gTasks[taskId].data[0];
     gTasks[taskId].data[11] += gTasks[taskId].data[1];
-    gSprites[spriteId].x2 = (s8)(gTasks[taskId].data[11] >> 8);
+    gSprites[spriteId].x2 = gTasks[taskId].data[11] >> 8;
     gSprites[spriteId].y2 = Sin((u8)(gTasks[taskId].data[10] >> 8), gTasks[taskId].data[2]);
     gTasks[taskId].data[10] += gTasks[taskId].data[7];
     if (--gTasks[taskId].data[3] == 0)
@@ -679,7 +678,7 @@ static void AnimTask_WindUpLunge_Step2(u8 taskId)
     {
         spriteId = gTasks[taskId].data[0];
         gTasks[taskId].data[12] += gTasks[taskId].data[5];
-        gSprites[spriteId].x2 = (s8)(gTasks[taskId].data[12] >> 8) + (s8)(gTasks[taskId].data[11] >> 8);
+        gSprites[spriteId].x2 = (gTasks[taskId].data[12] >> 8) + (gTasks[taskId].data[11] >> 8);
         if (--gTasks[taskId].data[6] == 0)
         {
             DestroyAnimVisualTask(taskId);
