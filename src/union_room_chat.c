@@ -339,26 +339,220 @@ static const u8 sKeyboardPageMaxRow[UNION_ROOM_KB_PAGE_COUNT] =
 };
 
 static const u8 sCaseToggleTable[CHAR_z + 1] = {
-    0x00, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C,
-    0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x50, 0x44, 0x45, 0x15, 0x16, 0x17,
-    0x18, 0x19, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x1F, 0x20, 0x21, 0x22, 0x23,
-    0x34, 0x35, 0x36, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x01,
-    0x02, 0x03, 0x04, 0x05, 0x24, 0x25, 0x26, 0x06, 0x07, 0x08, 0x09, 0x0A,
-    0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x4B, 0x4C,
-    0x4D, 0x4E, 0x4F, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x43, 0x7F, 0x80, 0x81,
-    0x82, 0x83, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90,
-    0x91, 0x92, 0xA0, 0x94, 0x95, 0x65, 0x66, 0x67, 0x68, 0x69, 0x96, 0x97,
-    0x98, 0x99, 0x9A, 0x6F, 0x70, 0x71, 0x72, 0x73, 0x84, 0x85, 0x86, 0x77,
-    0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x51, 0x52, 0x53, 0x54, 0x55,
-    0x74, 0x75, 0x76, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E,
-    0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0x6A,
-    0x6B, 0x6C, 0x6D, 0x6E, 0x93, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9,
-    0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5,
-    0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xBB, 0xBC, 0xBD,
-    0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9,
-    0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4,
+    [CHAR_HIRAGANA_A] = CHAR_HIRAGANA_SMALL_A,
+    [CHAR_HIRAGANA_I] = CHAR_HIRAGANA_SMALL_I,
+    [CHAR_HIRAGANA_U] = CHAR_HIRAGANA_SMALL_U,
+    [CHAR_HIRAGANA_E] = CHAR_HIRAGANA_SMALL_E,
+    [CHAR_HIRAGANA_O] = CHAR_HIRAGANA_SMALL_O,
+    [CHAR_HIRAGANA_KA] = CHAR_HIRAGANA_GA,
+    [CHAR_HIRAGANA_KI] = CHAR_HIRAGANA_GI,
+    [CHAR_HIRAGANA_KU] = CHAR_HIRAGANA_GU,
+    [CHAR_HIRAGANA_KE] = CHAR_HIRAGANA_GE,
+    [CHAR_HIRAGANA_KO] = CHAR_HIRAGANA_GO,
+    [CHAR_HIRAGANA_SA] = CHAR_HIRAGANA_ZA,
+    [CHAR_HIRAGANA_SHI] = CHAR_HIRAGANA_JI,
+    [CHAR_HIRAGANA_SU] = CHAR_HIRAGANA_ZU,
+    [CHAR_HIRAGANA_SE] = CHAR_HIRAGANA_ZE,
+    [CHAR_HIRAGANA_SO] = CHAR_HIRAGANA_ZO,
+    [CHAR_HIRAGANA_TA] = CHAR_HIRAGANA_DA,
+    [CHAR_HIRAGANA_CHI] = CHAR_HIRAGANA_DI,
+    [CHAR_HIRAGANA_TSU] = CHAR_HIRAGANA_SMALL_TSU,
+    [CHAR_HIRAGANA_TE] = CHAR_HIRAGANA_DE,
+    [CHAR_HIRAGANA_TO] = CHAR_HIRAGANA_DO,
+    [CHAR_HIRAGANA_NA] = CHAR_HIRAGANA_NA,
+    [CHAR_HIRAGANA_NI] = CHAR_HIRAGANA_NI,
+    [CHAR_HIRAGANA_NU] = CHAR_HIRAGANA_NU,
+    [CHAR_HIRAGANA_NE] = CHAR_HIRAGANA_NE,
+    [CHAR_HIRAGANA_NO] = CHAR_HIRAGANA_NO,
+    [CHAR_HIRAGANA_HA] = CHAR_HIRAGANA_BA,
+    [CHAR_HIRAGANA_HI] = CHAR_HIRAGANA_BI,
+    [CHAR_HIRAGANA_FU] = CHAR_HIRAGANA_BU,
+    [CHAR_HIRAGANA_HE] = CHAR_HIRAGANA_BE,
+    [CHAR_HIRAGANA_HO] = CHAR_HIRAGANA_BO,
+    [CHAR_HIRAGANA_MA] = CHAR_HIRAGANA_MA,
+    [CHAR_HIRAGANA_MI] = CHAR_HIRAGANA_MI,
+    [CHAR_HIRAGANA_MU] = CHAR_HIRAGANA_MU,
+    [CHAR_HIRAGANA_ME] = CHAR_HIRAGANA_ME,
+    [CHAR_HIRAGANA_MO] = CHAR_HIRAGANA_MO,
+    [CHAR_HIRAGANA_YA] = CHAR_HIRAGANA_SMALL_YA,
+    [CHAR_HIRAGANA_YU] = CHAR_HIRAGANA_SMALL_YU,
+    [CHAR_HIRAGANA_YO] = CHAR_HIRAGANA_SMALL_YO,
+    [CHAR_HIRAGANA_RA] = CHAR_HIRAGANA_RA,
+    [CHAR_HIRAGANA_RI] = CHAR_HIRAGANA_RI,
+    [CHAR_HIRAGANA_RU] = CHAR_HIRAGANA_RU,
+    [CHAR_HIRAGANA_RE] = CHAR_HIRAGANA_RE,
+    [CHAR_HIRAGANA_RO] = CHAR_HIRAGANA_RO,
+    [CHAR_HIRAGANA_WA] = CHAR_HIRAGANA_WA,
+    [CHAR_HIRAGANA_WO] = CHAR_HIRAGANA_WO,
+    [CHAR_HIRAGANA_N] = CHAR_HIRAGANA_N,
+    [CHAR_HIRAGANA_SMALL_A] = CHAR_HIRAGANA_A,
+    [CHAR_HIRAGANA_SMALL_I] = CHAR_HIRAGANA_I,
+    [CHAR_HIRAGANA_SMALL_U] = CHAR_HIRAGANA_U,
+    [CHAR_HIRAGANA_SMALL_E] = CHAR_HIRAGANA_E,
+    [CHAR_HIRAGANA_SMALL_O] = CHAR_HIRAGANA_O,
+    [CHAR_HIRAGANA_SMALL_YA] = CHAR_HIRAGANA_YA,
+    [CHAR_HIRAGANA_SMALL_YU] = CHAR_HIRAGANA_YU,
+    [CHAR_HIRAGANA_SMALL_YO] = CHAR_HIRAGANA_YO,
+    [CHAR_HIRAGANA_GA] = CHAR_HIRAGANA_KA,
+    [CHAR_HIRAGANA_GI] = CHAR_HIRAGANA_KI,
+    [CHAR_HIRAGANA_GU] = CHAR_HIRAGANA_KU,
+    [CHAR_HIRAGANA_GE] = CHAR_HIRAGANA_KE,
+    [CHAR_HIRAGANA_GO] = CHAR_HIRAGANA_KO,
+    [CHAR_HIRAGANA_ZA] = CHAR_HIRAGANA_SA,
+    [CHAR_HIRAGANA_JI] = CHAR_HIRAGANA_SHI,
+    [CHAR_HIRAGANA_ZU] = CHAR_HIRAGANA_SU,
+    [CHAR_HIRAGANA_ZE] = CHAR_HIRAGANA_SE,
+    [CHAR_HIRAGANA_ZO] = CHAR_HIRAGANA_SO,
+    [CHAR_HIRAGANA_DA] = CHAR_HIRAGANA_TA,
+    [CHAR_HIRAGANA_DI] = CHAR_HIRAGANA_CHI,
+    [CHAR_HIRAGANA_DU] = CHAR_HIRAGANA_TSU,
+    [CHAR_HIRAGANA_DE] = CHAR_HIRAGANA_TE,
+    [CHAR_HIRAGANA_DO] = CHAR_HIRAGANA_TO,
+    [CHAR_HIRAGANA_BA] = CHAR_HIRAGANA_PA,
+    [CHAR_HIRAGANA_BI] = CHAR_HIRAGANA_PI,
+    [CHAR_HIRAGANA_BU] = CHAR_HIRAGANA_PU,
+    [CHAR_HIRAGANA_BE] = CHAR_HIRAGANA_PE,
+    [CHAR_HIRAGANA_BO] = CHAR_HIRAGANA_PO,
+    [CHAR_HIRAGANA_PA] = CHAR_HIRAGANA_HA,
+    [CHAR_HIRAGANA_PI] = CHAR_HIRAGANA_HI,
+    [CHAR_HIRAGANA_PU] = CHAR_HIRAGANA_FU,
+    [CHAR_HIRAGANA_PE] = CHAR_HIRAGANA_HE,
+    [CHAR_HIRAGANA_PO] = CHAR_HIRAGANA_HO,
+    [CHAR_HIRAGANA_SMALL_TSU] = CHAR_HIRAGANA_DU,
+
+    [CHAR_KATAKANA_A] = CHAR_KATAKANA_SMALL_A,
+    [CHAR_KATAKANA_I] = CHAR_KATAKANA_SMALL_I,
+    [CHAR_KATAKANA_U] = CHAR_KATAKANA_SMALL_U,
+    [CHAR_KATAKANA_E] = CHAR_KATAKANA_SMALL_E,
+    [CHAR_KATAKANA_O] = CHAR_KATAKANA_SMALL_O,
+    [CHAR_KATAKANA_KA] = CHAR_KATAKANA_GA,
+    [CHAR_KATAKANA_KI] = CHAR_KATAKANA_GI,
+    [CHAR_KATAKANA_KU] = CHAR_KATAKANA_GU,
+    [CHAR_KATAKANA_KE] = CHAR_KATAKANA_GE,
+    [CHAR_KATAKANA_KO] = CHAR_KATAKANA_GO,
+    [CHAR_KATAKANA_SA] = CHAR_KATAKANA_ZA,
+    [CHAR_KATAKANA_SHI] = CHAR_KATAKANA_JI,
+    [CHAR_KATAKANA_SU] = CHAR_KATAKANA_ZU,
+    [CHAR_KATAKANA_SE] = CHAR_KATAKANA_ZE,
+    [CHAR_KATAKANA_SO] = CHAR_KATAKANA_ZO,
+    [CHAR_KATAKANA_TA] = CHAR_KATAKANA_DA,
+    [CHAR_KATAKANA_CHI] = CHAR_KATAKANA_DI,
+    [CHAR_KATAKANA_TSU] = CHAR_KATAKANA_SMALL_TSU,
+    [CHAR_KATAKANA_TE] = CHAR_KATAKANA_DE,
+    [CHAR_KATAKANA_TO] = CHAR_KATAKANA_DO,
+    [CHAR_KATAKANA_NA] = CHAR_KATAKANA_NA,
+    [CHAR_KATAKANA_NI] = CHAR_KATAKANA_NI,
+    [CHAR_KATAKANA_NU] = CHAR_KATAKANA_NU,
+    [CHAR_KATAKANA_NE] = CHAR_KATAKANA_NE,
+    [CHAR_KATAKANA_NO] = CHAR_KATAKANA_NO,
+    [CHAR_KATAKANA_HA] = CHAR_KATAKANA_BA,
+    [CHAR_KATAKANA_HI] = CHAR_KATAKANA_BI,
+    [CHAR_KATAKANA_FU] = CHAR_KATAKANA_BU,
+    [CHAR_KATAKANA_HE] = CHAR_KATAKANA_BE,
+    [CHAR_KATAKANA_HO] = CHAR_KATAKANA_BO,
+    [CHAR_KATAKANA_MA] = CHAR_KATAKANA_MA,
+    [CHAR_KATAKANA_MI] = CHAR_KATAKANA_MI,
+    [CHAR_KATAKANA_MU] = CHAR_KATAKANA_MU,
+    [CHAR_KATAKANA_ME] = CHAR_KATAKANA_ME,
+    [CHAR_KATAKANA_MO] = CHAR_KATAKANA_MO,
+    [CHAR_KATAKANA_YA] = CHAR_KATAKANA_SMALL_YA,
+    [CHAR_KATAKANA_YU] = CHAR_KATAKANA_SMALL_YU,
+    [CHAR_KATAKANA_YO] = CHAR_KATAKANA_SMALL_YO,
+    [CHAR_KATAKANA_RA] = CHAR_KATAKANA_RA,
+    [CHAR_KATAKANA_RI] = CHAR_KATAKANA_RI,
+    [CHAR_KATAKANA_RU] = CHAR_KATAKANA_RU,
+    [CHAR_KATAKANA_RE] = CHAR_KATAKANA_RE,
+    [CHAR_KATAKANA_RO] = CHAR_KATAKANA_RO,
+    [CHAR_KATAKANA_WA] = CHAR_KATAKANA_WA,
+    [CHAR_KATAKANA_WO] = CHAR_KATAKANA_WO,
+    [CHAR_KATAKANA_N] = CHAR_KATAKANA_N,
+    [CHAR_KATAKANA_SMALL_A] = CHAR_KATAKANA_A,
+    [CHAR_KATAKANA_SMALL_I] = CHAR_KATAKANA_I,
+    [CHAR_KATAKANA_SMALL_U] = CHAR_KATAKANA_U,
+    [CHAR_KATAKANA_SMALL_E] = CHAR_KATAKANA_E,
+    [CHAR_KATAKANA_SMALL_O] = CHAR_KATAKANA_O,
+    [CHAR_KATAKANA_SMALL_YA] = CHAR_KATAKANA_YA,
+    [CHAR_KATAKANA_SMALL_YU] = CHAR_KATAKANA_YU,
+    [CHAR_KATAKANA_SMALL_YO] = CHAR_KATAKANA_YO,
+    [CHAR_KATAKANA_GA] = CHAR_KATAKANA_KA,
+    [CHAR_KATAKANA_GI] = CHAR_KATAKANA_KI,
+    [CHAR_KATAKANA_GU] = CHAR_KATAKANA_KU,
+    [CHAR_KATAKANA_GE] = CHAR_KATAKANA_KE,
+    [CHAR_KATAKANA_GO] = CHAR_KATAKANA_KO,
+    [CHAR_KATAKANA_ZA] = CHAR_KATAKANA_SA,
+    [CHAR_KATAKANA_JI] = CHAR_KATAKANA_SHI,
+    [CHAR_KATAKANA_ZU] = CHAR_KATAKANA_SU,
+    [CHAR_KATAKANA_ZE] = CHAR_KATAKANA_SE,
+    [CHAR_KATAKANA_ZO] = CHAR_KATAKANA_SO,
+    [CHAR_KATAKANA_DA] = CHAR_KATAKANA_TA,
+    [CHAR_KATAKANA_DI] = CHAR_KATAKANA_CHI,
+    [CHAR_KATAKANA_DU] = CHAR_KATAKANA_TSU,
+    [CHAR_KATAKANA_DE] = CHAR_KATAKANA_TE,
+    [CHAR_KATAKANA_DO] = CHAR_KATAKANA_TO,
+    [CHAR_KATAKANA_BA] = CHAR_KATAKANA_PA,
+    [CHAR_KATAKANA_BI] = CHAR_KATAKANA_PI,
+    [CHAR_KATAKANA_BU] = CHAR_KATAKANA_PU,
+    [CHAR_KATAKANA_BE] = CHAR_KATAKANA_PE,
+    [CHAR_KATAKANA_BO] = CHAR_KATAKANA_PO,
+    [CHAR_KATAKANA_PA] = CHAR_KATAKANA_HA,
+    [CHAR_KATAKANA_PI] = CHAR_KATAKANA_HI,
+    [CHAR_KATAKANA_PU] = CHAR_KATAKANA_FU,
+    [CHAR_KATAKANA_PE] = CHAR_KATAKANA_HE,
+    [CHAR_KATAKANA_PO] = CHAR_KATAKANA_HO,
+    [CHAR_KATAKANA_SMALL_TSU] = CHAR_KATAKANA_DU,
+
+    [CHAR_A] = CHAR_a,
+    [CHAR_B] = CHAR_b,
+    [CHAR_C] = CHAR_c,
+    [CHAR_D] = CHAR_d,
+    [CHAR_E] = CHAR_e,
+    [CHAR_F] = CHAR_f,
+    [CHAR_G] = CHAR_g,
+    [CHAR_H] = CHAR_h,
+    [CHAR_I] = CHAR_i,
+    [CHAR_J] = CHAR_j,
+    [CHAR_K] = CHAR_k,
+    [CHAR_L] = CHAR_l,
+    [CHAR_M] = CHAR_m,
+    [CHAR_N] = CHAR_n,
+    [CHAR_O] = CHAR_o,
+    [CHAR_P] = CHAR_p,
+    [CHAR_Q] = CHAR_q,
+    [CHAR_R] = CHAR_r,
+    [CHAR_S] = CHAR_s,
+    [CHAR_T] = CHAR_t,
+    [CHAR_U] = CHAR_u,
+    [CHAR_V] = CHAR_v,
+    [CHAR_W] = CHAR_w,
+    [CHAR_X] = CHAR_x,
+    [CHAR_Y] = CHAR_y,
+    [CHAR_Z] = CHAR_z,
+    [CHAR_a] = CHAR_A,
+    [CHAR_b] = CHAR_B,
+    [CHAR_c] = CHAR_C,
+    [CHAR_d] = CHAR_D,
+    [CHAR_e] = CHAR_E,
+    [CHAR_f] = CHAR_F,
+    [CHAR_g] = CHAR_G,
+    [CHAR_h] = CHAR_H,
+    [CHAR_i] = CHAR_I,
+    [CHAR_j] = CHAR_J,
+    [CHAR_k] = CHAR_K,
+    [CHAR_l] = CHAR_L,
+    [CHAR_m] = CHAR_M,
+    [CHAR_n] = CHAR_N,
+    [CHAR_o] = CHAR_O,
+    [CHAR_p] = CHAR_P,
+    [CHAR_q] = CHAR_Q,
+    [CHAR_r] = CHAR_R,
+    [CHAR_s] = CHAR_S,
+    [CHAR_t] = CHAR_T,
+    [CHAR_u] = CHAR_U,
+    [CHAR_v] = CHAR_V,
+    [CHAR_w] = CHAR_W,
+    [CHAR_x] = CHAR_X,
+    [CHAR_y] = CHAR_Y,
+    [CHAR_z] = CHAR_Z,
 };
 
 static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNION_ROOM_KB_ROW_COUNT] =
@@ -761,17 +955,24 @@ static const struct OamData sOam_RButtonLabel = {
     .priority = 2
 };
 
-static const union AnimCmd sAnim_ToggleCaseIcon[] = {
+enum {
+    R_BUTTON_LABEL_HIRAGANA,
+    R_BUTTON_LABEL_KATAKANA,
+    R_BUTTON_LABEL_LATIN,
+    R_BUTTON_LABEL_REGISTER,
+};
+
+static const union AnimCmd sAnim_ToggleHiraganaIcon[] = {
     ANIMCMD_FRAME(0x00, 2),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ToggleCaseIcon_Duplicate1[] = {
+static const union AnimCmd sAnim_ToggleKatakanaIcon[] = {
     ANIMCMD_FRAME(0x08, 2),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ToggleCaseIcon_Duplicate2[] = {
+static const union AnimCmd sAnim_ToggleCaseIcon[] = {
     ANIMCMD_FRAME(0x10, 2),
     ANIMCMD_END
 };
@@ -782,10 +983,10 @@ static const union AnimCmd sAnim_RegisterIcon[] = {
 };
 
 static const union AnimCmd *const sAnims_RButtonLabels[] = {
-    sAnim_ToggleCaseIcon,
-    sAnim_ToggleCaseIcon_Duplicate1,
-    sAnim_ToggleCaseIcon_Duplicate2,
-    sAnim_RegisterIcon
+    [R_BUTTON_LABEL_HIRAGANA] = sAnim_ToggleHiraganaIcon,
+    [R_BUTTON_LABEL_KATAKANA] = sAnim_ToggleKatakanaIcon,
+    [R_BUTTON_LABEL_LATIN]    = sAnim_ToggleCaseIcon,
+    [R_BUTTON_LABEL_REGISTER] = sAnim_RegisterIcon
 };
 
 static const struct SpriteTemplate sSpriteTemplate_RButtonIcon =
@@ -1639,7 +1840,7 @@ static void SwitchCaseOfLastMessageCharacter(void)
     str = GetLastCharOfMessagePtr();
     if (*str != CHAR_EXTRA_SYMBOL)
     {
-        if (*str <= 0xEE)
+        if (*str <= CHAR_z)
         {
             character = sCaseToggleTable[*str];
             if (character)
@@ -1897,18 +2098,17 @@ static int GetTextEntryCursorPosition(void)
     return sChat->bufferCursorPos;
 }
 
-// JP-only: classify the last typed character for the kana input mode
-// (0 = kana range, 1 = katakana range, 2/3 = other ranges).
+// The JP keyboard distinguishes hiragana, katakana and Latin letters.
 static int GetShouldShowCaseToggleIcon(void)
 {
     s32 ch = *GetLastCharOfMessagePtr();
-    if ((u8)(ch - 1) <= 0x4F)
-        return 0;
-    if ((u8)(ch - 0x51) <= 0x4F)
-        return 1;
-    if ((u8)(ch + 0x45) <= 0x33)
-        return 2;
-    return 3;
+    if ((u8)(ch - CHAR_HIRAGANA_A) <= CHAR_HIRAGANA_SMALL_TSU - CHAR_HIRAGANA_A)
+        return R_BUTTON_LABEL_HIRAGANA;
+    if ((u8)(ch - CHAR_KATAKANA_A) <= CHAR_KATAKANA_SMALL_TSU - CHAR_KATAKANA_A)
+        return R_BUTTON_LABEL_KATAKANA;
+    if ((u8)(ch - CHAR_A) <= CHAR_z - CHAR_A)
+        return R_BUTTON_LABEL_LATIN;
+    return R_BUTTON_LABEL_REGISTER;
 }
 
 static u8 *GetChatHostName(void)
@@ -2832,15 +3032,19 @@ static void PrintCurrentKeyboardPage(void)
     }
 }
 
+#define KEYBOARD_HOFS_END 56
+
 static bool32 SlideKeyboardPageOut(void)
 {
-    if (sDisplay->bg1hofs <= 0x37)
+    if (sDisplay->bg1hofs < KEYBOARD_HOFS_END)
     {
         sDisplay->bg1hofs += 12;
-        if (sDisplay->bg1hofs > 0x37)
-            sDisplay->bg1hofs = 0x38;
-        if (sDisplay->bg1hofs <= 0x37)
+        if (sDisplay->bg1hofs >= KEYBOARD_HOFS_END)
+            sDisplay->bg1hofs = KEYBOARD_HOFS_END;
+
+        if (sDisplay->bg1hofs < KEYBOARD_HOFS_END)
         {
+            // Still sliding
             UpdateSlidingKeyboard(sDisplay->bg1hofs);
             return TRUE;
         }
@@ -3171,7 +3375,7 @@ static void UpdateRButtonLabel(void)
         {
             // REGISTER
             sSprites->rButtonLabel->invisible = FALSE;
-            StartSpriteAnim(sSprites->rButtonLabel, 3);
+            StartSpriteAnim(sSprites->rButtonLabel, R_BUTTON_LABEL_REGISTER);
         }
         else
         {
@@ -3181,13 +3385,12 @@ static void UpdateRButtonLabel(void)
     else
     {
         int anim = GetShouldShowCaseToggleIcon();
-        if (anim == 3)
+        if (anim == R_BUTTON_LABEL_REGISTER)
         {
             sSprites->rButtonLabel->invisible = TRUE;
         }
         else
         {
-            // A <--> a (toggle case)
             sSprites->rButtonLabel->invisible = FALSE;
             StartSpriteAnim(sSprites->rButtonLabel, anim);
         }
