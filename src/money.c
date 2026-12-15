@@ -1,20 +1,21 @@
 #include "global.h"
 #include "money.h"
-#include "event_data.h"
 #include "graphics.h"
-#include "text.h"
-#include "window.h"
-#include "strings.h"
+#include "event_data.h"
 #include "string_util.h"
+#include "text.h"
+#include "menu.h"
+#include "window.h"
 #include "sprite.h"
+#include "strings.h"
 #include "decompress.h"
 
 #define MAX_MONEY 999999
-#define MONEY_LABEL_TAG 0x2722
 
 EWRAM_DATA static u8 sMoneyBoxWindowId = 0;
 EWRAM_DATA static u8 sMoneyLabelSpriteId = 0;
-extern const u8 gText_PokedollarVar1[];
+
+#define MONEY_LABEL_TAG 0x2722
 
 static const struct OamData sOamData_MoneyLabel =
 {
@@ -36,7 +37,7 @@ static const struct OamData sOamData_MoneyLabel =
 static const union AnimCmd sSpriteAnim_MoneyLabel[] =
 {
     ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sSpriteAnimTable_MoneyLabel[] =
@@ -52,7 +53,7 @@ static const struct SpriteTemplate sSpriteTemplate_MoneyLabel =
     .anims = sSpriteAnimTable_MoneyLabel,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
 static const struct CompressedSpriteSheet sSpriteSheet_MoneyLabel =
@@ -65,7 +66,7 @@ static const struct CompressedSpriteSheet sSpriteSheet_MoneyLabel =
 static const struct CompressedSpritePalette sSpritePalette_MoneyLabel =
 {
     .data = gShopMenu_Pal,
-    .tag = MONEY_LABEL_TAG,
+    .tag = MONEY_LABEL_TAG
 };
 
 u32 GetMoney(u32 *moneyPtr)
@@ -75,7 +76,7 @@ u32 GetMoney(u32 *moneyPtr)
 
 void SetMoney(u32 *moneyPtr, u32 newValue)
 {
-    *moneyPtr = newValue ^ gSaveBlock2Ptr->encryptionKey;
+    *moneyPtr = gSaveBlock2Ptr->encryptionKey ^ newValue;
 }
 
 bool8 IsEnoughMoney(u32 *moneyPtr, u32 cost)
@@ -156,7 +157,7 @@ void DrawMoneyBox(int amount, u8 x, u8 y)
 {
     struct WindowTemplate template;
 
-    SetWindowTemplateFields(&template, 0, (u8)(x + 1), (u8)(y + 1), 12, 2, 15, 8);
+    SetWindowTemplateFields(&template, 0, x + 1, y + 1, 12, 2, 15, 8);
     sMoneyBoxWindowId = AddWindow(&template);
     FillWindowPixelBuffer(sMoneyBoxWindowId, PIXEL_FILL(0));
     PutWindowTilemap(sMoneyBoxWindowId);
