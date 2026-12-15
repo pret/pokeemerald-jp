@@ -602,96 +602,35 @@ static void InheritIVs(struct Pokemon *egg, struct DayCare *daycare)
 
 // Counts the number of egg moves a Pokémon learns and stores the moves in
 // the given array.
-static __attribute__((naked)) u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMoves)
+static u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMoves)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r5, _0806FE48\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	ldr r7, _0806FE4C\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0806FE50\n\t"
-        "	movs r4, #1\n\t"
-        "	b _0806FE72\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FE48: .4byte gEggMoves\n\t"
-        "_0806FE4C: .4byte 0x00004E20\n\t"
-        "_0806FE50:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, _0806FEBC\n\t"
-        "	ldr r5, _0806FEC0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhi _0806FE72\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r7, _0806FEC4\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0806FE50\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_0806FE72:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0806FEC4\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _0806FEAE\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "_0806FE84:\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	add r1, r8\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #9\n\t"
-        "	bhi _0806FEAE\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bls _0806FE84\n\t"
-        "_0806FEAE:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FEBC: .4byte 0x00000471\n\t"
-        "_0806FEC0: .4byte gEggMoves\n\t"
-        "_0806FEC4: .4byte 0x00004E20\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 eggMoveIdx;
+    u16 numEggMoves;
+    u16 species;
+    u16 i;
+
+    numEggMoves = 0;
+    eggMoveIdx = 0;
+    species = GetMonData(pokemon, MON_DATA_SPECIES);
+    for (i = 0; i < ARRAY_COUNT(gEggMoves) - 1; i++)
+    {
+        if (gEggMoves[i] == species + EGG_MOVES_SPECIES_OFFSET)
+        {
+            eggMoveIdx = i + 1;
+            break;
+        }
+    }
+
+    for (i = 0; i < EGG_MOVES_ARRAY_COUNT; i++)
+    {
+        if (gEggMoves[eggMoveIdx + i] > EGG_MOVES_SPECIES_OFFSET)
+            break;
+
+        eggMoves[i] = gEggMoves[eggMoveIdx + i];
+        numEggMoves++;
+    }
+
+    return numEggMoves;
 }
 
 static void BuildEggMoveset(struct Pokemon *egg, struct BoxPokemon *father, struct BoxPokemon *mother)
