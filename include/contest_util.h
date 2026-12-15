@@ -7,6 +7,7 @@ void StartContest(void);
 void BufferContestantMonSpecies(void);
 void ShowContestResults(void);
 void ContestLinkTransfer(u8 category);
+void ShowContestPainting(void);
 u16 GetContestRand(void);
 u8 CountPlayerMuseumPaintings(void);
 
