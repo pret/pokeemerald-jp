@@ -1,5 +1,5 @@
 #include "global.h"
-
+#include "fonts.h"
 
 ALIGNED(4) const u16 gFontSmallJapaneseGlyphs[] = INCGFX_U16("graphics/fonts/japanese_small.png", ".hwjpnfont");
 

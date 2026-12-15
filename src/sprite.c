@@ -118,11 +118,6 @@ typedef void (*AffineAnimCmdFunc)(u8 matrixNum, struct Sprite *);
 #define ANIM_END        0xFFFF
 #define AFFINE_ANIM_END 0x7FFF
 
-// forward declarations
-const union AnimCmd *const gDummySpriteAnimTable[];
-const union AffineAnimCmd *const gDummySpriteAffineAnimTable[];
-extern const struct SpriteTemplate gDummySpriteTemplate;
-
 // JP retains the unused DMA request overflow message before sprite data.
 static const u8 sText_DmaRequestOverflow[] = _("DMA　OVER\nDMAてんそう\nリクエストテーブルが\nオーバーしました");
 
@@ -272,8 +267,6 @@ static const struct OamDimensions sOamDimensions[3][4] =
     },
 };
 
-
-extern const struct SpriteTemplate gDummySpriteTemplate;
 // iwram bss
 static u16 sSpriteTileRangeTags[MAX_SPRITES];
 static u16 sSpriteTileRanges[MAX_SPRITES][2];
