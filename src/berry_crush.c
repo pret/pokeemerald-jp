@@ -184,7 +184,7 @@ enum {
 
 struct BerryCrushGame_Player
 {
-    u8 name[PLAYER_NAME_LENGTH + 1]; // +0
+    u8 name[PLAYER_NAME_LENGTH + 1];
     u16 berryId;
     u16 inputTime;
     u16 neatInputStreak;
@@ -195,9 +195,9 @@ struct BerryCrushGame_Player
     u16 timePressingA;
     u8 inputFlags;
     u8 inputState;
-    u8 filler[2];
 };
 
+// This data is set locally and sent to the other players
 struct BerryCrushGame_LocalState
 {
     u16 sendFlag;
@@ -205,6 +205,23 @@ struct BerryCrushGame_LocalState
     bool8 bigSparkle:1;
     bool8 pushedAButton:1;
     u8 playerPressedAFlags:5; // 1 bit for each player
+    s8 vibration;
+    u16 depth;
+    u16 timer;
+    u16 inputFlags;
+    u16 sparkleAmount;
+};
+
+// This data is read from another player's local state above by casting the recvCmd buffer
+// It is identical with exception to the addition of rfuCmd
+struct BerryCrushGame_LinkState
+{
+    u16 rfuCmd;
+    u16 sendFlag;
+    bool8 endGame:1;
+    bool8 bigSparkle:1;
+    bool8 pushedAButton:1;
+    u8 playerPressedAFlags:5;
     s8 vibration;
     u16 depth;
     u16 timer;
@@ -223,22 +240,10 @@ struct BerryCrushGame_Results
     u8 playerIdsRanked[2][MAX_RFU_PLAYERS + 3];
 };
 
+// playerIdsRanked above has 3 additional elements after the players.
+// Only 1 of these 2*3 is ever used, and it stores the id for which
+// random results page to show. Its define below is for readability.
 #define randomPageId playerIdsRanked[0][7]
-
-struct BerryCrushGame_LinkState
-{
-    u16 rfuCmd;
-    u16 sendFlag;
-    bool8 endGame:1;
-    bool8 bigSparkle:1;
-    bool8 pushedAButton:1;
-    u8 playerPressedAFlags:5;
-    s8 vibration;
-    u16 depth;
-    u16 timer;
-    u16 inputFlags;
-    u16 sparkleAmount;
-};
 
 // Holds position data for various player-associated graphics
 struct BerryCrushPlayerCoords
@@ -363,25 +368,6 @@ static u32 Cmd_CloseLink(struct BerryCrushGame *, u8 *);
 static u32 Cmd_Quit(struct BerryCrushGame *, u8 *);
 
 static EWRAM_DATA struct BerryCrushGame *sGame = NULL;
-
-// Sprite data for berry sprites. Identical to fields for sparkle sprites
-#define sX         data[0]
-#define sYSpeed    data[1]
-#define sYAccel    data[2]
-#define sXSpeed    data[3]
-#define sSinIdx    data[4]
-#define sSinSpeed  data[5]
-#define sAmplitude data[6]
-// The last element (data[7]) is a bitfield.
-// The first 15 bits are the y coord to stop at.
-// The last bit is a flag for whether or not to move horizontally too
-#define sBitfield  data[7]
-#define MASK_TARGET_Y 0x7FFF
-#define F_MOVE_HORIZ  0x8000
-
-#define tState             data[0]
-#define tWindowId          data[1]
-#define tPressingSpeeds(i) data[2 + (i)] // data[2]-[5], for different group sizes
 
 static const u8 sBitTable[] = {
     1 << 0,
@@ -1371,6 +1357,21 @@ static void ResetCrusherPos(struct BerryCrushGame *game)
     gSpriteCoordOffsetY = CRUSHER_START_Y;
 }
 
+// Sprite data for berry sprites. Identical to fields for sparkle sprites
+#define sX         data[0]
+#define sYSpeed    data[1]
+#define sYAccel    data[2]
+#define sXSpeed    data[3]
+#define sSinIdx    data[4]
+#define sSinSpeed  data[5]
+#define sAmplitude data[6]
+// The last element (data[7]) is a bitfield.
+// The first 15 bits are the y coord to stop at.
+// The last bit is a flag for whether or not to move horizontally too
+#define sBitfield  data[7]
+#define MASK_TARGET_Y 0x7FFF
+#define F_MOVE_HORIZ  0x8000
+
 static void CreateBerrySprites(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx)
 {
     u8 i;
@@ -1440,6 +1441,17 @@ static void SpriteCB_DropBerryIntoCrusher(struct Sprite *sprite)
         DestroySprite(sprite);
     }
 }
+
+#undef sX
+#undef sYSpeed
+#undef sYAccel
+#undef sXSpeed
+#undef sSinIdx
+#undef sSinSpeed
+#undef sAmplitude
+#undef sBitfield
+#undef MASK_TARGET_Y
+#undef F_MOVE_HORIZ
 
 static void BerryCrushFreeBerrySpriteGfx(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx)
 {
@@ -2729,6 +2741,8 @@ static __attribute__((naked)) void Task_ShowRankings(u8 taskId)
     );
 }
 
+#define tPressingSpeeds(i) data[2 + (i)] // data[2]-[5], for different group sizes
+
 void ShowBerryCrushRankings(void)
 {
     u8 taskId;
@@ -2740,6 +2754,8 @@ void ShowBerryCrushRankings(void)
     gTasks[taskId].tPressingSpeeds(2) = gSaveBlock2Ptr->berryCrush.pressingSpeeds[2];
     gTasks[taskId].tPressingSpeeds(3) = gSaveBlock2Ptr->berryCrush.pressingSpeeds[3];
 }
+
+#undef tPressingSpeeds
 
 static void PrintTimer(struct BerryCrushGame_Gfx *gfx, u16 timer)
 {
@@ -2943,6 +2959,20 @@ static void SpriteCB_Sparkle_End(struct Sprite *sprite)
     sprite->callback = SpriteCallbackDummy;
 }
 
+#define sX         data[0]
+#define sYSpeed    data[1]
+#define sYAccel    data[2]
+#define sXSpeed    data[3]
+#define sSinIdx    data[4]
+#define sSinSpeed  data[5]
+#define sAmplitude data[6]
+// The last element (data[7]) is a bitfield.
+// The first 15 bits are the y coord to stop at.
+// The last bit is a flag for whether or not to move on the x too
+#define sBitfield  data[7]
+#define MASK_TARGET_Y 0x7FFF
+#define F_MOVE_HORIZ  0x8000
+
 static void SpriteCB_Sparkle(struct Sprite *sprite)
 {
     s16 *data = sprite->data;
@@ -2991,6 +3021,17 @@ static void SpriteCB_Sparkle_Init(struct Sprite *sprite)
     sprite->animPaused = FALSE;
     sprite->invisible = FALSE;
 }
+
+#undef sX
+#undef sYSpeed
+#undef sYAccel
+#undef sXSpeed
+#undef sSinIdx
+#undef sSinSpeed
+#undef sAmplitude
+#undef sBitfield
+#undef MASK_TARGET_Y
+#undef F_MOVE_HORIZ
 
 static void RunOrScheduleCommand(u16 cmdId, u8 mode, u8 *args)
 {
