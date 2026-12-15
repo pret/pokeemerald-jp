@@ -1,34 +1,40 @@
 #include "global.h"
 #include "bg.h"
 #include "event_data.h"
-#include "graphics.h"
 #include "gpu_regs.h"
+#include "graphics.h"
 #include "main.h"
 #include "malloc.h"
 #include "menu.h"
 #include "overworld.h"
 #include "palette.h"
 #include "pokedex_area_screen.h"
-#include "pokedex_area_region_map.h"
 #include "region_map.h"
 #include "roamer.h"
 #include "sound.h"
-#include "sprite.h"
 #include "string_util.h"
-#include "task.h"
 #include "trig.h"
+#include "pokedex_area_region_map.h"
 #include "wild_encounter.h"
-#include "window.h"
 #include "constants/region_map_sections.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
-#define AREA_SCREEN_WIDTH 32
-#define AREA_SCREEN_HEIGHT 20
+// There are two types of indicators for the area screen to show where a Pokémon can occur:
+// - Area glows, which highlight any of the maps in MAP_GROUP_TOWNS_AND_ROUTES that have the species.
+//   These are a tilemap with colored rectangular areas that blends in and out. The positions of the
+//   rectangles is determined by the positions of the matching MAPSEC values on the region map layout.
+// - Area markers, which highlight any of the maps in MAP_GROUP_DUNGEONS or MAP_GROUP_SPECIAL_AREA that
+//   have the species. These are circular sprites that flash twice. The positions of the sprites is
+//   determined by the data for the corresponding MAPSEC in gRegionMapEntries.
 
+// Only maps in the following map groups have their encounters considered for the area screen
 #define MAP_GROUP_TOWNS_AND_ROUTES MAP_GROUP(MAP_PETALBURG_CITY)
 #define MAP_GROUP_DUNGEONS MAP_GROUP(MAP_METEOR_FALLS_1F_1R)
 #define MAP_GROUP_SPECIAL_AREA MAP_GROUP(MAP_SAFARI_ZONE_NORTHWEST)
+
+#define AREA_SCREEN_WIDTH 32
+#define AREA_SCREEN_HEIGHT 20
 
 #define GLOW_FULL      0xFFFF
 #define GLOW_EDGE_R    (1 << 0)
@@ -45,8 +51,8 @@
 #define TAG_AREA_MARKER 2
 #define TAG_AREA_UNKNOWN 3
 
-#define MAX_AREA_HIGHLIGHTS 64
-#define MAX_AREA_MARKERS 32
+#define MAX_AREA_HIGHLIGHTS 64 // Maximum number of rectangular route highlights
+#define MAX_AREA_MARKERS 32 // Maximum number of circular spot highlights
 
 struct OverworldArea
 {
@@ -55,12 +61,12 @@ struct OverworldArea
     mapsec_u16_t regionMapSectionId;
 };
 
-struct PokedexAreaScreen
+struct
 {
-    /*0x000*/ void (*callback)(void);
-    /*0x004*/ MainCallback prev;
-    /*0x008*/ MainCallback next;
-    /*0x00C*/ u16 state;
+    /*0x000*/ void (*callback)(void); // unused
+    /*0x004*/ MainCallback prev; // unused
+    /*0x008*/ MainCallback next; // unused
+    /*0x00C*/ u16 state; // unused
     /*0x00E*/ u16 species;
     /*0x010*/ struct OverworldArea overworldAreasWithMons[MAX_AREA_HIGHLIGHTS];
     /*0x110*/ u16 numOverworldAreas;
@@ -83,41 +89,54 @@ struct PokedexAreaScreen
     /*0xF70*/ u8 charBuffer[64];
     /*0xFB0*/ struct Sprite *areaUnknownSprites[3];
     /*0xFBC*/ u8 areaUnknownGraphicsBuffer[0x600];
-};
+} static EWRAM_DATA *sPokedexAreaScreen = NULL;
 
-static EWRAM_DATA struct PokedexAreaScreen *sPokedexAreaScreen = NULL;
+static void FindMapsWithMon(u16);
+static void BuildAreaGlowTilemap(void);
+static void SetAreaHasMon(u16, u16);
+static void SetSpecialMapHasMon(u16, u16);
+static mapsec_u16_t GetRegionMapSectionId(u8, u8);
+static bool8 MapHasSpecies(const struct WildPokemonHeader *, u16);
+static bool8 MonListHasSpecies(const struct WildPokemonInfo *, u16, u16);
+static void DoAreaGlow(void);
+static void Task_ShowPokedexAreaScreen(u8);
+static void CreateAreaMarkerSprites(void);
+static void LoadAreaUnknownGraphics(void);
+static void CreateAreaUnknownSprites(void);
+static void Task_HandlePokedexAreaScreenInput(u8);
+static void ResetPokedexAreaMapBg(void);
+static void DestroyAreaScreenSprites(void);
 
-static const u32 sAreaGlow_Pal[] ALIGNED(4) = INCGFX_U32("graphics/pokedex/area_glow.png", ".gbapal");
-static const u32 sAreaGlow_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/pokedex/area_glow.png", ".4bpp.lz");
+static const u32 sAreaGlow_Pal[] = INCGFX_U32("graphics/pokedex/area_glow.png", ".gbapal");
+static const u32 sAreaGlow_Gfx[] = INCGFX_U32("graphics/pokedex/area_glow.png", ".4bpp.lz");
 
-static const u16 sSpeciesHiddenFromAreaScreen[] =
-{
-    SPECIES_WYNAUT,
-};
+static const u16 sSpeciesHiddenFromAreaScreen[] = { SPECIES_WYNAUT };
 
-static const mapsec_u16_t sMovingRegionMapSections[] =
+static const mapsec_u16_t sMovingRegionMapSections[3] =
 {
     MAPSEC_MARINE_CAVE,
     MAPSEC_UNDERWATER_MARINE_CAVE,
-    MAPSEC_TERRA_CAVE,
+    MAPSEC_TERRA_CAVE
 };
 
 static const u16 sFeebasData[][3] =
 {
-    { SPECIES_FEEBAS, MAP_GROUP(MAP_ROUTE119), MAP_NUM(MAP_ROUTE119) },
-    { NUM_SPECIES },
+    {SPECIES_FEEBAS, MAP_GROUP(MAP_ROUTE119), MAP_NUM(MAP_ROUTE119)},
+    {NUM_SPECIES}
 };
 
 static const mapsec_u16_t sLandmarkData[][2] =
 {
-    { MAPSEC_SKY_PILLAR,      FLAG_LANDMARK_SKY_PILLAR },
-    { MAPSEC_SEAFLOOR_CAVERN, FLAG_LANDMARK_SEAFLOOR_CAVERN },
-    { MAPSEC_ALTERING_CAVE,   FLAG_LANDMARK_ALTERING_CAVE },
-    { MAPSEC_MIRAGE_TOWER,    FLAG_LANDMARK_MIRAGE_TOWER },
-    { MAPSEC_DESERT_UNDERPASS, FLAG_LANDMARK_DESERT_UNDERPASS },
-    { MAPSEC_ARTISAN_CAVE,    FLAG_LANDMARK_ARTISAN_CAVE },
-    { MAPSEC_NONE },
+    {MAPSEC_SKY_PILLAR,       FLAG_LANDMARK_SKY_PILLAR},
+    {MAPSEC_SEAFLOOR_CAVERN,  FLAG_LANDMARK_SEAFLOOR_CAVERN},
+    {MAPSEC_ALTERING_CAVE,    FLAG_LANDMARK_ALTERING_CAVE},
+    {MAPSEC_MIRAGE_TOWER,     FLAG_LANDMARK_MIRAGE_TOWER},
+    {MAPSEC_DESERT_UNDERPASS, FLAG_LANDMARK_DESERT_UNDERPASS},
+    {MAPSEC_ARTISAN_CAVE,     FLAG_LANDMARK_ARTISAN_CAVE},
+    {MAPSEC_NONE}
 };
+
+#include "data/pokedex_area_glow.h"
 
 static const struct PokedexAreaMapTemplate sPokedexAreaMapTemplate =
 {
@@ -128,25 +147,25 @@ static const struct PokedexAreaMapTemplate sPokedexAreaMapTemplate =
 };
 
 static const u8 sAreaMarkerTiles[];
-static const struct SpriteSheet sAreaMarkerSpriteSheet ALIGNED(4) =
+static const struct SpriteSheet sAreaMarkerSpriteSheet =
 {
     .data = sAreaMarkerTiles, .size = 0x80, .tag = TAG_AREA_MARKER
 };
 
 static const u16 sAreaMarkerPalette[];
-static const struct SpritePalette sAreaMarkerSpritePalette ALIGNED(4) =
+static const struct SpritePalette sAreaMarkerSpritePalette =
 {
     .data = sAreaMarkerPalette, .tag = TAG_AREA_MARKER
 };
 
-static const struct OamData sAreaMarkerOamData ALIGNED(4) =
+static const struct OamData sAreaMarkerOamData =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
     .priority = 1
 };
 
-static const struct SpriteTemplate sAreaMarkerSpriteTemplate ALIGNED(4) =
+static const struct SpriteTemplate sAreaMarkerSpriteTemplate =
 {
     .tileTag = TAG_AREA_MARKER,
     .paletteTag = TAG_AREA_MARKER,
@@ -157,22 +176,22 @@ static const struct SpriteTemplate sAreaMarkerSpriteTemplate ALIGNED(4) =
     .callback = SpriteCallbackDummy
 };
 
-static const u16 sAreaMarkerPalette[] ALIGNED(4) = INCGFX_U16("graphics/pokedex/area_marker.png", ".gbapal");
-static const u8 sAreaMarkerTiles[] ALIGNED(4) = INCGFX_U8("graphics/pokedex/area_marker.png", ".4bpp");
+static const u16 sAreaMarkerPalette[] = INCGFX_U16("graphics/pokedex/area_marker.png", ".gbapal");
+static const u8 sAreaMarkerTiles[] = INCGFX_U8("graphics/pokedex/area_marker.png", ".4bpp");
 
-static const struct SpritePalette sAreaUnknownSpritePalette ALIGNED(4) =
+static const struct SpritePalette sAreaUnknownSpritePalette =
 {
     .data = gPokedexAreaScreenAreaUnknown_Pal, .tag = TAG_AREA_UNKNOWN
 };
 
-static const struct OamData sAreaUnknownOamData ALIGNED(4) =
+static const struct OamData sAreaUnknownOamData =
 {
     .shape = SPRITE_SHAPE(32x32),
     .size = SPRITE_SIZE(32x32),
     .priority = 1
 };
 
-static const struct SpriteTemplate sAreaUnknownSpriteTemplate ALIGNED(4) =
+static const struct SpriteTemplate sAreaUnknownSpriteTemplate =
 {
     .tileTag = TAG_AREA_UNKNOWN,
     .paletteTag = TAG_AREA_UNKNOWN,
@@ -183,34 +202,15 @@ static const struct SpriteTemplate sAreaUnknownSpriteTemplate ALIGNED(4) =
     .callback = SpriteCallbackDummy
 };
 
-ALIGNED(4) const u16 gPokedexAreaScreenAreaUnknown_Pal[] = INCGFX_U16("graphics/pokedex/area_unknown.png", ".gbapal");
-ALIGNED(4) const u32 gPokedexAreaScreenAreaUnknown_Gfx[] = INCGFX_U32("graphics/pokedex/area_unknown.png", ".4bpp.lz");
+const u16 gPokedexAreaScreenAreaUnknown_Pal[] = INCGFX_U16("graphics/pokedex/area_unknown.png", ".gbapal");
+const u32 gPokedexAreaScreenAreaUnknown_Gfx[] = INCGFX_U32("graphics/pokedex/area_unknown.png", ".4bpp.lz");
 
-bool8 DrawAreaGlow(void);
-void FindMapsWithMon(u16 species);
-void BuildAreaGlowTilemap(void);
-void SetAreaHasMon(u16 mapGroup, u16 mapNum);
-void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum);
-mapsec_u16_t GetRegionMapSectionId(u8 mapGroup, u8 mapNum);
-bool8 MapHasMon(const struct WildPokemonHeader *info, u16 species);
-bool8 MonListHasMon(const struct WildPokemonInfo *info, u16 species, u16 size);
-void StartAreaGlow(void);
-void DoAreaGlow(void);
-void Task_PokedexAreaScreen_0(u8 taskId);
-void Task_PokedexAreaScreen_1(u8 taskId);
-void sub_0813D7B8(void);
-void CreateAreaMarkerSprites(void);
-void DestroyAreaMarkerSprites(void);
-void LoadAreaUnknownGraphics(void);
-void CreateAreaUnknownSprites(void);
-void EvolutionScene(struct Pokemon *mon, u16 postEvoSpecies, bool8 canStopEvo, u8 partyId);
-
-void ResetDrawAreaGlowState(void)
+static void ResetDrawAreaGlowState(void)
 {
     sPokedexAreaScreen->drawAreaGlowState = 0;
 }
 
-bool8 DrawAreaGlow(void)
+static bool8 DrawAreaGlow(void)
 {
     switch (sPokedexAreaScreen->drawAreaGlowState)
     {
@@ -227,12 +227,12 @@ bool8 DrawAreaGlow(void)
     case 3:
         if (!FreeTempTileDataBuffersIfPossible())
         {
-            CpuSet(sAreaGlow_Pal, &gPlttBufferUnfaded[BG_PLTT_ID(10)], 0x04000008);
+            CpuCopy32(sAreaGlow_Pal, &gPlttBufferUnfaded[BG_PLTT_ID(GLOW_PALETTE)], sizeof(sAreaGlow_Pal));
             sPokedexAreaScreen->drawAreaGlowState++;
         }
         return TRUE;
     case 4:
-        ChangeBgY(2, -0x800, BG_COORD_SET);
+        ChangeBgY(2, -BG_SCREEN_SIZE, BG_COORD_SET);
         break;
     default:
         return FALSE;
@@ -242,7 +242,7 @@ bool8 DrawAreaGlow(void)
     return TRUE;
 }
 
-void FindMapsWithMon(u16 species)
+static void FindMapsWithMon(u16 species)
 {
     u16 i;
     struct Roamer *roamer;
@@ -258,12 +258,18 @@ void FindMapsWithMon(u16 species)
         sPokedexAreaScreen->numOverworldAreas = 0;
         sPokedexAreaScreen->numSpecialAreas = 0;
 
-        for (i = 0; i < 1; i++)
+        // Check if this species should be hidden from the area map.
+        // This only applies to Wynaut, to hide the encounters on Mirage Island.
+        for (i = 0; i < ARRAY_COUNT(sSpeciesHiddenFromAreaScreen); i++)
         {
             if (sSpeciesHiddenFromAreaScreen[i] == species)
                 return;
         }
 
+        // Add Pokémon with special encounter circumstances (i.e. not listed
+        // in the regular wild encounter table) to the area map.
+        // This only applies to Feebas on Route 119, but it was clearly set
+        // up to allow handling others.
         for (i = 0; sFeebasData[i][0] != NUM_SPECIES; i++)
         {
             if (species == sFeebasData[i][0])
@@ -281,9 +287,10 @@ void FindMapsWithMon(u16 species)
             }
         }
 
+        // Add regular species to the area map
         for (i = 0; gWildMonHeaders[i].mapGroup != MAP_GROUP(MAP_UNDEFINED); i++)
         {
-            if (MapHasMon(&gWildMonHeaders[i], species))
+            if (MapHasSpecies(&gWildMonHeaders[i], species))
             {
                 switch (gWildMonHeaders[i].mapGroup)
                 {
@@ -300,12 +307,12 @@ void FindMapsWithMon(u16 species)
     }
     else
     {
+        // This is the roamer's species, show where the roamer is currently
         sPokedexAreaScreen->numSpecialAreas = 0;
         if (roamer->active)
         {
             GetRoamerLocation(&sPokedexAreaScreen->overworldAreasWithMons[0].mapGroup, &sPokedexAreaScreen->overworldAreasWithMons[0].mapNum);
-            sPokedexAreaScreen->overworldAreasWithMons[0].regionMapSectionId =
-                Overworld_GetMapHeaderByGroupAndId(sPokedexAreaScreen->overworldAreasWithMons[0].mapGroup, sPokedexAreaScreen->overworldAreasWithMons[0].mapNum)->regionMapSectionId;
+            sPokedexAreaScreen->overworldAreasWithMons[0].regionMapSectionId = Overworld_GetMapHeaderByGroupAndId(sPokedexAreaScreen->overworldAreasWithMons[0].mapGroup, sPokedexAreaScreen->overworldAreasWithMons[0].mapNum)->regionMapSectionId;
             sPokedexAreaScreen->numOverworldAreas = 1;
         }
         else
@@ -315,19 +322,18 @@ void FindMapsWithMon(u16 species)
     }
 }
 
-void SetAreaHasMon(u16 mapGroup, u16 mapNum)
+static void SetAreaHasMon(u16 mapGroup, u16 mapNum)
 {
     if (sPokedexAreaScreen->numOverworldAreas < MAX_AREA_HIGHLIGHTS)
     {
         sPokedexAreaScreen->overworldAreasWithMons[sPokedexAreaScreen->numOverworldAreas].mapGroup = mapGroup;
         sPokedexAreaScreen->overworldAreasWithMons[sPokedexAreaScreen->numOverworldAreas].mapNum = mapNum;
-        sPokedexAreaScreen->overworldAreasWithMons[sPokedexAreaScreen->numOverworldAreas].regionMapSectionId =
-            CorrectSpecialMapSecId(Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)->regionMapSectionId);
+        sPokedexAreaScreen->overworldAreasWithMons[sPokedexAreaScreen->numOverworldAreas].regionMapSectionId = CorrectSpecialMapSecId(Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)->regionMapSectionId);
         sPokedexAreaScreen->numOverworldAreas++;
     }
 }
 
-void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum)
+static void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum)
 {
     int i;
 
@@ -336,18 +342,21 @@ void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum)
         mapsec_u16_t regionMapSectionId = GetRegionMapSectionId(mapGroup, mapNum);
         if (regionMapSectionId < MAPSEC_NONE)
         {
-            for (i = 0; (u32)i < 3; i++)
+            // Don't highlight the area if it's a moving area (Marine/Terra Cave)
+            for (i = 0; i < ARRAY_COUNT(sMovingRegionMapSections); i++)
             {
                 if (regionMapSectionId == sMovingRegionMapSections[i])
                     return;
             }
 
+            // Don't highlight the area if it's an undiscovered landmark (e.g. Sky Pillar)
             for (i = 0; sLandmarkData[i][0] != MAPSEC_NONE; i++)
             {
                 if (regionMapSectionId == sLandmarkData[i][0] && !FlagGet(sLandmarkData[i][1]))
                     return;
             }
 
+            // Check if this special area is already being tracked
             for (i = 0; i < sPokedexAreaScreen->numSpecialAreas; i++)
             {
                 if (sPokedexAreaScreen->specialAreaRegionMapSectionIds[i] == regionMapSectionId)
@@ -356,6 +365,7 @@ void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum)
 
             if (i == sPokedexAreaScreen->numSpecialAreas)
             {
+                // New special area
                 sPokedexAreaScreen->specialAreaRegionMapSectionIds[i] = regionMapSectionId;
                 sPokedexAreaScreen->numSpecialAreas++;
             }
@@ -363,13 +373,14 @@ void SetSpecialMapHasMon(u16 mapGroup, u16 mapNum)
     }
 }
 
-mapsec_u16_t GetRegionMapSectionId(u8 mapGroup, u8 mapNum)
+static mapsec_u16_t GetRegionMapSectionId(u8 mapGroup, u8 mapNum)
 {
     return Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)->regionMapSectionId;
 }
 
-bool8 MapHasMon(const struct WildPokemonHeader *info, u16 species)
+static bool8 MapHasSpecies(const struct WildPokemonHeader *info, u16 species)
 {
+    // If this is a header for Altering Cave, skip it if it's not the current Altering Cave encounter set
     if (GetRegionMapSectionId(info->mapGroup, info->mapNum) == MAPSEC_ALTERING_CAVE)
     {
         sPokedexAreaScreen->alteringCaveCounter++;
@@ -377,21 +388,26 @@ bool8 MapHasMon(const struct WildPokemonHeader *info, u16 species)
             return FALSE;
     }
 
-    if (MonListHasMon(info->landMonsInfo, species, NUM_LAND_MONS_ENCOUNTER_SLOTS))
+    if (MonListHasSpecies(info->landMonsInfo, species, NUM_LAND_MONS_ENCOUNTER_SLOTS))
         return TRUE;
-    if (MonListHasMon(info->waterMonsInfo, species, NUM_WATER_MONS_ENCOUNTER_SLOTS))
+    if (MonListHasSpecies(info->waterMonsInfo, species, NUM_WATER_MONS_ENCOUNTER_SLOTS))
         return TRUE;
-    if (MonListHasMon(info->fishingMonsInfo, species, NUM_LAND_MONS_ENCOUNTER_SLOTS))
+// When searching the fishing encounters, this incorrectly uses the size of the land encounters.
+// As a result it's reading out of bounds of the fishing encounters tables.
+#ifdef BUGFIX
+    if (MonListHasSpecies(info->fishingMonsInfo, species, NUM_FISHING_MONS_ENCOUNTER_SLOTS))
+#else
+    if (MonListHasSpecies(info->fishingMonsInfo, species, NUM_LAND_MONS_ENCOUNTER_SLOTS))
+#endif
         return TRUE;
-    if (MonListHasMon(info->rockSmashMonsInfo, species, NUM_ROCK_SMASH_MONS_ENCOUNTER_SLOTS))
+    if (MonListHasSpecies(info->rockSmashMonsInfo, species, NUM_ROCK_SMASH_MONS_ENCOUNTER_SLOTS))
         return TRUE;
     return FALSE;
 }
 
-bool8 MonListHasMon(const struct WildPokemonInfo *info, u16 species, u16 size)
+static bool8 MonListHasSpecies(const struct WildPokemonInfo *info, u16 species, u16 size)
 {
     u16 i;
-
     if (info != NULL)
     {
         for (i = 0; i < size; i++)
@@ -403,536 +419,149 @@ bool8 MonListHasMon(const struct WildPokemonInfo *info, u16 species, u16 size)
     return FALSE;
 }
 
-// Byte-exact JP exception: this 0x3E4-byte tilemap state machine has an
-// 11-entry edge/corner dispatch and data layout absent from the US 0x2BC C
-// body, so agbcc cannot currently reproduce its branch-expanded ROM code.
-__attribute__((naked)) void BuildAreaGlowTilemap(void)
+static void BuildAreaGlowTilemap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _0813D0F4\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r5, sb\n\t"
-        "	movs r4, #0x8b\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _0813D0F8\n\t"
-        "_0813CF04:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	cmp r7, r2\n\t"
-        "	bls _0813CF04\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhs _0813CF92\n\t"
-        "	mov r3, sb\n\t"
-        "_0813CF2C:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r7, r7, #2\n\t"
-        "	mov sl, r7\n\t"
-        "_0813CF38:\n\t"
-        "	movs r4, #0\n\t"
-        "_0813CF3A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	bl GetRegionMapSecIdAt\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	mov r7, sl\n\t"
-        "	adds r1, r2, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1, #0x12]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0813CF64\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	movs r7, #0x8b\n\t"
-        "	lsls r7, r7, #1\n\t"
-        "	adds r1, r2, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0813D0FC\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813CF64:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x1f\n\t"
-        "	bls _0813CF3A\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	bls _0813CF38\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r7, r0\n\t"
-        "	blo _0813CF2C\n\t"
-        "_0813CF92:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, _0813D0F4\n\t"
-        "	mov ip, r7\n\t"
-        "	movs r7, #0x8b\n\t"
-        "	lsls r7, r7, #1\n\t"
-        "	ldr r3, _0813D0FC\n\t"
-        "_0813CFA0:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	mov sl, r0\n\t"
-        "_0813CFA6:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r2, r0, r7\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0813D0B2\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0813CFD0\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813CFD0\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813CFD0:\n\t"
-        "	adds r2, r5, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	cmp r4, #0x1f\n\t"
-        "	beq _0813CFEE\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	cmp r1, r3\n\t"
-        "	beq _0813CFEE\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_0813CFEE:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0813D00C\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #0x20\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D00C\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D00C:\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	beq _0813D02A\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D02A\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D02A:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0813D04C\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0813D04C\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #0x21\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D04C\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D04C:\n\t"
-        "	cmp r4, #0x1f\n\t"
-        "	beq _0813D06E\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0813D06E\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #0x1f\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D06E\n\t"
-        "	movs r0, #0x40\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D06E:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0813D090\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	beq _0813D090\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x1f\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D090\n\t"
-        "	movs r0, #0x20\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D090:\n\t"
-        "	cmp r4, #0x1f\n\t"
-        "	beq _0813D0B2\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	beq _0813D0B2\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x21\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0813D0B2\n\t"
-        "	movs r0, #0x80\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D0B2:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x1f\n\t"
-        "	bhi _0813D0C4\n\t"
-        "	b _0813CFA6\n\t"
-        "_0813D0C4:\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	bhi _0813D0D0\n\t"
-        "	b _0813CFA0\n\t"
-        "_0813D0D0:\n\t"
-        "	movs r7, #0\n\t"
-        "_0813D0D2:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	movs r6, #0x8b\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldrh r4, [r3]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ldr r0, _0813D0FC\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0813D104\n\t"
-        "	ldr r0, _0813D100\n\t"
-        "	strh r0, [r3]\n\t"
-        "	b _0813D2A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813D0F4: .4byte sPokedexAreaScreen\n\t"
-        "_0813D0F8: .4byte 0x0000027F\n\t"
-        "_0813D0FC: .4byte 0x0000FFFF\n\t"
-        "_0813D100: .4byte 0x0000A010\n\t"
-        "_0813D104:\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0813D10A\n\t"
-        "	b _0813D2A8\n\t"
-        "_0813D10A:\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	orrs r1, r4\n\t"
-        "	strh r1, [r3]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813D124\n\t"
-        "	ldr r0, _0813D198\n\t"
-        "	ands r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "_0813D124:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813D13C\n\t"
-        "	ldr r0, _0813D19C\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_0813D13C:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813D154\n\t"
-        "	ldr r0, _0813D1A0\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_0813D154:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813D16C\n\t"
-        "	ldr r0, _0813D1A4\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_0813D16C:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r4, r0, r5\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0813D186\n\t"
-        "	b _0813D2A8\n\t"
-        "_0813D186:\n\t"
-        "	strh r1, [r4]\n\t"
-        "	cmp r3, #0xa\n\t"
-        "	bls _0813D18E\n\t"
-        "	b _0813D2A8\n\t"
-        "_0813D18E:\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	ldr r1, _0813D1A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813D198: .4byte 0x0000FFCF\n\t"
-        "_0813D19C: .4byte 0x0000FF3F\n\t"
-        "_0813D1A0: .4byte 0x0000FFAF\n\t"
-        "_0813D1A4: .4byte 0x0000FF5F\n\t"
-        "_0813D1A8: .4byte _0813D1AC\n\t"
-        "_0813D1AC:\n\t"
-        "	.4byte _0813D1D8\n\t"
-        "	.4byte _0813D208\n\t"
-        "	.4byte _0813D1F0\n\t"
-        "	.4byte _0813D2A8\n\t"
-        "	.4byte _0813D254\n\t"
-        "	.4byte _0813D284\n\t"
-        "	.4byte _0813D284\n\t"
-        "	.4byte _0813D2A8\n\t"
-        "	.4byte _0813D224\n\t"
-        "	.4byte _0813D296\n\t"
-        "	.4byte _0813D296\n\t"
-        "_0813D1D8:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D2A8\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0x8b\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	lsrs r2, r2, #4\n\t"
-        "	b _0813D21E\n\t"
-        "_0813D1F0:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D2A8\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0x8b\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0x1e\n\t"
-        "	lsrs r2, r2, #4\n\t"
-        "	b _0813D21E\n\t"
-        "_0813D208:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D2A8\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0x8b\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0x20\n\t"
-        "	lsrs r2, r2, #6\n\t"
-        "_0813D21E:\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0813D2A8\n\t"
-        "_0813D224:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D2A8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsrs r3, r0, #0x1f\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D240\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r3, r0\n\t"
-        "_0813D240:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x8b\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _0813D2A6\n\t"
-        "_0813D254:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D2A8\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsrs r3, r0, #0x1f\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0813D270\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r3, r0\n\t"
-        "_0813D270:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x8b\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #0x21\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _0813D2A6\n\t"
-        "_0813D284:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x8b\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #0x27\n\t"
-        "	b _0813D2A6\n\t"
-        "_0813D296:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x8b\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #0x25\n\t"
-        "_0813D2A6:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813D2A8:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	ldr r0, _0813D2C8\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhi _0813D2B6\n\t"
-        "	b _0813D0D2\n\t"
-        "_0813D2B6:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813D2C8: .4byte 0x0000027F\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i, y, x, j;
+
+    // Reset tilemap
+    for (i = 0; i < ARRAY_COUNT(sPokedexAreaScreen->areaGlowTilemap); i++)
+        sPokedexAreaScreen->areaGlowTilemap[i] = 0;
+
+    // For each area with this species, scan the region map layout and find any locations that have a matching mapsec.
+    // Add a "full glow" indicator for these matching spaces.
+    for (i = 0; i < sPokedexAreaScreen->numOverworldAreas; i++)
+    {
+        j = 0;
+        for (y = 0; y < AREA_SCREEN_HEIGHT; y++)
+        {
+            for (x = 0; x < AREA_SCREEN_WIDTH; x++)
+            {
+                if (GetRegionMapSecIdAt(x, y) == sPokedexAreaScreen->overworldAreasWithMons[i].regionMapSectionId)
+                    sPokedexAreaScreen->areaGlowTilemap[j] = GLOW_FULL;
+                j++;
+            }
+        }
+    }
+
+    // Scan the tilemap. For every "full glow" indicator added above, fill in its edges and corners.
+    j = 0;
+    for (y = 0; y < AREA_SCREEN_HEIGHT; y++)
+    {
+        for (x = 0; x < AREA_SCREEN_WIDTH; x++)
+        {
+            if (sPokedexAreaScreen->areaGlowTilemap[j] == GLOW_FULL)
+            {
+                // The "tile != GLOW_FULL" check is pointless in all of these conditionals,
+                // since there's no harm in OR'ing 0xFFFF with anything else.
+
+                // Edges
+                if (x != 0 && sPokedexAreaScreen->areaGlowTilemap[j - 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j - 1] |= GLOW_EDGE_L;
+                if (x != AREA_SCREEN_WIDTH - 1 && sPokedexAreaScreen->areaGlowTilemap[j + 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j + 1] |= GLOW_EDGE_R;
+                if (y != 0 && sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH] |= GLOW_EDGE_T;
+                if (y != AREA_SCREEN_HEIGHT - 1 && sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH] |= GLOW_EDGE_B;
+
+                // Corners
+                if (x != 0 && y != 0 && sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH - 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH - 1] |= GLOW_CORNER_TL;
+                if (x != AREA_SCREEN_WIDTH - 1 && y != 0 && sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH + 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j - AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_TR;
+                if (x != 0 && y != AREA_SCREEN_HEIGHT - 1 && sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH - 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH - 1] |= GLOW_CORNER_BL;
+                if (x != AREA_SCREEN_WIDTH - 1 && y != AREA_SCREEN_HEIGHT - 1 && sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH + 1] != GLOW_FULL)
+                    sPokedexAreaScreen->areaGlowTilemap[j + AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_BR;
+            }
+
+            j++;
+        }
+    }
+
+    // Scan the tilemap again. Replace the "full tile" indicators with the actual tile id,
+    // and remove corner flags when they're overlapped by an edge.
+    for (i = 0; i < ARRAY_COUNT(sPokedexAreaScreen->areaGlowTilemap); i++)
+    {
+        if (sPokedexAreaScreen->areaGlowTilemap[i] == GLOW_FULL)
+        {
+            sPokedexAreaScreen->areaGlowTilemap[i] = GLOW_TILE_FULL;
+            sPokedexAreaScreen->areaGlowTilemap[i] |= (GLOW_PALETTE << 12);
+        }
+        else if (sPokedexAreaScreen->areaGlowTilemap[i])
+        {
+            u16 edges, corners;
+            u32 cornerMask;
+
+            sPokedexAreaScreen->areaGlowTilemap[i] |= (GLOW_PALETTE << 12);
+
+            // Get rid of overlapping flags.
+            if (sPokedexAreaScreen->areaGlowTilemap[i] & GLOW_EDGE_L)
+                sPokedexAreaScreen->areaGlowTilemap[i] &= ~(GLOW_CORNER_TL | GLOW_CORNER_BL);
+            if (sPokedexAreaScreen->areaGlowTilemap[i] & GLOW_EDGE_R)
+                sPokedexAreaScreen->areaGlowTilemap[i] &= ~(GLOW_CORNER_TR | GLOW_CORNER_BR);
+            if (sPokedexAreaScreen->areaGlowTilemap[i] & GLOW_EDGE_T)
+                sPokedexAreaScreen->areaGlowTilemap[i] &= ~(GLOW_CORNER_TR | GLOW_CORNER_TL);
+            if (sPokedexAreaScreen->areaGlowTilemap[i] & GLOW_EDGE_B)
+                sPokedexAreaScreen->areaGlowTilemap[i] &= ~(GLOW_CORNER_BR | GLOW_CORNER_BL);
+
+            // JP calculates tile indices directly instead of using a lookup table.
+            edges = sPokedexAreaScreen->areaGlowTilemap[i] & 0x0F;
+            corners = sPokedexAreaScreen->areaGlowTilemap[i] & 0xF0;
+            if (corners)
+            {
+                sPokedexAreaScreen->areaGlowTilemap[i] &= 0x0F;
+                switch (edges)
+                {
+                case 0:
+                    if (corners != 0)
+                        sPokedexAreaScreen->areaGlowTilemap[i] += (corners >> 4) + 0x10;
+                    break;
+                case GLOW_EDGE_L:
+                    if (corners != 0)
+                        sPokedexAreaScreen->areaGlowTilemap[i] += (corners >> 4) + 0x1E;
+                    break;
+                case GLOW_EDGE_R:
+                    if (corners != 0)
+                        sPokedexAreaScreen->areaGlowTilemap[i] += (corners >> 6) + 0x20;
+                    break;
+                case GLOW_EDGE_T:
+                    if (corners != 0)
+                    {
+                        cornerMask = 0;
+                        if (corners & GLOW_CORNER_BR)
+                            cornerMask |= 1;
+                        if (corners & GLOW_CORNER_BL)
+                            cornerMask |= 2;
+                        sPokedexAreaScreen->areaGlowTilemap[i] += cornerMask + 0x20;
+                    }
+                    break;
+                case GLOW_EDGE_B:
+                    if (corners != 0)
+                    {
+                        cornerMask = 0;
+                        if (corners & GLOW_CORNER_TR)
+                            cornerMask |= 1;
+                        if (corners & GLOW_CORNER_TL)
+                            cornerMask |= 2;
+                        sPokedexAreaScreen->areaGlowTilemap[i] += cornerMask + 0x21;
+                    }
+                    break;
+                case GLOW_EDGE_B | GLOW_EDGE_R:
+                case GLOW_EDGE_B | GLOW_EDGE_L:
+                    sPokedexAreaScreen->areaGlowTilemap[i] += 0x27;
+                    break;
+                case GLOW_EDGE_T | GLOW_EDGE_R:
+                case GLOW_EDGE_T | GLOW_EDGE_L:
+                    sPokedexAreaScreen->areaGlowTilemap[i] += 0x25;
+                    break;
+                }
+            }
+        }
+    }
 }
 
-void StartAreaGlow(void)
+static void StartAreaGlow(void)
 {
     if (sPokedexAreaScreen->numSpecialAreas && sPokedexAreaScreen->numOverworldAreas == 0)
         sPokedexAreaScreen->showingMarkers = TRUE;
@@ -949,21 +578,21 @@ void StartAreaGlow(void)
     DoAreaGlow();
 }
 
-void DoAreaGlow(void)
+static void DoAreaGlow(void)
 {
-    u16 x;
-    u16 y;
+    u16 x, y;
     u16 i;
 
     if (!sPokedexAreaScreen->showingMarkers)
     {
+        // Showing area glow
         if (sPokedexAreaScreen->markerTimer == 0)
         {
             sPokedexAreaScreen->glowTimer++;
             if (sPokedexAreaScreen->glowTimer & 1)
-                sPokedexAreaScreen->areaShadeBldArgLo = (sPokedexAreaScreen->areaShadeBldArgLo + 4) & 0x7F;
+                sPokedexAreaScreen->areaShadeBldArgLo = (sPokedexAreaScreen->areaShadeBldArgLo + 4) & 0x7f;
             else
-                sPokedexAreaScreen->areaShadeBldArgHi = (sPokedexAreaScreen->areaShadeBldArgHi + 4) & 0x7F;
+                sPokedexAreaScreen->areaShadeBldArgHi = (sPokedexAreaScreen->areaShadeBldArgHi + 4) & 0x7f;
 
             x = gSineTable[sPokedexAreaScreen->areaShadeBldArgLo] >> 4;
             y = gSineTable[sPokedexAreaScreen->areaShadeBldArgHi] >> 4;
@@ -971,28 +600,32 @@ void DoAreaGlow(void)
             sPokedexAreaScreen->markerTimer = 0;
             if (sPokedexAreaScreen->glowTimer == 64)
             {
+                // Done glowing, reset and try to switch to the special area markers
                 sPokedexAreaScreen->glowTimer = 0;
                 if (sPokedexAreaScreen->numSpecialAreas != 0)
                     sPokedexAreaScreen->showingMarkers = TRUE;
             }
         }
         else
-        {
             sPokedexAreaScreen->markerTimer--;
-        }
     }
     else
     {
+        // Showing special area markers
         sPokedexAreaScreen->markerTimer++;
         if (sPokedexAreaScreen->markerTimer > 12)
         {
             sPokedexAreaScreen->markerTimer = 0;
+
+            // Flash the marker
+            // With a max of 4, the marker will disappear twice
             sPokedexAreaScreen->markerFlashCounter++;
             for (i = 0; i < sPokedexAreaScreen->numSpecialAreas; i++)
                 sPokedexAreaScreen->areaMarkerSprites[i]->invisible = sPokedexAreaScreen->markerFlashCounter & 1;
 
             if (sPokedexAreaScreen->markerFlashCounter > 4)
             {
+                // Done flashing, reset and try to switch to the area glow
                 sPokedexAreaScreen->markerFlashCounter = 1;
                 if (sPokedexAreaScreen->numOverworldAreas != 0)
                     sPokedexAreaScreen->showingMarkers = FALSE;
@@ -1000,6 +633,8 @@ void DoAreaGlow(void)
         }
     }
 }
+
+#define tState data[0]
 
 void ShowPokedexAreaScreen(u16 species, u8 *screenSwitchState)
 {
@@ -1009,13 +644,13 @@ void ShowPokedexAreaScreen(u16 species, u8 *screenSwitchState)
     sPokedexAreaScreen->species = species;
     sPokedexAreaScreen->screenSwitchState = screenSwitchState;
     screenSwitchState[0] = 0;
-    taskId = CreateTask(Task_PokedexAreaScreen_0, 0);
-    gTasks[taskId].data[0] = 0;
+    taskId = CreateTask(Task_ShowPokedexAreaScreen, 0);
+    gTasks[taskId].tState = 0;
 }
 
-void Task_PokedexAreaScreen_0(u8 taskId)
+static void Task_ShowPokedexAreaScreen(u8 taskId)
 {
-    switch (gTasks[taskId].data[0])
+    switch (gTasks[taskId].tState)
     {
     case 0:
         ResetSpriteData();
@@ -1027,7 +662,7 @@ void Task_PokedexAreaScreen_0(u8 taskId)
     case 1:
         SetBgAttribute(3, BG_ATTR_CHARBASEINDEX, 3);
         LoadPokedexAreaMapGfx(&sPokedexAreaMapTemplate);
-        StringFill(sPokedexAreaScreen->charBuffer, 0, 10);
+        StringFill(sPokedexAreaScreen->charBuffer, CHAR_SPACE, 10);
         break;
     case 2:
         if (TryShowPokedexAreaMap() == TRUE)
@@ -1056,31 +691,32 @@ void Task_PokedexAreaScreen_0(u8 taskId)
         CreateAreaUnknownSprites();
         break;
     case 9:
-        BeginNormalPaletteFade(-0x15, 0, 16, 0, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 16, 0, RGB_BLACK);
         break;
     case 10:
-        SetGpuReg(REG_OFFSET_BLDCNT, 0x3F41);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG0 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG0 | BLDCNT_TGT2_ALL);
         StartAreaGlow();
         ShowBg(2);
-        ShowBg(3);
+        ShowBg(3); // TryShowPokedexAreaMap will have done this already
         SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON);
         break;
     case 11:
-        gTasks[taskId].func = Task_PokedexAreaScreen_1;
-        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_HandlePokedexAreaScreenInput;
+        gTasks[taskId].tState = 0;
         return;
     }
 
-    gTasks[taskId].data[0]++;
+    gTasks[taskId].tState++;
 }
 
-void Task_PokedexAreaScreen_1(u8 taskId)
+static void Task_HandlePokedexAreaScreenInput(u8 taskId)
 {
     DoAreaGlow();
-    switch (gTasks[taskId].data[0])
+    switch (gTasks[taskId].tState)
     {
     default:
-        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].tState = 0;
+        // fall through
     case 0:
         if (gPaletteFade.active)
             return;
@@ -1097,36 +733,34 @@ void Task_PokedexAreaScreen_1(u8 taskId)
             PlaySE(SE_DEX_PAGE);
         }
         else
-        {
             return;
-        }
         break;
     case 2:
-        BeginNormalPaletteFade(-0x15, 0, 0, 16, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 16, RGB_BLACK);
         break;
     case 3:
         if (gPaletteFade.active)
             return;
-        DestroyAreaMarkerSprites();
+        DestroyAreaScreenSprites();
         sPokedexAreaScreen->screenSwitchState[0] = gTasks[taskId].data[1];
-        sub_0813D7B8();
+        ResetPokedexAreaMapBg();
         DestroyTask(taskId);
         FreePokedexAreaMapBgNum();
-        Free(sPokedexAreaScreen);
-        sPokedexAreaScreen = NULL;
+        FREE_AND_SET_NULL(sPokedexAreaScreen);
         return;
     }
 
-    gTasks[taskId].data[0]++;
+    gTasks[taskId].tState++;
 }
 
-void sub_0813D7B8(void)
+static void ResetPokedexAreaMapBg(void)
 {
     SetBgAttribute(3, BG_ATTR_CHARBASEINDEX, 0);
     SetBgAttribute(3, BG_ATTR_PALETTEMODE, 0);
 }
 
-void CreateAreaMarkerSprites(void)
+// Creates the circular sprites to highlight special areas (like caves) where a Pokémon can be found
+static void CreateAreaMarkerSprites(void)
 {
     u8 spriteId;
     static s16 x;
@@ -1142,7 +776,7 @@ void CreateAreaMarkerSprites(void)
     {
         mapSecId = sPokedexAreaScreen->specialAreaRegionMapSectionIds[i];
         x = 8 * (gRegionMapEntries[mapSecId].x + 1) + 4;
-        y = 8 * gRegionMapEntries[mapSecId].y + 28;
+        y = 8 * (gRegionMapEntries[mapSecId].y) + 28;
         x += 4 * (gRegionMapEntries[mapSecId].width - 1);
         y += 4 * (gRegionMapEntries[mapSecId].height - 1);
         spriteId = CreateSprite(&sAreaMarkerSpriteTemplate, x, y, 0);
@@ -1156,50 +790,52 @@ void CreateAreaMarkerSprites(void)
     sPokedexAreaScreen->numAreaMarkerSprites = numSprites;
 }
 
-void DestroyAreaMarkerSprites(void)
+static void DestroyAreaScreenSprites(void)
 {
     u16 i;
 
+    // Destroy area marker sprites
     FreeSpriteTilesByTag(TAG_AREA_MARKER);
     FreeSpritePaletteByTag(TAG_AREA_MARKER);
     for (i = 0; i < sPokedexAreaScreen->numAreaMarkerSprites; i++)
         DestroySprite(sPokedexAreaScreen->areaMarkerSprites[i]);
 
+    // Destroy "Area Unknown" sprites
     FreeSpriteTilesByTag(TAG_AREA_UNKNOWN);
     FreeSpritePaletteByTag(TAG_AREA_UNKNOWN);
-    for (i = 0; i < 3; i++)
+    for (i = 0; i < ARRAY_COUNT(sPokedexAreaScreen->areaUnknownSprites); i++)
     {
         if (sPokedexAreaScreen->areaUnknownSprites[i])
             DestroySprite(sPokedexAreaScreen->areaUnknownSprites[i]);
     }
 }
 
-void LoadAreaUnknownGraphics(void)
+static void LoadAreaUnknownGraphics(void)
 {
-    struct SpriteSheet spriteSheet =
-    {
+    struct SpriteSheet spriteSheet = {
         .data = sPokedexAreaScreen->areaUnknownGraphicsBuffer,
         .size = sizeof(sPokedexAreaScreen->areaUnknownGraphicsBuffer),
         .tag = TAG_AREA_UNKNOWN,
     };
-
     LZ77UnCompWram(gPokedexAreaScreenAreaUnknown_Gfx, sPokedexAreaScreen->areaUnknownGraphicsBuffer);
     LoadSpriteSheet(&spriteSheet);
     LoadSpritePalette(&sAreaUnknownSpritePalette);
 }
 
-void CreateAreaUnknownSprites(void)
+static void CreateAreaUnknownSprites(void)
 {
     u16 i;
 
     if (sPokedexAreaScreen->numOverworldAreas || sPokedexAreaScreen->numSpecialAreas)
     {
-        for (i = 0; i < 3; i++)
+        // The current species is present on the map, don't create any "Area Unknown" sprites
+        for (i = 0; i < ARRAY_COUNT(sPokedexAreaScreen->areaUnknownSprites); i++)
             sPokedexAreaScreen->areaUnknownSprites[i] = NULL;
     }
     else
     {
-        for (i = 0; i < 3; i++)
+        // The current species is absent on the map, try to create "Area Unknown" sprites
+        for (i = 0; i < ARRAY_COUNT(sPokedexAreaScreen->areaUnknownSprites); i++)
         {
             u8 spriteId = CreateSprite(&sAreaUnknownSpriteTemplate, i * 32 + 160, 140, 0);
             if (spriteId != MAX_SPRITES)
@@ -1209,87 +845,9 @@ void CreateAreaUnknownSprites(void)
             }
             else
             {
+                // Failed to create sprite
                 sPokedexAreaScreen->areaUnknownSprites[i] = NULL;
             }
         }
     }
-}
-
-void sub_0813DAB4(void)
-{
-    UpdatePaletteFade();
-    RunTasks();
-}
-
-// Byte-exact exception: agbcc preserves r8 for the final EvolutionScene
-// argument in every C shape audited, yielding 0x88 or 0x8C bytes rather than
-// this ROM function's 0x80-byte r4-r7-only register allocation.
-__attribute__((naked)) void sub_0813DAC4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r1, _0813DAE8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813DAEC\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0813DB04\n\t"
-        "	b _0813DB34\n\t"
-        "	.align 2, 0\n\t"
-        "_0813DAE8: .4byte gTasks\n\t"
-        "_0813DAEC:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldrh r0, [r6, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _0813DB34\n\t"
-        "_0813DB04:\n\t"
-        "	ldr r0, _0813DB3C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813DB34\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0813DB40\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	ldrh r4, [r6, #0xc]\n\t"
-        "	ldrb r5, [r6, #0xe]\n\t"
-        "	ldrb r6, [r6, #0x1c]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl EvolutionScene\n\t"
-        "_0813DB34:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813DB3C: .4byte gPaletteFade\n\t"
-        "_0813DB40: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
 }

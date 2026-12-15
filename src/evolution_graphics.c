@@ -267,7 +267,7 @@ void LoadEvoSparkleSpriteAndPal(void)
     LoadSpritePalettes(sEvoSparkleSpritePals);
 }
 
-u8 LaunchTask_PreEvoSparklesSet1(u16 palNum)
+u8 EvolutionSparkles_SpiralUpward(u16 palNum)
 {
     u8 taskId = CreateTask(EvoTask_BeginPreSet1_FadeAndPlaySE, 0);
     gTasks[taskId].data[1] = palNum;
@@ -310,7 +310,7 @@ void EvoTask_WaitForPre1SparklesToGoUp(u8 taskId)
         DestroyTask(taskId);
 }
 
-u8 LaunchTask_PostEvoSparklesSet1(void)
+u8 EvolutionSparkles_ArcDown(void)
 {
     return CreateTask(EvoTask_BeginPreSparklesSet2, 0);
 }
@@ -344,7 +344,7 @@ void EvoTask_DestroyPreSet2Task(u8 taskId)
     DestroyTask(taskId);
 }
 
-u8 LaunchTask_PreEvoSparklesSet2(void)
+u8 EvolutionSparkles_CircleInward(void)
 {
     return CreateTask(EvoTask_BeginPostSparklesSet1, 0);
 }
@@ -384,7 +384,7 @@ void EvoTask_DestroyPostSet1Task(u8 taskId)
     DestroyTask(taskId);
 }
 
-u8 LaunchTask_PostEvoSparklesSet2AndFlash(u16 species)
+u8 EvolutionSparkles_SprayAndFlash(u16 species)
 {
     u8 taskId = CreateTask(EvoTask_BeginPostSparklesSet2_AndFlash, 0);
     gTasks[taskId].data[2] = species;
@@ -432,7 +432,7 @@ void EvoTask_DestroyPostSet2AndFlashTask(u8 taskId)
         DestroyTask(taskId);
 }
 
-u8 LaunchTask_PostEvoSparklesSet2AndFlash_Trade(u16 species)
+u8 EvolutionSparkles_SprayAndFlash_Trade(u16 species)
 {
     u8 taskId = CreateTask(EvoTask_BeginPostSparklesSet2_AndFlash_Trade, 0);
     gTasks[taskId].data[2] = species;
@@ -475,7 +475,7 @@ void EvoTask_CreatePostEvoSparklesSet2_AndFlash_Trade(u8 taskId)
 }
 
 void EvoSparkle_DummySpriteCb(struct Sprite *sprite) {}
-u8 sub_0817C260(u8 preEvoSpriteId, u8 postEvoSpriteId)
+u8 CycleEvolutionMonSprite(u8 preEvoSpriteId, u8 postEvoSpriteId)
 {
     u16 i;
     u16 monPalette[16];
