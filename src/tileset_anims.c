@@ -4,17 +4,14 @@
 #include "util.h"
 #include "battle_transition.h"
 #include "task.h"
+#include "battle_transition.h"
 #include "fieldmap.h"
-#include "tileset_anims.h"
 
-struct TilesetAnimDmaTransfer
-{
+static EWRAM_DATA struct {
     const u16 *src;
     u16 *dest;
     u16 size;
-};
-
-static EWRAM_DATA struct TilesetAnimDmaTransfer sTilesetDMA3TransferBuffer[20] = {0};
+} sTilesetDMA3TransferBuffer[20] = {0};
 
 static u8 sTilesetDMA3TransferBufferSize;
 static u16 sPrimaryTilesetAnimCounter;
@@ -23,61 +20,59 @@ static u16 sSecondaryTilesetAnimCounter;
 static u16 sSecondaryTilesetAnimCounterMax;
 static void (*sPrimaryTilesetAnimCallback)(u16);
 static void (*sSecondaryTilesetAnimCallback)(u16);
-extern void Phase2Task_Magma(u8 taskId);
 
 static void _InitPrimaryTilesetAnimation(void);
 static void _InitSecondaryTilesetAnimation(void);
-static void TilesetAnim_General(u16 timer);
-static void TilesetAnim_Building(u16 timer);
-static void TilesetAnim_Rustboro(u16 timer);
-static void TilesetAnim_Dewford(u16 timer);
-static void TilesetAnim_Slateport(u16 timer);
-static void TilesetAnim_Mauville(u16 timer);
-static void TilesetAnim_Lavaridge(u16 timer);
-static void TilesetAnim_EverGrande(u16 timer);
-static void TilesetAnim_Pacifidlog(u16 timer);
-static void TilesetAnim_Sootopolis(u16 timer);
-static void TilesetAnim_BattleFrontierOutsideWest(u16 timer);
-static void TilesetAnim_BattleFrontierOutsideEast(u16 timer);
-static void TilesetAnim_Underwater(u16 timer);
-static void TilesetAnim_SootopolisGym(u16 timer);
-static void TilesetAnim_Cave(u16 timer);
-static void TilesetAnim_EliteFour(u16 timer);
-static void TilesetAnim_MauvilleGym(u16 timer);
-static void TilesetAnim_BikeShop(u16 timer);
-static void TilesetAnim_BattlePyramid(u16 timer);
-static void TilesetAnim_BattleDome(u16 timer);
-static void QueueAnimTiles_General_Flower(u16 timer);
-static void QueueAnimTiles_General_Water(u16 timer);
-static void QueueAnimTiles_General_SandWaterEdge(u16 timer);
-static void QueueAnimTiles_General_Waterfall(u16 timer);
-static void QueueAnimTiles_General_LandWaterEdge(u16 timer);
-static void QueueAnimTiles_Building_TVTurnedOn(u16 timer);
-static void QueueAnimTiles_Rustboro_WindyWater(u16 timer_div, u8 timer_mod);
-static void QueueAnimTiles_Rustboro_Fountain(u16 timer);
-static void QueueAnimTiles_Dewford_Flag(u16 timer);
-static void QueueAnimTiles_Slateport_Balloons(u16 timer);
-static void QueueAnimTiles_Mauville_Flowers(u16 timer_div, u8 timer_mod);
-static void QueueAnimTiles_BikeShop_BlinkingLights(u16 timer);
-static void QueueAnimTiles_BattlePyramid_Torch(u16 timer);
-static void QueueAnimTiles_BattlePyramid_StatueShadow(u16 timer);
-static void BlendAnimPalette_BattleDome_FloorLights(u16 timer);
-static void BlendAnimPalette_BattleDome_FloorLightsNoBlend(u16 timer);
-static void QueueAnimTiles_Lavaridge_Steam(u8 timer);
-static void QueueAnimTiles_Lavaridge_Lava(u16 timer);
-static void QueueAnimTiles_EverGrande_Flowers(u16 timer_div, u8 timer_mod);
-static void QueueAnimTiles_Pacifidlog_LogBridges(u8 timer);
-static void QueueAnimTiles_Pacifidlog_WaterCurrents(u8 timer);
-static void QueueAnimTiles_Sootopolis_StormyWater(u16 timer);
-static void QueueAnimTiles_Underwater_Seaweed(u8 timer);
-static void QueueAnimTiles_Cave_Lava(u16 timer);
-static void QueueAnimTiles_BattleFrontierOutsideWest_Flag(u16 timer);
-static void QueueAnimTiles_BattleFrontierOutsideEast_Flag(u16 timer);
-static void QueueAnimTiles_MauvilleGym_ElectricGates(u16 timer);
-static void QueueAnimTiles_SootopolisGym_Waterfalls(u16 timer);
-static void QueueAnimTiles_EliteFour_GroundLights(u16 timer);
-static void QueueAnimTiles_EliteFour_WallLights(u16 timer);
-
+static void TilesetAnim_General(u16);
+static void TilesetAnim_Building(u16);
+static void TilesetAnim_Rustboro(u16);
+static void TilesetAnim_Dewford(u16);
+static void TilesetAnim_Slateport(u16);
+static void TilesetAnim_Mauville(u16);
+static void TilesetAnim_Lavaridge(u16);
+static void TilesetAnim_EverGrande(u16);
+static void TilesetAnim_Pacifidlog(u16);
+static void TilesetAnim_Sootopolis(u16);
+static void TilesetAnim_BattleFrontierOutsideWest(u16);
+static void TilesetAnim_BattleFrontierOutsideEast(u16);
+static void TilesetAnim_Underwater(u16);
+static void TilesetAnim_SootopolisGym(u16);
+static void TilesetAnim_Cave(u16);
+static void TilesetAnim_EliteFour(u16);
+static void TilesetAnim_MauvilleGym(u16);
+static void TilesetAnim_BikeShop(u16);
+static void TilesetAnim_BattlePyramid(u16);
+static void TilesetAnim_BattleDome(u16);
+static void QueueAnimTiles_General_Flower(u16);
+static void QueueAnimTiles_General_Water(u16);
+static void QueueAnimTiles_General_SandWaterEdge(u16);
+static void QueueAnimTiles_General_Waterfall(u16);
+static void QueueAnimTiles_General_LandWaterEdge(u16);
+static void QueueAnimTiles_Building_TVTurnedOn(u16);
+static void QueueAnimTiles_Rustboro_WindyWater(u16, u8);
+static void QueueAnimTiles_Rustboro_Fountain(u16);
+static void QueueAnimTiles_Dewford_Flag(u16);
+static void QueueAnimTiles_Slateport_Balloons(u16);
+static void QueueAnimTiles_Mauville_Flowers(u16, u8);
+static void QueueAnimTiles_BikeShop_BlinkingLights(u16);
+static void QueueAnimTiles_BattlePyramid_Torch(u16);
+static void QueueAnimTiles_BattlePyramid_StatueShadow(u16);
+static void BlendAnimPalette_BattleDome_FloorLights(u16);
+static void BlendAnimPalette_BattleDome_FloorLightsNoBlend(u16);
+static void QueueAnimTiles_Lavaridge_Steam(u8);
+static void QueueAnimTiles_Lavaridge_Lava(u16);
+static void QueueAnimTiles_EverGrande_Flowers(u16, u8);
+static void QueueAnimTiles_Pacifidlog_LogBridges(u8);
+static void QueueAnimTiles_Pacifidlog_WaterCurrents(u8);
+static void QueueAnimTiles_Sootopolis_StormyWater(u16);
+static void QueueAnimTiles_Underwater_Seaweed(u8);
+static void QueueAnimTiles_Cave_Lava(u16);
+static void QueueAnimTiles_BattleFrontierOutsideWest_Flag(u16);
+static void QueueAnimTiles_BattleFrontierOutsideEast_Flag(u16);
+static void QueueAnimTiles_MauvilleGym_ElectricGates(u16);
+static void QueueAnimTiles_SootopolisGym_Waterfalls(u16);
+static void QueueAnimTiles_EliteFour_GroundLights(u16);
+static void QueueAnimTiles_EliteFour_WallLights(u16);
 
 const u16 gTilesetAnims_General_Flower_Frame1[] = INCGFX_U16("data/tilesets/primary/general/anim/flower/1.png", ".4bpp");
 const u16 gTilesetAnims_General_Flower_Frame0[] = INCGFX_U16("data/tilesets/primary/general/anim/flower/0.png", ".4bpp");
@@ -549,7 +544,6 @@ static const u16 *const sTilesetAnims_BattleDomeFloorLightPals[] = {
     gTilesetAnims_BattleDomePals0_3,
 };
 
-
 static void ResetTilesetAnimBuffer(void)
 {
     sTilesetDMA3TransferBufferSize = 0;
@@ -577,7 +571,6 @@ void TransferTilesetAnimsBuffer(void)
     sTilesetDMA3TransferBufferSize = 0;
 }
 
-
 void InitTilesetAnimations(void)
 {
     ResetTilesetAnimBuffer();
@@ -585,13 +578,10 @@ void InitTilesetAnimations(void)
     _InitSecondaryTilesetAnimation();
 }
 
-
-
 void InitSecondaryTilesetAnimation(void)
 {
     _InitSecondaryTilesetAnimation();
 }
-
 
 void UpdateTilesetAnimations(void)
 {
@@ -659,7 +649,6 @@ static void TilesetAnim_Building(u16 timer)
         QueueAnimTiles_Building_TVTurnedOn(timer / 8);
 }
 
-
 static void QueueAnimTiles_General_Flower(u16 timer)
 {
     u16 i = timer % ARRAY_COUNT(gTilesetAnims_General_Flower);
@@ -688,7 +677,7 @@ void InitTilesetAnim_Petalburg(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = 0;
+    sSecondaryTilesetAnimCallback = NULL;
 }
 
 void InitTilesetAnim_Rustboro(void)
@@ -730,28 +719,28 @@ void InitTilesetAnim_Fallarbor(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = 0;
+    sSecondaryTilesetAnimCallback = NULL;
 }
 
 void InitTilesetAnim_Fortree(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = 0;
+    sSecondaryTilesetAnimCallback = NULL;
 }
 
 void InitTilesetAnim_Lilycove(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = 0;
+    sSecondaryTilesetAnimCallback = NULL;
 }
 
 void InitTilesetAnim_Mossdeep(void)
 {
     sSecondaryTilesetAnimCounter = 0;
     sSecondaryTilesetAnimCounterMax = sPrimaryTilesetAnimCounterMax;
-    sSecondaryTilesetAnimCallback = 0;
+    sSecondaryTilesetAnimCallback = NULL;
 }
 
 void InitTilesetAnim_EverGrande(void)
@@ -874,13 +863,11 @@ static void TilesetAnim_Dewford(u16 timer)
         QueueAnimTiles_Dewford_Flag(timer / 8);
 }
 
-
 static void TilesetAnim_Slateport(u16 timer)
 {
     if (timer % 16 == 0)
         QueueAnimTiles_Slateport_Balloons(timer / 16);
 }
-
 
 static void TilesetAnim_Mauville(u16 timer)
 {
@@ -943,18 +930,18 @@ static void TilesetAnim_Sootopolis(u16 timer)
     if (timer % 16 == 0)
         QueueAnimTiles_Sootopolis_StormyWater(timer / 16);
 }
+
 static void TilesetAnim_Underwater(u16 timer)
 {
     if (timer % 16 == 0)
         QueueAnimTiles_Underwater_Seaweed(timer / 16);
 }
+
 static void TilesetAnim_Cave(u16 timer)
 {
     if (timer % 16 == 1)
         QueueAnimTiles_Cave_Lava(timer / 16);
 }
-
-
 
 static void TilesetAnim_BattleFrontierOutsideWest(u16 timer)
 {
@@ -962,13 +949,11 @@ static void TilesetAnim_BattleFrontierOutsideWest(u16 timer)
         QueueAnimTiles_BattleFrontierOutsideWest_Flag(timer / 8);
 }
 
-
 static void TilesetAnim_BattleFrontierOutsideEast(u16 timer)
 {
     if (timer % 8 == 0)
         QueueAnimTiles_BattleFrontierOutsideEast_Flag(timer / 8);
 }
-
 
 static void QueueAnimTiles_General_LandWaterEdge(u16 timer)
 {
@@ -1084,13 +1069,11 @@ static void TilesetAnim_MauvilleGym(u16 timer)
         QueueAnimTiles_MauvilleGym_ElectricGates(timer / 2);
 }
 
-
 static void TilesetAnim_SootopolisGym(u16 timer)
 {
     if (timer % 8 == 0)
         QueueAnimTiles_SootopolisGym_Waterfalls(timer / 8);
 }
-
 
 static void TilesetAnim_EliteFour(u16 timer)
 {
@@ -1105,7 +1088,6 @@ static void TilesetAnim_BikeShop(u16 timer)
     if (timer % 4 == 0)
         QueueAnimTiles_BikeShop_BlinkingLights(timer / 4);
 }
-
 
 static void TilesetAnim_BattlePyramid(u16 timer)
 {
@@ -1122,13 +1104,11 @@ static void TilesetAnim_BattleDome(u16 timer)
         BlendAnimPalette_BattleDome_FloorLights(timer / 4);
 }
 
-
 static void TilesetAnim_BattleDome2(u16 timer)
 {
     if (timer % 4 == 0)
         BlendAnimPalette_BattleDome_FloorLightsNoBlend(timer / 4);
 }
-
 
 static void QueueAnimTiles_Building_TVTurnedOn(u16 timer)
 {
@@ -1189,7 +1169,7 @@ static void BlendAnimPalette_BattleDome_FloorLights(u16 timer)
 {
     CpuCopy16(sTilesetAnims_BattleDomeFloorLightPals[timer % ARRAY_COUNT(sTilesetAnims_BattleDomeFloorLightPals)], &gPlttBufferUnfaded[BG_PLTT_ID(8)], PLTT_SIZE_4BPP);
     BlendPalette(BG_PLTT_ID(8), 16, gPaletteFade.y, gPaletteFade.blendColor & 0x7FFF);
-    if ((u8)FindTaskIdByFunc(Phase2Task_Magma) != TASK_NONE)
+    if ((u8)FindTaskIdByFunc(Task_BattleTransition_Intro) != TASK_NONE)
     {
         sSecondaryTilesetAnimCallback = TilesetAnim_BattleDome2;
         sSecondaryTilesetAnimCounterMax = 32;
@@ -1199,7 +1179,7 @@ static void BlendAnimPalette_BattleDome_FloorLights(u16 timer)
 static void BlendAnimPalette_BattleDome_FloorLightsNoBlend(u16 timer)
 {
     CpuCopy16(sTilesetAnims_BattleDomeFloorLightPals[timer % ARRAY_COUNT(sTilesetAnims_BattleDomeFloorLightPals)], &gPlttBufferUnfaded[BG_PLTT_ID(8)], PLTT_SIZE_4BPP);
-    if ((u8)FindTaskIdByFunc(Phase2Task_Magma) == TASK_NONE)
+    if ((u8)FindTaskIdByFunc(Task_BattleTransition_Intro) == TASK_NONE)
     {
         BlendPalette(BG_PLTT_ID(8), 16, gPaletteFade.y, gPaletteFade.blendColor & 0x7FFF);
         if (!--sSecondaryTilesetAnimCounterMax)

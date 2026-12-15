@@ -56,7 +56,8 @@ static void UpdateBlendRegisters(void);
 static bool8 IsSoftwarePaletteFadeFinishing(void);
 static void Task_BlendPalettesGradually(u8 taskId);
 
-// Palette buffers require aligned word reads in BlendPalette.
+// palette buffers require alignment with agbcc because
+// unaligned word reads are issued in BlendPalette otherwise
 ALIGNED(4) EWRAM_DATA u16 gPlttBufferUnfaded[PLTT_BUFFER_SIZE] = {0};
 ALIGNED(4) EWRAM_DATA u16 gPlttBufferFaded[PLTT_BUFFER_SIZE] = {0};
 static EWRAM_DATA struct PaletteStruct sPaletteStructs[NUM_PALETTE_STRUCTS] = {0};
@@ -67,7 +68,7 @@ EWRAM_DATA u8 ALIGNED(2) gPaletteDecompressionBuffer[PLTT_SIZE] = {0};
 
 static const struct PaletteStructTemplate sDummyPaletteStructTemplate = {
     .id = 0xFFFF,
-    .state = 1,
+    .state = 1
 };
 
 static const u8 sRoundedDownGrayscaleMap[] = {
@@ -77,7 +78,7 @@ static const u8 sRoundedDownGrayscaleMap[] = {
     16, 16, 16, 16, 16,
     21, 21, 21, 21, 21,
     27, 27, 27, 27, 27,
-    31, 31,
+    31, 31
 };
 
 void LoadCompressedPalette(const u32 *src, u16 offset, u16 size)

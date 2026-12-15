@@ -9756,7 +9756,7 @@ __attribute__((naked)) void CreatePhase1Task(u8 a, u8 b, u8 c, u8 d)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08149E94: .4byte Phase2Task_Magma + 1\n\t"
+        "_08149E94: .4byte Task_BattleTransition_Intro + 1\n\t"
         "_08149E98: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
@@ -9777,7 +9777,7 @@ __attribute__((naked)) bool8 IsPhase1Done(void)
         "	movs r0, #0\n\t"
         "	b _08149EB6\n\t"
         "	.align 2, 0\n\t"
-        "_08149EB0: .4byte Phase2Task_Magma + 1\n\t"
+        "_08149EB0: .4byte Task_BattleTransition_Intro + 1\n\t"
         "_08149EB4:\n\t"
         "	movs r0, #1\n\t"
         "_08149EB6:\n\t"
@@ -9789,7 +9789,7 @@ __attribute__((naked)) bool8 IsPhase1Done(void)
 }
 
 
-__attribute__((naked)) void Phase2Task_Magma(u8 taskId)
+__attribute__((naked)) void Task_BattleTransition_Intro(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -9934,7 +9934,7 @@ __attribute__((naked)) bool8 TransitionIntro_FadeFromGray(struct Task *task)
         "	b _08149FBE\n\t"
         "	.align 2, 0\n\t"
         "_08149FB0: .4byte 0x00002D6B\n\t"
-        "_08149FB4: .4byte Phase2Task_Magma + 1\n\t"
+        "_08149FB4: .4byte Task_BattleTransition_Intro + 1\n\t"
         "_08149FB8:\n\t"
         "	ldrh r0, [r4, #0xa]\n\t"
         "	strh r0, [r4, #0x14]\n\t"
