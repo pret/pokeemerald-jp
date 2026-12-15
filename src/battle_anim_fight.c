@@ -17,7 +17,6 @@ static void AnimCrossChopHand_Step(struct Sprite *);
 static void AnimSlidingKick(struct Sprite *);
 static void AnimSlidingKick_Step(struct Sprite *);
 static void AnimSpinningKickOrPunch(struct Sprite *);
-static void AnimSpinningKickOrPunchFinish(struct Sprite *);
 static void AnimStompFoot(struct Sprite *);
 static void AnimStompFoot_Step(struct Sprite *);
 static void AnimStompFoot_End(struct Sprite *);
@@ -32,13 +31,15 @@ static void AnimSuperpowerRock(struct Sprite *);
 static void AnimSuperpowerRock_Step1(struct Sprite *);
 static void AnimSuperpowerRock_Step2(struct Sprite *);
 static void AnimSuperpowerFireball(struct Sprite *);
-static void AnimArmThrustHit_Step(struct Sprite *);
 static void AnimArmThrustHit(struct Sprite *);
+static void AnimArmThrustHit_Step(struct Sprite *sprite);
 static void AnimRevengeScratch(struct Sprite *);
 static void AnimFocusPunchFist(struct Sprite *);
+static void AnimSpinningKickOrPunchFinish(struct Sprite *);
 
 extern const struct SpriteTemplate gBasicHitSplatSpriteTemplate;
 
+// Unused
 static const struct SpriteTemplate sUnusedHumanoidFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HUMANOID_FOOT,
@@ -542,8 +543,6 @@ static void AnimCrossChopHand(struct Sprite *sprite)
     }
 
     sprite->data[4] = sprite->y - 20;
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimCrossChopHand_Step);
 }

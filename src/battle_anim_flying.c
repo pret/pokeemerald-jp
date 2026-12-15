@@ -10,7 +10,6 @@ extern const struct SpriteTemplate gFlashingHitSplatSpriteTemplate;
 
 static void AnimEllipticalGust(struct Sprite *);
 static void AnimEllipticalGust_Step(struct Sprite *);
-static void AnimTask_AnimateGustTornadoPalette_Step(u8 taskId);
 static void AnimGustToTarget(struct Sprite *);
 static void AnimGustToTarget_Step(struct Sprite *);
 static void AnimAirWaveCrescent(struct Sprite *);
@@ -20,9 +19,9 @@ static void AnimFlyBallAttack(struct Sprite *);
 static void AnimFlyBallAttack_Step(struct Sprite *);
 static void AnimFallingFeather(struct Sprite *);
 static void AnimFallingFeather_Step(struct Sprite *);
+static void AnimWhirlwindLine_Step(struct Sprite *);
 static void AnimUnusedBubbleThrow(struct Sprite *);
 static void AnimWhirlwindLine(struct Sprite *);
-static void AnimWhirlwindLine_Step(struct Sprite *);
 static void AnimBounceBallShrink(struct Sprite *);
 static void AnimBounceBallLand(struct Sprite *);
 static void AnimDiveBall(struct Sprite *);
@@ -35,6 +34,8 @@ static void AnimUnusedFlashingLight(struct Sprite *);
 static void AnimUnusedFlashingLight_Step(struct Sprite *);
 static void AnimSkyAttackBird(struct Sprite *);
 static void AnimSkyAttackBird_Step(struct Sprite *);
+static void AnimTask_AnimateGustTornadoPalette_Step(u8);
+
 
 const struct SpriteTemplate gEllipticalGustSpriteTemplate =
 {
@@ -460,8 +461,6 @@ static void AnimAirWaveCrescent(struct Sprite *sprite)
 
     sprite->data[2] = sprite->data[2] + gBattleAnimArgs[2];
     sprite->data[4] = sprite->data[4] + gBattleAnimArgs[3];
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
 
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
@@ -1017,7 +1016,7 @@ static void AnimDiveBall(struct Sprite *sprite)
     gSprites[GetAnimBattlerSpriteId(ANIM_ATTACKER)].invisible = TRUE;
 }
 
-static void AnimDiveBall_Step1(struct Sprite *sprite)
+void AnimDiveBall_Step1(struct Sprite *sprite)
 {
     if (sprite->data[0] > 0)
     {
@@ -1208,7 +1207,7 @@ static void AnimSkyAttackBird(struct Sprite *sprite)
     sprite->callback = AnimSkyAttackBird_Step;
 }
 
-static void AnimSkyAttackBird_Step(struct Sprite *sprite)
+void AnimSkyAttackBird_Step(struct Sprite *sprite)
 {
     sprite->data[4] += sprite->data[6];
     sprite->data[5] += sprite->data[7];

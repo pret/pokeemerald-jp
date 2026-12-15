@@ -9,58 +9,54 @@
 #include "scanline_effect.h"
 #include "sprite.h"
 #include "task.h"
-#include "util.h"
 #include "trig.h"
+#include "util.h"
+#include "constants/battle.h"
 #include "constants/rgb.h"
-
-extern const struct SpriteTemplate gRainDropSpriteTemplate;
-extern const struct SpriteTemplate gSmallWaterOrbSpriteTemplate;
-extern const struct SpriteTemplate gWaterPulseRingBubbleSpriteTemplate;
 
 static void AnimRainDrop(struct Sprite *);
 static void AnimRainDrop_Step(struct Sprite *);
 static void AnimWaterBubbleProjectile(struct Sprite *);
-static void AnimAuroraBeamRings(struct Sprite *);
-static void AnimToTargetInSinWave(struct Sprite *);
-static void AnimHydroCannonCharge(struct Sprite *);
-static void AnimHydroCannonBeam(struct Sprite *);
-static void AnimWaterGunDroplet(struct Sprite *);
-static void AnimSmallBubblePair(struct Sprite *);
-static void AnimSmallDriftingBubbles(struct Sprite *);
-static void AnimWaterPulseBubble(struct Sprite *);
-static void AnimWaterPulseRingBubble(struct Sprite *);
-static void AnimAuroraBeamRings_Step(struct Sprite *);
 static void AnimWaterBubbleProjectile_Step1(struct Sprite *);
 static void AnimWaterBubbleProjectile_Step2(struct Sprite *);
 static void AnimWaterBubbleProjectile_Step3(struct Sprite *);
-static void AnimTask_RotateAuroraRingColors_Step(u8 taskId);
+static void AnimAuroraBeamRings(struct Sprite *);
+static void AnimAuroraBeamRings_Step(struct Sprite *);
+static void AnimToTargetInSinWave(struct Sprite *);
 static void AnimToTargetInSinWave_Step(struct Sprite *);
-static void AnimTask_RunSinAnimTimer(u8 taskId);
+static void AnimHydroCannonCharge(struct Sprite *);
 static void AnimHydroCannonCharge_Step(struct Sprite *);
+static void AnimHydroCannonBeam(struct Sprite *);
+static void AnimWaterGunDroplet(struct Sprite *);
+static void AnimSmallBubblePair(struct Sprite *);
 static void AnimSmallBubblePair_Step(struct Sprite *);
-static void AnimTask_CreateSurfWave_Step1(u8 taskId);
-static void AnimTask_CreateSurfWave_Step2(u8 taskId);
-static void AnimTask_SurfWaveScanlineEffect(u8 taskId);
+static void AnimSmallDriftingBubbles(struct Sprite *);
 static void AnimSmallDriftingBubbles_Step(struct Sprite *);
-static void AnimTask_WaterSpoutLaunch_Step(u8 taskId);
-static u8 GetWaterSpoutPowerForAnim(void);
-static void CreateWaterSpoutLaunchDroplets(struct Task *task, u8 taskId);
 static void AnimSmallWaterOrb(struct Sprite *);
-static void AnimTask_WaterSpoutRain_Step(u8 taskId);
-static void CreateWaterSpoutRainDroplet(struct Task *task, u8 taskId);
 static void AnimWaterSpoutRain(struct Sprite *);
 static void AnimWaterSpoutRainHit(struct Sprite *);
-static void AnimTask_WaterSport_Step(u8 taskId);
-static void CreateWaterSportDroplet(struct Task *task);
 static void AnimWaterSportDroplet(struct Sprite *);
 static void AnimWaterSportDroplet_Step(struct Sprite *);
+static void AnimWaterPulseBubble(struct Sprite *);
 static void AnimWaterPulseBubble_Step(struct Sprite *);
+static void AnimWaterPulseRingBubble(struct Sprite *);
 static void AnimWaterPulseRing_Step(struct Sprite *);
-static void CreateWaterPulseRingBubbles(struct Sprite *sprite, int xDiff, int yDiff);
+static void AnimTask_RotateAuroraRingColors_Step(u8);
+static void AnimTask_RunSinAnimTimer(u8);
+static void AnimTask_CreateSurfWave_Step1(u8);
+static void AnimTask_CreateSurfWave_Step2(u8);
+static void AnimTask_SurfWaveScanlineEffect(u8);
+static void AnimTask_WaterSpoutLaunch_Step(u8);
+static void AnimTask_WaterSpoutRain_Step(u8);
+static u8 GetWaterSpoutPowerForAnim(void);
+static void CreateWaterSpoutLaunchDroplets(struct Task *, u8);
+static void CreateWaterSpoutRainDroplet(struct Task *, u8);
+static void AnimTask_WaterSport_Step(u8);
+static void CreateWaterSportDroplet(struct Task *);
+static void CreateWaterPulseRingBubbles(struct Sprite *, int, int);
 
-// agbcc requires explicit lengths for INCBIN initializers.
-static const u8 sUnusedWater_Gfx[0x380] = INCGFX_U8("graphics/battle_anims/unused/water_gfx.png", ".4bpp");
-static const u8 sUnusedWater[0x1000] = INCBIN_U8("graphics/battle_anims/unused/water.bin");
+static const u8 sUnusedWater_Gfx[] = INCGFX_U8("graphics/battle_anims/unused/water_gfx.png", ".4bpp");
+static const u8 sUnusedWater[] = INCBIN_U8("graphics/battle_anims/unused/water.bin");
 
 static const union AnimCmd sAnim_RainDrop[] =
 {
@@ -479,9 +475,6 @@ const struct SpriteTemplate gWeatherBallWaterDownSpriteTemplate =
 };
 
 #define tRaindropSpawnTimer    data[0]
-#define tRaindropSpawnTimer    data[0]
-
-#define tRaindropSpawnTimer    data[0]
 #define tRaindropUnused        data[1]
 #define tRaindropSpawnInterval data[2]
 #define tRaindropSpawnDuration data[3] // number of frames over which we spawn raindrops
@@ -783,8 +776,6 @@ static void AnimHydroCannonBeam(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, coordType) + gBattleAnimArgs[3];
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }

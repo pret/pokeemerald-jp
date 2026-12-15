@@ -585,10 +585,12 @@ static void AnimTask_NightmareClone_Step(u8 taskId)
     }
 }
 
+// Creates a blended copy of the target that wavers in front of them
 void AnimTask_SpiteTargetShadow(u8 taskId)
 {
-    struct Task *task = &gTasks[taskId];
+    struct Task *task;
 
+    task = &gTasks[taskId];
     task->data[15] = 0;
     task->func = AnimTask_SpiteTargetShadow_Step1;
     task->func(taskId);

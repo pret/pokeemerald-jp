@@ -19,16 +19,15 @@ static void AnimBentSpoon(struct Sprite *);
 static void AnimQuestionMark(struct Sprite *);
 static void AnimQuestionMark_Step1(struct Sprite *);
 static void AnimQuestionMark_Step2(struct Sprite *);
-static void AnimTask_MeditateStretchAttacker_Step(u8 taskId);
-static void AnimTask_Teleport_Step(u8 taskId);
-static void AnimTask_ImprisonOrbs_Step(u8 taskId);
-static void AnimRedX_Step(struct Sprite *);
 static void AnimRedX(struct Sprite *);
-static void AnimTask_SkillSwap_Step(u8 taskId);
 static void AnimSkillSwapOrb(struct Sprite *);
-static void AnimTask_ExtrasensoryDistortion_Step(u8 taskId);
-static void AnimTask_TransparentCloneGrowAndShrink_Step(u8 taskId);
 static void AnimPsychoBoost(struct Sprite *);
+static void AnimTask_MeditateStretchAttacker_Step(u8);
+static void AnimTask_Teleport_Step(u8);
+static void AnimTask_ImprisonOrbs_Step(u8);
+static void AnimTask_SkillSwap_Step(u8);
+static void AnimTask_ExtrasensoryDistortion_Step(u8);
+static void AnimTask_TransparentCloneGrowAndShrink_Step(u8);
 
 static const union AffineAnimCmd sAffineAnim_PsychUpSpiral[] =
 {

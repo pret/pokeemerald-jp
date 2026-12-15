@@ -4,17 +4,17 @@
 #include "scanline_effect.h"
 #include "task.h"
 #include "trig.h"
+#include "constants/rgb.h"
 
 static void AnimOutrageFlame(struct Sprite *);
-static void StartDragonFireTranslation(struct Sprite *);
 static void AnimDragonRageFirePlume(struct Sprite *);
 static void AnimDragonFireToTarget(struct Sprite *);
 static void AnimDragonDanceOrb(struct Sprite *);
 static void AnimDragonDanceOrb_Step(struct Sprite *);
-static void AnimTask_DragonDanceWaver_Step(u8 taskId);
-static void UpdateDragonDanceScanlineEffect(struct Task *task);
 static void AnimOverheatFlame(struct Sprite *);
 static void AnimOverheatFlame_Step(struct Sprite *);
+static void AnimTask_DragonDanceWaver_Step(u8);
+static void UpdateDragonDanceScanlineEffect(struct Task *);
 
 EWRAM_DATA static u16 sUnusedOverheatData[7] = {0};
 
@@ -188,7 +188,6 @@ const struct SpriteTemplate gOverheatFlameSpriteTemplate =
     .callback = AnimOverheatFlame,
 };
 
-
 static void AnimOutrageFlame(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, duration, xVelocity, yVelocity, flickerDuration);
@@ -240,8 +239,6 @@ static void StartDragonFireTranslation(struct Sprite *sprite)
     }
 
     sprite->data[0] = cmd->duration;
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }

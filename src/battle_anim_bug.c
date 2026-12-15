@@ -1,21 +1,23 @@
 #include "global.h"
 #include "battle_anim.h"
 #include "battle_anim_internal.h"
+#include "gpu_regs.h"
 #include "trig.h"
+#include "constants/rgb.h"
 
-static void AnimMegahornHorn(struct Sprite *sprite);
-static void AnimLeechLifeNeedle(struct Sprite *sprite);
-static void AnimTranslateWebThread(struct Sprite *sprite);
-static void AnimTranslateWebThread_Step(struct Sprite *sprite);
-static void AnimStringWrap(struct Sprite *sprite);
-static void AnimStringWrap_Step(struct Sprite *sprite);
-static void AnimSpiderWeb(struct Sprite *sprite);
-static void AnimSpiderWeb_Step(struct Sprite *sprite);
-static void AnimSpiderWeb_End(struct Sprite *sprite);
-static void AnimTranslateStinger(struct Sprite *sprite);
-static void AnimMissileArc(struct Sprite *sprite);
-static void AnimMissileArc_Step(struct Sprite *sprite);
-static void AnimTailGlowOrb(struct Sprite *sprite);
+static void AnimMegahornHorn(struct Sprite *);
+static void AnimLeechLifeNeedle(struct Sprite *);
+static void AnimTranslateWebThread(struct Sprite *);
+static void AnimTranslateWebThread_Step(struct Sprite *);
+static void AnimStringWrap(struct Sprite *);
+static void AnimStringWrap_Step(struct Sprite *);
+static void AnimSpiderWeb(struct Sprite *);
+static void AnimSpiderWeb_Step(struct Sprite *);
+static void AnimSpiderWeb_End(struct Sprite *);
+static void AnimTranslateStinger(struct Sprite *);
+static void AnimMissileArc(struct Sprite *);
+static void AnimMissileArc_Step(struct Sprite *);
+static void AnimTailGlowOrb(struct Sprite *);
 
 static const union AffineAnimCmd sAffineAnim_MegahornHorn_0[] =
 {
@@ -220,8 +222,6 @@ static void AnimMegahornHorn(struct Sprite *sprite)
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x2;
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y2;
 
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -343,10 +343,8 @@ static void AnimSpiderWeb_Step(struct Sprite *sprite)
     }
     else if (sprite->data[1]++ & 1)
     {
-        u16 blend;
         sprite->data[0]--;
-        blend = BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]);
-        SetGpuReg(REG_OFFSET_BLDALPHA, blend);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(sprite->data[0], 16 - sprite->data[0]));
 
         if (sprite->data[0] == 0)
         {

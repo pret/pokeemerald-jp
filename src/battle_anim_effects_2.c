@@ -1267,13 +1267,6 @@ const struct SpriteTemplate gGuardRingSpriteTemplate =
 #define sMoveSteps   data[3]
 #define sAmplitudeY  data[4]
 
-// Animates a finger circling around the attacker.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: x amplitude
-// arg 3: y amplitude
-// arg 4: speed
-// arg 5: number of loops
 static void AnimCirclingFinger(struct Sprite *sprite)
 {
     SetSpriteCoordsToAnimAttackerCoords(sprite);
@@ -1284,7 +1277,6 @@ static void AnimCirclingFinger(struct Sprite *sprite)
     sprite->sMoveSteps = gBattleAnimArgs[5];
     sprite->sAmplitudeY = gBattleAnimArgs[3];
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
-    // JP calls TranslateSpriteInEllipse (0x080A5D18).
     sprite->callback = TranslateSpriteInEllipse;
     sprite->callback(sprite);
 }
@@ -1294,8 +1286,6 @@ static void AnimCirclingFinger(struct Sprite *sprite)
 #undef sMoveSteps
 #undef sAmplitudeY
 
-// Animates a music note bouncing up and down.
-// arg 0: 0 = attacker, 1 = target
 static void AnimBouncingMusicNote(struct Sprite *sprite)
 {
     u8 battler;
@@ -1346,11 +1336,6 @@ static void AnimVibrateBattlerBack_Step(struct Sprite *sprite)
     sprite->data[0]--;
 }
 
-// Animates the battler's back vibrating.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: times to vibrate
-// arg 3: amplitude of vibration
 static void AnimVibrateBattlerBack(struct Sprite *sprite)
 {
     u8 spriteId;
@@ -1370,12 +1355,6 @@ static void AnimVibrateBattlerBack(struct Sprite *sprite)
     sprite->invisible = TRUE;
 }
 
-// Animates a clamp on the target, that stays for a moment before disappearing.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: x destination
-// arg 3: y destination
-// arg 4: duration
 static void AnimMovingClamp(struct Sprite *sprite)
 {
     InitSpritePosToAnimAttacker(sprite, TRUE);
@@ -1391,7 +1370,6 @@ static void AnimMovingClamp_Step(struct Sprite *sprite)
     sprite->data[0] = sprite->data[1];
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y + 15;
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimMovingClamp_End);
 }
@@ -1501,17 +1479,17 @@ static void AnimSwordsDanceBlade_Step(struct Sprite *sprite)
     sprite->data[0] = 6;
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y - 32;
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
-// Animates a projectile that flies through the air in a straight line.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
+// Moves a projectile towards the target mon. The sprite is rotated to be pointing
+// in the same direction it's moving.
+// arg 0: initial x pixel offset
+// arg 1: initial y pixel offset
 // arg 2: target x pixel offset
 // arg 3: target y pixel offset
-// arg 4: speed
+// arg 4: duration
 static void AnimSonicBoomProjectile(struct Sprite *sprite)
 {
     s16 targetXPos;
@@ -1541,7 +1519,6 @@ static void AnimSonicBoomProjectile(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = targetXPos;
     sprite->data[4] = targetYPos;
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -1588,12 +1565,6 @@ static void AnimAirWaveProjectile_Step1(struct Sprite *sprite)
     }
 }
 
-// Animates a projectile that curves through the air.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: target x pixel offset
-// arg 3: target y pixel offset
-// arg 4: duration
 static void AnimAirWaveProjectile(struct Sprite *sprite)
 {
     s16 a;
@@ -1611,7 +1582,7 @@ static void AnimAirWaveProjectile(struct Sprite *sprite)
     if (task->data[8] & 1)
         sprite->y2 = ((u16)sprite->data[2] >> 8) * -1;
     else
-        sprite->y2 = (u16)sprite->data[2] >> 8;
+        sprite->y2 = ((u16)sprite->data[2] >> 8);
 
     if (sprite->data[0]-- <= 0)
     {
@@ -1677,12 +1648,6 @@ static void AirCutterProjectileStep1(u8 taskId)
     }
 }
 
-// Creates the projectile for AIR CUTTER.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: speed
-// arg 3: animation delay
-// arg 4: priority
 void AnimTask_AirCutterProjectile(u8 taskId)
 {
     s16 attackerY = 0;
@@ -1781,7 +1746,6 @@ void AnimTask_AirCutterProjectile(u8 taskId)
     gTasks[taskId].func = AirCutterProjectileStep1;
 }
 
-// Animates the void lines used in ROAR.
 static void AnimVoidLines(struct Sprite *sprite)
 {
     InitSpritePosToAnimAttacker(sprite, FALSE);
@@ -1809,12 +1773,6 @@ static void AnimVoidLines_Step(struct Sprite *sprite)
     }
 }
 
-// Animates a coin being thrown into the air.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: target x pixel offset
-// arg 3: target y pixel offset
-// arg 4: duration
 static void AnimCoinThrow(struct Sprite *sprite)
 {
     s16 r6;
@@ -1838,9 +1796,6 @@ static void AnimCoinThrow(struct Sprite *sprite)
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
-// Animates a coin falling to the ground.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
 static void AnimFallingCoin(struct Sprite *sprite)
 {
     sprite->data[2] = -16;
@@ -1866,16 +1821,12 @@ static void AnimFallingCoin_Step(struct Sprite *sprite)
     }
 }
 
-// Animates a seed being thrown at the target.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
 static void AnimBulletSeed(struct Sprite *sprite)
 {
     InitSpritePosToAnimAttacker(sprite, TRUE);
     sprite->data[0] = 20;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     sprite->affineAnimPaused = 1;
     StoreSpriteCallbackInData6(sprite, AnimBulletSeed_Step1);
@@ -1940,7 +1891,6 @@ static void AnimRazorWindTornado(struct Sprite *sprite)
     sprite->data[2] = gBattleAnimArgs[5];
     sprite->data[3] = gBattleAnimArgs[6];
     sprite->data[4] = gBattleAnimArgs[3];
-    // JP calls TranslateSpriteInCircle (0x080A5BB4).
     sprite->callback = TranslateSpriteInCircle;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     sprite->callback(sprite);
@@ -1968,7 +1918,6 @@ static void AnimViceGripPincer(struct Sprite *sprite)
     sprite->data[0] = 6;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + endXOffset;
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + endYOffset;
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimViceGripPincer_Step);
 }
@@ -1979,8 +1928,8 @@ static void AnimViceGripPincer_Step(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
-// Animates a pincer on the target mon, which pulls the mon towards the attacker.
-// arg 0: invert
+// Animates a single pincer line that extends towards the center of the target mon, and then back out.
+// arg 0: animation id
 static void AnimGuillotinePincer(struct Sprite *sprite)
 {
     s16 startXOffset = 32;
@@ -2079,8 +2028,8 @@ static void AnimTask_GrowAndGrayscale_Step(u8 taskId)
     }
 }
 
-// Scales down the attacking mon sprite, then back up to its original size.
-// Used by MOVE_MINIMIZE.
+// Shrinks and grows the attacking mon several times. Also creates transparent versions of the
+// mon's sprite while it is shrinking.
 // No args.
 void AnimTask_Minimize(u8 taskId)
 {
@@ -2428,9 +2377,9 @@ static void AnimTask_ThrashMoveMonVertical_Step(u8 taskId)
             }
             else
             {
-                // JP restores the sprite's y position before ending.
-                if (task->data[8] & 1)
+                if ((task->data[8] & 1) != 0)
                     gSprites[task->data[0]].y -= task->data[9];
+
                 DestroyAnimVisualTask(taskId);
             }
         }
@@ -2438,7 +2387,6 @@ static void AnimTask_ThrashMoveMonVertical_Step(u8 taskId)
     }
 }
 
-// Draws the target mon with a scanline effect during SKETCH.
 void AnimTask_SketchDrawMon(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -2527,7 +2475,6 @@ static void AnimTask_SketchDrawMon_Step(u8 taskId)
     }
 }
 
-// Animates the pencil used by SKETCH.
 static void AnimPencil(struct Sprite *sprite)
 {
     sprite->x = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X) - 16;
@@ -2601,11 +2548,6 @@ static void AnimPencil_Step(struct Sprite *sprite)
     }
 }
 
-// Animates a thin ring that blends in around the battler.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: 0 = attacker, 1 = target
-// arg 3: 0 = vertical, 1 = horizontal
 static void AnimBlendThinRing(struct Sprite *sprite)
 {
     u8 battler = 0;
@@ -2628,7 +2570,7 @@ static void AnimBlendThinRing(struct Sprite *sprite)
             r4 = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2);
 
         if (GetBattlerSide(battler) != B_SIDE_PLAYER)
-            gBattleAnimArgs[0] -= (x - r4) - gBattleAnimArgs[0];
+            gBattleAnimArgs[0] -= (x - r4) - gBattleAnimArgs[0];  // This is weird.
         else
             gBattleAnimArgs[0] = x - r4;
     }
@@ -2646,14 +2588,6 @@ static void AnimHyperVoiceRing_WaitEnd(struct Sprite *sprite)
     }
 }
 
-// Animates a ring that expands from one battler to the other.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: unused
-// arg 3: target x pixel offset
-// arg 4: target y pixel offset
-// arg 5: 0 = attacker -> target, 1 = target -> attacker
-// arg 6: 0 = vertical, 1 = horizontal
 static void AnimHyperVoiceRing(struct Sprite *sprite)
 {
     s16 startX = 0;
@@ -2739,13 +2673,6 @@ static void AnimHyperVoiceRing(struct Sprite *sprite)
     sprite->callback(sprite);
 }
 
-// Animates a ring used by UP ROAR.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: 0 = attacker, 1 = target
-// arg 3: unused
-// arg 4: blend amount
-// arg 5: blend coefficient
 static void AnimUproarRing(struct Sprite *sprite)
 {
     u8 index = IndexOfSpritePaletteTag(ANIM_TAG_THIN_RING);
@@ -2759,10 +2686,6 @@ static void AnimUproarRing(struct Sprite *sprite)
     sprite->callback(sprite);
 }
 
-// Animates an egg used by SOFT-BOILED.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: used to choose which pokemon gets healed
 static void AnimSoftBoiledEgg(struct Sprite *sprite)
 {
     s16 r1;
@@ -3030,7 +2953,6 @@ static void AnimTask_SpeedDust_Step(u8 taskId)
                 if (task->data[7] == 0)
                 {
                     task->data[6] = 0;
-                    // JP sets data[8] directly without touching data[7]/data[1].
                     task->data[8] = 1;
                 }
                 else
@@ -3137,7 +3059,6 @@ static void AnimHealBellMusicNote(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + gBattleAnimArgs[3];
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     SetMusicNotePalette(sprite, gBattleAnimArgs[5], gBattleAnimArgs[6]);
@@ -3317,7 +3238,6 @@ static void AnimRedHeartRising_Step(struct Sprite *sprite)
     if (y <= 72)
     {
         sprite->invisible = sprite->data[3] % 2;
-        // JP destroys the sprite at y <= 64 (US uses y <= 0).
         if (y <= 64)
             DestroyAnimSprite(sprite);
     }
@@ -3895,7 +3815,6 @@ static void AnimGuardRing(struct Sprite *sprite)
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y - 72;
 
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }

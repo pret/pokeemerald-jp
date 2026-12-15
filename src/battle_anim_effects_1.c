@@ -22,7 +22,7 @@ struct {
     s16 startY;
     s16 targetX;
     s16 targetY;
-} static EWRAM_DATA sFrenzyPlantRootData = {0};
+} static EWRAM_DATA sFrenzyPlantRootData = {0}; // Debug? Written to but never read.
 
 static void AnimMovePowderParticle(struct Sprite *);
 static void AnimMovePowderParticle_Step(struct Sprite *);
@@ -2190,14 +2190,8 @@ const struct SpriteTemplate gTauntFingerSpriteTemplate =
     .callback = AnimTauntFinger,
 };
 
-
-// Sprinkles powder over the target mon.
-// arg 0: x pixel offset
-// arg 1: y pixel offset
-// arg 2: duration
-// arg 3: y velocity
-// arg 4: wave amplitude
-// arg 5: wave speed
+// Animates the falling particles that horizontally wave back and forth.
+// Used by Sleep Powder, Stun Spore, and Poison Powder.
 static void AnimMovePowderParticle(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, duration, yVelocity, waveAmplitude, waveSpeed);
@@ -2241,7 +2235,6 @@ static void AnimPowerAbsorptionOrb(struct Sprite *sprite)
     sprite->data[0] = cmd->duration;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
@@ -2256,12 +2249,12 @@ static void AnimSolarBeamBigOrb(struct Sprite *sprite)
     sprite->data[0] = cmd->duration;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
 // Moves a small orb in a wavy pattern towards the target mon.
+// The small orb "circles" the big orbs in AnimSolarBeamBigOrb.
 static void AnimSolarBeamSmallOrb(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, duration, waveOffset);
@@ -2298,12 +2291,15 @@ static void AnimSolarBeamSmallOrb_Step(struct Sprite *sprite)
 }
 
 // Creates 15 small secondary orbs used in the SolarBeam anim effect.
+// There is a 7-frame delay between each of them.
+// No args.
 void AnimTask_CreateSmallSolarBeamOrbs(u8 taskId)
 {
     if (--gTasks[taskId].data[0] == -1)
     {
         gTasks[taskId].data[1]++;
         gTasks[taskId].data[0] = 6;
+        // See AnimSolarBeamSmallOrb for how to interpret these.
         gBattleAnimArgs[0] = 15;
         gBattleAnimArgs[1] = 0;
         gBattleAnimArgs[2] = 80;
@@ -2335,7 +2331,8 @@ static void AnimAbsorptionOrb_Step(struct Sprite *sprite)
         DestroyAnimSprite(sprite);
 }
 
-// Moves an orb in a wave-like fashion towards the target mon.
+// Moves an orb in a wave-like fashion towards the target mon. The wave's
+// properties and the sprite anim are randomly determined.
 static void AnimHyperBeamOrb(struct Sprite *sprite)
 {
     u16 speed;
@@ -2381,6 +2378,8 @@ static void AnimHyperBeamOrb_Step(struct Sprite *sprite)
     }
 }
 
+// seed (sprouts a sapling from a seed.)
+// Used by Leech Seed.
 static void AnimLeechSeed(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, targetX, targetY, duration, waveAmplitude);
@@ -2418,6 +2417,8 @@ static void AnimLeechSeedSprouts(struct Sprite *sprite)
 }
 
 // Moves a spore particle in a halo around the target mon.
+// The sprite's priority is updated to give the effect of going
+// behind the mon's sprite.
 static void AnimSporeParticle(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, waveOffset, duration, blend);
@@ -2458,6 +2459,7 @@ static void AnimSporeParticle_Step(struct Sprite *sprite)
 
 // In a double battle, Updates the mon sprite background priorities to allow
 // the circling effect controlled by AnimSporeParticle.
+// No args.
 void AnimTask_SporeDoubleBattle(u8 taskId)
 {
     if (IsContest() || !IsDoubleBattle())
@@ -2475,7 +2477,8 @@ void AnimTask_SporeDoubleBattle(u8 taskId)
     }
 }
 
-// Rotates a big flower around the attacking mon, and slowly floats downward.
+// Rotates a big flower around the attacking mon, and slowly floats
+// downward.
 static void AnimPetalDanceBigFlower(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, targetY, duration);
@@ -2511,7 +2514,7 @@ static void AnimPetalDanceBigFlower_Step(struct Sprite *sprite)
     }
 }
 
-// Slowly floats a small flower downward, while swaying from right to left.
+// Slowly floats a small flower downard, while swaying from right to left.
 static void AnimPetalDanceSmallFlower(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, targetY, duration);
@@ -2541,7 +2544,7 @@ static void AnimPetalDanceSmallFlower_Step(struct Sprite *sprite)
     }
     else
     {
-        DestroyAnimSprite(sprite);
+       DestroyAnimSprite(sprite);
     }
 }
 
@@ -2595,16 +2598,15 @@ static void AnimRazorLeafParticle_Step2(struct Sprite *sprite)
     sprite->data[0] &= 0xFF;
     sprite->data[1]++;
     if (!(sprite->data[1] & 1))
-        // JP increments y2 instead of toggling between 2/-2.
         sprite->y2++;
 
-    // JP destroys the sprite at y > 80 (US uses 64).
     if (sprite->data[1] > 80)
         DestroyAnimSprite(sprite);
 }
 
 // Animates a sprite that moves linearly from one location to another, with a
 // single-cycle sine wave added to the y position along the way.
+// Used by Razor Leaf and Magical Leaf.
 static void AnimTranslateLinearSingleSineWave(struct Sprite *sprite)
 {
     CMD_ARGS(initialX, initialY, targetX, targetY, duration, waveAmplitude, targetBoth);
@@ -2730,7 +2732,7 @@ static void AnimConstrictBinding_Step1(struct Sprite *sprite)
 {
     u8 UNUSED spriteId;
 
-    if ((u16)gBattleAnimArgs[7] == 0xFFFF)
+    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
     {
         sprite->affineAnimPaused = 0;
         spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
@@ -2807,7 +2809,7 @@ static void AnimTask_DuplicateAndShrinkToPos_Step1(u8 taskId)
 
 static void AnimTask_DuplicateAndShrinkToPos_Step2(u8 taskId)
 {
-    if ((u16)gBattleAnimArgs[7] == 0xFFFF)
+    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
     {
         if (gTasks[taskId].data[0] == 0)
         {
@@ -2857,7 +2859,6 @@ static void AnimMimicOrb(struct Sprite *sprite)
             sprite->data[0] = 25;
             sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
             sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-            // JP calls InitAndRunAnimFastLinearTranslation (0x080A6989) here.
             sprite->callback = InitAndRunAnimFastLinearTranslation;
             StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
             break;
@@ -2917,7 +2918,6 @@ static void AnimRootFlickerOut(struct Sprite *sprite)
     if (++sprite->data[0] > (sprite->data[2] - 10))
         sprite->invisible = sprite->data[0] % 2;
 
-    // JP destroys the sprite when data[0] exceeds data[2] (US uses ==).
     if (sprite->data[0] > sprite->data[2])
         DestroyAnimSprite(sprite);
 }
@@ -3614,8 +3614,7 @@ void AnimTask_CycleMagicalLeafPal(u8 taskId)
         break;
     }
 
-    // TODO: gBattleAnimArgs[ARG_RET_ID]?
-    if (gBattleAnimArgs[7] == -1)
+    if (gBattleAnimArgs[ARG_RET_ID] == ANIM_ARG_END)
         DestroyAnimVisualTask(taskId);
 }
 
@@ -4241,7 +4240,6 @@ static void AnimLockOnTarget_Step1(struct Sprite *sprite)
         sprite->data[0] = 8;
         sprite->data[2] = sprite->x + gInclineMonCoordTable[sprite->data[5] >> 8][0];
         sprite->data[4] = sprite->y + gInclineMonCoordTable[sprite->data[5] >> 8][1];
-        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
         sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step2);
         sprite->data[5] += 0x100;
@@ -4307,7 +4305,6 @@ static void AnimLockOnTarget_Step3(struct Sprite *sprite)
         sprite->data[0] = 6;
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + a;
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + b;
-        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
         sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step5);
     }
@@ -4342,8 +4339,7 @@ static void AnimLockOnTarget_Step4(struct Sprite *sprite)
 
 static void AnimLockOnTarget_Step5(struct Sprite *sprite)
 {
-    // TODO: gBattleAnimArgs[ARG_RET_ID]?
-    if ((u16)gBattleAnimArgs[7] == 0xFFFF)
+    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
     {
         sprite->data[1] = 0;
         sprite->data[0] = 0;
@@ -4849,8 +4845,7 @@ static void AnimConversion(struct Sprite *sprite)
         sprite->data[0]++;
     }
 
-    // TODO: gBattleAnimArgs[ARG_RET_ID]?
-    if ((u16)gBattleAnimArgs[7] == 0xFFFF)
+    if ((u16)gBattleAnimArgs[ARG_RET_ID] == (u16)ANIM_ARG_END)
         DestroyAnimSprite(sprite);
 }
 
@@ -4858,8 +4853,7 @@ void AnimTask_ConversionAlphaBlend(u8 taskId)
 {
     if (gTasks[taskId].data[2] == 1)
     {
-        // TODO: gBattleAnimArgs[ARG_RET_ID]?
-        gBattleAnimArgs[7] = 0xFFFF;
+        gBattleAnimArgs[ARG_RET_ID] = ANIM_ARG_END;
         gTasks[taskId].data[2]++;
     }
     else if (gTasks[taskId].data[2] == 2)
@@ -4901,7 +4895,6 @@ static void AnimConversion2_Step(struct Sprite *sprite)
         sprite->data[0] = 30;
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
         sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     }
@@ -5260,17 +5253,17 @@ void AnimTask_MusicNotesRainbowBlend(u8 taskId)
     if (index != 0xFF)
     {
         index = OBJ_PLTT_ID(index);
-        for (i = 1; i < 6; i++) // gParticlesColorBlendTable has 6 entries per row
+        for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable[0]); i++)
             gPlttBufferFaded[index + i] = gParticlesColorBlendTable[0][i];
     }
 
-    for (j = 1; j < 4; j++) // 4 rows in gParticlesColorBlendTable
+    for (j = 1; j < ARRAY_COUNT(gParticlesColorBlendTable); j++)
     {
         index = AllocSpritePalette(gParticlesColorBlendTable[j][0]);
         if (index != 0xFF)
         {
             index = OBJ_PLTT_ID(index);
-            for (i = 1; i < 6; i++) // gParticlesColorBlendTable has 6 entries per row
+            for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable[0]); i++)
                 gPlttBufferFaded[index + i] = gParticlesColorBlendTable[j][i];
         }
     }
@@ -5281,7 +5274,7 @@ void AnimTask_MusicNotesRainbowBlend(u8 taskId)
 void AnimTask_MusicNotesClearRainbowBlend(u8 taskId)
 {
     u16 i;
-    for (i = 1; i < 4; i++) // 4 rows in gParticlesColorBlendTable
+    for (i = 1; i < ARRAY_COUNT(gParticlesColorBlendTable); i++)
         FreeSpritePaletteByTag(gParticlesColorBlendTable[i][0]);
 
     DestroyAnimVisualTask(taskId);
@@ -5366,7 +5359,7 @@ static void AnimWavyMusicNotes_Step(struct Sprite *sprite)
         if (sprite->sBlendCycleTime && ++sprite->sBlendTimer > sprite->sBlendCycleTime)
         {
             sprite->sBlendTimer = 0;
-            if (++sprite->sBlendTableIdx > 3) // gParticlesColorBlendTable has 4 rows
+            if (++sprite->sBlendTableIdx > (int)ARRAY_COUNT(gParticlesColorBlendTable) - 1)
                 sprite->sBlendTableIdx = 0;
 
             index = IndexOfSpritePaletteTag(gParticlesColorBlendTable[sprite->sBlendTableIdx][0]);
@@ -5436,7 +5429,7 @@ static void AnimBellyDrumHand(struct Sprite *sprite)
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
-static void AnimSlowFlyingMusicNotes(struct Sprite *sprite)
+void AnimSlowFlyingMusicNotes(struct Sprite *sprite)
 {
     CMD_ARGS(unk0, unk1, unk2, unk3);
 

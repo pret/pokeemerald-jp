@@ -1,36 +1,32 @@
 #include "global.h"
 #include "battle_anim.h"
 #include "battle_anim_internal.h"
-#include "battle.h"
 #include "contest.h"
 #include "gpu_regs.h"
 #include "graphics.h"
 #include "palette.h"
-#include "random.h"
 #include "scanline_effect.h"
-#include "task.h"
+#include "trig.h"
+#include "util.h"
 #include "constants/rgb.h"
 
-static void AnimTask_AttackerFadeToInvisible_Step(u8 taskId);
-static void AnimTask_AttackerFadeFromInvisible_Step(u8 taskId);
 static void AnimUnusedBagSteal(struct Sprite *);
-static void AnimUnusedBagSteal_Step(struct Sprite *sprite);
+static void AnimUnusedBagSteal_Step(struct Sprite *);
 static void AnimBite(struct Sprite *);
+static void AnimTearDrop(struct Sprite *);
+static void AnimClawSlash(struct Sprite *);
+static void AnimTask_AttackerFadeToInvisible_Step(u8);
+static void AnimTask_AttackerFadeFromInvisible_Step(u8);
 static void AnimBite_Step1(struct Sprite *);
 static void AnimBite_Step2(struct Sprite *);
-static void AnimTearDrop(struct Sprite *);
 static void AnimTearDrop_Step(struct Sprite *);
-static void AnimTask_MoveAttackerMementoShadow_Step(u8 taskId);
-static void AnimTask_MoveTargetMementoShadow_Step(u8 taskId);
-static void DoMementoShadowEffect(struct Task *task);
-static void SetAllBattlersSpritePriority(u8 priority);
-static void AnimClawSlash(struct Sprite *);
-static void AnimTask_MetallicShine_Step(u8 taskId);
+static void AnimTask_MoveAttackerMementoShadow_Step(u8);
+static void AnimTask_MoveTargetMementoShadow_Step(u8);
+static void DoMementoShadowEffect(struct Task *);
+static void SetAllBattlersSpritePriority(u8);
+static void AnimTask_MetallicShine_Step(u8);
 
-extern const u32 gMetalShineTilemap[];
-extern const u32 gMetalShineGfx[];
-extern const u32 gMetalShinePalette[];
-
+// Unused
 static const struct SpriteTemplate sUnusedBagStealSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TIED_BAG,
@@ -192,7 +188,6 @@ const struct SpriteTemplate gClawSlashSpriteTemplate =
     .callback = AnimClawSlash,
 };
 
-
 void AnimTask_AttackerFadeToInvisible(u8 taskId)
 {
     CMD_ARGS(stepDelay);
@@ -308,19 +303,7 @@ static void AnimUnusedBagSteal_Step(struct Sprite *sprite)
         sprite->data[0]--;
     }
 
-    {
-        register int sine __asm__("r0");
-
-        sine = Sin(sprite->data[5], sprite->data[6]);
-        // agbcc otherwise uses r1 for the y2 addition in this JP compilation unit.
-        // Emit only the target's three register-sensitive instructions inline.
-        __asm__ volatile(
-            ".byte 0xE6, 0x8C\n\t" // ldrh r6, [r4, #0x26]
-            ".byte 0x80, 0x19\n\t" // adds r0, r0, r6
-            ".byte 0xE0, 0x84\n\t" // strh r0, [r4, #0x26]
-            : "+r"(sine)
-            : "r"(sprite));
-    }
+    sprite->y2 += Sin(sprite->data[5], sprite->data[6]);
     sprite->data[5] = (sprite->data[5] + 3) & 0xFF;
     if (sprite->data[5] > 0x7F)
     {
@@ -899,7 +882,7 @@ void AnimTask_MetallicShine(u8 taskId)
     if (cmd->useColor == 0)
         SetGrayscaleOrOriginalPalette(paletteNum, FALSE);
     else
-        BlendPalette(BG_PLTT_ID(paletteNum), 16, 11, (u16)cmd->color);
+        BlendPalette(BG_PLTT_ID(paletteNum), 16, 11, cmd->color);
 
     gTasks[taskId].data[0] = newSpriteId;
     gTasks[taskId].data[1] = cmd->permanent;
@@ -1001,7 +984,7 @@ void AnimTask_SetGrayscaleOrOriginalPal(u8 taskId)
     }
 
     if (spriteId != SPRITE_NONE)
-        SetGrayscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, (u8)cmd->mode);
+        SetGrayscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, cmd->mode);
 
     DestroyAnimVisualTask(taskId);
 }
@@ -1016,4 +999,3 @@ void GetIsDoomDesireHitTurn(u8 taskId)
 
     DestroyAnimVisualTask(taskId);
 }
-

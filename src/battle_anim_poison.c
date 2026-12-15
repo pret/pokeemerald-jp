@@ -1,16 +1,17 @@
 #include "global.h"
 #include "battle_anim.h"
 #include "trig.h"
+#include "constants/rgb.h"
 
-static void AnimSludgeProjectile(struct Sprite *sprite);
-static void AnimSludgeProjectile_Step(struct Sprite *sprite);
-static void AnimAcidPoisonBubble(struct Sprite *sprite);
-static void AnimAcidPoisonBubble_Step(struct Sprite *sprite);
-static void AnimSludgeBombHitParticle(struct Sprite *sprite);
-static void AnimSludgeBombHitParticle_Step(struct Sprite *sprite);
-static void AnimAcidPoisonDroplet(struct Sprite *sprite);
-static void AnimBubbleEffect(struct Sprite *sprite);
-static void AnimBubbleEffect_Step(struct Sprite *sprite);
+static void AnimSludgeProjectile(struct Sprite *);
+static void AnimSludgeProjectile_Step(struct Sprite *);
+static void AnimAcidPoisonBubble(struct Sprite *);
+static void AnimAcidPoisonBubble_Step(struct Sprite *);
+static void AnimSludgeBombHitParticle(struct Sprite *);
+static void AnimSludgeBombHitParticle_Step(struct Sprite *);
+static void AnimAcidPoisonDroplet(struct Sprite *);
+static void AnimBubbleEffect(struct Sprite *);
+static void AnimBubbleEffect_Step(struct Sprite *);
 
 static const union AnimCmd sAnim_ToxicBubble[] =
 {
@@ -268,8 +269,6 @@ static void AnimAcidPoisonDroplet(struct Sprite *sprite)
     sprite->data[2] = sprite->x + gBattleAnimArgs[2];
     sprite->data[4] = sprite->y + sprite->data[0];
 
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }

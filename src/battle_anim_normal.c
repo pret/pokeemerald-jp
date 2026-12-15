@@ -8,25 +8,15 @@
 #include "constants/rgb.h"
 
 static void AnimConfusionDuck(struct Sprite *);
-static void AnimConfusionDuck_Step(struct Sprite *);
 static void AnimSimplePaletteBlend(struct Sprite *);
 static void AnimSimplePaletteBlend_Step(struct Sprite *);
 static void AnimComplexPaletteBlend(struct Sprite *);
 static void AnimComplexPaletteBlend_Step1(struct Sprite *);
 static void AnimComplexPaletteBlend_Step2(struct Sprite *);
 static void AnimCirclingSparkle(struct Sprite *);
-static void BlendColorCycle(u8 taskId, u8 startBlendAmount, u8 targetBlendAmount);
-static void AnimTask_BlendColorCycleLoop(u8 taskId);
-static void BlendColorCycleExclude(u8 taskId, u8 startBlendAmount, u8 targetBlendAmount);
-static void AnimTask_BlendColorCycleExcludeLoop(u8 taskId);
-static void BlendColorCycleByTag(u8 taskId, u8 startBlendAmount, u8 targetBlendAmount);
-static void AnimTask_BlendColorCycleByTagLoop(u8 taskId);
-static void AnimTask_FlashAnimTagWithColor_Step1(u8 taskId);
-static void AnimTask_FlashAnimTagWithColor_Step2(u8 taskId);
 static void AnimShakeMonOrBattlePlatforms(struct Sprite *);
 static void AnimShakeMonOrBattlePlatforms_Step(struct Sprite *);
 static void AnimShakeMonOrBattlePlatforms_UpdateCoordOffsetEnabled(void);
-static void AnimTask_ShakeBattlePlatforms_Step(u8 taskId);
 static void AnimHitSplatBasic(struct Sprite *);
 static void AnimHitSplatPersistent(struct Sprite *);
 static void AnimHitSplatHandleInvert(struct Sprite *);
@@ -35,6 +25,16 @@ static void AnimHitSplatOnMonEdge(struct Sprite *);
 static void AnimCrossImpact(struct Sprite *);
 static void AnimFlashingHitSplat(struct Sprite *);
 static void AnimFlashingHitSplat_Step(struct Sprite *);
+static void AnimConfusionDuck_Step(struct Sprite *);
+static void BlendColorCycle(u8, u8, u8);
+static void AnimTask_BlendColorCycleLoop(u8);
+static void BlendColorCycleExclude(u8, u8, u8);
+static void AnimTask_BlendColorCycleExcludeLoop(u8);
+static void BlendColorCycleByTag(u8, u8, u8);
+static void AnimTask_BlendColorCycleByTagLoop(u8);
+static void AnimTask_FlashAnimTagWithColor_Step1(u8);
+static void AnimTask_FlashAnimTagWithColor_Step2(u8);
+static void AnimTask_ShakeBattlePlatforms_Step(u8);
 
 static const union AnimCmd sAnim_ConfusionDuck_0[] =
 {
@@ -254,7 +254,7 @@ const struct SpriteTemplate gPersistHitSplatSpriteTemplate =
     .callback = AnimHitSplatPersistent,
 };
 
-
+// Moves a spinning duck around the mon's head.
 static void AnimConfusionDuck(struct Sprite *sprite)
 {
     CMD_ARGS(x, y, waveOffset, wavePeriod, duration);

@@ -6,17 +6,17 @@
 #include "trig.h"
 #include "constants/rgb.h"
 
-static void AnimBonemerangProjectile(struct Sprite *sprite);
-static void AnimBoneHitProjectile(struct Sprite *sprite);
-static void AnimDirtScatter(struct Sprite *sprite);
-static void AnimMudSportDirt(struct Sprite *sprite);
-static void AnimDirtPlumeParticle(struct Sprite *sprite);
-static void AnimDirtPlumeParticle_Step(struct Sprite *sprite);
-static void AnimDigDirtMound(struct Sprite *sprite);
-static void AnimBonemerangProjectile_Step(struct Sprite *sprite);
-static void AnimBonemerangProjectile_End(struct Sprite *sprite);
-static void AnimMudSportDirtRising(struct Sprite *sprite);
-static void AnimMudSportDirtFalling(struct Sprite *sprite);
+static void AnimBonemerangProjectile(struct Sprite *);
+static void AnimBoneHitProjectile(struct Sprite *);
+static void AnimDirtScatter(struct Sprite *);
+static void AnimMudSportDirt(struct Sprite *);
+static void AnimDirtPlumeParticle(struct Sprite *);
+static void AnimDirtPlumeParticle_Step(struct Sprite *);
+static void AnimDigDirtMound(struct Sprite *);
+static void AnimBonemerangProjectile_Step(struct Sprite *);
+static void AnimBonemerangProjectile_End(struct Sprite *);
+static void AnimMudSportDirtRising(struct Sprite *);
+static void AnimMudSportDirtFalling(struct Sprite *);
 static void AnimTask_DigBounceMovement(u8);
 static void AnimTask_DigEndBounceMovementSetInvisible(u8);
 static void AnimTask_DigSetVisibleUnderground(u8);
@@ -190,9 +190,6 @@ static void AnimBoneHitProjectile(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
-
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
@@ -432,8 +429,8 @@ static void AnimTask_DigRiseUpFromHole(u8 taskId)
             task->data[12] = gBattle_BG2_X;
 
         y = GetBattlerYCoordWithElevation(gBattleAnimAttacker);
-        task->data[14] = y - 32;
-        task->data[15] = y + 32;
+task->data[14] = y - 32;
+task->data[15] = y + 32;
         task->data[0]++;
         break;
     case 1:
@@ -559,6 +556,7 @@ static void AnimDigDirtMound(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[2];
     sprite->callback = WaitAnimForDuration;
 }
+
 
 #define tState               data[0]
 #define tDelay               data[1]
@@ -735,7 +733,11 @@ static void SetBattlersXOffsetForShake(struct Task *task)
 
 void AnimTask_IsPowerOver99(u8 taskId)
 {
+#ifdef UBFIX
+    gBattleAnimArgs[ARG_RET_ID] = gAnimMovePower > 99;
+#else
     gBattleAnimArgs[15] = gAnimMovePower > 99;
+#endif
     DestroyAnimVisualTask(taskId);
 }
 

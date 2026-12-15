@@ -9,28 +9,23 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
-static void AnimFallingRock(struct Sprite *sprite);
-static void AnimFallingRock_Step(struct Sprite *sprite);
-static void AnimRockFragment(struct Sprite *sprite);
-static void AnimFlyingSandCrescent(struct Sprite *sprite);
-static void AnimRaiseSprite(struct Sprite *sprite);
-static void AnimRolloutParticle(struct Sprite *sprite);
-static void AnimRockTomb(struct Sprite *sprite);
+static void AnimFallingRock(struct Sprite *);
+static void AnimFallingRock_Step(struct Sprite *);
+static void AnimRockFragment(struct Sprite *);
+static void AnimFlyingSandCrescent(struct Sprite *);
+static void AnimRaiseSprite(struct Sprite *);
+static void AnimTask_Rollout_Step(u8 taskId);
+static void AnimRolloutParticle(struct Sprite *);
+static void AnimRockTomb(struct Sprite *);
 static void AnimRockTomb_Step(struct Sprite *sprite);
-static void AnimRockBlastRock(struct Sprite *sprite);
-static void AnimRockScatter(struct Sprite *sprite);
+static void AnimRockBlastRock(struct Sprite *);
+static void AnimRockScatter(struct Sprite *);
 static void AnimRockScatter_Step(struct Sprite *sprite);
-static void AnimParticleInVortex(struct Sprite *sprite);
+static void AnimParticleInVortex(struct Sprite *);
 static void AnimParticleInVortex_Step(struct Sprite *sprite);
+static void AnimTask_LoadSandstormBackground_Step(u8 taskId);
 static void CreateRolloutDirtSprite(struct Task *task);
 static u8 GetRolloutCounter(void);
-static void AnimTask_LoadSandstormBackground_Step(u8 taskId);
-static void AnimTask_Rollout_Step(u8 taskId);
-
-extern const u32 gBattleAnimBgImage_Sandstorm[];
-extern const u32 gBattleAnimBgTilemap_Sandstorm[];
-extern const u32 gBattleAnimSpritePal_FlyingDirt[];
-extern const union AnimCmd *const gAnims_WaterMudOrb[];
 
 static const union AnimCmd sAnim_FlyingRock_0[] =
 {
@@ -509,6 +504,12 @@ static void AnimTask_LoadSandstormBackground_Step(u8 taskId)
 #define sFractionalY data[4] // 256ths of a pixel
 #define sMirroredX   data[5] // init'd from gBattleAnimArgs[3]
 
+// The fields named "velocity" are arguably more like "acceleration,"
+// and the fields named "fractional" are arguably more like "velocity."
+//
+// ...is what I WOULD say if the "fractional" fields weren't AND'd with
+// 0xFF after every frame.
+
 static void AnimFlyingSandCrescent(struct Sprite *sprite)
 {
     if (sprite->sState == 0)
@@ -576,8 +577,6 @@ static void AnimRaiseSprite(struct Sprite *sprite)
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y + gBattleAnimArgs[2];
 
-    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
-    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
     sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
