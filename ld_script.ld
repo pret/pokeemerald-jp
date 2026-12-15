@@ -1260,14 +1260,14 @@ SECTIONS {
         src/graphics.o(.rodata);
     } > ROM =0
 
-    unused_gfx_data 0x8e00000 :
+    unused_lib 0x8e00000 :
     {
-        src/graphics_unused.o(.rodata);
+        src/unused_lib.o(.rodata);
     } > ROM =0
 
-    unused_rom_data 0x8f00000 :
+    unused_tail 0x8f00000 :
     {
-        src/unused_rom_data.o(.rodata);
+        src/unused_tail.o(.rodata);
     } > ROM =0
 
     extra :
