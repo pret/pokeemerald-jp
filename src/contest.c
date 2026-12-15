@@ -191,7 +191,7 @@ static void SwapMoveDescAndContestTilemaps(void);
 #define CONTESTANT_TEXT_COLOR_START 10
 
 enum {
-    // The JP layout gives each trainer a separate window.
+// The JP layout gives each trainer a separate window.
     WIN_CONTESTANT0_NAME,
     WIN_CONTESTANT1_NAME,
     WIN_CONTESTANT2_NAME,
@@ -731,7 +731,8 @@ static const struct BgTemplate sContestBgTemplates[] =
     }
 };
 
-static const struct WindowTemplate sContestWindowTemplates[] = {
+static const struct WindowTemplate sContestWindowTemplates[] =
+{
     [WIN_CONTESTANT0_NAME] = {
         .bg = 0,
         .tilemapLeft = 19,
@@ -867,7 +868,7 @@ static const struct WindowTemplate sContestWindowTemplates[] = {
         .paletteNum = 15,
         .baseBlock = 0x326
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 #include "data/contest_opponents.h"
@@ -2825,7 +2826,7 @@ void CreateContestMonFromParty(u8 partyIndex)
     s16 tough;
 
     StringCopy(name, gSaveBlock2Ptr->playerName);
-    name[5] = EOS; // JP trainer names use at most five characters.
+    name[TRAINER_NAME_LENGTH] = EOS;
     StringCopy(gContestMons[gContestPlayerMonIndex].trainerName, name);
     if (gSaveBlock2Ptr->playerGender == MALE)
         gContestMons[gContestPlayerMonIndex].trainerGfxId = OBJ_EVENT_GFX_LINK_BRENDAN;
@@ -4297,7 +4298,7 @@ static __attribute__((naked)) void ContestDebugDoPrint(void)
         "	b _080DC5A6\n\t"
         "	.align 2, 0\n\t"
         "_080DC4D8: .4byte gEnableContestDebugging\n\t"
-        "_080DC4DC: .4byte 0x02000000\n\t"
+        "_080DC4DC: .4byte gHeap\n\t"
         "_080DC4E0:\n\t"
         "	movs r4, #0\n\t"
         "_080DC4E2:\n\t"
@@ -6306,7 +6307,7 @@ static __attribute__((naked)) void ContestDebugPrintBitStrings(void)
         "	b _080DEFD0\n\t"
         "	.align 2, 0\n\t"
         "_080DEF28: .4byte gEnableContestDebugging\n\t"
-        "_080DEF2C: .4byte 0x02000000\n\t"
+        "_080DEF2C: .4byte gHeap\n\t"
         "_080DEF30: .4byte gText_CDot\n\t"
         "_080DEF34: .4byte gContestantTurnOrder\n\t"
         "_080DEF38: .4byte gContestResources\n\t"
