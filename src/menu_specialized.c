@@ -27,10 +27,17 @@
 #include "gba/io_reg.h"
 #include "constants/rgb.h"
 
-extern const struct CompressedSpriteSheet gMonFrontPicTable[];
-
 EWRAM_DATA static u8 sMailboxWindowIds[MAILBOXWIN_COUNT] = {0};
 EWRAM_DATA static struct ListMenuItem *sMailboxList = NULL;
+
+static void MailboxMenu_MoveCursorFunc(s32, bool8, struct ListMenu *);
+static void ConditionGraph_CalcRightHalf(struct ConditionGraph *);
+static void ConditionGraph_CalcLeftHalf(struct ConditionGraph *);
+static void MoveRelearnerCursorCallback(s32, bool8, struct ListMenu *);
+static void PrintMoveRelearnerLabels(void);
+static void SetNextConditionSparkle(struct Sprite *);
+static void SpriteCB_ConditionSparkle(struct Sprite *);
+static void ShowAllConditionSparkles(struct Sprite *);
 
 static const struct WindowTemplate sWindowTemplates_MailboxMenu[MAILBOXWIN_COUNT] =
 {
@@ -63,7 +70,7 @@ static const struct WindowTemplate sWindowTemplates_MailboxMenu[MAILBOXWIN_COUNT
     }
 };
 
-const struct ScanlineEffectParams sConditionGraphScanline =
+static const struct ScanlineEffectParams sConditionGraphScanline =
 {
     .dmaDest = &REG_WIN0H,
     .dmaControl = SCANLINE_EFFECT_DMACNT_32BIT,
@@ -152,17 +159,6 @@ static const struct WindowTemplate sMoveRelearnerYesNoMenuTemplate =
     .baseBlock = 0x272
 };
 
-// Move-relearner labels. JP strings carry an explicit '$' terminator (0xFF in
-// the ROM), so __() is used to avoid preproc appending a second 0xFF.
-
-// 0x00 keeps the following sMoveRelearnerMovesListTemplate 2-byte aligned.
-
-// JP 0x081D200C: JP's move cursor callback only takes 2 args; the list
-// argument is unused on this build.
-void sub_081D200C(u32 chosenMove, bool8 onInit);
-
-// JP 0x085F7C80: geometry (item_X/upText_Y/fontId) differs from pokeemerald.
-
 const u8 gText_MoveRelearnerBattleMoves[] = _("たたかうわざ");
 const u8 gText_MoveRelearnerContestMovesTitle[] = _("コンテストわざ");
 const u8 gText_MoveRelearnerType[] = _("タイプ/");
@@ -172,10 +168,10 @@ const u8 gText_MoveRelearnerAccuracy[] = _("めいちゅう/");
 const u8 gText_MoveRelearnerAppeal[] = _("アピール");
 const u8 gText_MoveRelearnerJam[] = _("ぼうがい");
 
-const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
+static const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
 {
     .items = NULL,
-    .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))sub_081D200C,
+    .moveCursorFunc = MoveRelearnerCursorCallback,
     .itemPrintFunc = NULL,
     .totalItems = 0,
     .maxShowed = 0,
@@ -193,7 +189,6 @@ const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
     .fontId = 1, // JP font id
     .cursorKind = CURSOR_BLACK_ARROW
 };
-static void SpriteCB_ConditionSparkle(struct Sprite *);
 
 static const u16 sUnusedJpMenuSpecializedPal01[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_01.pal", ".gbapal");
 static const u32 sUnusedJpMenuSpecializedTiles01[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_01.png", ".4bpp.lz");
@@ -274,14 +269,14 @@ static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
     sAnim_ConditionSelectionIcon_Unselected,
 };
 
-const struct SpriteSheet sConditionMonPicSheetDescriptor =
+static const struct SpriteSheet sConditionMonPicSheetDescriptor =
 {
     .data = NULL,
     .size = 0x800,
     .tag = 100,
 };
 
-const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
+static const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
 {
     .tileTag = 100,
     .paletteTag = 100,
@@ -292,13 +287,13 @@ const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpritePalette sConditionMonPicPalDescriptor =
+static const struct SpritePalette sConditionMonPicPalDescriptor =
 {
     .data = NULL,
     .tag = 100,
 };
 
-const struct SpriteSheet sConditionSelectionIconsSheets[] =
+static const struct SpriteSheet sConditionSelectionIconsSheets[] =
 {
     {sConditionPokeball_Gfx, 0x100, 101},
     {sConditionPokeballPlaceholder_Gfx, 0x20, 103},
@@ -306,14 +301,14 @@ const struct SpriteSheet sConditionSelectionIconsSheets[] =
     {},
 };
 
-const struct SpritePalette sConditionSelectionIconsPals[] =
+static const struct SpritePalette sConditionSelectionIconsPals[] =
 {
     {gPokenavConditionCancel_Pal, 101},
     {gPokenavConditionCancel_Pal + 16, 102},
     {},
 };
 
-const struct SpriteTemplate sConditionSelectionIconsTemplate =
+static const struct SpriteTemplate sConditionSelectionIconsTemplate =
 {
     .tileTag = 101,
     .paletteTag = 101,
@@ -324,14 +319,14 @@ const struct SpriteTemplate sConditionSelectionIconsTemplate =
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteSheet sConditionSparkleSheetDescriptor =
+static const struct SpriteSheet sConditionSparkleSheetDescriptor =
 {
     .data = sConditionSparkle_Pal,
     .size = 0x380,
     .tag = 104,
 };
 
-const struct SpritePalette sConditionSparklePalDescriptor =
+static const struct SpritePalette sConditionSparklePalDescriptor =
 {
     .data = sConditionSparkle_Gfx,
     .tag = 104,
@@ -390,13 +385,6 @@ static const u8 *const sLvlUpStatStrings[] =
     gText_MaxHP, gText_Attack, gText_Defense,
     gText_SpAtk, gText_SpDef, gText_Speed,
 };
-
-static void MailboxMenu_MoveCursorFunc(s32, bool8, struct ListMenu *);
-static void ConditionGraph_CalcRightHalf(struct ConditionGraph *);
-static void ConditionGraph_CalcLeftHalf(struct ConditionGraph *);
-static void SetNextConditionSparkle(struct Sprite *);
-static void SpriteCB_ConditionSparkle(struct Sprite *);
-static void ShowAllConditionSparkles(struct Sprite *);
 
 //--------------
 // Mailbox menu
@@ -902,22 +890,12 @@ void InitMoveRelearnerWindows(bool8 useContestWindow)
     PutWindowTilemap(RELEARNERWIN_MSG);
     DrawStdFrameWithCustomTileAndPalette(RELEARNERWIN_MOVE_LIST, FALSE, 1, 0xE);
     DrawStdFrameWithCustomTileAndPalette(RELEARNERWIN_MSG, FALSE, 1, 0xE);
-    sub_081D1EE0();
+    PrintMoveRelearnerLabels();
     ScheduleBgCopyTilemapToVram(1);
 }
 
-// JP 0x081D1EE0: prints the eight static hint lines in the move
-// relearner window. The US build calls an empty dummy here instead.
-// Texts from the JP ROM
-//   0x085F7C50: "たたかうわざ" (battle moves)
-//   0x085F7C5F: "タイプ/" (type/)
-//   0x085F7C64: "PP/"
-//   0x085F7C68: "いりょく/" (power/)
-//   0x085F7C6E: "{MUS_RG_SEVII_DUNGEON}めいちゅう/" (accuracy/)
-//   0x085F7C57: "コンテストわざ" (contest moves)
-//   0x085F7C75: "アピール" (appeal)
-//   0x085F7C7A: "ぼうがい{PH_CLOTH_SOLO}" (jam)
-void sub_081D1EE0(void)
+// The Japanese version prints the battle and contest labels here.
+static void PrintMoveRelearnerLabels(void)
 {
     AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gText_MoveRelearnerBattleMoves, 0x30, 2, TEXT_SKIP_DRAW, NULL);
     AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gText_MoveRelearnerType, 0, 0x1A, TEXT_SKIP_DRAW, NULL);
@@ -947,7 +925,7 @@ u8 LoadMoveRelearnerMovesList(const struct ListMenuItem *items, u16 numChoices)
 // JP 0x081D200C: the JP build merges the cursor SE, the battle move
 // description and the contest move description into one callback that
 // redraws both windows with FillWindowPixelRect.
-void sub_081D200C(u32 chosenMove, bool8 onInit)
+static void MoveRelearnerCursorCallback(s32 chosenMove, bool8 onInit, struct ListMenu *list)
 {
     u8 buffer[8];
 
