@@ -50,10 +50,6 @@ struct Pokenav_MenuGfx
     u8 bg1TilemapBuffer[BG_SCREEN_SIZE];
 };
 
-// Cross-module functions still in asm with JP names.
-extern u8 GetMatchTableMapSectionId(s32 mapSectionId);
-extern bool32 IsRematchEntryRegistered(s32 rematchIndex);
-
 static struct Pokenav_MenuGfx * OpenPokenavMenu(void);
 static bool32 GetCurrentLoopedTaskActive(void);
 static u32 LoopedTask_OpenMenu(s32);

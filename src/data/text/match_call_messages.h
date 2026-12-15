@@ -1,6 +1,3 @@
-#ifndef GUARD_DATA_TEXT_MATCH_CALL_MESSAGES_H
-#define GUARD_DATA_TEXT_MATCH_CALL_MESSAGES_H
-
 const u8 gText_MatchCallAromaLady_Rose_Strategy[] = _("やさしい　きもちに　しちゃう");
 const u8 gText_MatchCallAromaLady_Rose_Pokemon[] = _("いい　においの　くさポケモン");
 const u8 gText_MatchCallAromaLady_Rose_Intro1[] = _("よい　かおりが　こころと");
@@ -472,5 +469,3 @@ const u8 *const gMatchCallFlavorTexts[REMATCH_TABLE_ENTRIES][CHECK_PAGE_ENTRY_CO
     [REMATCH_DRAKE] = MCFLAVOR(EliteFour_Drake),
     [REMATCH_WALLACE] = MCFLAVOR(Champion_Wallace),
 };
-
-#endif // GUARD_DATA_TEXT_MATCH_CALL_MESSAGES_H

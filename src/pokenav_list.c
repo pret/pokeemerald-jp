@@ -2,6 +2,7 @@
 #include "pokenav.h"
 #include "window.h"
 #include "strings.h"
+#include "string_util.h"
 #include "text.h"
 #include "bg.h"
 #include "menu.h"
@@ -73,7 +74,7 @@ static void DestroyListArrows(struct PokenavList *);
 static void CreateListArrowSprites(const struct PokenavListWindowState *, struct PokenavList *);
 static void LoadListArrowGfx(void);
 static void PrintMatchCallFlavorText(struct PokenavListWindowState *, struct PokenavList *, u32);
-void PrintMatchCallFieldNames(struct PokenavList *, u32);
+static void PrintMatchCallFieldNames(struct PokenavList *, u32);
 static void PrintMatchCallListTrainerName(struct PokenavListWindowState *, struct PokenavList *);
 static void PrintCheckPageTrainerName(struct PokenavListWindowState *, struct PokenavList *);
 static void EraseListEntry(struct PokenavListMenuWindow *, s32, s32);
@@ -89,59 +90,10 @@ static u32 LoopedTask_EraseListForCheckPage(s32);
 static u32 LoopedTask_ReshowListFromCheckPage(s32);
 static u32 LoopedTask_PrintCheckPageInfo(s32);
 
-static const u16 sListArrow_Pal[] =
-    INCGFX_U16("graphics/pokenav/list_arrows.png", ".gbapal");
-static const u32 sListArrow_Gfx[] =
-    INCGFX_U32("graphics/pokenav/list_arrows.png", ".4bpp.lz");
-
-static const u8 sPokenavCheckPageColors[] = {0, 2, 5, 0};
-static const u8 *const sPokenavMatchCallFieldNames[] =
-{
-    gText_PokenavMatchCall_Strategy,
-    gText_PokenavMatchCall_TrainerPokemon,
-    gText_PokenavMatchCall_SelfIntroduction,
-};
-static const u8 sPokenavFieldNameColors[] = {1, 4, 5};
-static const u8 lineOffsets[] = {2, 4, 6, 7, 0};
-
-static const struct CompressedSpriteSheet sListArrowSpriteSheets[] =
-{
-    { .data = sListArrow_Gfx, .size = 0xC0, .tag = GFXTAG_ARROW },
-};
-static const struct SpritePalette sListArrowPalettes[] =
-{
-    { .data = sListArrow_Pal, .tag = PALTAG_ARROW },
-    {},
-};
-static const struct OamData sOamData_RightArrow =
-{
-    .y = 0, .affineMode = ST_OAM_AFFINE_OFF, .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP, .shape = SPRITE_SHAPE(8x16), .x = 0,
-    .size = SPRITE_SIZE(8x16), .tileNum = 0, .priority = 3, .paletteNum = 0,
-};
-static const struct SpriteTemplate sSpriteTemplate_RightArrow =
-{
-    .tileTag = GFXTAG_ARROW, .paletteTag = PALTAG_ARROW,
-    .oam = &sOamData_RightArrow, .anims = gDummySpriteAnimTable,
-    .images = NULL, .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_RightArrow,
-};
-static const struct OamData sOamData_UpDownArrow =
-{
-    .y = 0, .affineMode = ST_OAM_AFFINE_OFF, .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP, .shape = SPRITE_SHAPE(16x8), .x = 0,
-    .size = SPRITE_SIZE(16x8), .tileNum = 0, .priority = 2, .paletteNum = 0,
-};
-static const struct SpriteTemplate sSpriteTemplate_UpDownArrow =
-{
-    .tileTag = GFXTAG_ARROW, .paletteTag = PALTAG_ARROW,
-    .oam = &sOamData_UpDownArrow, .anims = gDummySpriteAnimTable,
-    .images = NULL, .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
+static const u16 sListArrow_Pal[] = INCGFX_U16("graphics/pokenav/list_arrows.png", ".gbapal");
+static const u32 sListArrow_Gfx[] = INCGFX_U32("graphics/pokenav/list_arrows.png", ".4bpp.lz");
 
 static EWRAM_DATA u32 sMoveWindowDownIndex = 0; // Read, but pointlessly
-extern void ClearRematchPokeballIcon(u16 windowId, u32 tileOffset);
 
 bool32 CreatePokenavList(const struct BgTemplate *bgTemplate, struct PokenavListTemplate *listTemplate, u32 tileOffset)
 {
@@ -269,7 +221,7 @@ static u32 LoopedTask_PrintListItems(s32 state)
         if (list->iconDrawFunc != NULL)
             list->iconDrawFunc(list->listWindow.windowId, list->printIndex, row);
 
-        AddTextPrinterParameterized(list->listWindow.windowId, 1, list->itemTextBuffer, 0, (row << 4) + 2, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(list->listWindow.windowId, FONT_NORMAL, list->itemTextBuffer, 0, (row << 4) + 2, TEXT_SKIP_DRAW, NULL);
         if (++list->listWindow.numPrinted >= list->listWindow.numToPrint)
         {
             // Finished printing items. If icons were being drawn, draw the
@@ -749,14 +701,12 @@ static void SetListMarginTile(struct PokenavListMenuWindow *listWindow, bool32 d
 // Print the trainer's name and title at the top of their check page
 static void PrintCheckPageTrainerName(struct PokenavListWindowState *state, struct PokenavList *list)
 {
-    u8 colors[3];
-
-    memcpy(colors, sPokenavCheckPageColors, 3);
+    u8 colors[3] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_RED};
 
     list->bufferItemFunc(state->listPtr + state->listItemSize * state->windowTopIndex, list->itemTextBuffer);
     list->iconDrawFunc(list->listWindow.windowId, state->windowTopIndex, list->listWindow.unkA);
     FillWindowPixelRect(list->listWindow.windowId, PIXEL_FILL(4), 0, list->listWindow.unkA * 16, list->listWindow.width * 8, 16);
-    AddTextPrinterParameterized3(list->listWindow.windowId, 1, 0, (list->listWindow.unkA * 16) + 2, colors, TEXT_SKIP_DRAW, list->itemTextBuffer);
+    AddTextPrinterParameterized3(list->listWindow.windowId, FONT_NORMAL, 0, (list->listWindow.unkA * 16) + 2, colors, TEXT_SKIP_DRAW, list->itemTextBuffer);
     SetListMarginTile(&list->listWindow, TRUE);
     CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_FULL, 0, list->listWindow.unkA * 2, list->listWindow.width, 2);
 }
@@ -766,24 +716,21 @@ static void PrintMatchCallListTrainerName(struct PokenavListWindowState *state, 
 {
     list->bufferItemFunc(state->listPtr + state->listItemSize * state->windowTopIndex, list->itemTextBuffer);
     FillWindowPixelRect(list->listWindow.windowId, PIXEL_FILL(1), 0, list->listWindow.unkA * 16, list->listWindow.width * 8, 16);
-    AddTextPrinterParameterized(list->listWindow.windowId, 1, list->itemTextBuffer, 0, list->listWindow.unkA * 16 + 2, TEXT_SKIP_DRAW, NULL);
+    AddTextPrinterParameterized(list->listWindow.windowId, FONT_NORMAL, list->itemTextBuffer, 0, list->listWindow.unkA * 16 + 2, TEXT_SKIP_DRAW, NULL);
     SetListMarginTile(&list->listWindow, FALSE);
     CopyWindowToVram(list->listWindow.windowId, COPYWIN_FULL);
 }
 
-// JP copies the field-name pointer table and text colors from ROM data at
-// 0x085F15AC / 0x085F15B8 into the stack frame; agbcc reproduces the
-// ldm/stm + memcpy sequence only via a local-array initializer, which
-// would emit a .rodata copy that this build's ld script cannot place.
-void PrintMatchCallFieldNames(struct PokenavList *list, u32 fieldId)
+static void PrintMatchCallFieldNames(struct PokenavList *list, u32 fieldId)
 {
-    const u8 *fieldNames[3];
-    u8 colors[3];
-    u32 top;
+    const u8 *fieldNames[] = {
+        gText_PokenavMatchCall_Strategy,
+        gText_PokenavMatchCall_TrainerPokemon,
+        gText_PokenavMatchCall_SelfIntroduction
+    };
+    u8 colors[3] = {TEXT_COLOR_WHITE, TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED};
+    u32 top = (list->listWindow.unkA + 1 + (fieldId * 2)) & 0xF;
 
-    memcpy(fieldNames, sPokenavMatchCallFieldNames, sizeof(fieldNames));
-    memcpy(colors, sPokenavFieldNameColors, sizeof(colors));
-    top = (list->listWindow.unkA + 1 + (fieldId * 2)) & 0xF;
     FillWindowPixelRect(list->listWindow.windowId, PIXEL_FILL(1), 0, top << 4, list->listWindow.width, 16);
     AddTextPrinterParameterized3(list->listWindow.windowId, FONT_NORMAL, 0, (top << 4) + 2, colors, TEXT_SKIP_DRAW, fieldNames[fieldId]);
     CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_GFX, 0, top << 1, list->listWindow.width, 2);
@@ -791,6 +738,13 @@ void PrintMatchCallFieldNames(struct PokenavList *list, u32 fieldId)
 
 static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState, struct PokenavList *list, u32 checkPageEntry)
 {
+    // lines 1, 3, and 5 are the field names printed by PrintMatchCallFieldNames
+    static const u8 lineOffsets[CHECK_PAGE_ENTRY_COUNT] = {
+        [CHECK_PAGE_STRATEGY] = 2,
+        [CHECK_PAGE_POKEMON]  = 4,
+        [CHECK_PAGE_INTRO_1]  = 6,
+        [CHECK_PAGE_INTRO_2]  = 7
+    };
     u32 r7 = (list->listWindow.unkA + lineOffsets[checkPageEntry]) & 0xF;
     const u8 *str = GetMatchCallFlavorText(windowState->windowTopIndex, checkPageEntry);
 
@@ -801,10 +755,77 @@ static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState,
 
     if (str != NULL)
     {
-        AddTextPrinterParameterized(list->listWindow.windowId, 1, list->itemTextBuffer, 0, (r7 << 4) + 2, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(list->listWindow.windowId, FONT_NORMAL, list->itemTextBuffer, 0, (r7 << 4) + 2, TEXT_SKIP_DRAW, NULL);
         CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_GFX, 0, r7 * 2, list->listWindow.width, 2);
     }
 }
+static const struct CompressedSpriteSheet sListArrowSpriteSheets[] =
+{
+    {
+        .data = sListArrow_Gfx,
+        .size = 0xC0,
+        .tag = GFXTAG_ARROW
+    }
+};
+
+static const struct SpritePalette sListArrowPalettes[] =
+{
+    {
+        .data = sListArrow_Pal,
+        .tag = PALTAG_ARROW
+    },
+    {}
+};
+
+static const struct OamData sOamData_RightArrow =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x16),
+    .x = 0,
+    .size = SPRITE_SIZE(8x16),
+    .tileNum = 0,
+    .priority = 3,
+    .paletteNum = 0
+};
+
+static const struct SpriteTemplate sSpriteTemplate_RightArrow =
+{
+    .tileTag = GFXTAG_ARROW,
+    .paletteTag = PALTAG_ARROW,
+    .oam = &sOamData_RightArrow,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_RightArrow
+};
+
+static const struct OamData sOamData_UpDownArrow =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0
+};
+
+static const struct SpriteTemplate sSpriteTemplate_UpDownArrow =
+{
+    .tileTag = GFXTAG_ARROW,
+    .paletteTag = PALTAG_ARROW,
+    .oam = &sOamData_UpDownArrow,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy
+};
 
 static void LoadListArrowGfx(void)
 {

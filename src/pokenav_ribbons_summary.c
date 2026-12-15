@@ -225,7 +225,7 @@ static const struct OamData sOamData_RibbonIconBig =
     .tileNum = 0,
     .priority = 1,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
 static const union AffineAnimCmd sAffineAnim_RibbonIconBig_Normal[] =
@@ -599,8 +599,6 @@ static u32 GetCurrMonRibbonCount(void)
         return GetBoxMonDataAt(monInfo->boxId, monInfo->monId, MON_DATA_RIBBON_COUNT);
 }
 
-// JP 0x081CFEC4 uses high registers (r8/sb/sl) and calls GetMonData3
-// directly with a pointer into gPlayerParty, so it is kept as asm.
 static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *list)
 {
     u32 ribbonFlags;

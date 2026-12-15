@@ -62,7 +62,7 @@ static const struct BgTemplate sMenuBgTemplates[3] =
         .paletteMode = 0,
         .priority = 3,
         .baseTile = 0
-    },
+    }
 };
 
 // JP window layouts differ from pokeemerald (width/baseBlock).
@@ -118,7 +118,7 @@ static const LoopedTask sLoopedTaskFuncs[] =
     [CONDITION_FUNC_NO_TRANSITION]  = LoopedTask_MoveCursorNoTransition,
     [CONDITION_FUNC_SLIDE_MON_OUT]  = LoopedTask_SlideMonOut,
     [CONDITION_FUNC_ADD_MARKINGS]   = LoopedTask_OpenMonMarkingsWindow,
-    [CONDITION_FUNC_CLOSE_MARKINGS] = LoopedTask_CloseMonMarkingsWindow,
+    [CONDITION_FUNC_CLOSE_MARKINGS] = LoopedTask_CloseMonMarkingsWindow
 };
 
 typedef u8 ALIGNED(4) TilemapBuffer[BG_SCREEN_SIZE];
@@ -872,6 +872,9 @@ static void DoConditionGraphEnterTransition(void)
     ConditionGraph_TryUpdate(graph);
 }
 
+// Transition the graph back to empty before exiting.
+// This is skipped if the player is in party mode and the cursor
+// is on Cancel, in which case the graph is already empty.
 static void DoConditionGraphExitTransition(void)
 {
     struct ConditionGraph *graph = GetConditionGraphPtr();

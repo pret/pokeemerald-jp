@@ -662,46 +662,63 @@ static const match_call_t sMatchCallHeaders[] =
     [MC_HEADER_WALLACE]    = {.leader = &sWallaceMatchCallHeader}
 };
 
-static bool32 (*const sMatchCallGetEnabledFuncs[])(match_call_t) =
-{
-    MatchCall_GetEnabled_NPC, MatchCall_GetEnabled_Trainer, MatchCall_GetEnabled_Wally,
-    MatchCall_GetEnabled_Rival, MatchCall_GetEnabled_Birch,
-};
-static mapsec_u8_t (*const sMatchCallGetMapSecFuncs[])(match_call_t) =
-{
-    MatchCall_GetMapSec_NPC, MatchCall_GetMapSec_Trainer, MatchCall_GetMapSec_Wally,
-    MatchCall_GetMapSec_Rival, MatchCall_GetMapSec_Birch,
-};
-static bool32 (*const sMatchCall_IsRematchableFunctions[])(match_call_t) =
-{
-    MatchCall_IsRematchable_Birch, MatchCall_IsRematchable_Trainer, MatchCall_IsRematchable_Wally,
-    MatchCall_IsRematchable_Rival, MatchCall_HasCheckPage_NPC,
-};
-static bool32 (*const sMatchCall_HasCheckPageFunctions[])(match_call_t) =
-{
-    MatchCall_HasCheckPage_Trainer, MatchCall_HasCheckPage_Wally, MatchCall_HasCheckPage_Rival,
-    MatchCall_HasCheckPage_Birch, MatchCall_IsRematchable_NPC,
-};
-static u32 (*const sMatchCall_GetRematchTableIdxFunctions[])(match_call_t) =
-{
-    MatchCall_GetRematchTableIdx_Birch, MatchCall_GetRematchTableIdx_Trainer,
-    MatchCall_GetRematchTableIdx_Wally, MatchCall_GetRematchTableIdx_Rival,
-    MatchCall_GetRematchTableIdx_NPC,
-};
-static void (*const sMatchCall_GetMessageFunctions[])(match_call_t, u8 *) =
-{
-    MatchCall_GetMessage_NPC, MatchCall_GetMessage_Trainer, MatchCall_GetMessage_Wally,
-    MatchCall_GetMessage_Rival, MatchCall_GetMessage_Birch,
-};
-static void (*const sMatchCall_GetNameAndDescFunctions[])(match_call_t, const u8 **, const u8 **) =
-{
-    MatchCall_GetNameAndDesc_Birch, MatchCall_GetNameAndDesc_Trainer,
-    MatchCall_GetNameAndDesc_Wally, MatchCall_GetNameAndDesc_Rival,
-    MatchCall_GetNameAndDesc_NPC,
+static bool32 (*const sMatchCallGetEnabledFuncs[])(match_call_t) = {
+    MatchCall_GetEnabled_NPC,
+    MatchCall_GetEnabled_Trainer,
+    MatchCall_GetEnabled_Wally,
+    MatchCall_GetEnabled_Rival,
+    MatchCall_GetEnabled_Birch
 };
 
-static const struct MatchCallCheckPageOverride sCheckPageOverrides[] =
-{
+static mapsec_u8_t (*const sMatchCallGetMapSecFuncs[])(match_call_t) = {
+    MatchCall_GetMapSec_NPC,
+    MatchCall_GetMapSec_Trainer,
+    MatchCall_GetMapSec_Wally,
+    MatchCall_GetMapSec_Rival,
+    MatchCall_GetMapSec_Birch
+};
+
+static bool32 (*const sMatchCall_IsRematchableFunctions[])(match_call_t) = {
+    MatchCall_IsRematchable_NPC,
+    MatchCall_IsRematchable_Trainer,
+    MatchCall_IsRematchable_Wally,
+    MatchCall_IsRematchable_Rival,
+    MatchCall_IsRematchable_Birch
+};
+
+static bool32 (*const sMatchCall_HasCheckPageFunctions[])(match_call_t) = {
+    MatchCall_HasCheckPage_NPC,
+    MatchCall_HasCheckPage_Trainer,
+    MatchCall_HasCheckPage_Wally,
+    MatchCall_HasCheckPage_Rival,
+    MatchCall_HasCheckPage_Birch
+};
+
+static u32 (*const sMatchCall_GetRematchTableIdxFunctions[])(match_call_t) = {
+    MatchCall_GetRematchTableIdx_NPC,
+    MatchCall_GetRematchTableIdx_Trainer,
+    MatchCall_GetRematchTableIdx_Wally,
+    MatchCall_GetRematchTableIdx_Rival,
+    MatchCall_GetRematchTableIdx_Birch
+};
+
+static void (*const sMatchCall_GetMessageFunctions[])(match_call_t, u8 *) = {
+    MatchCall_GetMessage_NPC,
+    MatchCall_GetMessage_Trainer,
+    MatchCall_GetMessage_Wally,
+    MatchCall_GetMessage_Rival,
+    MatchCall_GetMessage_Birch
+};
+
+static void (*const sMatchCall_GetNameAndDescFunctions[])(match_call_t, const u8 **, const u8 **) = {
+    MatchCall_GetNameAndDesc_NPC,
+    MatchCall_GetNameAndDesc_Trainer,
+    MatchCall_GetNameAndDesc_Wally,
+    MatchCall_GetNameAndDesc_Rival,
+    MatchCall_GetNameAndDesc_Birch
+};
+
+static const struct MatchCallCheckPageOverride sCheckPageOverrides[] = {
     {
         .idx = MC_HEADER_STEVEN,
         .facilityClass = FACILITY_CLASS_STEVEN,
@@ -864,7 +881,7 @@ bool32 MatchCall_IsRematchable(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCall_IsRematchableFunctions[i](matchCall);
 }
-static bool32 MatchCall_IsRematchable_Birch(match_call_t matchCall)
+static bool32 MatchCall_IsRematchable_NPC(match_call_t matchCall)
 {
     return FALSE;
 }
@@ -882,7 +899,7 @@ static bool32 MatchCall_IsRematchable_Rival(match_call_t matchCall)
 {
     return FALSE;
 }
-static bool32 MatchCall_HasCheckPage_NPC(match_call_t matchCall)
+static bool32 MatchCall_IsRematchable_Birch(match_call_t matchCall)
 {
     return FALSE;
 }
@@ -904,9 +921,13 @@ bool32 MatchCall_HasCheckPage(u32 idx)
     }
     return FALSE;
 }
-static bool32 MatchCall_HasCheckPage_Trainer(match_call_t matchCall)
+static bool32 MatchCall_HasCheckPage_NPC(match_call_t matchCall)
 {
     return FALSE;
+}
+static bool32 MatchCall_HasCheckPage_Trainer(match_call_t matchCall)
+{
+    return TRUE;
 }
 static bool32 MatchCall_HasCheckPage_Wally(match_call_t matchCall)
 {
@@ -914,13 +935,9 @@ static bool32 MatchCall_HasCheckPage_Wally(match_call_t matchCall)
 }
 static bool32 MatchCall_HasCheckPage_Rival(match_call_t matchCall)
 {
-    return TRUE;
-}
-static bool32 MatchCall_HasCheckPage_Birch(match_call_t matchCall)
-{
     return FALSE;
 }
-static bool32 MatchCall_IsRematchable_NPC(match_call_t matchCall)
+static bool32 MatchCall_HasCheckPage_Birch(match_call_t matchCall)
 {
     return FALSE;
 }
@@ -935,23 +952,26 @@ u32 MatchCall_GetRematchTableIdx(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCall_GetRematchTableIdxFunctions[i](matchCall);
 }
-static u32 MatchCall_GetRematchTableIdx_Birch(match_call_t matchCall)
+static u32 MatchCall_GetRematchTableIdx_NPC(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
 }
+
 static u32 MatchCall_GetRematchTableIdx_Trainer(match_call_t matchCall)
 {
     return matchCall.trainer->rematchTableIdx;
 }
+
 static u32 MatchCall_GetRematchTableIdx_Wally(match_call_t matchCall)
 {
     return matchCall.wally->rematchTableIdx;
 }
+
 static u32 MatchCall_GetRematchTableIdx_Rival(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
 }
-static u32 MatchCall_GetRematchTableIdx_NPC(match_call_t matchCall)
+static u32 MatchCall_GetRematchTableIdx_Birch(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
 }
@@ -970,6 +990,7 @@ static void MatchCall_GetMessage_NPC(match_call_t matchCall, u8 *dest)
 {
     MatchCall_BufferCallMessageText(matchCall.npc->textData, dest);
 }
+// This is the one functional difference between MC_TYPE_TRAINER and MC_TYPE_LEADER
 static void MatchCall_GetMessage_Trainer(match_call_t matchCall, u8 *dest)
 {
     if (matchCall.common->type != MC_TYPE_LEADER)
@@ -1054,10 +1075,10 @@ void MatchCall_GetNameAndDesc(u32 idx, const u8 **desc, const u8 **name)
     i = MatchCallGetFunctionIndex(matchCall);
     sMatchCall_GetNameAndDescFunctions[i](matchCall, desc, name);
 }
-static void MatchCall_GetNameAndDesc_Birch(match_call_t matchCall, const u8 **desc, const u8 **name)
+static void MatchCall_GetNameAndDesc_NPC(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
-    *desc = matchCall.birch->desc;
-    *name = matchCall.birch->name;
+    *desc = matchCall.npc->desc;
+    *name = matchCall.npc->name;
 }
 static void MatchCall_GetNameAndDesc_Trainer(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
@@ -1078,10 +1099,10 @@ static void MatchCall_GetNameAndDesc_Rival(match_call_t matchCall, const u8 **de
     *desc = matchCall.rival->desc;
     *name = matchCall.rival->name;
 }
-static void MatchCall_GetNameAndDesc_NPC(match_call_t matchCall, const u8 **desc, const u8 **name)
+static void MatchCall_GetNameAndDesc_Birch(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
-    *desc = matchCall.npc->desc;
-    *name = matchCall.npc->name;
+    *desc = matchCall.birch->desc;
+    *name = matchCall.birch->name;
 }
 static void MatchCall_GetNameAndDescByRematchIdx(u32 idx, const u8 **desc, const u8 **name)
 {

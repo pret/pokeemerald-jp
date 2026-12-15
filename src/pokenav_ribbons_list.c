@@ -6,6 +6,7 @@
 #include "window.h"
 #include "sound.h"
 #include "string_util.h"
+#include "dynamic_placeholder_text_util.h"
 #include "constants/songs.h"
 
 enum
@@ -682,7 +683,7 @@ static void CreateRibbonMonsList(void)
 {
     struct PokenavListTemplate template;
 
-    template.list = GetMonRibbonMonListData();
+    template.list = (struct PokenavListItem *)GetMonRibbonMonListData();
     template.count = GetRibbonsMonListCount();
     template.itemSize = 4;
     template.startIndex = GetRibbonListMenuCurrIndex();

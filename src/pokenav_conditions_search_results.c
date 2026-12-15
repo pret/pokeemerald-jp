@@ -140,6 +140,7 @@ bool32 PokenavCallback_Init_ConditionSearch(void)
     return TRUE;
 }
 
+// return to search results from condition graph
 bool32 PokenavCallback_Init_ReturnToMonSearchList(void)
 {
     struct Pokenav_SearchResults *menu = AllocSubstruct(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS, sizeof(struct Pokenav_SearchResults));
@@ -241,6 +242,7 @@ static u16 GetSearchResultsMonListCount(void)
     return menu->monList->listCount;
 }
 
+// data below has been set by ConvertConditionsToListRanks
 static s32 GetSearchResultsSelectedMonRank(void)
 {
     struct Pokenav_SearchResults *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS);
@@ -327,6 +329,9 @@ static u32 BuildBoxMonSearchResults(s32 state)
     return LT_INC_AND_CONTINUE;
 }
 
+// Data below is initially set by BuildPartyMonSearchResults / BuildBoxMonSearchResults, and
+// is the Pokémon's condition value for the condition they are sorted by.
+// The condition value in data is then overwritten with their ranking.
 static u32 ConvertConditionsToListRanks(s32 state)
 {
     struct Pokenav_SearchResults *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS);
@@ -666,7 +671,7 @@ static void CreateSearchResultsList(void)
 {
     struct PokenavListTemplate template;
 
-    template.list = GetSearchResultsMonDataList();
+    template.list = (struct PokenavListItem *)GetSearchResultsMonDataList();
     template.count = GetSearchResultsMonListCount();
     template.itemSize = 4;
     template.startIndex = GetSearchResultsCurrentListIndex();
@@ -675,7 +680,7 @@ static void CreateSearchResultsList(void)
     template.listTop = 1;
     template.maxShowed = 8;
     template.fillValue = 2;
-    template.bufferItemFunc = BufferSearchMonListItem;
+    template.bufferItemFunc = (PokenavListBufferItemFunc)BufferSearchMonListItem;
     template.iconDrawFunc = NULL;
     CreatePokenavList(&sConditionSearchResultBgTemplates[1], &template, 0);
 }
