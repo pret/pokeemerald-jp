@@ -1,27 +1,353 @@
 #include "global.h"
-#include "new_game.h"
-#include "palette.h"
-#include "task.h"
+#include "gpu_regs.h"
 #include "bg.h"
-#include "contest.h"
-#include "contest_effect.h"
-#include "graphics.h"
 #include "malloc.h"
+#include "battle.h"
+#include "battle_anim.h"
+#include "contest.h"
+#include "contest_link.h"
+#include "data.h"
+#include "decompress.h"
+#include "graphics.h"
+#include "link.h"
+#include "m4a.h"
+#include "main.h"
+#include "menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "random.h"
+#include "new_game.h"
+#include "script.h"
+#include "sound.h"
 #include "sprite.h"
-#include "window.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "tv.h"
+#include "scanline_effect.h"
+#include "util.h"
+#include "contest_util.h"
+#include "dma3.h"
+#include "battle_message.h"
+#include "event_scripts.h"
+#include "event_data.h"
+#include "strings.h"
+#include "contest_effect.h"
+#include "contest_link.h"
+#include "international_string_util.h"
+#include "data.h"
+#include "contest_ai.h"
 #include "constants/event_objects.h"
+#include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
 
+// This file's functions.
+static void LoadContestPalettes(void);
+static void Task_StartContestWaitFade(u8 taskId);
+static void Task_TryStartLinkContest(u8 taskId);
+static void Task_CommunicateMonIdxs(u8 taskId);
+static void Task_EndCommunicateMonIdxs(u8 taskId);
+static void Task_ReadyStartLinkContest(u8 taskId);
+static bool8 SetupContestGraphics(u8 *stateVar);
+static void Task_WaitToRaiseCurtainAtStart(u8 taskId);
+static void Task_RaiseCurtainAtStart(u8 taskId);
+static void VBlankCB_Contest(void);
+static void CB2_ContestMain(void);
+static void Task_DisplayAppealNumberText(u8 taskId);
+static void Task_TryShowMoveSelectScreen(u8 taskId);
+static void Task_ShowMoveSelectScreen(u8 taskId);
+static void Task_HandleMoveSelectInput(u8 taskId);
+static void DrawMoveSelectArrow(s8);
+static void EraseMoveSelectArrow(s8);
+static void Task_SelectedMove(u8 taskId);
+static void Task_EndCommunicateMoveSelections(u8 taskId);
+static void Task_HideMoveSelectScreen(u8 taskId);
+static void Task_HideApplauseMeterForAppealStart(u8 taskId);
+static void Task_WaitHideApplauseMeterForAppealStart(u8 taskId);
+static void Task_AppealSetup(u8 taskId);
+static void Task_DoAppeals(u8 taskId);
+static void Task_EndWaitForLink(u8);
+static void SpriteCB_MonSlideIn(struct Sprite *);
+static void SpriteCB_MonSlideOut(struct Sprite *);
+static void Task_FinishRoundOfAppeals(u8);
+static void Task_ReadyUpdateHeartSliders(u8);
+static void Task_UpdateHeartSliders(u8);
+static void Task_WaitForHeartSliders(u8);
+static void Task_RestorePlttBufferUnfaded(u8);
+static void Task_WaitPrintRoundResult(u8);
+static void Task_PrintRoundResultText(u8);
+static void Task_ReUpdateHeartSliders(u8);
+static void Task_WaitForHeartSlidersAgain(u8);
+static void Task_DropCurtainAtRoundEnd(u8);
+static void Task_TryStartNextRoundOfAppeals(u8);
+static void Task_StartNewRoundOfAppeals(u8);
+static void Task_EndAppeals(u8);
+static void Task_WaitForOutOfTimeMsg(u8);
+static void Task_DropCurtainAtAppealsEnd(u8);
+static void Task_TryCommunicateFinalStandings(u8);
+static void Task_CommunicateFinalStandings(u8);
+static void Task_EndCommunicateFinalStandings(u8);
+static void Task_ContestReturnToField(u8);
+static void FieldCB_ContestReturnToField(void);
+static bool8 IsPlayerLinkLeader(void);
+static void PrintContestantTrainerName(u8);
+static void PrintContestantTrainerNameWithColor(u8, u8);
+static void PrintContestantMonName(u8);
+static void PrintContestantMonNameWithColor(u8, u8);
+static u8 CreateJudgeSprite(void);
+static u8 CreateJudgeSpeechBubbleSprite(void);
+static u8 CreateContestantSprite(u16, u32, u32, u32);
+static void PrintContestMoveDescription(u16);
+static u16 SanitizeSpecies(u16);
+static void ContestClearGeneralTextWindow(void);
+static u16 GetChosenMove(u8);
+static void GetAllChosenMoves(void);
+static void ContestPrintLinkStandby(void);
+static void FillContestantWindowBgs(void);
+static void CreateSliderHeartSprites(void);
+static void SetBottomSliderHeartsInvisibility(bool8);
+static void CreateNextTurnSprites(void);
+static void CreateApplauseMeterSprite(void);
+static void CreateJudgeAttentionEyeTask(void);
+static void CreateUnusedBlendTask(void);
+static void ContestDebugDoPrint(void);
+static void DrawContestantWindows(void);
+static void ApplyNextTurnOrder(void);
+static void SlideApplauseMeterIn(void);
+static void SlideApplauseMeterOut(void);
+static void SetBgForCurtainDrop(void);
+static void UpdateContestantBoxOrder(void);
+static void Task_StartDropCurtainAtRoundEnd(u8);
+static void AnimateSliderHearts(u8);
+static void CreateInvisibleBattleTargetSprite(void);
+static void Contest_StartTextPrinter(const u8 *, u32);
+static void ContestBG_FillBoxWithIncrementingTile(u8, u16, u8, u8, u8, u8, u8, s16);
+static bool32 Contest_RunTextPrinters(void);
+static void Contest_SetBgCopyFlags(u32 flagIndex);
+static void CalculateFinalScores(void);
+static void CalculateAppealMoveImpact(u8);
+static void SetMoveAnimAttackerData(u8);
+static void BlinkContestantBox(u8, u8);
+static u8 CreateContestantBoxBlinkSprites(u8);
+static u16 SanitizeMove(u16);
+static void SetMoveSpecificAnimData(u8);
+static void SetMoveTargetPosition(u16);
+static void ClearMoveAnimData(u8);
+static void StopFlashJudgeAttentionEye(u8);
+static void DrawUnnervedSymbols(void);
+static void PrintAppealMoveResultText(u8, u8);
+static void DoJudgeSpeechBubble(u8);
+static void ShowHideNextTurnGfx(bool8);
+static u8 UpdateAppealHearts(s16, s16, u8);
+static bool8 UpdateConditionStars(u8, u8);
+static bool8 DrawStatusSymbol(u8);
+static void DrawStatusSymbols(void);
+static void StartStopFlashJudgeAttentionEye(u8);
+static void BlendAudienceBackground(s8, s8);
+static void ShowAndUpdateApplauseMeter(s8 unused);
+static void AnimateAudience(void);
+static void UpdateApplauseMeter(void);
+static void RankContestants(void);
+static void SetAttentionLevels(void);
+static void UpdateHeartSliders(void);
+static bool8 SlidersDoneUpdating(void);
+static void ContestBG_FillBoxWithTile(u8, u16, u8, u8, u8, u8, u8);
+static void Contest_PrintTextToBg0WindowStd(u32, const u8 *);
+static s16 GetContestantRound2Points(u8);
+static void DetermineFinalStandings(void);
+static bool8 DidContestantPlaceHigher(s32, s32, struct ContestFinalStandings *);
+static void Task_UpdateAppealHearts(u8);
+static void SpriteCB_UpdateHeartSlider(struct Sprite *);
+static void Task_FlashJudgeAttentionEye(u8);
+static void Task_StopFlashJudgeAttentionEye(u8);
+static void Task_UnusedBlend(u8);
+static void InitUnusedBlendTaskData(u8);
+static void UpdateBlendTaskContestantData(u8);
+static void SpriteCB_BlinkContestantBox(struct Sprite *);
+static void SpriteCB_EndBlinkContestantBox(struct Sprite *sprite);
+static u8 StartApplauseOverflowAnimation(void);
+static void Task_ApplauseOverflowAnimation(u8);
+static void Task_SlideApplauseMeterIn(u8);
+static void Task_SlideApplauseMeterOut(u8);
+static void Task_ShowAndUpdateApplauseMeter(u8);
+static void Task_AnimateAudience(u8);
+static void Task_BlendAudienceBackground(u8);
+static const u8 *GetTurnOrderNumberGfx(u8);
+static void Task_UpdateCurtainDropAtRoundEnd(u8);
+static void Task_ResetForNextRound(u8);
+static void Task_WaitRaiseCurtainAtRoundEnd(u8);
+static void Task_StartRaiseCurtainAtRoundEnd(u8);
+static void Task_WaitForSliderHeartAnim(u8);
+static void SetBattleTargetSpritePosition(void);
+static void CalculateContestLiveUpdateData(void);
+static void SetConestLiveUpdateTVData(void);
+static void SetContestLiveUpdateFlags(u8);
+static void ContestDebugPrintBitStrings(void);
+static void SwapMoveDescAndContestTilemaps(void);
+
+// An index into a palette where the text color for each contestant is stored.
+// Contestant 0 will use palette color 10, contestant 1 will use color 11, etc.
+#define CONTESTANT_TEXT_COLOR_START 10
+
+enum {
+    // The JP layout gives each trainer a separate window.
+    WIN_CONTESTANT0_NAME,
+    WIN_CONTESTANT1_NAME,
+    WIN_CONTESTANT2_NAME,
+    WIN_CONTESTANT3_NAME,
+    WIN_TRAINER0_NAME,
+    WIN_TRAINER1_NAME,
+    WIN_TRAINER2_NAME,
+    WIN_TRAINER3_NAME,
+    WIN_GENERAL_TEXT,
+    // The available moves, from top to bottom
+    WIN_MOVE0,
+    WIN_MOVE1,
+    WIN_MOVE2,
+    WIN_MOVE3,
+    // The small "/" character between the move category and the
+    // appeal/jam display
+    WIN_SLASH,
+    WIN_MOVE_DESCRIPTION
+};
+
+enum {
+    JUDGE_SYMBOL_SWIRL,
+    JUDGE_SYMBOL_SWIRL_UNUSED,
+    JUDGE_SYMBOL_ONE_EXCLAMATION,
+    JUDGE_SYMBOL_TWO_EXCLAMATIONS,
+    JUDGE_SYMBOL_NUMBER_ONE_UNUSED,
+    JUDGE_SYMBOL_NUMBER_ONE,
+    JUDGE_SYMBOL_NUMBER_FOUR,
+    JUDGE_SYMBOL_QUESTION_MARK,
+    JUDGE_SYMBOL_STAR,
+};
+
+enum {
+    STAT_SYMBOL_CIRCLE,
+    STAT_SYMBOL_WAVE,
+    STAT_SYMBOL_X,
+    STAT_SYMBOL_SWIRL,
+    STAT_SYMBOL_SQUARE,
+};
+
+enum {
+    CONTEST_DEBUG_MODE_OFF,
+    CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL,
+    CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS,
+    CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS
+};
+
+#define MOVE_WINDOWS_START WIN_MOVE0
+
+#define TAG_CONTEST_SYMBOLS_PAL 0xABE0
+#define TAG_JUDGE_SYMBOLS_GFX   0xABE0
+#define TAG_FACES_GFX           0xABE1
+#define TAG_APPLAUSE_METER      0xABE2
+
+#define TAG_SLIDER_HEART    0x4E20
+#define TAG_JUDGE           0x4E21
+#define TAG_NEXT_TURN_PAL   0x4E22
+#define TAG_NEXT_TURN_1_GFX 0x4E22
+#define TAG_NEXT_TURN_2_GFX 0x4E23
+#define TAG_NEXT_TURN_3_GFX 0x4E24
+#define TAG_NEXT_TURN_4_GFX 0x4E25
+
+#define TAG_BLINK_EFFECT_CONTESTANT0 0x80E8
+#define TAG_BLINK_EFFECT_CONTESTANT1 0x80E9
+#define TAG_BLINK_EFFECT_CONTESTANT2 0x80EA
+#define TAG_BLINK_EFFECT_CONTESTANT3 0x80EB
+
+#define TILE_FILLED_APPEAL_HEART 0x5012
+#define TILE_FILLED_JAM_HEART    0x5014
+#define TILE_EMPTY_APPEAL_HEART  0x5035
+#define TILE_EMPTY_JAM_HEART     0x5036
+
+enum {
+    SLIDER_HEART_ANIM_NORMAL,
+    SLIDER_HEART_ANIM_DISAPPEAR,
+    SLIDER_HEART_ANIM_APPEAR,
+};
+
+// States for Task_DoAppeals
+enum {
+    APPEALSTATE_START_TURN,
+    APPEALSTATE_WAIT_LINK,
+    APPEALSTATE_CHECK_SKIP_TURN,
+    APPEALSTATE_SLIDE_MON_IN,
+    APPEALSTATE_WAIT_SLIDE_MON,
+    APPEALSTATE_PRINT_USED_MOVE_MSG,
+    APPEALSTATE_WAIT_USED_MOVE_MSG,
+    APPEALSTATE_MOVE_ANIM,
+    APPEALSTATE_WAIT_MOVE_ANIM,
+    APPEALSTATE_MOVE_ANIM_MULTITURN,
+    APPEALSTATE_SLIDE_MON_OUT,
+    APPEALSTATE_FREE_MON_SPRITE,
+    APPEALSTATE_UPDATE_MOVE_USERS_HEARTS,
+    APPEALSTATE_WAIT_MOVE_USERS_HEARTS,
+    APPEALSTATE_PRINT_COMBO_MSG,
+    APPEALSTATE_TRY_UPDATE_HEARTS_FROM_COMBO,
+    APPEALSTATE_WAIT_HEARTS_FROM_COMBO,
+    APPEALSTATE_CHECK_REPEATED_MOVE,
+    APPEALSTATE_WAIT_HEARTS_FROM_REPEAT,
+    APPEALSTATE_UPDATE_HEARTS_FROM_REPEAT,
+    APPEALSTATE_START_TURN_END_DELAY,
+    APPEALSTATE_TURN_END_DELAY,
+    APPEALSTATE_START_NEXT_TURN,
+    APPEALSTATE_TRY_PRINT_MOVE_RESULT,
+    APPEALSTATE_WAIT_MOVE_RESULT_MSG,
+    APPEALSTATE_UPDATE_OPPONENTS,
+    APPEALSTATE_UPDATE_OPPONENT,
+    APPEALSTATE_WAIT_OPPONENT_RESPONSE_MSG,
+    APPEALSTATE_UPDATE_OPPONENT_HEARTS,
+    APPEALSTATE_WAIT_OPPONENT_HEARTS,
+    APPEALSTATE_UPDATE_OPPONENT_STATUS,
+    APPEALSTATE_PRINT_SKIP_TURN_MSG,
+    APPEALSTATE_WAIT_SKIP_TURN_MSG,
+    APPEALSTATE_PRINT_TOO_NERVOUS_MSG,
+    APPEALSTATE_WAIT_TOO_NERVOUS_MSG,
+    APPEALSTATE_TRY_JUDGE_STAR,
+    APPEALSTATE_WAIT_JUDGE_STAR,
+    APPEALSTATE_UPDATE_MOVE_USERS_STARS,
+    APPEALSTATE_WAIT_MOVE_USERS_STARS,
+    APPEALSTATE_UPDATE_OPPONENT_STARS,
+    APPEALSTATE_WAIT_OPPONENT_STARS,
+    APPEALSTATE_UPDATE_CROWD,
+    APPEALSTATE_42, // Unused state
+    APPEALSTATE_WAIT_EXCITEMENT_HEARTS,
+    APPEALSTATE_44, // Unused state
+    APPEALSTATE_WAIT_JUDGE_COMBO,
+    APPEALSTATE_WAIT_JUDGE_REPEATED_MOVE,
+    APPEALSTATE_TRY_SHOW_NEXT_TURN_GFX,
+    APPEALSTATE_CHECK_TURN_ORDER_MOD,
+    APPEALSTATE_WAIT_JUDGE_TURN_ORDER,
+    APPEALSTATE_UPDATE_MOVE_USERS_STATUS,
+    APPEALSTATE_TRY_PRINT_SKIP_NEXT_TURN_MSG,
+    APPEALSTATE_WAIT_SKIP_NEXT_TURN_MSG,
+    APPEALSTATE_DO_CROWD_UNEXCITED,
+    APPEALSTATE_DO_CROWD_EXCITED,
+    APPEALSTATE_SLIDE_APPLAUSE_OUT,
+    APPEALSTATE_WAIT_SLIDE_APPLAUSE,
+    APPEALSTATE_PRINT_CROWD_WATCHES_MSG,
+    APPEALSTATE_PRINT_MON_MOVE_IGNORED_MSG,
+    APPEALSTATE_WAIT_MON_MOVE_IGNORED_MSG,
+};
+
+// EWRAM vars.
 EWRAM_DATA struct ContestPokemon gContestMons[CONTESTANT_COUNT] = {0};
-EWRAM_DATA s16 gContestMonRound1Points[CONTESTANT_COUNT] = {0};
-EWRAM_DATA s16 gContestMonTotalPoints[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonRound1Points[CONTESTANT_COUNT] = {0}; // "Round 1" points are based on condition
+EWRAM_DATA s16 gContestMonTotalPoints[CONTESTANT_COUNT] = {0}; // Round 1 points + Round 2 points
 EWRAM_DATA s16 gContestMonAppealPointTotals[CONTESTANT_COUNT] = {0};
-EWRAM_DATA s16 gContestMonRound2Points[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonRound2Points[CONTESTANT_COUNT] = {0}; // "Round 2" points are just appeal points * 2
 EWRAM_DATA u8 gContestFinalStandings[CONTESTANT_COUNT] = {0};
 EWRAM_DATA u8 gContestMonPartyIndex = 0;
 EWRAM_DATA u8 gContestPlayerMonIndex = 0;
 EWRAM_DATA u8 gContestantTurnOrder[CONTESTANT_COUNT] = {0};
 EWRAM_DATA u8 gLinkContestFlags = 0;
+// Bit 0: Is a link contest
+// Bit 1: Link contest uses wireless adapter
 EWRAM_DATA u8 gContestLinkLeaderIndex = 0;
 EWRAM_DATA u16 gSpecialVar_ContestCategory = 0;
 EWRAM_DATA u16 gSpecialVar_ContestRank = 0;
@@ -32,50 +358,37 @@ static EWRAM_DATA u8 sContestBgCopyFlags = 0;
 EWRAM_DATA struct ContestWinner gCurContestWinner = {0};
 EWRAM_DATA bool8 gCurContestWinnerIsForArtist = 0;
 EWRAM_DATA u8 gCurContestWinnerSaveIdx = 0;
+
+// IWRAM common vars.
 COMMON_DATA u32 gContestRngValue = 0;
 STATIC_ASSERT(sizeof(gContestMons) == 256, ContestMonsJpSize);
 STATIC_ASSERT(sizeof(gCurContestWinner) == 32, ContestWinnerJpSize);
-extern const struct OamData gOamData_AffineOff_ObjNormal_16x16;
 
-// An index into a palette where the text color for each contestant is stored.
-// Contestant 0 will use palette color 10, contestant 1 will use color 11, etc.
-#define CONTESTANT_TEXT_COLOR_START 10
+extern const u8 gText_LinkStandby4[];
+extern const u8 gText_BDot[];
+extern const u8 gText_CDot[];
+extern void (*const gContestEffectFuncs[])(void);
 
-enum {
-    TAG_SLIDER_HEART = 0x4E20,
-    TAG_JUDGE = 0x4E21,
-    TAG_NEXT_TURN_1_GFX = 0x4E22,
-    TAG_NEXT_TURN_2_GFX,
-    TAG_NEXT_TURN_3_GFX,
-    TAG_NEXT_TURN_4_GFX,
-    TAG_NEXT_TURN_PAL = TAG_NEXT_TURN_1_GFX,
-    TAG_CONTEST_SYMBOLS_PAL = 0xABE0,
-    TAG_FACES_GFX,
-    TAG_APPLAUSE_METER,
-    TAG_JUDGE_SYMBOLS_GFX = TAG_CONTEST_SYMBOLS_PAL,
-};
-
-#define TAG_BLINK_EFFECT_CONTESTANT0 0x80E8
-#define TAG_BLINK_EFFECT_CONTESTANT1 0x80E9
-#define TAG_BLINK_EFFECT_CONTESTANT2 0x80EA
-#define TAG_BLINK_EFFECT_CONTESTANT3 0x80EB
-
-
-static const u8 sSliderHeartYPositions[CONTESTANT_COUNT] = {
+static const u8 sSliderHeartYPositions[CONTESTANT_COUNT] =
+{
     36, 76, 116, 156
 };
 
-static const u8 sNextTurnSpriteYPositions[CONTESTANT_COUNT] = {
+// The "Next Turn" sprites cover up the slider, so the y positions are the same as above
+static const u8 sNextTurnSpriteYPositions[CONTESTANT_COUNT] =
+{
     36, 76, 116, 156
 };
 
-static const struct SpriteSheet sSpriteSheet_SliderHeart = {
+static const struct SpriteSheet sSpriteSheet_SliderHeart =
+{
     .data = gContestSliderHeart_Gfx,
     .size = 0x20,
-    .tag = TAG_SLIDER_HEART,
+    .tag = TAG_SLIDER_HEART
 };
 
-static const struct OamData sOam_SliderHeart = {
+static const struct OamData sOam_SliderHeart =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -88,55 +401,79 @@ static const struct OamData sOam_SliderHeart = {
     .tileNum = 0,
     .priority = 0,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
-static const union AffineAnimCmd sAffineAnim_SliderHeart_Normal[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_Normal[] =
+{
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinDisappear[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinDisappear[] =
+{
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(-10, -10, -20, 20),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinAppear[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinAppear[] =
+{
     AFFINEANIMCMD_FRAME(56, 56, 0, 0),
     AFFINEANIMCMD_FRAME(10, 10, 20, 20),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SliderHeart[] = {
-    [0] = sAffineAnim_SliderHeart_Normal,
-    [1] = sAffineAnim_SliderHeart_SpinDisappear,
-    [2] = sAffineAnim_SliderHeart_SpinAppear,
+static const union AffineAnimCmd *const sAffineAnims_SliderHeart[] =
+{
+    [SLIDER_HEART_ANIM_NORMAL]    = sAffineAnim_SliderHeart_Normal,
+    [SLIDER_HEART_ANIM_DISAPPEAR] = sAffineAnim_SliderHeart_SpinDisappear,
+    [SLIDER_HEART_ANIM_APPEAR]    = sAffineAnim_SliderHeart_SpinAppear
 };
 
-static const struct SpriteTemplate sSpriteTemplate_SliderHeart = {
+static const struct SpriteTemplate sSpriteTemplate_SliderHeart =
+{
     .tileTag = TAG_SLIDER_HEART,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &sOam_SliderHeart,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = sAffineAnims_SliderHeart,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_NextTurn[CONTESTANT_COUNT] = {
-    { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_1_GFX },
-    { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_2_GFX },
-    { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_3_GFX },
-    { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_4_GFX },
+static const struct CompressedSpriteSheet sSpriteSheet_NextTurn[CONTESTANT_COUNT] =
+{
+    {
+        .data = gContestNextTurnGfx,
+        .size = 0xA0,
+        .tag = TAG_NEXT_TURN_1_GFX
+    },
+    {
+        .data = gContestNextTurnGfx,
+        .size = 0xA0,
+        .tag = TAG_NEXT_TURN_2_GFX
+    },
+    {
+        .data = gContestNextTurnGfx,
+        .size = 0xA0,
+        .tag = TAG_NEXT_TURN_3_GFX
+    },
+    {
+        .data = gContestNextTurnGfx,
+        .size = 0xA0,
+        .tag = TAG_NEXT_TURN_4_GFX
+    }
 };
 
-static const struct SpritePalette sSpritePalette_NextTurn = {
+static const struct SpritePalette sSpritePalette_NextTurn =
+{
     .data = gContestPal,
-    .tag = TAG_NEXT_TURN_PAL,
+    .tag = TAG_NEXT_TURN_PAL
 };
 
-static const struct OamData sOam_NextTurn = {
+static const struct OamData sOam_NextTurn =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -149,32 +486,90 @@ static const struct OamData sOam_NextTurn = {
     .tileNum = 0,
     .priority = 0,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
-static const struct SpriteTemplate sSpriteTemplates_NextTurn[CONTESTANT_COUNT] = {
-    { TAG_NEXT_TURN_1_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
-    { TAG_NEXT_TURN_2_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
-    { TAG_NEXT_TURN_3_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
-    { TAG_NEXT_TURN_4_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
+static const struct SpriteTemplate sSpriteTemplates_NextTurn[CONTESTANT_COUNT] =
+{
+    {
+        .tileTag = TAG_NEXT_TURN_1_GFX,
+        .paletteTag = TAG_NEXT_TURN_PAL,
+        .oam = &sOam_NextTurn,
+        .anims = gDummySpriteAnimTable,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+    {
+        .tileTag = TAG_NEXT_TURN_2_GFX,
+        .paletteTag = TAG_NEXT_TURN_PAL,
+        .oam = &sOam_NextTurn,
+        .anims = gDummySpriteAnimTable,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+    {
+        .tileTag = TAG_NEXT_TURN_3_GFX,
+        .paletteTag = TAG_NEXT_TURN_PAL,
+        .oam = &sOam_NextTurn,
+        .anims = gDummySpriteAnimTable,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+    {
+        .tileTag = TAG_NEXT_TURN_4_GFX,
+        .paletteTag = TAG_NEXT_TURN_PAL,
+        .oam = &sOam_NextTurn,
+        .anims = gDummySpriteAnimTable,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    }
 };
 
-static const struct Subsprite sSubsprites_NextTurn[] = {
-    { .x = -20, .y = -4, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 0 },
-    { .x = 12, .y = -4, .shape = SPRITE_SHAPE(8x8), .size = SPRITE_SIZE(8x8), .tileOffset = 4, .priority = 0 },
+/*    v-- Origin
+[0    +][1     ]   64x8
+*/
+static const struct Subsprite sSubsprites_NextTurn[] =
+{
+    {
+        .x = -20,
+        .y = -4,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 0,
+        .priority = 0
+    },
+    {
+        .x = 12,
+        .y = -4,
+        .shape = SPRITE_SHAPE(8x8),
+        .size = SPRITE_SIZE(8x8),
+        .tileOffset = 4,
+        .priority = 0
+    }
 };
 
-static const struct SubspriteTable sSubspriteTable_NextTurn[] = {
-    { .subspriteCount = ARRAY_COUNT(sSubsprites_NextTurn), .subsprites = sSubsprites_NextTurn },
+static const struct SubspriteTable sSubspriteTable_NextTurn[] =
+{
+    {
+        .subspriteCount = ARRAY_COUNT(sSubsprites_NextTurn),
+        .subsprites = sSubsprites_NextTurn
+    }
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_Faces = {
+// Unused
+static const struct CompressedSpriteSheet sSpriteSheet_Faces =
+{
     .data = gContestFaces_Gfx,
     .size = 0x180,
-    .tag = TAG_FACES_GFX,
+    .tag = TAG_FACES_GFX
 };
 
-static const struct OamData sOam_Faces = {
+static const struct OamData sOam_Faces =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -187,28 +582,33 @@ static const struct OamData sOam_Faces = {
     .paletteNum = 0,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Faces = {
+// Unused
+static const struct SpriteTemplate sSpriteTemplate_Faces =
+{
     .tileTag = TAG_FACES_GFX,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &sOam_Faces,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_ApplauseMeter = {
+static const struct CompressedSpriteSheet sSpriteSheet_ApplauseMeter =
+{
     .data = gContestApplauseGfx,
     .size = 0x400,
-    .tag = TAG_APPLAUSE_METER,
+    .tag = TAG_APPLAUSE_METER
 };
 
-static const struct SpritePalette sSpritePalette_ApplauseMeter = {
+static const struct SpritePalette sSpritePalette_ApplauseMeter =
+{
     .data = gContestPal,
-    .tag = TAG_APPLAUSE_METER,
+    .tag = TAG_APPLAUSE_METER
 };
 
-static const struct OamData sOam_ApplauseMeter = {
+static const struct OamData sOam_ApplauseMeter =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -221,17 +621,19 @@ static const struct OamData sOam_ApplauseMeter = {
     .paletteNum = 0,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ApplauseMeter = {
+static const struct SpriteTemplate sSpriteTemplate_ApplauseMeter =
+{
     .tileTag = TAG_APPLAUSE_METER,
     .paletteTag = TAG_APPLAUSE_METER,
     .oam = &sOam_ApplauseMeter,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-static const struct OamData sOam_Judge = {
+static const struct OamData sOam_Judge =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -244,50 +646,54 @@ static const struct OamData sOam_Judge = {
     .paletteNum = 2,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Judge = {
+static const struct SpriteTemplate sSpriteTemplate_Judge =
+{
     .tileTag = TAG_JUDGE,
     .paletteTag = TAG_JUDGE,
     .oam = &sOam_Judge,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_Judge = {
+static const struct CompressedSpriteSheet sSpriteSheet_Judge =
+{
     .data = gContestJudgeGfx,
     .size = 0x800,
-    .tag = TAG_JUDGE,
+    .tag = TAG_JUDGE
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_JudgeSymbols = {
+static const struct CompressedSpriteSheet sSpriteSheet_JudgeSymbols =
+{
     .data = gContestJudgeSymbolsGfx,
     .size = 0x380,
-    .tag = TAG_CONTEST_SYMBOLS_PAL,
+    .tag = TAG_JUDGE_SYMBOLS_GFX
 };
 
-static const struct CompressedSpritePalette sSpritePalette_JudgeSymbols = {
+static const struct CompressedSpritePalette sSpritePalette_JudgeSymbols =
+{
     .data = gContestJudgeSymbolsPal,
-    .tag = TAG_CONTEST_SYMBOLS_PAL,
+    .tag = TAG_CONTEST_SYMBOLS_PAL
 };
 
-static const struct SpriteTemplate sSpriteTemplate_JudgeSpeechBubble = {
+static const struct SpriteTemplate sSpriteTemplate_JudgeSpeechBubble =
+{
     .tileTag = TAG_JUDGE_SYMBOLS_GFX,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &gOamData_AffineOff_ObjNormal_16x16,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
 static const u16 sText_Pal[] = INCGFX_U16("graphics/contest/text.pal", ".gbapal");
 
-
 #include "data/contest_text_tables.h"
 
-
-static const struct BgTemplate sContestBgTemplates[] = {
+static const struct BgTemplate sContestBgTemplates[] =
+{
     {
         .bg = 0,
         .charBaseIndex = 0,
@@ -295,7 +701,7 @@ static const struct BgTemplate sContestBgTemplates[] = {
         .screenSize = 2,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -304,7 +710,7 @@ static const struct BgTemplate sContestBgTemplates[] = {
         .screenSize = 2,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 2,
@@ -313,7 +719,7 @@ static const struct BgTemplate sContestBgTemplates[] = {
         .screenSize = 2,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -322,77 +728,197 @@ static const struct BgTemplate sContestBgTemplates[] = {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
-// JP displays the contestant's Pokémon and trainer names in adjacent windows.
 static const struct WindowTemplate sContestWindowTemplates[] = {
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0,  .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x200 },
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 5,  .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x214 },
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 10, .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x228 },
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 15, .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x23C },
-    { .bg = 0, .tilemapLeft = 24, .tilemapTop = 0,  .width = 6,  .height = 2, .paletteNum = 15, .baseBlock = 0x250 },
-    { .bg = 0, .tilemapLeft = 24, .tilemapTop = 5,  .width = 6,  .height = 2, .paletteNum = 15, .baseBlock = 0x266 },
-    { .bg = 0, .tilemapLeft = 24, .tilemapTop = 10, .width = 6,  .height = 2, .paletteNum = 15, .baseBlock = 0x27C },
-    { .bg = 0, .tilemapLeft = 24, .tilemapTop = 15, .width = 6,  .height = 2, .paletteNum = 15, .baseBlock = 0x292 },
-    { .bg = 0, .tilemapLeft = 1,  .tilemapTop = 15, .width = 17, .height = 4, .paletteNum = 15, .baseBlock = 0x2A8 },
-    { .bg = 0, .tilemapLeft = 2,  .tilemapTop = 31, .width = 7,  .height = 2, .paletteNum = 15, .baseBlock = 0x2EC },
-    { .bg = 0, .tilemapLeft = 2,  .tilemapTop = 33, .width = 7,  .height = 2, .paletteNum = 15, .baseBlock = 0x2FA },
-    { .bg = 0, .tilemapLeft = 2,  .tilemapTop = 35, .width = 7,  .height = 2, .paletteNum = 15, .baseBlock = 0x308 },
-    { .bg = 0, .tilemapLeft = 2,  .tilemapTop = 37, .width = 7,  .height = 2, .paletteNum = 15, .baseBlock = 0x316 },
-    { .bg = 0, .tilemapLeft = 16, .tilemapTop = 31, .width = 1,  .height = 2, .paletteNum = 15, .baseBlock = 0x324 },
-    { .bg = 0, .tilemapLeft = 11, .tilemapTop = 35, .width = 18, .height = 4, .paletteNum = 15, .baseBlock = 0x326 },
+    [WIN_CONTESTANT0_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 19,
+        .tilemapTop = 0,
+        .width = 5,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x200
+    },
+    [WIN_CONTESTANT1_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 19,
+        .tilemapTop = 5,
+        .width = 5,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x214
+    },
+    [WIN_CONTESTANT2_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 19,
+        .tilemapTop = 10,
+        .width = 5,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x228
+    },
+    [WIN_CONTESTANT3_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 19,
+        .tilemapTop = 15,
+        .width = 5,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x23C
+    },
+    [WIN_TRAINER0_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 24,
+        .tilemapTop = 0,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x250
+    },
+    [WIN_TRAINER1_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 24,
+        .tilemapTop = 5,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x266
+    },
+    [WIN_TRAINER2_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 24,
+        .tilemapTop = 10,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x27C
+    },
+    [WIN_TRAINER3_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 24,
+        .tilemapTop = 15,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x292
+    },
+    [WIN_GENERAL_TEXT] = {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 15,
+        .width = 17,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x2A8
+    },
+    [WIN_MOVE0] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 31,
+        .width = 7,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x2EC
+    },
+    [WIN_MOVE1] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 33,
+        .width = 7,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x2FA
+    },
+    [WIN_MOVE2] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 35,
+        .width = 7,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x308
+    },
+    [WIN_MOVE3] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 37,
+        .width = 7,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x316
+    },
+    [WIN_SLASH] = {
+        .bg = 0,
+        .tilemapLeft = 16,
+        .tilemapTop = 31,
+        .width = 1,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x324
+    },
+    [WIN_MOVE_DESCRIPTION] = {
+        .bg = 0,
+        .tilemapLeft = 11,
+        .tilemapTop = 35,
+        .width = 18,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x326
+    },
     DUMMY_WIN_TEMPLATE,
 };
 
-
 #include "data/contest_opponents.h"
 
-
-static const struct CompressedSpriteSheet sSpriteSheets_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+static const struct CompressedSpriteSheet sSpriteSheets_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] =
+{
     {
         .data = gBlankGfxCompressed,
         .size = 0x1000,
-        .tag = TAG_BLINK_EFFECT_CONTESTANT0,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT0
     },
     {
         .data = gBlankGfxCompressed,
         .size = 0x1000,
-        .tag = TAG_BLINK_EFFECT_CONTESTANT1,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT1
     },
     {
         .data = gBlankGfxCompressed,
         .size = 0x1000,
-        .tag = TAG_BLINK_EFFECT_CONTESTANT2,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT2
     },
     {
         .data = gBlankGfxCompressed,
         .size = 0x1000,
-        .tag = TAG_BLINK_EFFECT_CONTESTANT3,
-    },
+        .tag = TAG_BLINK_EFFECT_CONTESTANT3
+    }
 };
 
-static const struct SpritePalette sSpritePalettes_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+static const struct SpritePalette sSpritePalettes_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] =
+{
     {
         .data = eContestTempSave.cachedWindowPalettes[5],
-        .tag = TAG_BLINK_EFFECT_CONTESTANT0,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT0
     },
     {
         .data = eContestTempSave.cachedWindowPalettes[6],
-        .tag = TAG_BLINK_EFFECT_CONTESTANT1,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT1
     },
     {
         .data = eContestTempSave.cachedWindowPalettes[7],
-        .tag = TAG_BLINK_EFFECT_CONTESTANT2,
+        .tag = TAG_BLINK_EFFECT_CONTESTANT2
     },
     {
         .data = eContestTempSave.cachedWindowPalettes[8],
-        .tag = TAG_BLINK_EFFECT_CONTESTANT3,
-    },
+        .tag = TAG_BLINK_EFFECT_CONTESTANT3
+    }
 };
 
-static const struct OamData sOam_ContestantsTurnBlinkEffect = {
+static const struct OamData sOam_ContestantsTurnBlinkEffect =
+{
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
     .objMode = ST_OAM_OBJ_BLEND,
@@ -406,25 +932,29 @@ static const struct OamData sOam_ContestantsTurnBlinkEffect = {
     .affineParam = 0,
 };
 
-static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_0[] = {
+static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_0[] =
+{
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_1[] = {
+static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_1[] =
+{
     AFFINEANIMCMD_FRAME(3, 3, 0, 15),
     AFFINEANIMCMD_FRAME(-3, -3, 0, 15),
     AFFINEANIMCMD_FRAME(3, 3, 0, 15),
     AFFINEANIMCMD_FRAME(-3, -3, 0, 15),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd *const sAffineAnims_ContestantsTurnBlinkEffect[] = {
+static const union AffineAnimCmd *const sAffineAnims_ContestantsTurnBlinkEffect[] =
+{
     sAffineAnim_ContestantsTurnBlinkEffect_0,
-    sAffineAnim_ContestantsTurnBlinkEffect_1,
+    sAffineAnim_ContestantsTurnBlinkEffect_1
 };
 
-static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] =
+{
     {
         .tileTag = TAG_BLINK_EFFECT_CONTESTANT0,
         .paletteTag = TAG_BLINK_EFFECT_CONTESTANT0,
@@ -432,7 +962,7 @@ static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[C
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = sAffineAnims_ContestantsTurnBlinkEffect,
-        .callback = SpriteCallbackDummy,
+        .callback = SpriteCallbackDummy
     },
     {
         .tileTag = TAG_BLINK_EFFECT_CONTESTANT1,
@@ -441,7 +971,7 @@ static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[C
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = sAffineAnims_ContestantsTurnBlinkEffect,
-        .callback = SpriteCallbackDummy,
+        .callback = SpriteCallbackDummy
     },
     {
         .tileTag = TAG_BLINK_EFFECT_CONTESTANT2,
@@ -450,7 +980,7 @@ static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[C
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = sAffineAnims_ContestantsTurnBlinkEffect,
-        .callback = SpriteCallbackDummy,
+        .callback = SpriteCallbackDummy
     },
     {
         .tileTag = TAG_BLINK_EFFECT_CONTESTANT3,
@@ -459,11400 +989,3289 @@ static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[C
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = sAffineAnims_ContestantsTurnBlinkEffect,
-        .callback = SpriteCallbackDummy,
-    },
+        .callback = SpriteCallbackDummy
+    }
 };
 
-
-
-static const s8 sContestExcitementTable[CONTEST_CATEGORIES_COUNT][CONTEST_CATEGORIES_COUNT] = {
+static const s8 sContestExcitementTable[CONTEST_CATEGORIES_COUNT][CONTEST_CATEGORIES_COUNT] =
+{
     [CONTEST_CATEGORY_COOL] = {
-        [CONTEST_CATEGORY_COOL] = +1,
-        [CONTEST_CATEGORY_BEAUTY] = 0,
-        [CONTEST_CATEGORY_CUTE] = -1,
-        [CONTEST_CATEGORY_SMART] = -1,
-        [CONTEST_CATEGORY_TOUGH] = 0,
+        [CONTEST_CATEGORY_COOL]   = +1,
+        [CONTEST_CATEGORY_BEAUTY] =  0,
+        [CONTEST_CATEGORY_CUTE]   = -1,
+        [CONTEST_CATEGORY_SMART]  = -1,
+        [CONTEST_CATEGORY_TOUGH]  =  0
     },
     [CONTEST_CATEGORY_BEAUTY] = {
-        [CONTEST_CATEGORY_COOL] = 0,
+        [CONTEST_CATEGORY_COOL]   =  0,
         [CONTEST_CATEGORY_BEAUTY] = +1,
-        [CONTEST_CATEGORY_CUTE] = 0,
-        [CONTEST_CATEGORY_SMART] = -1,
-        [CONTEST_CATEGORY_TOUGH] = -1,
+        [CONTEST_CATEGORY_CUTE]   =  0,
+        [CONTEST_CATEGORY_SMART]  = -1,
+        [CONTEST_CATEGORY_TOUGH]  = -1
     },
     [CONTEST_CATEGORY_CUTE] = {
-        [CONTEST_CATEGORY_COOL] = -1,
-        [CONTEST_CATEGORY_BEAUTY] = 0,
-        [CONTEST_CATEGORY_CUTE] = +1,
-        [CONTEST_CATEGORY_SMART] = 0,
-        [CONTEST_CATEGORY_TOUGH] = -1,
+        [CONTEST_CATEGORY_COOL]   = -1,
+        [CONTEST_CATEGORY_BEAUTY] =  0,
+        [CONTEST_CATEGORY_CUTE]   = +1,
+        [CONTEST_CATEGORY_SMART]  =  0,
+        [CONTEST_CATEGORY_TOUGH]  = -1
     },
     [CONTEST_CATEGORY_SMART] = {
-        [CONTEST_CATEGORY_COOL] = -1,
+        [CONTEST_CATEGORY_COOL]   = -1,
         [CONTEST_CATEGORY_BEAUTY] = -1,
-        [CONTEST_CATEGORY_CUTE] = 0,
-        [CONTEST_CATEGORY_SMART] = +1,
-        [CONTEST_CATEGORY_TOUGH] = 0,
+        [CONTEST_CATEGORY_CUTE]   =  0,
+        [CONTEST_CATEGORY_SMART]  = +1,
+        [CONTEST_CATEGORY_TOUGH]  =  0
     },
     [CONTEST_CATEGORY_TOUGH] = {
-        [CONTEST_CATEGORY_COOL] = 0,
+        [CONTEST_CATEGORY_COOL]   =  0,
         [CONTEST_CATEGORY_BEAUTY] = -1,
-        [CONTEST_CATEGORY_CUTE] = -1,
-        [CONTEST_CATEGORY_SMART] = 0,
-        [CONTEST_CATEGORY_TOUGH] = +1,
-    },
+        [CONTEST_CATEGORY_CUTE]   = -1,
+        [CONTEST_CATEGORY_SMART]  =  0,
+        [CONTEST_CATEGORY_TOUGH]  = +1
+    }
 };
 
+static void TaskDummy1(u8 taskId)
+{
+}
 
-void TaskDummy1(void) {}
 void ResetLinkContestBoolean(void)
 {
     gLinkContestFlags = 0;
 }
 
-__attribute__((naked)) void SetupContestGpuRegs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r4, _080D6F1C\n\t"
-        "	movs r0, #0x48\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0xfe\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuRegBits\n\t"
-        "	ldr r0, _080D6F20\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F24\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F28\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F2C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F30\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F34\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F38\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F3C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F40\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F44\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F48\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D6F4C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D6F1C: .4byte 0x00003F3F\n\t"
-        "_080D6F20: .4byte gBattle_BG0_X\n\t"
-        "_080D6F24: .4byte gBattle_BG0_Y\n\t"
-        "_080D6F28: .4byte gBattle_BG1_X\n\t"
-        "_080D6F2C: .4byte gBattle_BG1_Y\n\t"
-        "_080D6F30: .4byte gBattle_BG2_X\n\t"
-        "_080D6F34: .4byte gBattle_BG2_Y\n\t"
-        "_080D6F38: .4byte gBattle_BG3_X\n\t"
-        "_080D6F3C: .4byte gBattle_BG3_Y\n\t"
-        "_080D6F40: .4byte gBattle_WIN0H\n\t"
-        "_080D6F44: .4byte gBattle_WIN0V\n\t"
-        "_080D6F48: .4byte gBattle_WIN1H\n\t"
-        "_080D6F4C: .4byte gBattle_WIN1V\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadContestBgAfterMoveAnim(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080D6FAC\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _080D6FB0\n\t"
-        "	ldr r1, _080D6FB4\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r1, _080D6FB8\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r0, _080D6FBC\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	bl sub_080D7058\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0xa0\n\t"
-        "_080D6F8A:\n\t"
-        "	ldr r0, _080D6FC0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _080D6FC4\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r5, #0x20\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080D6F8A\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D6FAC: .4byte gContestInterfaceGfx\n\t"
-        "_080D6FB0: .4byte gContestAudienceGfx\n\t"
-        "_080D6FB4: .4byte 0x06002000\n\t"
-        "_080D6FB8: .4byte gContestAudienceTilemap\n\t"
-        "_080D6FBC: .4byte gContestInterfaceAudiencePalette\n\t"
-        "_080D6FC0: .4byte gHeap + 0x1a004\n\t"
-        "_080D6FC4: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitContestInfoBgs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080D7008\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	movs r4, #0\n\t"
-        "_080D6FE6:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080D700C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r1, #0x24\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080D6FE6\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7008: .4byte sContestBgTemplates\n\t"
-        "_080D700C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitContestWindows(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080D7038\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	ldr r0, _080D703C\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7044\n\t"
-        "	ldr r2, _080D7040\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080D704E\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7038: .4byte sContestWindowTemplates\n\t"
-        "_080D703C: .4byte gLinkContestFlags\n\t"
-        "_080D7040: .4byte gTextFlags\n\t"
-        "_080D7044:\n\t"
-        "	ldr r0, _080D7054\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080D704E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7054: .4byte gTextFlags\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7058(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080D709C\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	bl FillPalette\n\t"
-        "	movs r5, #0xa\n\t"
-        "	movs r4, #0xfa\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "_080D7074:\n\t"
-        "	lsrs r1, r4, #0x10\n\t"
-        "	ldr r0, _080D70A0\n\t"
-        "	movs r2, #2\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0xd\n\t"
-        "	ble _080D7074\n\t"
-        "	ldr r0, _080D70A4\n\t"
-        "	movs r1, #0xf3\n\t"
-        "	movs r2, #2\n\t"
-        "	bl FillPalette\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D709C: .4byte sText_Pal\n\t"
-        "_080D70A0: .4byte gPlttBufferUnfaded + 0x1e2\n\t"
-        "_080D70A4: .4byte 0x00007E3F\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitContestResources(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r4, _080D71A8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x5c\n\t"
-        "	bl memset\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "_080D70BC:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080D70BC\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _080D71A8\n\t"
-        "	movs r5, #3\n\t"
-        "_080D70D6:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x1c\n\t"
-        "	bl memset\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _080D70D6\n\t"
-        "	ldr r4, _080D71A8\n\t"
-        "	movs r7, #4\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	movs r6, #0xff\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r5, #3\n\t"
-        "_080D70F8:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r0, [r1, #0x13]\n\t"
-        "	orrs r0, r6\n\t"
-        "	strb r0, [r1, #0x13]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	orrs r0, r6\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _080D70F8\n\t"
-        "	ldr r4, _080D71A8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memset\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, [r2, #0x10]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, [r2, #0x14]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, _080D71AC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7164\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SortContestants\n\t"
-        "_080D7164:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r6, #0xff\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r4, _080D71B0\n\t"
-        "_080D716E:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r0, [r1, #0x19]\n\t"
-        "	orrs r0, r6\n\t"
-        "	strb r0, [r1, #0x19]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080D716E\n\t"
-        "	bl ApplyNextTurnOrder\n\t"
-        "	ldr r0, _080D71A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memset\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D71A8: .4byte gContestResources\n\t"
-        "_080D71AC: .4byte gLinkContestFlags\n\t"
-        "_080D71B0: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AllocContestResources(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080D727C\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r0, #0x5c\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0x70\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x10]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x14]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x20]\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x24]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x28]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x2c]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x30]\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x34]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x38]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	str r0, [r2, #0x3c]\n\t"
-        "	ldr r1, _080D7280\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _080D7284\n\t"
-        "	ldr r0, [r2, #0x28]\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D727C: .4byte gContestResources\n\t"
-        "_080D7280: .4byte gBattleAnimBgTileBuffer\n\t"
-        "_080D7284: .4byte gBattleAnimBgTilemapBuffer\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void FreeContestResources(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _080D7344\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #8]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0xc]\n\t"
-        "	ldr r0, [r0, #0x10]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x10]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x14]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x18]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x1c]\n\t"
-        "	ldr r0, [r0, #0x20]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x20]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x24]\n\t"
-        "	ldr r0, [r0, #0x28]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x28]\n\t"
-        "	ldr r0, [r0, #0x2c]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x2c]\n\t"
-        "	ldr r0, [r0, #0x30]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x30]\n\t"
-        "	ldr r0, [r0, #0x34]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x34]\n\t"
-        "	ldr r0, [r0, #0x38]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x38]\n\t"
-        "	ldr r0, [r0, #0x3c]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r4, [r0, #0x3c]\n\t"
-        "	bl Free\n\t"
-        "	str r4, [r5]\n\t"
-        "	ldr r0, _080D7348\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r0, _080D734C\n\t"
-        "	str r4, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7344: .4byte gContestResources\n\t"
-        "_080D7348: .4byte gBattleAnimBgTileBuffer\n\t"
-        "_080D734C: .4byte gBattleAnimBgTilemapBuffer\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_StartContest(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080D736C\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrb r5, [r6]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080D7400\n\t"
-        "	cmp r5, #1\n\t"
-        "	bgt _080D7370\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080D737A\n\t"
-        "	b _080D7482\n\t"
-        "	.align 2, 0\n\t"
-        "_080D736C: .4byte gMain\n\t"
-        "_080D7370:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080D7406\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _080D7430\n\t"
-        "	b _080D7482\n\t"
-        "_080D737A:\n\t"
-        "	ldr r0, _080D73EC\n\t"
-        "	strb r5, [r0]\n\t"
-        "	bl AllocContestResources\n\t"
-        "	bl AllocateMonSpritesGfx\n\t"
-        "	ldr r4, _080D73F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r5, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	bl AllocZeroed\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl InitContestInfoBgs\n\t"
-        "	bl InitContestWindows\n\t"
-        "	bl SetupContestGpuRegs\n\t"
-        "	bl ScanlineEffect_Clear\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	ldr r2, _080D73F4\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _080D73F8\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080D73FC\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	bl ClearBattleMonForms\n\t"
-        "	bl InitContestResources\n\t"
-        "	b _080D7422\n\t"
-        "	.align 2, 0\n\t"
-        "_080D73EC: .4byte sContestBgCopyFlags\n\t"
-        "_080D73F0: .4byte gMonSpritesGfxPtr\n\t"
-        "_080D73F4: .4byte gPaletteFade\n\t"
-        "_080D73F8: .4byte gReservedSpritePaletteCount\n\t"
-        "_080D73FC: .4byte 0x02000000\n\t"
-        "_080D7400:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080D7482\n\t"
-        "_080D7406:\n\t"
-        "	ldr r4, _080D742C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x59\n\t"
-        "	bl SetupContestGraphics\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7482\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x59\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080D7422:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080D7482\n\t"
-        "	.align 2, 0\n\t"
-        "_080D742C: .4byte gContestResources\n\t"
-        "_080D7430:\n\t"
-        "	bl sub_080DD988\n\t"
-        "	ldr r0, _080D7488\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D748C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl BeginFastPaletteFade\n\t"
-        "	ldr r2, _080D7490\n\t"
-        "	ldrb r1, [r2, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r0, _080D7494\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _080D7498\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r1, _080D749C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldr r0, _080D74A0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, _080D74A4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7482\n\t"
-        "	bl LoadWirelessStatusIndicatorSpriteGfx\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateWirelessStatusIndicatorSprite\n\t"
-        "_080D7482:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7488: .4byte gBattle_BG1_X\n\t"
-        "_080D748C: .4byte gBattle_BG1_Y\n\t"
-        "_080D7490: .4byte gPaletteFade\n\t"
-        "_080D7494: .4byte vblank_cb_battle + 1\n\t"
-        "_080D7498: .4byte sub_080D74A8 + 1\n\t"
-        "_080D749C: .4byte gContestResources\n\t"
-        "_080D74A0: .4byte CB2_ContestMain + 1\n\t"
-        "_080D74A4: .4byte gLinkContestFlags\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D74A8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r0, _080D74D4\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080D74CE\n\t"
-        "	ldr r0, _080D74D8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	ldr r0, _080D74DC\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D74CE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D74D4: .4byte gPaletteFade\n\t"
-        "_080D74D8: .4byte gTasks\n\t"
-        "_080D74DC: .4byte sub_080D74E0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D74E0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080D7518\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D75BC\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7566\n\t"
-        "	ldr r2, _080D751C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080D7530\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080D7520\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7526\n\t"
-        "	b _080D7566\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7518: .4byte gLinkContestFlags\n\t"
-        "_080D751C: .4byte gTasks\n\t"
-        "_080D7520:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080D7554\n\t"
-        "	b _080D7566\n\t"
-        "_080D7526:\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_080D7530:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D75CA\n\t"
-        "	bl SetLinkStandbyCallback\n\t"
-        "	ldr r0, _080D7550\n\t"
-        "	adds r1, r6, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D75CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7550: .4byte gTasks\n\t"
-        "_080D7554:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080D75CA\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "_080D7566:\n\t"
-        "	ldr r2, _080D75A8\n\t"
-        "	ldrb r1, [r2, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080D75CA\n\t"
-        "	ldrb r1, [r2, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r0, _080D75AC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D758E\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "_080D758E:\n\t"
-        "	ldr r0, _080D75B0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r1, _080D75B4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r4, [r0, #8]\n\t"
-        "	ldr r1, _080D75B8\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080D75CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D75A8: .4byte gPaletteFade\n\t"
-        "_080D75AC: .4byte gLinkContestFlags\n\t"
-        "_080D75B0: .4byte sub_080D75D8 + 1\n\t"
-        "_080D75B4: .4byte gTasks\n\t"
-        "_080D75B8: .4byte TaskDummy1 + 1\n\t"
-        "_080D75BC:\n\t"
-        "	ldr r0, _080D75D0\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D75D4\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D75CA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D75D0: .4byte gTasks\n\t"
-        "_080D75D4: .4byte sub_080D78F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D75D8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080D75EC\n\t"
-        "	ldr r2, _080D75F0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D75EC: .4byte Task_LinkContest_CommunicateMonIdxs + 1\n\t"
-        "_080D75F0: .4byte sub_080D75F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D75F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D760C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _080D7610\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080D760C: .4byte gTasks\n\t"
-        "_080D7610: .4byte sub_080D7614 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7614(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r5, _080D765C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	subs r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _080D7656\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080D7660\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _080D7664\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _080D7668\n\t"
-        "	ldr r0, _080D766C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D7656:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D765C: .4byte gTasks\n\t"
-        "_080D7660: .4byte gContestResources\n\t"
-        "_080D7664: .4byte sub_080D78F4 + 1\n\t"
-        "_080D7668: .4byte gRngValue\n\t"
-        "_080D766C: .4byte gContestRngValue\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetupContestGraphics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x40\n\t"
-        "	mov sl, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _080D7686\n\t"
-        "	b _080D78D0\n\t"
-        "_080D7686:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080D7690\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7690: .4byte 0x080D7694\n\t"
-        "_080D7694: @ jump table\n\t"
-        "	.4byte _080D76B0 @ case 0\n\t"
-        "	.4byte _080D76F4 @ case 1\n\t"
-        "	.4byte _080D7704 @ case 2\n\t"
-        "	.4byte _080D7754 @ case 3\n\t"
-        "	.4byte _080D776C @ case 4\n\t"
-        "	.4byte _080D77A8 @ case 5\n\t"
-        "	.4byte _080D7830 @ case 6\n\t"
-        "_080D76B0:\n\t"
-        "	ldr r2, _080D76E8\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Fill\n\t"
-        "	ldr r1, _080D76EC\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Fill\n\t"
-        "	ldr r1, _080D76F0\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Fill\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D76E8: .4byte gPaletteFade\n\t"
-        "_080D76EC: .4byte 0x06008000\n\t"
-        "_080D76F0: .4byte 0x06010000\n\t"
-        "_080D76F4:\n\t"
-        "	ldr r0, _080D7700\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7700: .4byte gContestInterfaceGfx\n\t"
-        "_080D7704:\n\t"
-        "	ldr r0, _080D7740\n\t"
-        "	ldr r4, _080D7744\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r3, _080D7748\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #6\n\t"
-        "	ldr r1, _080D774C\n\t"
-        "	ldr r6, _080D7750\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	movs r7, #0x84\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "_080D7720:\n\t"
-        "	str r4, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	str r6, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	subs r5, r5, r2\n\t"
-        "	cmp r5, r2\n\t"
-        "	bhi _080D7720\n\t"
-        "	str r4, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	lsrs r0, r5, #2\n\t"
-        "	orrs r0, r7\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7740: .4byte gContestAudienceGfx\n\t"
-        "_080D7744: .4byte 0x06002000\n\t"
-        "_080D7748: .4byte gHeap + 0x18000\n\t"
-        "_080D774C: .4byte 0x040000D4\n\t"
-        "_080D7750: .4byte 0x84000400\n\t"
-        "_080D7754:\n\t"
-        "	ldr r1, _080D7768\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7768: .4byte gContestAudienceTilemap\n\t"
-        "_080D776C:\n\t"
-        "	ldr r1, _080D7794\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r0, _080D7798\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x2c]\n\t"
-        "	ldr r2, _080D779C\n\t"
-        "	ldr r0, _080D77A0\n\t"
-        "	str r1, [r0]\n\t"
-        "	str r2, [r0, #4]\n\t"
-        "	ldr r1, _080D77A4\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7794: .4byte gContestInterfaceTilemap\n\t"
-        "_080D7798: .4byte gContestResources\n\t"
-        "_080D779C: .4byte gHeap + 0x1aa04\n\t"
-        "_080D77A0: .4byte 0x040000D4\n\t"
-        "_080D77A4: .4byte 0x84000200\n\t"
-        "_080D77A8:\n\t"
-        "	ldr r0, _080D7810\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r5, _080D7814\n\t"
-        "	ldr r6, _080D7818\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _080D781C\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldr r1, _080D7820\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	mov r8, r1\n\t"
-        "	add r0, r8\n\t"
-        "	add r4, sp, #0x20\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	add r1, r8\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, _080D7824\n\t"
-        "	ldr r0, _080D7828\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [r0]\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	ldr r1, _080D782C\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	bl sub_080D7058\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7810: .4byte gContestInterfaceAudiencePalette\n\t"
-        "_080D7814: .4byte gPlttBufferUnfaded + 0x100\n\t"
-        "_080D7818: .4byte 0x04000008\n\t"
-        "_080D781C: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7820: .4byte 0xFFFFFF00\n\t"
-        "_080D7824: .4byte gHeap + 0x1a004\n\t"
-        "_080D7828: .4byte 0x040000D4\n\t"
-        "_080D782C: .4byte 0x84000080\n\t"
-        "_080D7830:\n\t"
-        "	bl DrawContestantWindows\n\t"
-        "	bl FillContestantWindowBgs\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "	bl sub_080DA884\n\t"
-        "	ldr r1, _080D78B8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	strb r0, [r1, #0x12]\n\t"
-        "	bl sub_080DBA20\n\t"
-        "	bl sub_080DBC54\n\t"
-        "	bl CreateApplauseMeterSprite\n\t"
-        "	bl sub_080DBD4C\n\t"
-        "	bl sub_080DBF50\n\t"
-        "	ldr r1, _080D78BC\n\t"
-        "	strb r4, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r3, #3\n\t"
-        "	strb r3, [r1, #2]\n\t"
-        "	movs r2, #2\n\t"
-        "	strb r2, [r1, #3]\n\t"
-        "	ldr r0, _080D78C0\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r4, _080D78C4\n\t"
-        "	strb r2, [r4]\n\t"
-        "	ldr r0, _080D78C8\n\t"
-        "	strb r3, [r0]\n\t"
-        "	bl sub_080DA828\n\t"
-        "	ldr r2, _080D78CC\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_080DE184\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	b _080D78DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D78B8: .4byte gContestResources\n\t"
-        "_080D78BC: .4byte gBattlerPositions\n\t"
-        "_080D78C0: .4byte gBattleTypeFlags\n\t"
-        "_080D78C4: .4byte gBattlerAttacker\n\t"
-        "_080D78C8: .4byte gBattlerTarget\n\t"
-        "_080D78CC: .4byte gBattlerSpriteIds\n\t"
-        "_080D78D0:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080D78E4\n\t"
-        "_080D78DA:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "_080D78E4:\n\t"
-        "	add sp, #0x40\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D78F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r1, _080D7928\n\t"
-        "	ldrb r2, [r1, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldrb r1, [r1, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080D7924\n\t"
-        "	ldr r0, _080D792C\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	strh r2, [r1, #0xa]\n\t"
-        "	ldr r0, _080D7930\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D7924:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7928: .4byte gPaletteFade\n\t"
-        "_080D792C: .4byte gTasks\n\t"
-        "_080D7930: .4byte sub_080D7934 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7934(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080D795C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080D7A34\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080D7960\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D795C: .4byte gTasks\n\t"
-        "_080D7960: .4byte 0x080D7964\n\t"
-        "_080D7964: @ jump table\n\t"
-        "	.4byte _080D7978 @ case 0\n\t"
-        "	.4byte _080D79A2 @ case 1\n\t"
-        "	.4byte _080D79C0 @ case 2\n\t"
-        "	.4byte _080D79DC @ case 3\n\t"
-        "	.4byte _080D7A34 @ case 4\n\t"
-        "_080D7978:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	ble _080D7A58\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	movs r0, #0x61\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D7A58\n\t"
-        "_080D79A2:\n\t"
-        "	ldr r1, _080D79BC\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xa0\n\t"
-        "	ble _080D7A58\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	b _080D7A26\n\t"
-        "	.align 2, 0\n\t"
-        "_080D79BC: .4byte gBattle_BG1_Y\n\t"
-        "_080D79C0:\n\t"
-        "	bl sub_080DDAB4\n\t"
-        "	ldr r0, _080D79D8\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D7A58\n\t"
-        "	.align 2, 0\n\t"
-        "_080D79D8: .4byte gTasks\n\t"
-        "_080D79DC:\n\t"
-        "	movs r0, #8\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	strh r0, [r4]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl StartMoveApplauseMeterOnscreen\n\t"
-        "	ldr r1, _080D7A30\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_080D7A26:\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D7A58\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7A30: .4byte gTasks\n\t"
-        "_080D7A34:\n\t"
-        "	ldr r0, _080D7A60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080D7A58\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	ldr r1, _080D7A64\n\t"
-        "	str r1, [r0]\n\t"
-        "_080D7A58:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7A60: .4byte gContestResources\n\t"
-        "_080D7A64: .4byte sub_080D7B68 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_ContestMain(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl RunTasks\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	movs r4, #0\n\t"
-        "_080D7A7C:\n\t"
-        "	ldr r5, _080D7AA4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	asrs r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7A92\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "_080D7A92:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080D7A7C\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7AA4: .4byte sContestBgCopyFlags\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void vblank_cb_battle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080D7B38\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B3C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B40\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B44\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B48\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B4C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B50\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B54\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B58\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B5C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B60\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x42\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080D7B64\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x46\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7B38: .4byte gBattle_BG0_X\n\t"
-        "_080D7B3C: .4byte gBattle_BG0_Y\n\t"
-        "_080D7B40: .4byte gBattle_BG1_X\n\t"
-        "_080D7B44: .4byte gBattle_BG1_Y\n\t"
-        "_080D7B48: .4byte gBattle_BG2_X\n\t"
-        "_080D7B4C: .4byte gBattle_BG2_Y\n\t"
-        "_080D7B50: .4byte gBattle_BG3_X\n\t"
-        "_080D7B54: .4byte gBattle_BG3_Y\n\t"
-        "_080D7B58: .4byte gBattle_WIN0H\n\t"
-        "_080D7B5C: .4byte gBattle_WIN0V\n\t"
-        "_080D7B60: .4byte gBattle_WIN1H\n\t"
-        "_080D7B64: .4byte gBattle_WIN1V\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7B68(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080D7BCC\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080D7C38\n\t"
-        "	ldr r0, _080D7BD0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D7BD4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bl ContestDebugDoPrint\n\t"
-        "	ldr r1, _080D7BD8\n\t"
-        "	ldr r2, _080D7BDC\n\t"
-        "	ldr r0, _080D7BE0\n\t"
-        "	str r1, [r0]\n\t"
-        "	str r2, [r0, #4]\n\t"
-        "	ldr r1, _080D7BE4\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	ldr r0, _080D7BE8\n\t"
-        "	ldr r1, _080D7BEC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _080D7BF0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7BF8\n\t"
-        "	ldr r1, _080D7BF4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080D7C00\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7BCC: .4byte gTasks\n\t"
-        "_080D7BD0: .4byte gBattle_BG0_Y\n\t"
-        "_080D7BD4: .4byte gBattle_BG2_Y\n\t"
-        "_080D7BD8: .4byte gPlttBufferUnfaded\n\t"
-        "_080D7BDC: .4byte gHeap + 0x1a204\n\t"
-        "_080D7BE0: .4byte 0x040000D4\n\t"
-        "_080D7BE4: .4byte 0x84000100\n\t"
-        "_080D7BE8: .4byte gDisplayedStringBattle\n\t"
-        "_080D7BEC: .4byte gContestResources\n\t"
-        "_080D7BF0: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7BF4: .4byte gText_AppealNumWhichMoveWillBePlayed\n\t"
-        "_080D7BF8:\n\t"
-        "	ldr r1, _080D7C28\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "_080D7C00:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r4, _080D7C2C\n\t"
-        "	ldr r1, _080D7C30\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D7C34\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D7C46\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7C28: .4byte gText_AppealNumButItCantParticipate\n\t"
-        "_080D7C2C: .4byte gStringVar4\n\t"
-        "_080D7C30: .4byte gDisplayedStringBattle\n\t"
-        "_080D7C34: .4byte gTasks\n\t"
-        "_080D7C38:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7C46\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _080D7C4C\n\t"
-        "	str r0, [r4]\n\t"
-        "_080D7C46:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7C4C: .4byte sub_080D7C50 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7C50(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	ldr r0, _080D7C90\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7C68\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _080D7CAE\n\t"
-        "_080D7C68:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080D7C94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7CA0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080DBBF4\n\t"
-        "	ldr r0, _080D7C98\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D7C9C\n\t"
-        "	b _080D7CAC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7C90: .4byte gMain\n\t"
-        "_080D7C94: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7C98: .4byte gTasks\n\t"
-        "_080D7C9C: .4byte sub_080D7CBC + 1\n\t"
-        "_080D7CA0:\n\t"
-        "	ldr r0, _080D7CB4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D7CB8\n\t"
-        "_080D7CAC:\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D7CAE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7CB4: .4byte gTasks\n\t"
-        "_080D7CB8: .4byte sub_080D8090 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7CBC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _080D7D60\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D7D64\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _080D7D68\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _080D7D6C\n\t"
-        "	mov r8, r1\n\t"
-        "_080D7CE2:\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	mov r0, sb\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D7D70\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	mov r6, sp\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7D78\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl IsContestantAllowedToCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7D78\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7D78\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7D78\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080D7D74\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r4, r5, #3\n\t"
-        "	b _080D7DAA\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7D60: .4byte gBattle_BG0_Y\n\t"
-        "_080D7D64: .4byte gBattle_BG2_Y\n\t"
-        "_080D7D68: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7D6C: .4byte gContestResources\n\t"
-        "_080D7D70: .4byte gContestMons + 30\n\t"
-        "_080D7D74: .4byte gText_ColorLightShadowDarkGray\n\t"
-        "_080D7D78:\n\t"
-        "	lsls r4, r5, #3\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080D7DAA\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _080D7DAA\n\t"
-        "	ldr r0, _080D7E20\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080D7DAA\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, _080D7E24\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_080D7DAA:\n\t"
-        "	ldr r1, _080D7E28\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	adds r4, #9\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _080D7CE2\n\t"
-        "	ldr r4, _080D7E2C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_080D8038\n\t"
-        "	ldr r2, _080D7E30\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080D7E34\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl sub_080DAAD4\n\t"
-        "	ldr r1, _080D7E38\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D7E3C\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7E20: .4byte gContestMoves\n\t"
-        "_080D7E24: .4byte gText_ColorBlue\n\t"
-        "_080D7E28: .4byte gMoveNames\n\t"
-        "_080D7E2C: .4byte gContestResources\n\t"
-        "_080D7E30: .4byte gContestMons\n\t"
-        "_080D7E34: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7E38: .4byte gTasks\n\t"
-        "_080D7E3C: .4byte sub_080D7E40 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D7E40(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r3, _080D7E8C\n\t"
-        "	ldr r1, _080D7E90\n\t"
-        "	ldr r0, _080D7E94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, #0x1e\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	movs r2, #3\n\t"
-        "_080D7E58:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D7E64\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080D7E64:\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _080D7E58\n\t"
-        "	ldrh r0, [r3, #0x2e]\n\t"
-        "	movs r5, #1\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080D7EA0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080D7E98\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D7E9C\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080D8026\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7E8C: .4byte gMain\n\t"
-        "_080D7E90: .4byte gContestMons\n\t"
-        "_080D7E94: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7E98: .4byte gTasks\n\t"
-        "_080D7E9C: .4byte sub_080D8090 + 1\n\t"
-        "_080D7EA0:\n\t"
-        "	ldrh r0, [r3, #0x30]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _080D7EA8\n\t"
-        "	b _080D8026\n\t"
-        "_080D7EA8:\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bgt _080D7EB2\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080D7EBE\n\t"
-        "	b _080D8026\n\t"
-        "_080D7EB2:\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _080D7F5C\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _080D7EBC\n\t"
-        "	b _080D7FC8\n\t"
-        "_080D7EBC:\n\t"
-        "	b _080D8026\n\t"
-        "_080D7EBE:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080DBBF4\n\t"
-        "	ldr r0, _080D7EF8\n\t"
-        "	ldr r1, _080D7EFC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _080D7F00\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7F08\n\t"
-        "	ldr r1, _080D7F04\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080D7F10\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7EF8: .4byte gDisplayedStringBattle\n\t"
-        "_080D7EFC: .4byte gContestResources\n\t"
-        "_080D7F00: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7F04: .4byte gText_AppealNumWhichMoveWillBePlayed\n\t"
-        "_080D7F08:\n\t"
-        "	ldr r1, _080D7F40\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "_080D7F10:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r4, _080D7F44\n\t"
-        "	ldr r1, _080D7F48\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r0, _080D7F4C\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D7F50\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _080D7F54\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D7F58\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080D8026\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7F40: .4byte gText_AppealNumButItCantParticipate\n\t"
-        "_080D7F44: .4byte gStringVar4\n\t"
-        "_080D7F48: .4byte gDisplayedStringBattle\n\t"
-        "_080D7F4C: .4byte gBattle_BG0_Y\n\t"
-        "_080D7F50: .4byte gBattle_BG2_Y\n\t"
-        "_080D7F54: .4byte gTasks\n\t"
-        "_080D7F58: .4byte sub_080D7C50 + 1\n\t"
-        "_080D7F5C:\n\t"
-        "	ldr r4, _080D7F7C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_080D8064\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D7F80\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	b _080D7F82\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7F7C: .4byte gContestResources\n\t"
-        "_080D7F80:\n\t"
-        "	subs r0, #1\n\t"
-        "_080D7F82:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _080D7FBC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_080D8038\n\t"
-        "	ldr r2, _080D7FC0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080D7FC4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl sub_080DAAD4\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _080D8026\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080D8026\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7FBC: .4byte gContestResources\n\t"
-        "_080D7FC0: .4byte gContestMons\n\t"
-        "_080D7FC4: .4byte gContestPlayerMonIndex\n\t"
-        "_080D7FC8:\n\t"
-        "	ldr r4, _080D7FE8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_080D8064\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080D7FEC\n\t"
-        "	strb r5, [r1]\n\t"
-        "	b _080D7FF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D7FE8: .4byte gContestResources\n\t"
-        "_080D7FEC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080D7FF0:\n\t"
-        "	ldr r4, _080D802C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	bl sub_080D8038\n\t"
-        "	ldr r2, _080D8030\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080D8034\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl sub_080DAAD4\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _080D8026\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_080D8026:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D802C: .4byte gContestResources\n\t"
-        "_080D8030: .4byte gContestMons\n\t"
-        "_080D8034: .4byte gContestPlayerMonIndex\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8038(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x19\n\t"
-        "	movs r0, #0xf8\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8064(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x19\n\t"
-        "	movs r0, #0xf8\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8090(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080D80EC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8108\n\t"
-        "	ldr r4, _080D80F0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl GetChosenMove\n\t"
-        "	ldr r1, _080D80F4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r3, [r1, #4]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	ldr r4, _080D80F8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D80FC\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	ldr r1, _080D8100\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D8104\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080DBBF4\n\t"
-        "	b _080D811A\n\t"
-        "	.align 2, 0\n\t"
-        "_080D80EC: .4byte gLinkContestFlags\n\t"
-        "_080D80F0: .4byte gContestPlayerMonIndex\n\t"
-        "_080D80F4: .4byte gContestResources\n\t"
-        "_080D80F8: .4byte Task_LinkContest_CommunicateMoveSelections + 1\n\t"
-        "_080D80FC: .4byte sub_080D8128 + 1\n\t"
-        "_080D8100: .4byte gTasks\n\t"
-        "_080D8104: .4byte TaskDummy1 + 1\n\t"
-        "_080D8108:\n\t"
-        "	bl GetAllChosenMoves\n\t"
-        "	ldr r0, _080D8120\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D8124\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D811A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8120: .4byte gTasks\n\t"
-        "_080D8124: .4byte sub_080D8158 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8128(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r2, _080D814C\n\t"
-        "	ldr r0, _080D8150\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080D8154\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D814C: .4byte gTasks\n\t"
-        "_080D8150: .4byte gContestResources\n\t"
-        "_080D8154: .4byte sub_080D8158 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8158(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D81E0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D81E4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080DBBF4\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0x90\n\t"
-        "	lsls r5, r5, #0x14\n\t"
-        "_080D8178:\n\t"
-        "	lsrs r4, r5, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _080D8178\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	ldr r1, _080D81E8\n\t"
-        "	ldr r0, _080D81EC\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	ldr r4, _080D81F0\n\t"
-        "	str r1, [r4]\n\t"
-        "	str r0, [r4, #4]\n\t"
-        "	lsrs r1, r2, #2\n\t"
-        "	movs r3, #0x84\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	orrs r1, r3\n\t"
-        "	str r1, [r4, #8]\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	ldr r1, _080D81F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r1, _080D81F8\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	ldr r1, _080D81FC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D81E0: .4byte gBattle_BG0_Y\n\t"
-        "_080D81E4: .4byte gBattle_BG2_Y\n\t"
-        "_080D81E8: .4byte gPlttBufferFaded\n\t"
-        "_080D81EC: .4byte gHeap + 0x1a604\n\t"
-        "_080D81F0: .4byte 0x040000D4\n\t"
-        "_080D81F4: .4byte 0xFFFFFC00\n\t"
-        "_080D81F8: .4byte gTasks\n\t"
-        "_080D81FC: .4byte sub_080D8200 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8200(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D8244\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080D823E\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080D823E\n\t"
-        "	bl TryMoveApplauseMeterOffscreen\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080DDE00\n\t"
-        "	ldr r0, _080D8248\n\t"
-        "	str r0, [r4]\n\t"
-        "_080D823E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8244: .4byte gTasks\n\t"
-        "_080D8248: .4byte sub_080D824C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D824C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080D8278\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	movs r0, #0x90\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D8272\n\t"
-        "	ldr r0, _080D827C\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D8280\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D8272:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8278: .4byte gContestResources\n\t"
-        "_080D827C: .4byte gTasks\n\t"
-        "_080D8280: .4byte sub_080D8284 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8284(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _080D831C\n\t"
-        "	lsls r3, r6, #2\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080D8314\n\t"
-        "	ldr r2, _080D8320\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D8324\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "	ldr r0, _080D8328\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8304\n\t"
-        "	bl sub_080DA094\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8304\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _080D832C\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _080D8304\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_080D82DA:\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetChosenMove\n\t"
-        "	ldr r1, _080D8320\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r3, [r1, #4]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _080D82DA\n\t"
-        "_080D8304:\n\t"
-        "	ldr r1, _080D831C\n\t"
-        "	adds r0, r7, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _080D8330\n\t"
-        "	str r1, [r0]\n\t"
-        "_080D8314:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D831C: .4byte gTasks\n\t"
-        "_080D8320: .4byte gContestResources\n\t"
-        "_080D8324: .4byte gRngValue\n\t"
-        "_080D8328: .4byte gLinkContestFlags\n\t"
-        "_080D832C: .4byte gNumLinkContestPlayers\n\t"
-        "_080D8330: .4byte sub_080D8334 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D8334(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r2, _080D8374\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r6, [r0, #0x11]\n\t"
-        "	ldr r1, _080D8378\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r4, #8\n\t"
-        "	ldrsh r0, [r0, r4]\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bls _080D836A\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D836A:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080D837C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8374: .4byte gContestResources\n\t"
-        "_080D8378: .4byte gTasks\n\t"
-        "_080D837C: .4byte 0x080D8380\n\t"
-        "_080D8380: @ jump table\n\t"
-        "	.4byte _080D8470 @ case 0\n\t"
-        "	.4byte _080D852C @ case 1\n\t"
-        "	.4byte _080D8552 @ case 2\n\t"
-        "	.4byte _080D85C0 @ case 3\n\t"
-        "	.4byte _080D8678 @ case 4\n\t"
-        "	.4byte _080D86C4 @ case 5\n\t"
-        "	.4byte _080D877C @ case 6\n\t"
-        "	.4byte _080D87B0 @ case 7\n\t"
-        "	.4byte _080D8808 @ case 8\n\t"
-        "	.4byte _080D8884 @ case 9\n\t"
-        "	.4byte _080D97B0 @ case 10\n\t"
-        "	.4byte _080D97DC @ case 11\n\t"
-        "	.4byte _080D8A30 @ case 12\n\t"
-        "	.4byte _080D8A64 @ case 13\n\t"
-        "	.4byte _080D8F6C @ case 14\n\t"
-        "	.4byte _080D905C @ case 15\n\t"
-        "	.4byte _080D90CC @ case 16\n\t"
-        "	.4byte _080D90FC @ case 17\n\t"
-        "	.4byte _080D91E4 @ case 18\n\t"
-        "	.4byte _080D9196 @ case 19\n\t"
-        "	.4byte _080D9814 @ case 20\n\t"
-        "	.4byte _080D9890 @ case 21\n\t"
-        "	.4byte _080D98B2 @ case 22\n\t"
-        "	.4byte _080D88AC @ case 23\n\t"
-        "	.4byte _080D8978 @ case 24\n\t"
-        "	.4byte _080D8B80 @ case 25\n\t"
-        "	.4byte _080D8B96 @ case 26\n\t"
-        "	.4byte _080D8C74 @ case 27\n\t"
-        "	.4byte _080D8C98 @ case 28\n\t"
-        "	.4byte _080D8D00 @ case 29\n\t"
-        "	.4byte _080D8DE4 @ case 30\n\t"
-        "	.4byte _080D9828 @ case 31\n\t"
-        "	.4byte _080D9870 @ case 32\n\t"
-        "	.4byte _080D96B0 @ case 33\n\t"
-        "	.4byte _080D9738 @ case 34\n\t"
-        "	.4byte _080D8A92 @ case 35\n\t"
-        "	.4byte _080D8AC8 @ case 36\n\t"
-        "	.4byte _080D8AEE @ case 37\n\t"
-        "	.4byte _080D8B2C @ case 38\n\t"
-        "	.4byte _080D8D54 @ case 39\n\t"
-        "	.4byte _080D8DBC @ case 40\n\t"
-        "	.4byte _080D9224 @ case 41\n\t"
-        "	.4byte _080D98F0 @ case 42\n\t"
-        "	.4byte _080D95A4 @ case 43\n\t"
-        "	.4byte _080D98F0 @ case 44\n\t"
-        "	.4byte _080D9028 @ case 45\n\t"
-        "	.4byte _080D9174 @ case 46\n\t"
-        "	.4byte _080D8A12 @ case 47\n\t"
-        "	.4byte _080D899C @ case 48\n\t"
-        "	.4byte _080D89EC @ case 49\n\t"
-        "	.4byte _080D8B54 @ case 50\n\t"
-        "	.4byte _080D8E88 @ case 51\n\t"
-        "	.4byte _080D8F14 @ case 52\n\t"
-        "	.4byte _080D93A2 @ case 53\n\t"
-        "	.4byte _080D9460 @ case 54\n\t"
-        "	.4byte _080D9758 @ case 55\n\t"
-        "	.4byte _080D9774 @ case 56\n\t"
-        "	.4byte _080D95CC @ case 57\n\t"
-        "	.4byte _080D9654 @ case 58\n\t"
-        "	.4byte _080D9694 @ case 59\n\t"
-        "_080D8470:\n\t"
-        "	bl ContestDebugDoPrint\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _080D84FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	ldrb r1, [r1, #0x10]\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	mov sl, r5\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r1, r2\n\t"
-        "	beq _080D8498\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_080D848E:\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080D848E\n\t"
-        "_080D8498:\n\t"
-        "	ldr r4, _080D84FC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r7, [r0, #0x11]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r6, [r2, #0x11]\n\t"
-        "	ldr r0, _080D8500\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r5, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8510\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	bl sub_080DA094\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D84D0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	bl sub_080DC7E4\n\t"
-        "_080D84D0:\n\t"
-        "	ldr r4, _080D8504\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D8508\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	ldr r1, _080D850C\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D84FC: .4byte gContestResources\n\t"
-        "_080D8500: .4byte gLinkContestFlags\n\t"
-        "_080D8504: .4byte Task_LinkContest_CommunicateAppealsState + 1\n\t"
-        "_080D8508: .4byte sub_080D9900 + 1\n\t"
-        "_080D850C: .4byte gTasks\n\t"
-        "_080D8510:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DC7E4\n\t"
-        "	ldr r0, _080D8528\n\t"
-        "	mov r1, sl\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8528: .4byte gTasks\n\t"
-        "_080D852C:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8540\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8540:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8552:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DE788\n\t"
-        "	bl ContestDebugPrintBitStrings\n\t"
-        "	ldr r0, _080D8598\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D8582\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080D85A0\n\t"
-        "_080D8582:\n\t"
-        "	ldr r0, _080D859C\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8598: .4byte gContestResources\n\t"
-        "_080D859C: .4byte gTasks\n\t"
-        "_080D85A0:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D85BC\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r6, [r1, #0x1c]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D85BC: .4byte gTasks\n\t"
-        "_080D85C0:\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r1, _080D865C\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r1, #3\n\t"
-        "_080D85CC:\n\t"
-        "	strb r2, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _080D85CC\n\t"
-        "	movs r7, #4\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	bl sub_080DE140\n\t"
-        "	ldr r4, _080D8660\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r3, [r0, #0x11]\n\t"
-        "	lsls r2, r3, #6\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r4, #0x38\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	bl sub_080DA8D8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r2, _080D8664\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	movs r1, #0x78\n\t"
-        "	strh r1, [r3, #0x24]\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080D8668\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _080D866C\n\t"
-        "	mov r4, sl\n\t"
-        "	add r4, r8\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	strh r5, [r4, #0xc]\n\t"
-        "	ldr r1, _080D8670\n\t"
-        "	ldr r0, _080D8674\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	bl sub_080DC150\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080DC34C\n\t"
-        "	strh r7, [r4, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D865C: .4byte gBattleMonForms\n\t"
-        "_080D8660: .4byte gContestMons\n\t"
-        "_080D8664: .4byte gSprites\n\t"
-        "_080D8668: .4byte sub_080D9924 + 1\n\t"
-        "_080D866C: .4byte gTasks\n\t"
-        "_080D8670: .4byte gBattlerSpriteIds\n\t"
-        "_080D8674: .4byte gBattlerAttacker\n\t"
-        "_080D8678:\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrb r5, [r2, #0xc]\n\t"
-        "	ldr r1, _080D86BC\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D86C0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080D869C\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D869C:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D86B4\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D86B4:\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D86BC: .4byte gSprites\n\t"
-        "_080D86C0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080D86C4:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D86EE\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x21\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D86EE:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D8720\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D8724\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r3, r5, r0\n\t"
-        "	ldrh r1, [r3, #6]\n\t"
-        "	movs r0, #0xb1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _080D8730\n\t"
-        "	ldr r0, _080D8728\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080D872C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080D8740\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8720: .4byte gStringVar1\n\t"
-        "_080D8724: .4byte gContestMons + 2\n\t"
-        "_080D8728: .4byte gStringVar2\n\t"
-        "_080D872C: .4byte gMoveNames\n\t"
-        "_080D8730:\n\t"
-        "	ldr r0, _080D8768\n\t"
-        "	ldr r2, _080D876C\n\t"
-        "	ldrb r1, [r3, #0xa]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "_080D8740:\n\t"
-        "	ldr r4, _080D8770\n\t"
-        "	ldr r1, _080D8774\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D8778\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8768: .4byte gStringVar2\n\t"
-        "_080D876C: .4byte sInvalidContestMoveNames\n\t"
-        "_080D8770: .4byte gStringVar4\n\t"
-        "_080D8774: .4byte gText_MonAppealedWithMove\n\t"
-        "_080D8778: .4byte gTasks\n\t"
-        "_080D877C:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080D878A\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D878A:\n\t"
-        "	ldr r0, _080D87A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x5a\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080D87AC\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D87A8: .4byte gContestResources\n\t"
-        "_080D87AC: .4byte gTasks\n\t"
-        "_080D87B0:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r2, [r0, #0x11]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	bl SanitizeMove\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	bl sub_080DDFC8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	bl sub_080DE140\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SelectContestMoveBankTarget\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoMoveAnim\n\t"
-        "	ldr r1, _080D8804\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8804: .4byte gTasks\n\t"
-        "_080D8808:\n\t"
-        "	ldr r0, _080D8848\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	ldr r0, _080D884C\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080D881C\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D881C:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DE114\n\t"
-        "	ldr r0, _080D8850\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x5a\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8858\n\t"
-        "	ldr r0, _080D8854\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r4, [r1, #0x1c]\n\t"
-        "	movs r0, #9\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8848: .4byte gAnimScriptCallback\n\t"
-        "_080D884C: .4byte gAnimScriptActive\n\t"
-        "_080D8850: .4byte gContestResources\n\t"
-        "_080D8854: .4byte gTasks\n\t"
-        "_080D8858:\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D8872\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DBDD8\n\t"
-        "_080D8872:\n\t"
-        "	bl sub_080DD890\n\t"
-        "	ldr r0, _080D8880\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	b _080D898A\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8880: .4byte gTasks\n\t"
-        "_080D8884:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrh r0, [r2, #0x1c]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1e\n\t"
-        "	bgt _080D88A0\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D88A0:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x1c]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D88AC:\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r7, r0, r4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r7, #0xa]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	subs r0, r1, r6\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r3, r5, r0\n\t"
-        "	ldrb r0, [r3, #0x13]\n\t"
-        "	mov sl, r2\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080D88F2\n\t"
-        "	ldrb r1, [r3, #0x13]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DCBC0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0, #0x13]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	strh r0, [r7, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D88F2:\n\t"
-        "	ldrb r0, [r3, #0x14]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080D8970\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r7, r6\n\t"
-        "	beq _080D8906\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrb r0, [r2, #0x13]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080D8924\n\t"
-        "_080D8906:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	bgt _080D8924\n\t"
-        "	cmp r7, r6\n\t"
-        "	beq _080D8906\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080D8906\n\t"
-        "_080D8924:\n\t"
-        "	cmp r7, #4\n\t"
-        "	bne _080D8960\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldr r5, [sp, #4]\n\t"
-        "	subs r4, r5, r6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DCBC0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4, #0x14]\n\t"
-        "	ldr r1, _080D895C\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D895C: .4byte gTasks\n\t"
-        "_080D8960:\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x30\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8970:\n\t"
-        "	movs r0, #0x30\n\t"
-        "	strh r0, [r7, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8978:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8984\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8984:\n\t"
-        "	ldr r0, _080D8998\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "_080D898A:\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x17\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8998: .4byte gTasks\n\t"
-        "_080D899C:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	movs r3, #3\n\t"
-        "	ands r3, r0\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _080D89BC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl sub_080DCE84\n\t"
-        "	b _080D89D2\n\t"
-        "_080D89BC:\n\t"
-        "	cmp r3, #2\n\t"
-        "	bne _080D89C8\n\t"
-        "	movs r0, #6\n\t"
-        "	bl sub_080DCE84\n\t"
-        "	b _080D89D2\n\t"
-        "_080D89C8:\n\t"
-        "	cmp r3, #3\n\t"
-        "	bne _080D8A00\n\t"
-        "	movs r0, #7\n\t"
-        "	bl sub_080DCE84\n\t"
-        "_080D89D2:\n\t"
-        "	ldr r0, _080D89E8\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x31\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D89E8: .4byte gTasks\n\t"
-        "_080D89EC:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8A00\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8A00:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x2f\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8A12:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080DD76C\n\t"
-        "	ldr r0, _080D8A2C\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8A2C: .4byte gTasks\n\t"
-        "_080D8A30:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r4, #2\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl sub_080DB78C\n\t"
-        "	ldr r1, _080D8A60\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xd\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8A60: .4byte gTasks\n\t"
-        "_080D8A64:\n\t"
-        "	mov r0, sb\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0x11]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8A80\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8A80:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x23\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8A92:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _080D8AB0\n\t"
-        "	movs r0, #8\n\t"
-        "	bl sub_080DCE84\n\t"
-        "_080D8AB0:\n\t"
-        "	ldr r0, _080D8AC4\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x24\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8AC4: .4byte gTasks\n\t"
-        "_080D8AC8:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8ADC\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8ADC:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x25\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8AEE:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080DAD1C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8B18\n\t"
-        "	ldr r1, _080D8B14\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	movs r1, #0x26\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8B14: .4byte gTasks\n\t"
-        "_080D8B18:\n\t"
-        "	ldr r0, _080D8B28\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080D8B4C\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8B28: .4byte gTasks\n\t"
-        "_080D8B2C:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bgt _080D8B48\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8B48:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "_080D8B4C:\n\t"
-        "	movs r0, #0x32\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8B54:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DAEFC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8B66\n\t"
-        "	movs r0, #0x63\n\t"
-        "	bl PlaySE\n\t"
-        "_080D8B66:\n\t"
-        "	ldr r0, _080D8B7C\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x19\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8B7C: .4byte gTasks\n\t"
-        "_080D8B80:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	movs r1, #0x1a\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8B96:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r7, [r0, r2]\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r7, #3\n\t"
-        "	bgt _080D8C10\n\t"
-        "	ldr r5, _080D8BD4\n\t"
-        "	ldr r2, _080D8BD8\n\t"
-        "_080D8BB4:\n\t"
-        "	movs r3, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	cmp r0, r6\n\t"
-        "	beq _080D8BDC\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _080D8BDC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080D8BDC\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	b _080D8C04\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8BD4: .4byte gContestantTurnOrder\n\t"
-        "_080D8BD8: .4byte gContestResources\n\t"
-        "_080D8BDC:\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	bgt _080D8C04\n\t"
-        "	cmp r3, r6\n\t"
-        "	beq _080D8BDC\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _080D8BDC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080D8BDC\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "_080D8C04:\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080D8C1A\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _080D8BB4\n\t"
-        "_080D8C10:\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080D8C5C\n\t"
-        "_080D8C1A:\n\t"
-        "	mov r5, sl\n\t"
-        "	add r5, r8\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	ldr r0, _080D8C58\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r5, #0xa]\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r4, r3, #3\n\t"
-        "	subs r4, r4, r3\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r1, [r1, #0x13]\n\t"
-        "	bl sub_080DCBC0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4, #0x13]\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8C58: .4byte gContestantTurnOrder\n\t"
-        "_080D8C5C:\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r2, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #0x1c]\n\t"
-        "	movs r1, #0x33\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl sub_080DAFE8\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8C74:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8C80\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8C80:\n\t"
-        "	ldr r0, _080D8C94\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8C94: .4byte gTasks\n\t"
-        "_080D8C98:\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r2, [r1, r4]\n\t"
-        "	ldr r1, _080D8CF8\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _080D8CC2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_080D8CB8:\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080D8CB8\n\t"
-        "_080D8CC2:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xe]\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	lsls r2, r7, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	bl sub_080DB78C\n\t"
-        "	ldr r1, _080D8CFC\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1d\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8CF8: .4byte gContestantTurnOrder\n\t"
-        "_080D8CFC: .4byte gTasks\n\t"
-        "_080D8D00:\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r3, [r1, r5]\n\t"
-        "	ldr r1, _080D8D50\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _080D8D26\n\t"
-        "_080D8D1C:\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _080D8D1C\n\t"
-        "_080D8D26:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8D3E\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8D3E:\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x27\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8D50: .4byte gContestantTurnOrder\n\t"
-        "_080D8D54:\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r2, [r1, r3]\n\t"
-        "	ldr r1, _080D8DA4\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrb r4, [r5]\n\t"
-        "	cmp r2, r4\n\t"
-        "	beq _080D8D7E\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_080D8D74:\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080D8D74\n\t"
-        "_080D8D7E:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080DAD1C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8DAC\n\t"
-        "	ldr r1, _080D8DA8\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	movs r1, #0x28\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8DA4: .4byte gContestantTurnOrder\n\t"
-        "_080D8DA8: .4byte gTasks\n\t"
-        "_080D8DAC:\n\t"
-        "	ldr r0, _080D8DB8\n\t"
-        "	mov r1, sl\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _080D8DDC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8DB8: .4byte gTasks\n\t"
-        "_080D8DBC:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bgt _080D8DD8\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8DD8:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "_080D8DDC:\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8DE4:\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r2, _080D8E30\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r4, r5]\n\t"
-        "	mov sl, r1\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _080D8E16\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_080D8E04:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	bgt _080D8E16\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r0, [r2, r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080D8E04\n\t"
-        "_080D8E16:\n\t"
-        "	lsls r4, r7, #0x18\n\t"
-        "	lsrs r0, r4, #0x18\n\t"
-        "	bl sub_080DAEFC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8E34\n\t"
-        "	movs r0, #0x63\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080D8E3A\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8E30: .4byte gContestantTurnOrder\n\t"
-        "_080D8E34:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	bl PlaySE\n\t"
-        "_080D8E3A:\n\t"
-        "	ldr r5, _080D8E80\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r1, [r1, #0x15]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8E68\n\t"
-        "	lsrs r0, r6, #0x18\n\t"
-        "	bl sub_080DBDD8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x15]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "_080D8E68:\n\t"
-        "	ldr r0, _080D8E84\n\t"
-        "	mov r1, sl\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8E80: .4byte gContestResources\n\t"
-        "_080D8E84: .4byte gTasks\n\t"
-        "_080D8E88:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _080D8EA6\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8EA6:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D8ECC\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8EEE\n\t"
-        "_080D8ECC:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D8F00\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D8F04\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D8F08\n\t"
-        "	ldr r1, _080D8F0C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "_080D8EEE:\n\t"
-        "	ldr r0, _080D8F10\n\t"
-        "	mov r1, sl\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x34\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8F00: .4byte gStringVar1\n\t"
-        "_080D8F04: .4byte gContestMons + 2\n\t"
-        "_080D8F08: .4byte gStringVar4\n\t"
-        "_080D8F0C: .4byte gText_MonCantAppealNextTurn\n\t"
-        "_080D8F10: .4byte gTasks\n\t"
-        "_080D8F14:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D8F20\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D8F20:\n\t"
-        "	ldr r0, _080D8F4C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D8F54\n\t"
-        "	ldr r0, _080D8F50\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8F4C: .4byte gContestResources\n\t"
-        "_080D8F50: .4byte gTasks\n\t"
-        "_080D8F54:\n\t"
-        "	ldr r0, _080D8F68\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8F68: .4byte gTasks\n\t"
-        "_080D8F6C:\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x16]\n\t"
-        "	lsls r4, r0, #0x18\n\t"
-        "	lsrs r5, r4, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080D8FD4\n\t"
-        "	bl sub_080DB000\n\t"
-        "	asrs r0, r4, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080D8F98\n\t"
-        "	ldr r0, _080D8F94\n\t"
-        "	b _080D8F9E\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8F94: .4byte gText_AppealComboWentOverWell\n\t"
-        "_080D8F98:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080D8FAC\n\t"
-        "	ldr r0, _080D8FA8\n\t"
-        "_080D8F9E:\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	b _080D8FB4\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8FA8: .4byte gText_AppealComboWentOverVeryWell\n\t"
-        "_080D8FAC:\n\t"
-        "	ldr r0, _080D8FCC\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "_080D8FB4:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_080DCE84\n\t"
-        "	ldr r1, _080D8FD0\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	b _080D900A\n\t"
-        "	.align 2, 0\n\t"
-        "_080D8FCC: .4byte gText_AppealComboWentOverExcellently\n\t"
-        "_080D8FD0: .4byte gTasks\n\t"
-        "_080D8FD4:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D9014\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D9018\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D901C\n\t"
-        "	ldr r1, _080D9020\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_080DCE84\n\t"
-        "	ldr r1, _080D9024\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0, #0x1c]\n\t"
-        "_080D900A:\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9014: .4byte gStringVar1\n\t"
-        "_080D9018: .4byte gContestMons + 2\n\t"
-        "_080D901C: .4byte gStringVar4\n\t"
-        "_080D9020: .4byte gText_JudgeLookedAtMonExpectantly\n\t"
-        "_080D9024: .4byte gTasks\n\t"
-        "_080D9028:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D903C\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D903C:\n\t"
-        "	ldrb r0, [r2, #0x11]\n\t"
-        "	bl sub_080DC118\n\t"
-        "	ldr r1, _080D9058\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xf\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9058: .4byte gTasks\n\t"
-        "_080D905C:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9068\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D9068:\n\t"
-        "	ldr r1, _080D90C4\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bgt _080D9086\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D9086:\n\t"
-        "	ldr r7, _080D90C8\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r2, r5, r1\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D90BA\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	ldrb r1, [r2, #0x17]\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl sub_080DB78C\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	ldrb r2, [r1, #0x17]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "_080D90BA:\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r3, [r4, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D90C4: .4byte gTasks\n\t"
-        "_080D90C8: .4byte gContestResources\n\t"
-        "_080D90CC:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080D90E8\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D90E8:\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	bl _080D98F0\n\t"
-        "_080D90FC:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9164\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D9150\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D9154\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D9158\n\t"
-        "	ldr r1, _080D915C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r0, _080D9160\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	add r4, r8\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	bl sub_080DCE84\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9150: .4byte gStringVar1\n\t"
-        "_080D9154: .4byte gContestMons + 2\n\t"
-        "_080D9158: .4byte gStringVar4\n\t"
-        "_080D915C: .4byte gText_RepeatedAppeal\n\t"
-        "_080D9160: .4byte gTasks\n\t"
-        "_080D9164:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x29\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9174:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9186\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9186:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x13\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9196:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D91A0\n\t"
-        "	b _080D98F0\n\t"
-        "_080D91A0:\n\t"
-        "	ldr r5, _080D91DC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	subs r4, r4, r6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	ldrb r1, [r1, #0x18]\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl sub_080DB78C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r1, [r4, #0x18]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldr r1, _080D91E0\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x12\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D91DC: .4byte gContestResources\n\t"
-        "_080D91E0: .4byte gTasks\n\t"
-        "_080D91E4:\n\t"
-        "	bl ContestDebugDoPrint\n\t"
-        "	ldr r0, _080D921C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080D9202\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9202:\n\t"
-        "	ldr r0, _080D9220\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	add r4, r8\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	strh r3, [r4, #0x1c]\n\t"
-        "	bl sub_080DB000\n\t"
-        "	movs r0, #0x29\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D921C: .4byte gContestResources\n\t"
-        "_080D9220: .4byte gTasks\n\t"
-        "_080D9224:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, [r0, #0x10]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D924E\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r0, r0, #0x14\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _080D924E\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x39\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D924E:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, [r1, #0x10]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	subs r0, r2, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r1, [r5, #0x11]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D928C\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	ldr r0, _080D9284\n\t"
-        "	ldrh r1, [r5, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080D9288\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080D92A6\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9284: .4byte gStringVar3\n\t"
-        "_080D9288: .4byte gMoveNames\n\t"
-        "_080D928C:\n\t"
-        "	ldr r0, _080D930C\n\t"
-        "	ldr r3, _080D9310\n\t"
-        "	ldr r2, _080D9314\n\t"
-        "	ldrh r1, [r5, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "_080D92A6:\n\t"
-        "	ldr r5, [sp]\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080D92CA\n\t"
-        "	ldr r0, _080D9318\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	subs r0, r2, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D92CA\n\t"
-        "	movs r3, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "_080D92CA:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D931C\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D9320\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D9318\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x13]\n\t"
-        "	ldr r5, [sp]\n\t"
-        "	lsls r2, r5, #0x18\n\t"
-        "	asrs r3, r2, #0x18\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	strb r0, [r1, #0x13]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x13\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080D92FE\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x13]\n\t"
-        "_080D92FE:\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080D9328\n\t"
-        "	ldr r0, _080D9324\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	b _080D9748\n\t"
-        "	.align 2, 0\n\t"
-        "_080D930C: .4byte gStringVar3\n\t"
-        "_080D9310: .4byte sContestConditions\n\t"
-        "_080D9314: .4byte gContestMoves\n\t"
-        "_080D9318: .4byte gContestResources\n\t"
-        "_080D931C: .4byte gStringVar1\n\t"
-        "_080D9320: .4byte gContestMons + 2\n\t"
-        "_080D9324: .4byte gTasks\n\t"
-        "_080D9328:\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _080D9340\n\t"
-        "	ldr r0, _080D9338\n\t"
-        "	ldr r1, _080D933C\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _080D936C\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9338: .4byte gStringVar4\n\t"
-        "_080D933C: .4byte gText_MonsXDidntGoOverWell\n\t"
-        "_080D9340:\n\t"
-        "	cmp r3, #0\n\t"
-        "	ble _080D9364\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _080D9364\n\t"
-        "	ldr r0, _080D935C\n\t"
-        "	ldr r1, _080D9360\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _080D936C\n\t"
-        "	.align 2, 0\n\t"
-        "_080D935C: .4byte gStringVar4\n\t"
-        "_080D9360: .4byte gText_MonsXWentOverGreat\n\t"
-        "_080D9364:\n\t"
-        "	ldr r0, _080D9390\n\t"
-        "	ldr r1, _080D9394\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_080D936C:\n\t"
-        "	ldr r0, _080D9390\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D9398\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	strh r0, [r1, #0x1e]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _080D939C\n\t"
-        "	movs r0, #0x35\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9390: .4byte gStringVar4\n\t"
-        "_080D9394: .4byte gText_MonsXGotTheCrowdGoing\n\t"
-        "_080D9398: .4byte gTasks\n\t"
-        "_080D939C:\n\t"
-        "	movs r0, #0x36\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D93A2:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	ldrsh r3, [r4, r0]\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _080D93E0\n\t"
-        "	cmp r3, #1\n\t"
-        "	bgt _080D93BE\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080D93C8\n\t"
-        "	b _080D98F0\n\t"
-        "_080D93BE:\n\t"
-        "	cmp r3, #2\n\t"
-        "	beq _080D9404\n\t"
-        "	cmp r3, #3\n\t"
-        "	beq _080D943E\n\t"
-        "	b _080D98F0\n\t"
-        "_080D93C8:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080DD634\n\t"
-        "	ldr r0, _080D93DC\n\t"
-        "	bl PlayFanfare\n\t"
-        "	b _080D9436\n\t"
-        "	.align 2, 0\n\t"
-        "_080D93DC: .4byte 0x187\n\t"
-        "_080D93E0:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	ands r3, r0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080D93F0\n\t"
-        "	b _080D98F0\n\t"
-        "_080D93F0:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D93FA\n\t"
-        "	b _080D98F0\n\t"
-        "_080D93FA:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl ShowAndUpdateApplauseMeter\n\t"
-        "	b _080D9436\n\t"
-        "_080D9404:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080D941A\n\t"
-        "	b _080D98F0\n\t"
-        "_080D941A:\n\t"
-        "	ldrh r0, [r4, #0x1e]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #0x1e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	bgt _080D942A\n\t"
-        "	b _080D98F0\n\t"
-        "_080D942A:\n\t"
-        "	strh r2, [r4, #0x1e]\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl sub_080DD634\n\t"
-        "_080D9436:\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D943E:\n\t"
-        "	ldr r0, _080D945C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9450\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9450:\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	strh r0, [r4, #0x1e]\n\t"
-        "	movs r0, #0x2b\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D945C: .4byte gPaletteFade\n\t"
-        "_080D9460:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r5, #0x1c\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080D9476\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9476:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080D9480\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9480: .4byte 0x080D9484\n\t"
-        "_080D9484: @ jump table\n\t"
-        "	.4byte _080D9498 @ case 0\n\t"
-        "	.4byte _080D94A8 @ case 1\n\t"
-        "	.4byte _080D94CC @ case 2\n\t"
-        "	.4byte _080D9536 @ case 3\n\t"
-        "	.4byte _080D957C @ case 4\n\t"
-        "_080D9498:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D94A2\n\t"
-        "	b _080D98F0\n\t"
-        "_080D94A2:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	b _080D9560\n\t"
-        "_080D94A8:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D94BA\n\t"
-        "	b _080D98F0\n\t"
-        "_080D94BA:\n\t"
-        "	bl sub_080DD570\n\t"
-        "	movs r0, #0xdf\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowAndUpdateApplauseMeter\n\t"
-        "	b _080D9564\n\t"
-        "_080D94CC:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080D94E2\n\t"
-        "	b _080D98F0\n\t"
-        "_080D94E2:\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r4\n\t"
-        "	ldrh r0, [r5, #0x1e]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r5, #0x1e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	bgt _080D94FA\n\t"
-        "	b _080D98F0\n\t"
-        "_080D94FA:\n\t"
-        "	strh r3, [r5, #0x1e]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	subs r4, r4, r6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r1, [r2, #0x10]\n\t"
-        "	ldrb r1, [r1, #2]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl sub_080DB78C\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r1, #0x10]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	ldrh r3, [r4, #2]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrh r0, [r5, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9536:\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, [r2, #0x14]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D954C\n\t"
-        "	b _080D98F0\n\t"
-        "_080D954C:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D955A\n\t"
-        "	b _080D98F0\n\t"
-        "_080D955A:\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "_080D9560:\n\t"
-        "	bl sub_080DD634\n\t"
-        "_080D9564:\n\t"
-        "	ldr r0, _080D9578\n\t"
-        "	mov r1, sl\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9578: .4byte gTasks\n\t"
-        "_080D957C:\n\t"
-        "	ldr r0, _080D95A0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080D958E\n\t"
-        "	b _080D98F0\n\t"
-        "_080D958E:\n\t"
-        "	mov r0, sl\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r3, [r0, #0x1c]\n\t"
-        "	strh r3, [r0, #0x1e]\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D95A0: .4byte gPaletteFade\n\t"
-        "_080D95A4:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D95BA\n\t"
-        "	b _080D98F0\n\t"
-        "_080D95BA:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D95C8\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	b _080D9748\n\t"
-        "	.align 2, 0\n\t"
-        "_080D95C8: .4byte gTasks\n\t"
-        "_080D95CC:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D9630\n\t"
-        "	ldr r5, _080D9634\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r1, [r1, #0x10]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r1, r1, #0x14\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	ldr r4, _080D9638\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080D963C\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080D9640\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	subs r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080D9644\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D9648\n\t"
-        "	ldr r1, _080D964C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D9650\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9630: .4byte gStringVar3\n\t"
-        "_080D9634: .4byte gContestResources\n\t"
-        "_080D9638: .4byte gContestMons + 2\n\t"
-        "_080D963C: .4byte gStringVar1\n\t"
-        "_080D9640: .4byte gStringVar2\n\t"
-        "_080D9644: .4byte gMoveNames\n\t"
-        "_080D9648: .4byte gStringVar4\n\t"
-        "_080D964C: .4byte gText_CrowdContinuesToWatchMon\n\t"
-        "_080D9650: .4byte gTasks\n\t"
-        "_080D9654:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D965E\n\t"
-        "	b _080D98F0\n\t"
-        "_080D965E:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r4, _080D9688\n\t"
-        "	ldr r1, _080D968C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D9690\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9688: .4byte gStringVar4\n\t"
-        "_080D968C: .4byte gText_MonsMoveIsIgnored\n\t"
-        "_080D9690: .4byte gTasks\n\t"
-        "_080D9694:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D969E\n\t"
-        "	b _080D98F0\n\t"
-        "_080D969E:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D96AC\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	b _080D9748\n\t"
-        "	.align 2, 0\n\t"
-        "_080D96AC: .4byte gTasks\n\t"
-        "_080D96B0:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D96D0\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0x15]\n\t"
-        "_080D96D0:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_080DC118\n\t"
-        "	ldr r0, _080D971C\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D9720\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080D9724\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrh r1, [r1, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080D9728\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D972C\n\t"
-        "	ldr r1, _080D9730\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D9734\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x22\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D971C: .4byte gStringVar1\n\t"
-        "_080D9720: .4byte gContestMons + 2\n\t"
-        "_080D9724: .4byte gStringVar2\n\t"
-        "_080D9728: .4byte gMoveNames\n\t"
-        "_080D972C: .4byte gStringVar4\n\t"
-        "_080D9730: .4byte gText_MonWasTooNervousToMove\n\t"
-        "_080D9734: .4byte gTasks\n\t"
-        "_080D9738:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9742\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9742:\n\t"
-        "	ldr r0, _080D9754\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "_080D9748:\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x37\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9754: .4byte gTasks\n\t"
-        "_080D9758:\n\t"
-        "	bl TryMoveApplauseMeterOffscreen\n\t"
-        "	ldr r0, _080D9770\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x38\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9770: .4byte gTasks\n\t"
-        "_080D9774:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080D978A\n\t"
-        "	b _080D98F0\n\t"
-        "_080D978A:\n\t"
-        "	movs r0, #0x13\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _080D9798\n\t"
-        "	strb r1, [r2, #0x13]\n\t"
-        "	bl UpdateApplauseMeter\n\t"
-        "_080D9798:\n\t"
-        "	ldr r0, _080D97AC\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D97AC: .4byte gTasks\n\t"
-        "_080D97B0:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r2, r3, #2\n\t"
-        "	add r2, r8\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrb r5, [r2, #0xc]\n\t"
-        "	ldr r1, _080D97D4\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D97D8\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D97D4: .4byte gSprites\n\t"
-        "_080D97D8: .4byte sub_080D9954 + 1\n\t"
-        "_080D97DC:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	ldrb r5, [r4, #0xc]\n\t"
-        "	ldr r1, _080D9810\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080D98F0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9810: .4byte gSprites\n\t"
-        "_080D9814:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	movs r1, #0x15\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D9828:\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D985C\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r2, _080D9860\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _080D9864\n\t"
-        "	ldr r1, _080D9868\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D986C\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D985C: .4byte gStringVar1\n\t"
-        "_080D9860: .4byte gContestMons + 2\n\t"
-        "_080D9864: .4byte gStringVar4\n\t"
-        "_080D9868: .4byte gText_MonWasWatchingOthers\n\t"
-        "_080D986C: .4byte gTasks\n\t"
-        "_080D9870:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D98F0\n\t"
-        "	ldr r0, _080D988C\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x15\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D988C: .4byte gTasks\n\t"
-        "_080D9890:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	ble _080D98F0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080D98F0\n\t"
-        "_080D98B2:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _080D98E4\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "	strh r2, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #0xc]\n\t"
-        "	ldr r1, _080D98E0\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080D98F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D98E0: .4byte sub_080D9988 + 1\n\t"
-        "_080D98E4:\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "_080D98F0:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9900(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080D9920\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldrb r2, [r3, #7]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r3, #7]\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9920: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9924(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	movs r3, #0x24\n\t"
-        "	ldrsh r2, [r1, r3]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080D9938\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	b _080D994C\n\t"
-        "_080D9938:\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1f\n\t"
-        "	bne _080D994C\n\t"
-        "	strh r2, [r1, #0x2e]\n\t"
-        "	ldr r0, _080D9950\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_080D994C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9950: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9954(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x24]\n\t"
-        "	subs r0, #6\n\t"
-        "	strh r0, [r2, #0x24]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	movs r3, #0x24\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _080D997E\n\t"
-        "	ldr r0, _080D9984\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080D997E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9984: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9988(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D99AC\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r5, r1, r2\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080D9A1E\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080D99B0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D99B6\n\t"
-        "	b _080D9A40\n\t"
-        "	.align 2, 0\n\t"
-        "_080D99AC: .4byte gTasks\n\t"
-        "_080D99B0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080D9A38\n\t"
-        "	b _080D9A40\n\t"
-        "_080D99B6:\n\t"
-        "	ldr r0, _080D9A04\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9A14\n\t"
-        "	ldr r0, _080D9A08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	bl sub_080DA094\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D99E4\n\t"
-        "	bl RankContestants\n\t"
-        "	bl sub_080DB17C\n\t"
-        "_080D99E4:\n\t"
-        "	ldr r4, _080D9A0C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9A10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	strh r6, [r5, #8]\n\t"
-        "	b _080D9A40\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9A04: .4byte gLinkContestFlags\n\t"
-        "_080D9A08: .4byte gContestResources\n\t"
-        "_080D9A0C: .4byte Task_LinkContest_CommunicateAppealsState + 1\n\t"
-        "_080D9A10: .4byte sub_080D9900 + 1\n\t"
-        "_080D9A14:\n\t"
-        "	bl RankContestants\n\t"
-        "	bl sub_080DB17C\n\t"
-        "	b _080D9A2E\n\t"
-        "_080D9A1E:\n\t"
-        "	ldr r0, _080D9A34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9A40\n\t"
-        "_080D9A2E:\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080D9A40\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9A34: .4byte gContestResources\n\t"
-        "_080D9A38:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	ldr r0, _080D9A48\n\t"
-        "	str r0, [r5]\n\t"
-        "_080D9A40:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9A48: .4byte sub_080D9A4C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9A4C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080DD76C\n\t"
-        "	ldr r1, _080D9A74\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	ldr r1, _080D9A78\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9A74: .4byte gTasks\n\t"
-        "_080D9A78: .4byte sub_080D9A7C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9A7C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9AA0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r5, [r4, r0]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080D9AC2\n\t"
-        "	cmp r5, #1\n\t"
-        "	bgt _080D9AA4\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080D9AAA\n\t"
-        "	b _080D9B02\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9AA0: .4byte gTasks\n\t"
-        "_080D9AA4:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080D9AF4\n\t"
-        "	b _080D9B02\n\t"
-        "_080D9AAA:\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	ble _080D9B02\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_080DDE00\n\t"
-        "	strh r5, [r4, #0xa]\n\t"
-        "	b _080D9AE6\n\t"
-        "_080D9AC2:\n\t"
-        "	ldr r0, _080D9AF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080D9B02\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	ble _080D9B02\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "_080D9AE6:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080D9B02\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9AF0: .4byte gContestResources\n\t"
-        "_080D9AF4:\n\t"
-        "	bl sub_080DBB10\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r0, _080D9B08\n\t"
-        "	str r0, [r4]\n\t"
-        "_080D9B02:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9B08: .4byte sub_080D9B0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_080D9B0C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl sub_080DBB28\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9B2A\n\t"
-        "	ldr r0, _080D9B30\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D9B34\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D9B2A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9B30: .4byte gTasks\n\t"
-        "_080D9B34: .4byte sub_080D9B38 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9B38(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9B64\n\t"
-        "	ldr r3, _080D9B68\n\t"
-        "	ldr r1, _080D9B6C\n\t"
-        "	str r2, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	ldr r2, _080D9B70\n\t"
-        "	str r2, [r1, #8]\n\t"
-        "	ldr r1, [r1, #8]\n\t"
-        "	ldr r2, _080D9B74\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	ldr r0, _080D9B78\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9B64: .4byte gHeap + 0x1a204\n\t"
-        "_080D9B68: .4byte gPlttBufferUnfaded\n\t"
-        "_080D9B6C: .4byte 0x040000D4\n\t"
-        "_080D9B70: .4byte 0x84000100\n\t"
-        "_080D9B74: .4byte gTasks\n\t"
-        "_080D9B78: .4byte sub_080D9B7C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9B7C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9BB4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080D9BAE\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldrh r0, [r1, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9BAE\n\t"
-        "	ldr r0, _080D9BB8\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D9BAE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9BB4: .4byte gTasks\n\t"
-        "_080D9BB8: .4byte sub_080D9BBC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9BBC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9C1C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9C38\n\t"
-        "	ldr r0, _080D9C20\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r5, _080D9C24\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r4, [r0, #0x1a]\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D9C28\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	ldr r2, _080D9C2C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r5, _080D9C30\n\t"
-        "	ldr r0, _080D9C34\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldrh r0, [r6, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	b _080D9C4A\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9C1C: .4byte gTasks\n\t"
-        "_080D9C20: .4byte gContestResources\n\t"
-        "_080D9C24: .4byte gContestPlayerMonIndex\n\t"
-        "_080D9C28: .4byte gStringVar1\n\t"
-        "_080D9C2C: .4byte gContestMons + 2\n\t"
-        "_080D9C30: .4byte gStringVar4\n\t"
-        "_080D9C34: .4byte sRoundResultTexts\n\t"
-        "_080D9C38:\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9C4A\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	ldr r0, _080D9C50\n\t"
-        "	str r0, [r6]\n\t"
-        "	bl ContestDebugDoPrint\n\t"
-        "_080D9C4A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9C50: .4byte sub_080D9C54 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9C54(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9C84\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	ble _080D9C7E\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	bl sub_080DBB10\n\t"
-        "	ldr r0, _080D9C88\n\t"
-        "	str r0, [r4]\n\t"
-        "_080D9C7E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9C84: .4byte gTasks\n\t"
-        "_080D9C88: .4byte sub_080D9C8C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9C8C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl sub_080DBB28\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080D9CAE\n\t"
-        "	ldr r1, _080D9CB4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r1, _080D9CB8\n\t"
-        "	str r1, [r0]\n\t"
-        "_080D9CAE:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9CB4: .4byte gTasks\n\t"
-        "_080D9CB8: .4byte sub_080D9CBC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9CBC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl sub_080DD988\n\t"
-        "	ldr r1, _080D9CDC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D9CE0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9CDC: .4byte gTasks\n\t"
-        "_080D9CE0: .4byte sub_080DDB88 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9CE4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl sub_080DDAB4\n\t"
-        "	ldr r1, _080D9D04\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D9D08\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9D04: .4byte gTasks\n\t"
-        "_080D9D08: .4byte sub_080D9D0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9D0C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r0, #8\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	strh r0, [r4]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r2, _080D9D74\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _080D9D80\n\t"
-        "	ldr r0, _080D9D78\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D9D7C\n\t"
-        "	b _080D9D90\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9D74: .4byte gContestResources\n\t"
-        "_080D9D78: .4byte gTasks\n\t"
-        "_080D9D7C: .4byte sub_080D9DD8 + 1\n\t"
-        "_080D9D80:\n\t"
-        "	bl StartMoveApplauseMeterOnscreen\n\t"
-        "	ldr r0, _080D9D9C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D9DA0\n\t"
-        "_080D9D90:\n\t"
-        "	str r0, [r1]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9D9C: .4byte gTasks\n\t"
-        "_080D9DA0: .4byte sub_080D9DA4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9DA4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080D9DCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9DC8\n\t"
-        "	ldr r0, _080D9DD0\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D9DD4\n\t"
-        "	str r0, [r1]\n\t"
-        "_080D9DC8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9DCC: .4byte gContestResources\n\t"
-        "_080D9DD0: .4byte gTasks\n\t"
-        "_080D9DD4: .4byte sub_080D7B68 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9DD8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080D9E34\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080D9E38\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r4, _080D9E3C\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _080D9E40\n\t"
-        "	movs r1, #3\n\t"
-        "_080D9DF0:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r2, #2\n\t"
-        "	subs r1, #1\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _080D9DF0\n\t"
-        "	bl sub_080DB47C\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080D9E44\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080D9E4C\n\t"
-        "	ldr r0, _080D9E3C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _080D9E48\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	bl BravoTrainerPokemonProfile_BeforeInterview1\n\t"
-        "	b _080D9E58\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9E34: .4byte gBattle_BG0_Y\n\t"
-        "_080D9E38: .4byte gBattle_BG2_Y\n\t"
-        "_080D9E3C: .4byte gContestResources\n\t"
-        "_080D9E40: .4byte gContestMonAppealPointTotals\n\t"
-        "_080D9E44: .4byte gLinkContestFlags\n\t"
-        "_080D9E48: .4byte gContestPlayerMonIndex\n\t"
-        "_080D9E4C:\n\t"
-        "	bl sub_080DE958\n\t"
-        "	bl sub_080DEC00\n\t"
-        "	bl ContestDebugPrintBitStrings\n\t"
-        "_080D9E58:\n\t"
-        "	ldr r1, _080D9E8C\n\t"
-        "	ldr r0, _080D9E90\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r4, _080D9E94\n\t"
-        "	ldr r1, _080D9E98\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	ldr r1, _080D9E9C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _080D9EA0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9E8C: .4byte gContestRngValue\n\t"
-        "_080D9E90: .4byte gRngValue\n\t"
-        "_080D9E94: .4byte gStringVar4\n\t"
-        "_080D9E98: .4byte gText_AllOutOfAppealTime\n\t"
-        "_080D9E9C: .4byte gTasks\n\t"
-        "_080D9EA0: .4byte sub_080D9EA4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9EA4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl Contest_RunTextPrinters\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080D9EDA\n\t"
-        "	bl sub_080DD988\n\t"
-        "	ldr r0, _080D9EE0\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r1, _080D9EE4\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x62\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	ldr r1, _080D9EE8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r4, [r0, #8]\n\t"
-        "	ldr r1, _080D9EEC\n\t"
-        "	str r1, [r0]\n\t"
-        "_080D9EDA:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9EE0: .4byte gBattle_BG1_X\n\t"
-        "_080D9EE4: .4byte gBattle_BG1_Y\n\t"
-        "_080D9EE8: .4byte gTasks\n\t"
-        "_080D9EEC: .4byte sub_080D9EF0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9EF0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r1, _080D9F24\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080D9F08\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080D9F08:\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080D9F1E\n\t"
-        "	ldr r0, _080D9F28\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080D9F2C\n\t"
-        "	str r0, [r1]\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "_080D9F1E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9F24: .4byte gBattle_BG1_Y\n\t"
-        "_080D9F28: .4byte gTasks\n\t"
-        "_080D9F2C: .4byte sub_080D9F30 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9F30(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9F64\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x31\n\t"
-        "	ble _080D9F84\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _080D9F68\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080D9F70\n\t"
-        "	ldr r0, _080D9F6C\n\t"
-        "	b _080D9F82\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9F64: .4byte gTasks\n\t"
-        "_080D9F68: .4byte gLinkContestFlags\n\t"
-        "_080D9F6C: .4byte sub_080D9F90 + 1\n\t"
-        "_080D9F70:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080D9F8C\n\t"
-        "_080D9F82:\n\t"
-        "	str r0, [r4]\n\t"
-        "_080D9F84:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9F8C: .4byte sub_080DA020 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9F90(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _080D9FCC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080D9FD0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	ldr r1, _080D9FD4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080D9FD8\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080DBBF4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D9FCC: .4byte Task_LinkContest_CommunicateFinalStandings + 1\n\t"
-        "_080D9FD0: .4byte sub_080D9FDC + 1\n\t"
-        "_080D9FD4: .4byte gTasks\n\t"
-        "_080D9FD8: .4byte TaskDummy1 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080D9FDC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DestroyTask\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r2, _080DA014\n\t"
-        "	ldr r0, _080DA018\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080DA01C\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA014: .4byte gTasks\n\t"
-        "_080DA018: .4byte gContestResources\n\t"
-        "_080DA01C: .4byte sub_080DA020 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA020(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080DA054\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DA050\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080DA058\n\t"
-        "	ldr r1, _080DA05C\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	bl FreeContestResources\n\t"
-        "	bl FreeMonSpritesGfx\n\t"
-        "	ldr r0, _080DA060\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080DA050:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA054: .4byte gPaletteFade\n\t"
-        "_080DA058: .4byte gFieldCallback\n\t"
-        "_080DA05C: .4byte sub_080DA064 + 1\n\t"
-        "_080DA060: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA064(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TryPutPlayerLast(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DA08C\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DA088\n\t"
-        "	ldr r1, _080DA090\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080DA088:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA08C: .4byte gLinkContestFlags\n\t"
-        "_080DA090: .4byte gContestPlayerMonIndex\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA094(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DA0A8\n\t"
-        "	ldr r1, _080DA0AC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080DA0B0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DA0B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA0A8: .4byte gContestPlayerMonIndex\n\t"
-        "_080DA0AC: .4byte gContestLinkLeaderIndex\n\t"
-        "_080DA0B0:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DA0B2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_080DA0B8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r4, _080DA0F0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r6, _080DA0F4\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	ldr r5, _080DA0F8\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DA0FC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xd8\n\t"
-        "	b _080DA104\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA0F0: .4byte gSaveBlock2Ptr\n\t"
-        "_080DA0F4: .4byte gContestPlayerMonIndex\n\t"
-        "_080DA0F8: .4byte gContestMons + 13\n\t"
-        "_080DA0FC:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xd9\n\t"
-        "_080DA104:\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	ldr r6, _080DA260\n\t"
-        "	ldr r5, _080DA264\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _080DA268\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringGet_Nickname\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x16\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x26\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x17\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x27\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x28\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x21\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x29\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2f\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x2a\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #0x2b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xd\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1, #0x1e]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r2, #0x38\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r2, #0x3c\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	mov ip, r2\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x26\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldrb r7, [r0]\n\t"
-        "	cmp r2, #0xfe\n\t"
-        "	bne _080DA26C\n\t"
-        "	adds r3, #0x14\n\t"
-        "	b _080DA2BA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA260: .4byte gContestMons\n\t"
-        "_080DA264: .4byte gContestPlayerMonIndex\n\t"
-        "_080DA268: .4byte gPlayerParty\n\t"
-        "_080DA26C:\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	bne _080DA27C\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	b _080DA2BA\n\t"
-        "_080DA27C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080DA290\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	b _080DA2BA\n\t"
-        "_080DA290:\n\t"
-        "	ldr r0, _080DA2A4\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080DA2A8\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	b _080DA2BA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA2A4: .4byte SPECIAL_RetrieveLotteryNumber\n\t"
-        "_080DA2A8:\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp ip, r0\n\t"
-        "	bne _080DA2BA\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "_080DA2BA:\n\t"
-        "	cmp r3, #0xff\n\t"
-        "	ble _080DA2C0\n\t"
-        "	movs r3, #0xff\n\t"
-        "_080DA2C0:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _080DA2CA\n\t"
-        "	movs r4, #0xff\n\t"
-        "_080DA2CA:\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _080DA2D4\n\t"
-        "	movs r5, #0xff\n\t"
-        "_080DA2D4:\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _080DA2DE\n\t"
-        "	movs r6, #0xff\n\t"
-        "_080DA2DE:\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _080DA2E8\n\t"
-        "	movs r7, #0xff\n\t"
-        "_080DA2E8:\n\t"
-        "	ldr r2, _080DA328\n\t"
-        "	ldr r1, _080DA32C\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x26\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x27\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x29\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	strb r7, [r0]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA328: .4byte gContestMons\n\t"
-        "_080DA32C: .4byte gContestPlayerMonIndex\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA330(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x64\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	bl TryPutPlayerLast\n\t"
-        "	ldr r0, _080DA380\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DA364\n\t"
-        "	ldr r0, _080DA384\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DA364\n\t"
-        "	movs r7, #1\n\t"
-        "_080DA364:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080DA388\n\t"
-        "	ldr r3, _080DA38C\n\t"
-        "_080DA36A:\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r8, r0\n\t"
-        "	bne _080DA3DE\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _080DA390\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DA3DE\n\t"
-        "	b _080DA396\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA380: .4byte 0x00000864\n\t"
-        "_080DA384: .4byte gLinkContestFlags\n\t"
-        "_080DA388: .4byte gContestOpponents\n\t"
-        "_080DA38C: .4byte gPostgameContestOpponentFilter\n\t"
-        "_080DA390:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080DA3DE\n\t"
-        "_080DA396:\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080DA3A2\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA3D2\n\t"
-        "_080DA3A2:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _080DA3AE\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA3D2\n\t"
-        "_080DA3AE:\n\t"
-        "	cmp r4, #2\n\t"
-        "	bne _080DA3BA\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA3D2\n\t"
-        "_080DA3BA:\n\t"
-        "	cmp r4, #3\n\t"
-        "	bne _080DA3C6\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA3D2\n\t"
-        "_080DA3C6:\n\t"
-        "	cmp r4, #4\n\t"
-        "	bne _080DA3DE\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DA3DE\n\t"
-        "_080DA3D2:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	add r0, sp\n\t"
-        "	strb r5, [r0]\n\t"
-        "_080DA3DE:\n\t"
-        "	adds r2, #0x40\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x5f\n\t"
-        "	bls _080DA36A\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _080DA454\n\t"
-        "_080DA3F4:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _080DA458\n\t"
-        "	lsls r2, r5, #6\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r2, r5, #1\n\t"
-        "	subs r1, r6, #1\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DA436\n\t"
-        "	adds r3, r4, #0\n\t"
-        "_080DA42A:\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	adds r3, #1\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DA42A\n\t"
-        "_080DA436:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _080DA3F4\n\t"
-        "	ldr r0, _080DA45C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_080DA0B8\n\t"
-        "	add sp, #0x64\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA454: .4byte gContestOpponents\n\t"
-        "_080DA458: .4byte gContestMons\n\t"
-        "_080DA45C: .4byte gContestMonPartyIndex\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetLinkAIContestants(u8 contestType, u8 rank, bool32 isPostgame)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x64\n\t"
-        "	mov ip, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080DA49C\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _080DA572\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _080DA4A0\n\t"
-        "	ldr r2, _080DA4A4\n\t"
-        "_080DA484:\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r7, r0\n\t"
-        "	bne _080DA4F6\n\t"
-        "	mov r0, ip\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DA4A8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DA4F6\n\t"
-        "	b _080DA4AE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA49C: .4byte gNumLinkContestPlayers\n\t"
-        "_080DA4A0: .4byte gContestOpponents\n\t"
-        "_080DA4A4: .4byte gPostgameContestOpponentFilter\n\t"
-        "_080DA4A8:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080DA4F6\n\t"
-        "_080DA4AE:\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080DA4BA\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA4EA\n\t"
-        "_080DA4BA:\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _080DA4C6\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA4EA\n\t"
-        "_080DA4C6:\n\t"
-        "	cmp r4, #2\n\t"
-        "	bne _080DA4D2\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA4EA\n\t"
-        "_080DA4D2:\n\t"
-        "	cmp r4, #3\n\t"
-        "	bne _080DA4DE\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DA4EA\n\t"
-        "_080DA4DE:\n\t"
-        "	cmp r4, #4\n\t"
-        "	bne _080DA4F6\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DA4F6\n\t"
-        "_080DA4EA:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	add r0, sp\n\t"
-        "	strb r5, [r0]\n\t"
-        "_080DA4F6:\n\t"
-        "	adds r3, #0x40\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x5f\n\t"
-        "	bls _080DA484\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _080DA572\n\t"
-        "	ldr r7, _080DA580\n\t"
-        "_080DA518:\n\t"
-        "	bl GetContestRand\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, _080DA584\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r2, _080DA588\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r4, r3, r1\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x40\n\t"
-        "	bl memcpy\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r3, r5, #1\n\t"
-        "	subs r1, r6, #1\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DA560\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_080DA554:\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DA554\n\t"
-        "_080DA560:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	ldr r0, _080DA584\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _080DA518\n\t"
-        "_080DA572:\n\t"
-        "	add sp, #0x64\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA580: .4byte gContestMons\n\t"
-        "_080DA584: .4byte gNumLinkContestPlayers\n\t"
-        "_080DA588: .4byte gContestOpponents\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 GetContestEntryEligibility(struct Pokemon *pkmn)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DA59E\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080DA61A\n\t"
-        "_080DA59E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x39\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DA5AE\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080DA61A\n\t"
-        "_080DA5AE:\n\t"
-        "	ldr r0, _080DA5C0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080DA602\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DA5C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA5C0: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080DA5C4: .4byte 0x080DA5C8\n\t"
-        "_080DA5C8: @ jump table\n\t"
-        "	.4byte _080DA5DC @ case 0\n\t"
-        "	.4byte _080DA5E2 @ case 1\n\t"
-        "	.4byte _080DA5E8 @ case 2\n\t"
-        "	.4byte _080DA5EE @ case 3\n\t"
-        "	.4byte _080DA5F4 @ case 4\n\t"
-        "_080DA5DC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x32\n\t"
-        "	b _080DA5F8\n\t"
-        "_080DA5E2:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x33\n\t"
-        "	b _080DA5F8\n\t"
-        "_080DA5E8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x34\n\t"
-        "	b _080DA5F8\n\t"
-        "_080DA5EE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x35\n\t"
-        "	b _080DA5F8\n\t"
-        "_080DA5F4:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x36\n\t"
-        "_080DA5F8:\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	b _080DA606\n\t"
-        "_080DA602:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DA61A\n\t"
-        "_080DA606:\n\t"
-        "	ldr r0, _080DA620\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	cmp r2, r1\n\t"
-        "	bhi _080DA61A\n\t"
-        "	movs r0, #0\n\t"
-        "	cmp r2, r1\n\t"
-        "	blo _080DA61A\n\t"
-        "	movs r0, #1\n\t"
-        "_080DA61A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA620: .4byte gSpecialVar_ContestRank\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DrawContestantWindowText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "_080DA628:\n\t"
-        "	ldr r4, _080DA660\n\t"
-        "	adds r4, r5, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	lsls r4, r5, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintContestantMonName\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintContestantTrainerName\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DA628\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA660: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Contest_CopyStringWithColor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080DA684\n\t"
-        "	ldr r1, _080DA688\n\t"
-        "	bl StringCopy\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA684: .4byte gDisplayedStringBattle\n\t"
-        "_080DA688: .4byte gText_ColorTransparent\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void PrintContestantMonName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x14\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl PrintContestantMonNameWithColor\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void PrintContestantMonNameWithColor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r1, _080DA6E8\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	lsls r1, r4, #6\n\t"
-        "	ldr r0, _080DA6EC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringAppend\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl Contest_CopyStringWithColor\n\t"
-        "	ldr r0, _080DA6F0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	ldr r1, _080DA6F4\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA6E8: .4byte gText_Slash\n\t"
-        "_080DA6EC: .4byte gContestMons + 13\n\t"
-        "_080DA6F0: .4byte gContestantTurnOrder\n\t"
-        "_080DA6F4: .4byte gDisplayedStringBattle\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void PrintContestantTrainerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #0x14\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_080DA710\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void sub_080DA710(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r0, r4, #6\n\t"
-        "	ldr r2, _080DA738\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl Contest_CopyStringWithColor\n\t"
-        "	ldr r0, _080DA73C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, _080DA740\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA738: .4byte gContestMons + 2\n\t"
-        "_080DA73C: .4byte gContestantTurnOrder\n\t"
-        "_080DA740: .4byte gDisplayedStringBattle\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA744(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080DA7D0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DA75C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA75C: .4byte 0x080DA760\n\t"
-        "_080DA760: @ jump table\n\t"
-        "	.4byte _080DA774 @ case 0\n\t"
-        "	.4byte _080DA78C @ case 1\n\t"
-        "	.4byte _080DA7A4 @ case 2\n\t"
-        "	.4byte _080DA7B4 @ case 3\n\t"
-        "	.4byte _080DA7D0 @ case 4\n\t"
-        "_080DA774:\n\t"
-        "	ldr r0, _080DA788\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x26\n\t"
-        "	ldrb r5, [r3]\n\t"
-        "	adds r3, #4\n\t"
-        "	ldrb r4, [r3]\n\t"
-        "	adds r1, #0x27\n\t"
-        "	b _080DA7E2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA788: .4byte gContestMons\n\t"
-        "_080DA78C:\n\t"
-        "	ldr r0, _080DA7A0\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x27\n\t"
-        "	ldrb r5, [r3]\n\t"
-        "	subs r3, #1\n\t"
-        "	ldrb r4, [r3]\n\t"
-        "	adds r1, #0x28\n\t"
-        "	b _080DA7E2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA7A0: .4byte gContestMons\n\t"
-        "_080DA7A4:\n\t"
-        "	ldr r1, _080DA7B0\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r3, r2, r1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x28\n\t"
-        "	b _080DA7BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA7B0: .4byte gContestMons\n\t"
-        "_080DA7B4:\n\t"
-        "	ldr r1, _080DA7CC\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r3, r2, r1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x29\n\t"
-        "_080DA7BE:\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _080DA7E4\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA7CC: .4byte gContestMons\n\t"
-        "_080DA7D0:\n\t"
-        "	ldr r0, _080DA7FC\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x2a\n\t"
-        "	ldrb r5, [r3]\n\t"
-        "	subs r3, #1\n\t"
-        "	ldrb r4, [r3]\n\t"
-        "	adds r1, #0x26\n\t"
-        "_080DA7E2:\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "_080DA7E4:\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	adds r1, #0x2b\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA7FC: .4byte gContestMons\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CalculateRound1Points(u8 contestCategory)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r5, _080DA824\n\t"
-        "_080DA80A:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl sub_080DA744\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DA80A\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA824: .4byte gContestMonRound1Points\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA828(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080DA870\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080DA874\n\t"
-        "	movs r1, #0x88\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	ldr r0, _080DA878\n\t"
-        "	movs r1, #0x70\n\t"
-        "	movs r2, #0x24\n\t"
-        "	movs r3, #0x1e\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _080DA87C\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r5, r2, r4\n\t"
-        "	ldrb r3, [r5, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r3\n\t"
-        "	movs r3, #0x10\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r5, #5]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r1, _080DA880\n\t"
-        "	str r1, [r2]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA870: .4byte sSpriteSheet_Judge\n\t"
-        "_080DA874: .4byte gContest2Pal\n\t"
-        "_080DA878: .4byte sSpriteTemplate_Judge\n\t"
-        "_080DA87C: .4byte gSprites\n\t"
-        "_080DA880: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA884(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DA8C8\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080DA8CC\n\t"
-        "	bl LoadCompressedSpritePalette\n\t"
-        "	ldr r0, _080DA8D0\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0xa\n\t"
-        "	movs r3, #0x1d\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DA8D4\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov ip, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r3, #4\n\t"
-        "	orrs r1, r3\n\t"
-        "	mov r3, ip\n\t"
-        "	strb r1, [r3]\n\t"
-        "	ldrh r1, [r2, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	strh r1, [r2, #0x2e]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA8C8: .4byte sSpriteSheet_JudgeSymbols\n\t"
-        "_080DA8CC: .4byte sSpritePalette_JudgeSymbols\n\t"
-        "_080DA8D0: .4byte sSpriteTemplate_JudgeSpeechBubble\n\t"
-        "_080DA8D4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DA8D8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SanitizeSpecies\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _080DA910\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080DA91C\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	ldr r1, _080DA914\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080DA918\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl HandleLoadSpecialPokePic_2\n\t"
-        "	b _080DA930\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA910: .4byte gContestPlayerMonIndex\n\t"
-        "_080DA914: .4byte gMonBackPicTable\n\t"
-        "_080DA918: .4byte gMonSpritesGfxPtr\n\t"
-        "_080DA91C:\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	ldr r1, _080DA9C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080DA9C8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl HandleLoadSpecialPokePic_DontHandleDeoxys\n\t"
-        "_080DA930:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl GetMonSpritePalFromSpeciesAndPersonality\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetMultiuseSpriteTemplateToPokemon\n\t"
-        "	ldr r4, _080DA9CC\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBattlerSpriteFinal_Y\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x70\n\t"
-        "	movs r3, #0x1e\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080DA9D0\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r6, r0, #2\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r4, r6, r0\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0xd\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBattlerSpriteSubpriority\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x43\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _080DA9D4\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	strh r5, [r4, #0x32]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsSpeciesNotUnown\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DA9DC\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _080DA9D8\n\t"
-        "	b _080DA9E4\n\t"
-        "	.align 2, 0\n\t"
-        "_080DA9C4: .4byte gMonBackPicTable\n\t"
-        "_080DA9C8: .4byte gMonSpritesGfxPtr\n\t"
-        "_080DA9CC: .4byte gMultiuseSpriteTemplate\n\t"
-        "_080DA9D0: .4byte gSprites\n\t"
-        "_080DA9D4: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DA9D8: .4byte gAffineAnims_BattleSpriteContest\n\t"
-        "_080DA9DC:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _080DAA04\n\t"
-        "_080DA9E4:\n\t"
-        "	str r1, [r0]\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DAA08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAA04: .4byte gAffineAnims_BattleSpriteOpponentSide\n\t"
-        "_080DAA08: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) bool8 IsSpeciesNotUnown(u16 species)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xc9\n\t"
-        "	beq _080DAA1A\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080DAA1C\n\t"
-        "_080DAA1A:\n\t"
-        "	movs r0, #0\n\t"
-        "_080DAA1C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) void SwapMoveDescAndContestTilemaps(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080DAA4C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	movs r4, #0xa0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	movs r6, #0xa0\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x2c]\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAA4C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAA50(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	ldr r2, _080DAA78\n\t"
-        "	ldr r1, _080DAA7C\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bhi _080DAAB8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DAA80\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAA78: .4byte gContestEffects\n\t"
-        "_080DAA7C: .4byte gContestMoves\n\t"
-        "_080DAA80: .4byte 0x080DAA84\n\t"
-        "_080DAA84: @ jump table\n\t"
-        "	.4byte _080DAAA8 @ case 0\n\t"
-        "	.4byte _080DAAA8 @ case 1\n\t"
-        "	.4byte _080DAAB0 @ case 2\n\t"
-        "	.4byte _080DAAB0 @ case 3\n\t"
-        "	.4byte _080DAAB8 @ case 4\n\t"
-        "	.4byte _080DAAB8 @ case 5\n\t"
-        "	.4byte _080DAAB8 @ case 6\n\t"
-        "	.4byte _080DAAB8 @ case 7\n\t"
-        "	.4byte _080DAAA8 @ case 8\n\t"
-        "_080DAAA8:\n\t"
-        "	ldr r0, _080DAAAC\n\t"
-        "	b _080DAABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAAAC: .4byte 0x00009082\n\t"
-        "_080DAAB0:\n\t"
-        "	ldr r0, _080DAAB4\n\t"
-        "	b _080DAABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAAB4: .4byte 0x00009088\n\t"
-        "_080DAAB8:\n\t"
-        "	ldr r0, _080DAAD0\n\t"
-        "_080DAABA:\n\t"
-        "	lsls r1, r3, #0xc\n\t"
-        "	movs r2, #0x90\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAAD0: .4byte 0x00009086\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAAD4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _080DAB54\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	ldr r7, _080DAB58\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DAB08\n\t"
-        "	adds r7, #5\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DAB08\n\t"
-        "	adds r7, #5\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080DAB08\n\t"
-        "	adds r7, #0x40\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080DAB08\n\t"
-        "	subs r7, #0x20\n\t"
-        "_080DAB08:\n\t"
-        "	movs r6, #5\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r5, #0x11\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0xb\n\t"
-        "	movs r3, #0x1f\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0x10\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0xb\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	ldr r2, _080DAB5C\n\t"
-        "	ldr r0, _080DAB54\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DAB60\n\t"
-        "	movs r6, #0\n\t"
-        "	b _080DAB6C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAB54: .4byte gContestMoves\n\t"
-        "_080DAB58: .4byte 0x00004040\n\t"
-        "_080DAB5C: .4byte gContestEffects\n\t"
-        "_080DAB60:\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080DAB6C:\n\t"
-        "	cmp r6, #8\n\t"
-        "	bls _080DAB72\n\t"
-        "	movs r6, #8\n\t"
-        "_080DAB72:\n\t"
-        "	ldr r1, _080DABB4\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r4, #0x11\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0x1f\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	ldr r1, _080DABB8\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0x1f\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	ldr r1, _080DABBC\n\t"
-        "	ldr r0, _080DABC0\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DABC4\n\t"
-        "	movs r6, #0\n\t"
-        "	b _080DABD0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DABB4: .4byte 0x00005035\n\t"
-        "_080DABB8: .4byte 0x00005012\n\t"
-        "_080DABBC: .4byte gContestEffects\n\t"
-        "_080DABC0: .4byte gContestMoves\n\t"
-        "_080DABC4:\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080DABD0:\n\t"
-        "	cmp r6, #8\n\t"
-        "	bls _080DABD6\n\t"
-        "	movs r6, #8\n\t"
-        "_080DABD6:\n\t"
-        "	ldr r1, _080DAC30\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r4, #0x11\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	ldr r1, _080DAC34\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	movs r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r1, _080DAC38\n\t"
-        "	ldr r0, _080DAC3C\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	ldr r1, _080DAC40\n\t"
-        "	movs r0, #0xd\n\t"
-        "	bl Contest_PrintTextToBg0WindowStd\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAC30: .4byte 0x00005036\n\t"
-        "_080DAC34: .4byte 0x00005014\n\t"
-        "_080DAC38: .4byte gContestEffectDescriptionPointers\n\t"
-        "_080DAC3C: .4byte gContestMoves\n\t"
-        "_080DAC40: .4byte gText_Slash\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAC44(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldr r0, _080DACC0\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DACC4\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080DACC4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_080DAA50\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	movs r0, #2\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r6, #0x11\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	adds r4, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r3, r7, #1\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	b _080DACDA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DACC0: .4byte gContestantTurnOrder\n\t"
-        "_080DACC4:\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "_080DACDA:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_080DACE8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080DACEE:\n\t"
-        "	ldr r0, _080DAD10\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_080DAC44\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DACEE\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAD10: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAD14(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080DAD18\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAD18: .4byte 0x00002034\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAD1C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sl, r8\n\t"
-        "	ldr r0, _080DAD54\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r7, r0, #2\n\t"
-        "	adds r3, r7, r1\n\t"
-        "	ldrb r0, [r3, #0x10]\n\t"
-        "	movs r5, #0x30\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080DAD58\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DADEE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAD54: .4byte gContestResources\n\t"
-        "_080DAD58:\n\t"
-        "	ldr r0, _080DADA8\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r0, #0xd\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	cmp r5, #0x10\n\t"
-        "	bne _080DADAC\n\t"
-        "	bl sub_080DAD14\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x13\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080DADEC\n\t"
-        "	movs r0, #0x5b\n\t"
-        "	b _080DADD6\n\t"
-        "	.align 2, 0\n\t"
-        "_080DADA8: .4byte gContestantTurnOrder\n\t"
-        "_080DADAC:\n\t"
-        "	adds r3, r6, r4\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x13\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DADEC\n\t"
-        "	movs r0, #0x26\n\t"
-        "_080DADD6:\n\t"
-        "	bl PlaySE\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x31\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "_080DADEC:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DADEE:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAE00(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "_080DAE1A:\n\t"
-        "	ldr r0, _080DAEA4\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r4, #2\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl sub_080DAD14\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r0, _080DAEA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp]\n\t"
-        "	asrs r6, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x13\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x13\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	add r8, r1\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _080DAE1A\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAEA4: .4byte gContestantTurnOrder\n\t"
-        "_080DAEA8: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAEAC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	bhi _080DAEEE\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _080DAEC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAEC4: .4byte 0x080DAEC8\n\t"
-        "_080DAEC8: @ jump table\n\t"
-        "	.4byte _080DAEDC @ case 0\n\t"
-        "	.4byte _080DAEE0 @ case 1\n\t"
-        "	.4byte _080DAEE4 @ case 2\n\t"
-        "	.4byte _080DAEE8 @ case 3\n\t"
-        "	.4byte _080DAEEC @ case 4\n\t"
-        "_080DAEDC:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	b _080DAEEE\n\t"
-        "_080DAEE0:\n\t"
-        "	movs r0, #0x84\n\t"
-        "	b _080DAEEE\n\t"
-        "_080DAEE4:\n\t"
-        "	movs r0, #0x86\n\t"
-        "	b _080DAEEE\n\t"
-        "_080DAEE8:\n\t"
-        "	movs r0, #0x88\n\t"
-        "	b _080DAEEE\n\t"
-        "_080DAEEC:\n\t"
-        "	movs r0, #0x82\n\t"
-        "_080DAEEE:\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAEFC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r1, _080DAF44\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldr r1, _080DAF48\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldr r0, [r2, #0x10]\n\t"
-        "	ldr r1, _080DAF4C\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DAF40\n\t"
-        "	ldrb r0, [r2, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DAF50\n\t"
-        "_080DAF40:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DAF72\n\t"
-        "	.align 2, 0\n\t"
-        "_080DAF44: .4byte gContestantTurnOrder\n\t"
-        "_080DAF48: .4byte gContestResources\n\t"
-        "_080DAF4C: .4byte 0x00FF0003\n\t"
-        "_080DAF50:\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DAF5E\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080DAF72\n\t"
-        "_080DAF5E:\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DAF70\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DAF7E\n\t"
-        "_080DAF70:\n\t"
-        "	movs r0, #2\n\t"
-        "_080DAF72:\n\t"
-        "	bl sub_080DAEAC\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080DAF82\n\t"
-        "_080DAF7E:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "_080DAF82:\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080DAFC2\n\t"
-        "	movs r6, #2\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r5, #0x11\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r3, r7, #1\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	b _080DAFD8\n\t"
-        "_080DAFC2:\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "_080DAFD8:\n\t"
-        "	mov r0, sb\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DAFE8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080DAFEC:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DAEFC\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DAFEC\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB000(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetChosenMove(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB034\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DB06E\n\t"
-        "_080DB034:\n\t"
-        "	ldr r0, _080DB050\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080DB058\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ContestAI_ResetAI\n\t"
-        "	bl ContestAI_GetActionToUse\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r2, _080DB054\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	lsls r1, r4, #6\n\t"
-        "	b _080DB066\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB050: .4byte gContestPlayerMonIndex\n\t"
-        "_080DB054: .4byte gContestMons\n\t"
-        "_080DB058:\n\t"
-        "	ldr r2, _080DB074\n\t"
-        "	ldr r0, _080DB078\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	lsls r1, r5, #6\n\t"
-        "_080DB066:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "_080DB06E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB074: .4byte gContestMons\n\t"
-        "_080DB078: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetAllChosenMoves(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080DB082:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetChosenMove\n\t"
-        "	ldr r1, _080DB0A4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DB082\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB0A4: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RankContestants(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r5, _080DB150\n\t"
-        "	mov r4, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r6, #3\n\t"
-        "_080DB0BA:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	ldrh r7, [r1, #4]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _080DB0BA\n\t"
-        "	movs r6, #0\n\t"
-        "_080DB0DC:\n\t"
-        "	movs r4, #3\n\t"
-        "	cmp r4, r6\n\t"
-        "	ble _080DB108\n\t"
-        "_080DB0E2:\n\t"
-        "	subs r5, r4, #1\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r4, [r3]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r1, [r3, r7]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r2, r7]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080DB102\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	strh r4, [r2]\n\t"
-        "	strh r0, [r3]\n\t"
-        "_080DB102:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	cmp r4, r6\n\t"
-        "	bgt _080DB0E2\n\t"
-        "_080DB108:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _080DB0DC\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _080DB150\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r7, #3\n\t"
-        "	mov ip, r7\n\t"
-        "_080DB11E:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r7, r6, #1\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	mov r3, sp\n\t"
-        "_080DB12A:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	movs r6, #4\n\t"
-        "	ldrsh r1, [r2, r6]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r3, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DB154\n\t"
-        "	mov r0, ip\n\t"
-        "	ands r4, r0\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r4\n\t"
-        "	strb r0, [r2, #0xb]\n\t"
-        "	b _080DB15C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB150: .4byte gContestResources\n\t"
-        "_080DB154:\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DB12A\n\t"
-        "_080DB15C:\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _080DB11E\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SortContestants\n\t"
-        "	bl ApplyNextTurnOrder\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB17C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080DB194\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "_080DB184:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DB198\n\t"
-        "	movs r1, #5\n\t"
-        "	b _080DB1B6\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB194: .4byte gContestResources\n\t"
-        "_080DB198:\n\t"
-        "	movs r5, #2\n\t"
-        "	ldrsh r0, [r1, r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DB1B6\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	ble _080DB1B6\n\t"
-        "	movs r1, #2\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	ble _080DB1B6\n\t"
-        "	movs r1, #4\n\t"
-        "	cmp r0, #0x4f\n\t"
-        "	bgt _080DB1B6\n\t"
-        "	movs r1, #3\n\t"
-        "_080DB1B6:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	strb r1, [r0, #0x1a]\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _080DB184\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestantCanUseTurn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DB1F8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DB1F4\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB1FC\n\t"
-        "_080DB1F4:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DB1FE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB1F8: .4byte gContestResources\n\t"
-        "_080DB1FC:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DB1FE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB204(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r5, _080DB408\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r1, #7\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #3\n\t"
-        "_080DB224:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #2]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0, #0x12]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r3, r4, r0\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB260\n\t"
-        "	lsls r0, r2, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	subs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xc]\n\t"
-        "_080DB260:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0, #0xe]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0, #0xf]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r7, #5\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov ip, r0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0, #0x13]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0, #0x14]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x31\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldrb r3, [r2, #0x15]\n\t"
-        "	lsls r1, r3, #0x1f\n\t"
-        "	lsrs r1, r1, #0x1f\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0x15]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x15]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB358\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "_080DB358:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB37E\n\t"
-        "	ldrb r0, [r2, #0xb]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xb]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	mov r0, ip\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "_080DB37E:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	blt _080DB398\n\t"
-        "	b _080DB224\n\t"
-        "_080DB398:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _080DB408\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_080DB3A0:\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	bl Contest_GetMoveExcitement\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	adds r2, #0x44\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	strh r7, [r0, #6]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _080DB3A0\n\t"
-        "	ldr r0, _080DB408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0x10]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB408: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 Contest_IsMonsTurnDisabled(u8 contestant)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DB438\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DB434\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB43C\n\t"
-        "_080DB434:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080DB43E\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB438: .4byte gContestResources\n\t"
-        "_080DB43C:\n\t"
-        "	movs r0, #0\n\t"
-        "_080DB43E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB444(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080DB498\n\t"
-        "	ldr r1, _080DB470\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, _080DB474\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldr r1, _080DB478\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrh r4, [r4]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r2]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB470: .4byte gContestMonRound2Points\n\t"
-        "_080DB474: .4byte gContestMonTotalPoints\n\t"
-        "_080DB478: .4byte gContestMonRound1Points\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB47C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080DB480:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DB444\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DB480\n\t"
-        "	bl DetermineFinalStandings\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB498(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _080DB4AC\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB4AC: .4byte gContestMonAppealPointTotals\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DetermineFinalStandings(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x70\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #8\n\t"
-        "	str r1, [sp, #0x64]\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0xc\n\t"
-        "	str r3, [sp, #0x68]\n\t"
-        "	mov r6, sp\n\t"
-        "	adds r6, #0x14\n\t"
-        "	str r6, [sp, #0x6c]\n\t"
-        "	mov r4, sp\n\t"
-        "_080DB4DE:\n\t"
-        "	bl Random\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, sb\n\t"
-        "	bge _080DB51C\n\t"
-        "	mov r1, sp\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080DB500\n\t"
-        "	subs r4, #2\n\t"
-        "	movs r7, #1\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	add sb, r7\n\t"
-        "	b _080DB51C\n\t"
-        "_080DB500:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, sb\n\t"
-        "	bge _080DB51C\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080DB500\n\t"
-        "	subs r4, #2\n\t"
-        "	movs r6, #1\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	add sb, r6\n\t"
-        "_080DB51C:\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r7, #1\n\t"
-        "	add sb, r7\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _080DB4DE\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r4, sp\n\t"
-        "	ldr r6, _080DB62C\n\t"
-        "	ldr r2, [sp, #0x64]\n\t"
-        "	ldr r5, _080DB630\n\t"
-        "	ldr r3, [sp, #0x68]\n\t"
-        "_080DB536:\n\t"
-        "	mov r7, sb\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r6, r7]\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r5, r7]\n\t"
-        "	str r0, [r3]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	str r0, [r2, #8]\n\t"
-        "	ldr r0, [sp, #0x6c]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	mov r7, sb\n\t"
-        "	str r7, [r1]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r2, #0x10\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r3, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	add sb, r0\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #3\n\t"
-        "	ble _080DB536\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sb, r3\n\t"
-        "_080DB56A:\n\t"
-        "	movs r4, #3\n\t"
-        "	cmp r4, sb\n\t"
-        "	ble _080DB5F4\n\t"
-        "	add r7, sp, #0x48\n\t"
-        "	ldr r6, [sp, #0x68]\n\t"
-        "	str r6, [sp, #0x58]\n\t"
-        "	ldr r0, [sp, #0x64]\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [sp, #0x5c]\n\t"
-        "	ldr r1, [sp, #0x6c]\n\t"
-        "	str r1, [sp, #0x60]\n\t"
-        "_080DB580:\n\t"
-        "	subs r3, r4, #1\n\t"
-        "	mov sl, r3\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldr r2, [sp, #0x64]\n\t"
-        "	bl sub_080DB694\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB5EE\n\t"
-        "	mov r6, sl\n\t"
-        "	lsls r2, r6, #4\n\t"
-        "	ldr r0, [sp, #0x64]\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	str r0, [sp, #0x48]\n\t"
-        "	ldr r1, [sp, #0x58]\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	str r0, [r7, #4]\n\t"
-        "	ldr r0, [sp, #0x5c]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r7, #8]\n\t"
-        "	ldr r1, [sp, #0x60]\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [r7, #0xc]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r0, [sp, #0x64]\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r0, [r3]\n\t"
-        "	ldr r3, [sp, #0x58]\n\t"
-        "	adds r4, r3, r1\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldr r6, [sp, #0x5c]\n\t"
-        "	adds r3, r6, r1\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	mov r6, r8\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldr r0, [sp, #0x60]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, [sp, #0x48]\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, [r7, #8]\n\t"
-        "	str r0, [r3]\n\t"
-        "	ldr r0, [r7, #0xc]\n\t"
-        "	str r0, [r1]\n\t"
-        "_080DB5EE:\n\t"
-        "	mov r4, sl\n\t"
-        "	cmp r4, sb\n\t"
-        "	bgt _080DB580\n\t"
-        "_080DB5F4:\n\t"
-        "	movs r1, #1\n\t"
-        "	add sb, r1\n\t"
-        "	mov r3, sb\n\t"
-        "	cmp r3, #2\n\t"
-        "	ble _080DB56A\n\t"
-        "	movs r6, #0\n\t"
-        "	mov sb, r6\n\t"
-        "	ldr r2, _080DB634\n\t"
-        "	ldr r1, [sp, #0x6c]\n\t"
-        "_080DB606:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov r7, sb\n\t"
-        "	strb r7, [r0]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	add sb, r0\n\t"
-        "	mov r3, sb\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DB606\n\t"
-        "	add sp, #0x70\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB62C: .4byte gContestMonTotalPoints\n\t"
-        "_080DB630: .4byte gContestMonRound1Points\n\t"
-        "_080DB634: .4byte gContestFinalStandings\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SaveLinkContestResults(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DB678\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB672\n\t"
-        "	ldr r0, _080DB67C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080DB680\n\t"
-        "	ldr r0, _080DB684\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _080DB688\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080DB68C\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldr r1, _080DB690\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _080DB670\n\t"
-        "	adds r0, r1, #0\n\t"
-        "_080DB670:\n\t"
-        "	strh r0, [r2]\n\t"
-        "_080DB672:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB678: .4byte gLinkContestFlags\n\t"
-        "_080DB67C: .4byte gSaveBlock2Ptr\n\t"
-        "_080DB680: .4byte gContestFinalStandings\n\t"
-        "_080DB684: .4byte gContestPlayerMonIndex\n\t"
-        "_080DB688: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080DB68C: .4byte 0x00000624\n\t"
-        "_080DB690: .4byte 0x0000270F\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_080DB694(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r3, r1, r2\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	cmp r2, r1\n\t"
-        "	blt _080DB6C4\n\t"
-        "	cmp r2, r1\n\t"
-        "	bgt _080DB6B6\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	cmp r2, r1\n\t"
-        "	blt _080DB6C4\n\t"
-        "	cmp r2, r1\n\t"
-        "	ble _080DB6BA\n\t"
-        "_080DB6B6:\n\t"
-        "	movs r2, #0\n\t"
-        "	b _080DB6C6\n\t"
-        "_080DB6BA:\n\t"
-        "	ldr r1, [r0, #8]\n\t"
-        "	ldr r0, [r3, #8]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080DB6C6\n\t"
-        "_080DB6C4:\n\t"
-        "	movs r2, #1\n\t"
-        "_080DB6C6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestPrintLinkStandby(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DB6E8\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080DB6EC\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bl sub_080DB000\n\t"
-        "	ldr r0, _080DB6F0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB6E8: .4byte gBattle_BG0_Y\n\t"
-        "_080DB6EC: .4byte gBattle_BG2_Y\n\t"
-        "_080DB6F0: .4byte gText_LinkStandby4\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void FillContestantWindowBgs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #0x12\n\t"
-        "	movs r4, #3\n\t"
-        "_080DB6FE:\n\t"
-        "	lsrs r3, r5, #0x18\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x16\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _080DB6FE\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB72C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DB750\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DB746\n\t"
-        "	ldr r1, _080DB754\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DB746\n\t"
-        "	ldr r1, _080DB758\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080DB746\n\t"
-        "	ldr r1, _080DB75C\n\t"
-        "_080DB746:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB750: .4byte 0x00005011\n\t"
-        "_080DB754: .4byte 0x00006011\n\t"
-        "_080DB758: .4byte 0x00008011\n\t"
-        "_080DB75C: .4byte 0x00007011\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB760(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x10\n\t"
-        "	ble _080DB77A\n\t"
-        "	movs r1, #0x10\n\t"
-        "	b _080DB784\n\t"
-        "_080DB77A:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _080DB784\n\t"
-        "	movs r1, #0xf0\n\t"
-        "_080DB784:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB78C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r0, _080DB820\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r0, _080DB824\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080DB760\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	asrs r6, r6, #0x10\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080DB760\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	bl sub_080DB72C\n\t"
-        "	ldr r2, _080DB828\n\t"
-        "	lsls r3, r7, #2\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _080DB804\n\t"
-        "	rsbs r0, r4, #0\n\t"
-        "_080DB804:\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bgt _080DB818\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080DB82C\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DB82C\n\t"
-        "_080DB818:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	b _080DB83A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB820: .4byte gContestResources\n\t"
-        "_080DB824: .4byte sub_080DB858 + 1\n\t"
-        "_080DB828: .4byte gTasks\n\t"
-        "_080DB82C:\n\t"
-        "	ldr r2, _080DB850\n\t"
-        "	lsls r3, r7, #2\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080DB854\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "_080DB83A:\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB850: .4byte gTasks\n\t"
-        "_080DB854: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DB858(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r1, _080DB8B8\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrh r3, [r4, #8]\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bgt _080DB88A\n\t"
-        "	b _080DBA0C\n\t"
-        "_080DB88A:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	ldrh r2, [r4, #0xa]\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r4, r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DB8C0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080DB8BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	b _080DBA0C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB8B8: .4byte gTasks\n\t"
-        "_080DB8BC: .4byte gContestResources\n\t"
-        "_080DB8C0:\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080DB908\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DB8DE\n\t"
-        "	mov r0, sb\n\t"
-        "	bl sub_080DB72C\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080DB8EC\n\t"
-        "_080DB8DE:\n\t"
-        "	mov r0, sb\n\t"
-        "	bl sub_080DB72C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "_080DB8EC:\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r1, _080DB904\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	b _080DB974\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB904: .4byte gTasks\n\t"
-        "_080DB908:\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DB942\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DB930\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	mov r0, sb\n\t"
-        "	bl sub_080DB72C\n\t"
-        "	adds r0, #2\n\t"
-        "	b _080DB970\n\t"
-        "_080DB930:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _080DB974\n\t"
-        "_080DB942:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DB95C\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _080DB974\n\t"
-        "_080DB95C:\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	mov r0, sb\n\t"
-        "	bl sub_080DB72C\n\t"
-        "_080DB970:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_080DB974:\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _080DB98A\n\t"
-        "	movs r2, #1\n\t"
-        "	mov sl, r2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080DB98A:\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x16\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _080DB9DC\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r3, #2\n\t"
-        "	add r3, sl\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl ContestBG_FillBoxWithTile\n\t"
-        "	mov r3, r8\n\t"
-        "	cmp r3, #0\n\t"
-        "	ble _080DB9E8\n\t"
-        "	movs r0, #0x60\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r4, _080DB9E0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl m4aMPlayImmInit\n\t"
-        "	ldr r1, _080DB9E4\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl m4aMPlayPitchControl\n\t"
-        "	b _080DB9EE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DB9DC: .4byte gContestantTurnOrder\n\t"
-        "_080DB9E0: .4byte gMPlayInfo_SE1\n\t"
-        "_080DB9E4: .4byte 0x0000FFFF\n\t"
-        "_080DB9E8:\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl PlaySE\n\t"
-        "_080DB9EE:\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DBA0C\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080DBA0C\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080DBA0C\n\t"
-        "	ldr r0, _080DBA1C\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0xc]\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "_080DBA0C:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBA1C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBA20(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080DBA58\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r5, _080DBA5C\n\t"
-        "_080DBA2C:\n\t"
-        "	ldr r0, _080DBA60\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _080DBA64\n\t"
-        "	movs r1, #0xb4\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, _080DBA68\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #0x14]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DBA2C\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBA58: .4byte sSpriteSheet_SliderHeart\n\t"
-        "_080DBA5C: .4byte sSliderHeartYPositions\n\t"
-        "_080DBA60: .4byte gContestantTurnOrder\n\t"
-        "_080DBA64: .4byte sSpriteTemplate_SliderHeart\n\t"
-        "_080DBA68: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBA6C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r4, _080DBAB0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0x14]\n\t"
-        "	lsls r3, r6, #2\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r1, #0x14]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r7, [r3]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	ble _080DBAB4\n\t"
-        "	movs r5, #0x38\n\t"
-        "	b _080DBABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBAB0: .4byte gContestResources\n\t"
-        "_080DBAB4:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DBABA\n\t"
-        "	movs r5, #0\n\t"
-        "_080DBABA:\n\t"
-        "	ldr r2, _080DBAEC\n\t"
-        "	lsls r3, r7, #4\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	movs r0, #0x3e\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	strb r0, [r1]\n\t"
-        "	strh r6, [r4, #0x2e]\n\t"
-        "	strh r5, [r4, #0x30]\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r5, #0x24\n\t"
-        "	ldrsh r1, [r4, r5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _080DBAF0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080DBAF2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBAEC: .4byte gSprites\n\t"
-        "_080DBAF0:\n\t"
-        "	ldr r0, _080DBB08\n\t"
-        "_080DBAF2:\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080DBB0C\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBB08: .4byte 0x0000FFFF\n\t"
-        "_080DBB0C: .4byte sub_080DBB6C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBB10(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080DBB14:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DBA6C\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DBB14\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBB28(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _080DBB60\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DBB56\n\t"
-        "	movs r4, #1\n\t"
-        "_080DBB3E:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	bgt _080DBB56\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DBB3E\n\t"
-        "_080DBB56:\n\t"
-        "	cmp r2, #4\n\t"
-        "	beq _080DBB64\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DBB66\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBB60: .4byte gContestResources\n\t"
-        "_080DBB64:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DBB66:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBB6C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrh r2, [r3, #0x24]\n\t"
-        "	movs r0, #0x24\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	movs r4, #0x30\n\t"
-        "	ldrsh r0, [r3, r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DBBA4\n\t"
-        "	ldr r0, _080DBB9C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r1, [r3, r2]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r0, _080DBBA0\n\t"
-        "	str r0, [r3, #0x1c]\n\t"
-        "	b _080DBBAA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBB9C: .4byte gContestResources\n\t"
-        "_080DBBA0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DBBA4:\n\t"
-        "	ldrh r0, [r3, #0x32]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	strh r0, [r3, #0x24]\n\t"
-        "_080DBBAA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBBB0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r6, _080DBBE4\n\t"
-        "	ldr r5, _080DBBE8\n\t"
-        "	ldr r4, _080DBBEC\n\t"
-        "	ldr r3, _080DBBF0\n\t"
-        "_080DBBBC:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _080DBBBC\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBBE4: .4byte gSprites\n\t"
-        "_080DBBE8: .4byte gContestResources\n\t"
-        "_080DBBEC: .4byte sSliderHeartYPositions\n\t"
-        "_080DBBF0: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBBF4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r7, _080DBC24\n\t"
-        "	ldr r5, _080DBC28\n\t"
-        "	ldr r4, _080DBC2C\n\t"
-        "	movs r2, #0\n\t"
-        "_080DBC04:\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080DBC46\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _080DBC30\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0xb4\n\t"
-        "	b _080DBC44\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBC24: .4byte gContestantTurnOrder\n\t"
-        "_080DBC28: .4byte gSprites\n\t"
-        "_080DBC2C: .4byte gContestResources\n\t"
-        "_080DBC30:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "_080DBC44:\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "_080DBC46:\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DBC04\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBC54(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _080DBCD8\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _080DBCDC\n\t"
-        "	ldr r0, _080DBCE0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #0\n\t"
-        "_080DBC6A:\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	ldr r1, _080DBCE4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080DBCE8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r2, _080DBCEC\n\t"
-        "	ldr r1, _080DBCF0\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r1, #0xcc\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, _080DBCF4\n\t"
-        "	bl SetSubspriteTables\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r6, #0x18\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DBC6A\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBCD8: .4byte sSpritePalette_NextTurn\n\t"
-        "_080DBCDC: .4byte gContestResources\n\t"
-        "_080DBCE0: .4byte gSprites\n\t"
-        "_080DBCE4: .4byte sSpriteSheet_NextTurn\n\t"
-        "_080DBCE8: .4byte sSpriteTemplates_NextTurn\n\t"
-        "_080DBCEC: .4byte sNextTurnSpriteYPositions\n\t"
-        "_080DBCF0: .4byte gContestantTurnOrder\n\t"
-        "_080DBCF4: .4byte sSubspriteTable_NextTurn\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateApplauseMeterSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DBD38\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080DBD3C\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	ldr r0, _080DBD40\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	movs r2, #0x2c\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DBD44\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r3, #4\n\t"
-        "	orrs r2, r3\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, _080DBD48\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, #0x58\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBD38: .4byte sSpriteSheet_ApplauseMeter\n\t"
-        "_080DBD3C: .4byte sSpritePalette_ApplauseMeter\n\t"
-        "_080DBD40: .4byte sSpriteTemplate_ApplauseMeter\n\t"
-        "_080DBD44: .4byte gSprites\n\t"
-        "_080DBD48: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBD4C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080DBD88\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DBD8C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r4, _080DBD90\n\t"
-        "	movs r3, #0xff\n\t"
-        "_080DBD6E:\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080DBD6E\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBD88: .4byte sub_080DBE8C + 1\n\t"
-        "_080DBD8C: .4byte gContestResources\n\t"
-        "_080DBD90: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBD94(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080DBDD0\n\t"
-        "	ldr r1, _080DBDD4\n\t"
-        "	ldr r5, [r1]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r4, [r1]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r4, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBDD0: .4byte gTasks\n\t"
-        "_080DBDD4: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBDD8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080DBE00\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DBE04\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r4, [r1, #8]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBE00: .4byte sub_080DBE08 + 1\n\t"
-        "_080DBE04: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBE08(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r2, _080DBE80\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _080DBE84\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #0xd]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	adds r7, #8\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DBE40\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DBE7A\n\t"
-        "_080DBE40:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r0, #0xd]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	strh r3, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x14\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #5\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #6\n\t"
-        "	ldr r3, _080DBE88\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalette\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DBE7A:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBE80: .4byte gTasks\n\t"
-        "_080DBE84: .4byte gContestResources\n\t"
-        "_080DBE88: .4byte 0x00004BFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_080DBE8C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r7, r1, #3\n\t"
-        "	ldr r0, _080DBEDC\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r1, #8\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	add r1, r8\n\t"
-        "	mov sl, r1\n\t"
-        "_080DBEB0:\n\t"
-        "	lsls r0, r6, #0x1a\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrh r4, [r2]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DBF2E\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	add r1, r8\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r1, [r1, r5]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DBEE0\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	b _080DBEE2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBEDC: .4byte gTasks + 0x8\n\t"
-        "_080DBEE0:\n\t"
-        "	subs r0, r4, #1\n\t"
-        "_080DBEE2:\n\t"
-        "	strh r0, [r2]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r2, r0, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r0, r4]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _080DBF00\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DBF0E\n\t"
-        "_080DBF00:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080DBF0E:\n\t"
-        "	ldr r0, _080DBF48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x14\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #5\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #6\n\t"
-        "	adds r1, r4, r7\n\t"
-        "	add r1, r8\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldr r3, _080DBF4C\n\t"
-        "	bl BlendPalette\n\t"
-        "_080DBF2E:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _080DBEB0\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBF48: .4byte gContestResources\n\t"
-        "_080DBF4C: .4byte 0x00004BFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBF50(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080DBF78\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r1, _080DBF7C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	movs r4, #0\n\t"
-        "_080DBF64:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DBF80\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DBF64\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBF78: .4byte sub_080DC034 + 1\n\t"
-        "_080DBF7C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBF80(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080DBFC0\n\t"
-        "	ldr r1, _080DBFC4\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r2, [r1, #0xe]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "	strh r2, [r1]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r2, [r1, #0xe]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r5, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DBFC0: .4byte gTasks\n\t"
-        "_080DBFC4: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBFC8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_080DBFCC:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DBFE0\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DBFCC\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DBFE0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080DBF80\n\t"
-        "	adds r0, r4, #5\n\t"
-        "	lsls r2, r0, #5\n\t"
-        "	ldr r3, _080DC024\n\t"
-        "	adds r6, r2, r3\n\t"
-        "	ldr r5, _080DC028\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldr r1, _080DC02C\n\t"
-        "	str r6, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	ldr r2, _080DC030\n\t"
-        "	str r2, [r1, #8]\n\t"
-        "	ldr r6, [r1, #8]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r4, #0xc\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	subs r3, #0x14\n\t"
-        "	adds r3, r0, r3\n\t"
-        "	subs r5, #0x14\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	str r3, [r1]\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	str r2, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC024: .4byte gPlttBufferUnfaded + 0x14\n\t"
-        "_080DC028: .4byte gPlttBufferFaded + 0x14\n\t"
-        "_080DC02C: .4byte 0x040000D4\n\t"
-        "_080DC030: .4byte 0x80000001\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC034(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r7, #0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r6, r1, #3\n\t"
-        "	ldr r0, _080DC09C\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _080DC0A0\n\t"
-        "	mov sl, r1\n\t"
-        "_080DC054:\n\t"
-        "	lsls r0, r7, #0x1a\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DC0FA\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080DC0FA\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	add r1, r8\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r1, [r1, r4]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DC0A4\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080DC0A8\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC09C: .4byte gTasks + 0x8\n\t"
-        "_080DC0A0: .4byte 0x00004BFF\n\t"
-        "_080DC0A4:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "_080DC0A8:\n\t"
-        "	strh r0, [r2]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	mov r5, sb\n\t"
-        "	lsls r2, r5, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _080DC114\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r0, r5]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _080DC0C6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DC0D4\n\t"
-        "_080DC0C6:\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080DC0D4:\n\t"
-        "	adds r4, r7, #5\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	add r5, r8\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r3, sl\n\t"
-        "	bl BlendPalette\n\t"
-        "	adds r4, #0xc\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r3, sl\n\t"
-        "	bl BlendPalette\n\t"
-        "_080DC0FA:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _080DC054\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC114: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC118(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080DC140\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC144\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_080DBD94\n\t"
-        "	b _080DC14A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC140: .4byte gContestResources\n\t"
-        "_080DC144:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_080DBDD8\n\t"
-        "_080DC14A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC150(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r6, _080DC2AC\n\t"
-        "	adds r6, r0, r6\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsls r5, r5, #0x1b\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	lsls r4, r1, #3\n\t"
-        "	ldr r0, _080DC2B0\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080DC2B4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	lsls r4, r2, #1\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080DC2B8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x1d\n\t"
-        "	bl CreateSprite\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov sb, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #0x1d\n\t"
-        "	bl CreateSprite\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r5, r0, #4\n\t"
-        "	add r5, r8\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	ldr r1, _080DC2BC\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	ldrh r2, [r5, #4]\n\t"
-        "	lsls r1, r2, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldr r3, _080DC2C0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	ldr r0, _080DC2C4\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	movs r4, #0xc0\n\t"
-        "	lsls r4, r4, #0x13\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	ldr r0, _080DC2C8\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r7, _080DC2CC\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x34]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CopySpriteTiles\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	ldr r1, _080DC2D0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x38]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CopySpriteTiles\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, [r0, #0x34]\n\t"
-        "	movs r6, #0xa0\n\t"
-        "	lsls r6, r6, #3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r2, _080DC2D4\n\t"
-        "	mov sl, r2\n\t"
-        "	add r0, sp, #4\n\t"
-        "	bl CpuSet\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r1, [r1, #0x38]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	mov r2, sl\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x34]\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r4, r3, #4\n\t"
-        "	add r4, sb\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r1, _080DC2BC\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x11\n\t"
-        "	ldr r6, _080DC2D8\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Copy\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #0x38]\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x11\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	mov r2, sl\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Copy\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r3, [r4, #0x2e]\n\t"
-        "	mov r0, sb\n\t"
-        "	strh r0, [r5, #0x2e]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #0xc]\n\t"
-        "	strh r1, [r4, #0x30]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r2, [r2, #0xc]\n\t"
-        "	strh r2, [r5, #0x30]\n\t"
-        "	mov r0, sb\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC2AC: .4byte gContestantTurnOrder\n\t"
-        "_080DC2B0: .4byte sSpriteSheets_ContestantsTurnBlinkEffect\n\t"
-        "_080DC2B4: .4byte sSpritePalettes_ContestantsTurnBlinkEffect\n\t"
-        "_080DC2B8: .4byte sSpriteTemplates_ContestantsTurnBlinkEffect\n\t"
-        "_080DC2BC: .4byte gSprites\n\t"
-        "_080DC2C0: .4byte 0x000003FF\n\t"
-        "_080DC2C4: .4byte 0xFFFFFC00\n\t"
-        "_080DC2C8: .4byte 0x0600E026\n\t"
-        "_080DC2CC: .4byte gContestResources\n\t"
-        "_080DC2D0: .4byte 0x0600E036\n\t"
-        "_080DC2D4: .4byte 0x050000C0\n\t"
-        "_080DC2D8: .4byte 0x06010000\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC2DC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DC314\n\t"
-        "	lsls r5, r0, #4\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	ldrh r0, [r5, #0x2e]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroySpriteAndFreeResources\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC314: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC318(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0xfd\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080DC330\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC330: .4byte 0x00000907\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC334(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC34C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	bl sub_080DC318\n\t"
-        "	ldr r0, _080DC3C4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080DC3C8\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r6, r4, #4\n\t"
-        "	adds r6, r6, r4\n\t"
-        "	lsls r6, r6, #2\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	movs r3, #0x30\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	movs r3, #2\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r2, #2]\n\t"
-        "	ldrh r5, [r0, #0x2e]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	movs r2, #0x1c\n\t"
-        "	add r8, r2\n\t"
-        "	add r6, r8\n\t"
-        "	ldr r0, _080DC3CC\n\t"
-        "	str r0, [r6]\n\t"
-        "	add r4, r8\n\t"
-        "	ldr r0, _080DC3D0\n\t"
-        "	str r0, [r4]\n\t"
-        "	mov r3, sb\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080DC3D4\n\t"
-        "	movs r0, #0x65\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DC3DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC3C4: .4byte gContestResources\n\t"
-        "_080DC3C8: .4byte gSprites\n\t"
-        "_080DC3CC: .4byte sub_080DC3E8 + 1\n\t"
-        "_080DC3D0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DC3D4:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PlaySE\n\t"
-        "_080DC3DA:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC3E8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC430\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r2, _080DC434\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DC430\n\t"
-        "	mov r3, ip\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080DC438\n\t"
-        "	mov r1, ip\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_080DC430:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC434: .4byte gSprites\n\t"
-        "_080DC438: .4byte sub_080DC43C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080DC43C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080DC468\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r3, #0x30\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r3, [r2, #2]\n\t"
-        "	movs r1, #3\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r3\n\t"
-        "	strb r1, [r2, #2]\n\t"
-        "	ldrh r0, [r0, #0x2e]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080DC2DC\n\t"
-        "	bl sub_080DC334\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC468: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestDebugTogglePointTotal(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DC484\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080DC488\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DC48A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC484: .4byte 0x02000000\n\t"
-        "_080DC488:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DC48A:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DC4A2\n\t"
-        "	bl DrawContestantWindowText\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "	b _080DC4A6\n\t"
-        "_080DC4A2:\n\t"
-        "	bl ContestDebugDoPrint\n\t"
-        "_080DC4A6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestDebugDoPrint(void)
+static void SetupContestGpuRegs(void)
+{
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG2 | WININ_WIN0_BG3 | WININ_WIN0_OBJ | WININ_WIN0_CLR | WININ_WIN1_BG0 | WININ_WIN1_BG1 | WININ_WIN1_BG2 | WININ_WIN1_BG3 | WININ_WIN1_OBJ | WININ_WIN1_CLR);
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WIN01_BG1 | WINOUT_WIN01_BG2 | WINOUT_WIN01_BG3 | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG0 | WINOUT_WINOBJ_BG1 | WINOUT_WINOBJ_BG2 | WINOUT_WINOBJ_BG3 | WINOUT_WINOBJ_OBJ | WINOUT_WINOBJ_CLR);
+    SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG0_ON | DISPCNT_BG1_ON | DISPCNT_BG2_ON | DISPCNT_BG3_ON | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
+
+    gBattle_BG0_X = 0;
+    gBattle_BG0_Y = 0;
+    gBattle_BG1_X = 0;
+    gBattle_BG1_Y = 0;
+    gBattle_BG2_X = 0;
+    gBattle_BG2_Y = 0;
+    gBattle_BG3_X = 0;
+    gBattle_BG3_Y = 0;
+    gBattle_WIN0H = 0;
+    gBattle_WIN0V = 0;
+    gBattle_WIN1H = 0;
+    gBattle_WIN1V = 0;
+}
+
+void LoadContestBgAfterMoveAnim(void)
+{
+    s32 i;
+
+    LZDecompressVram(gContestInterfaceGfx, (void *)VRAM);
+    LZDecompressVram(gContestAudienceGfx, (void *)(BG_SCREEN_ADDR(4)));
+    CopyToBgTilemapBuffer(3, gContestAudienceTilemap, 0, 0);
+    CopyBgTilemapBufferToVram(3);
+    LoadCompressedPalette(gContestInterfaceAudiencePalette, BG_PLTT_OFFSET, BG_PLTT_SIZE);
+    LoadContestPalettes();
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u32 contestantWindowId = 5 + i;
+
+        LoadPalette(eContestTempSave.cachedWindowPalettes[contestantWindowId], BG_PLTT_ID(5 + gContestantTurnOrder[i]), sizeof((eContestTempSave.cachedWindowPalettes[contestantWindowId])));
+    }
+}
+
+static void InitContestInfoBgs(void)
+{
+    s32 i;
+
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sContestBgTemplates, ARRAY_COUNT(sContestBgTemplates));
+    SetBgAttribute(3, BG_ATTR_WRAPAROUND, 1);
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        SetBgTilemapBuffer(i, gContestResources->contestBgTilemaps[i]);
+    }
+}
+
+static void InitContestWindows(void)
+{
+    InitWindows(sContestWindowTemplates);
+    DeactivateAllTextPrinters();
+    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+    {
+        gTextFlags.canABSpeedUpPrint = FALSE;
+    }
+    else
+    {
+        gTextFlags.canABSpeedUpPrint = TRUE;
+    }
+}
+
+static void LoadContestPalettes(void)
+{
+    s32 i;
+
+    LoadPalette(sText_Pal, BG_PLTT_ID(15), sizeof(sText_Pal));
+    SetBackdropFromColor(RGB_BLACK);
+    for (i = 10; i < 14; i++)
+        LoadPalette(&gPlttBufferUnfaded[BG_PLTT_ID(15) + 1], BG_PLTT_ID(15) + i, PLTT_SIZEOF(1));
+    FillPalette(RGB(31, 17, 31), BG_PLTT_ID(15) + 3, PLTT_SIZEOF(1));
+}
+
+static void InitContestResources(void)
+{
+    s32 i;
+
+    eContest = (struct Contest){};
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContest.unk[i] = 0xFF;
+    }
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i] = (struct ContestantStatus){};
+    }
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].ranking = 0;
+        eContestantStatus[i].effectStringId = CONTEST_STRING_NONE;
+        eContestantStatus[i].effectStringId2 = CONTEST_STRING_NONE;
+    }
+    eContestAppealResults = (struct ContestAppealMoveResults){};
+    eContestAI = (struct ContestAIInfo){};
+    *gContestResources->excitement = (struct ContestExcitement){};
+    memset(eContestGfxState, 0, CONTESTANT_COUNT * sizeof(struct ContestGraphicsState));
+
+    if (!(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
+        SortContestants(FALSE);
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].nextTurnOrder = CONTESTANT_NONE;
+        eContest.prevTurnOrder[i] = gContestantTurnOrder[i];
+    }
+    // Calling this here while all the nextTurnOrder values are CONTESTANT_NONE will actually
+    // just reverse the turn order.
+    ApplyNextTurnOrder();
+    memset(gContestResources->tv, 0, sizeof(*gContestResources->tv) * CONTESTANT_COUNT);
+}
+
+static void AllocContestResources(void)
+{
+    gContestResources = AllocZeroed(sizeof(struct ContestResources));
+    gContestResources->contest = AllocZeroed(sizeof(struct Contest));
+    gContestResources->status = AllocZeroed(sizeof(struct ContestantStatus) * CONTESTANT_COUNT);
+    gContestResources->appealResults = AllocZeroed(sizeof(struct ContestAppealMoveResults));
+    gContestResources->aiData = AllocZeroed(sizeof(struct ContestAIInfo));
+    gContestResources->excitement = AllocZeroed(sizeof(struct ContestExcitement) * CONTESTANT_COUNT);
+    gContestResources->gfxState = AllocZeroed(sizeof(struct ContestGraphicsState) * CONTESTANT_COUNT);
+    gContestResources->moveAnim = AllocZeroed(sizeof(struct ContestMoveAnimData));
+    gContestResources->tv = AllocZeroed(sizeof(struct ContestTV) * CONTESTANT_COUNT);
+    gContestResources->unused = AllocZeroed(sizeof(struct ContestUnused));
+    gContestResources->contestBgTilemaps[0] = AllocZeroed(0x1000);
+    gContestResources->contestBgTilemaps[1] = AllocZeroed(0x1000);
+    gContestResources->contestBgTilemaps[2] = AllocZeroed(0x1000);
+    gContestResources->contestBgTilemaps[3] = AllocZeroed(0x1000);
+    gContestResources->boxBlinkTiles1 = AllocZeroed(0x800);
+    gContestResources->boxBlinkTiles2 = AllocZeroed(0x800);
+    gContestResources->animBgTileBuffer = AllocZeroed(0x2000);
+    gBattleAnimBgTileBuffer = gContestResources->animBgTileBuffer;
+    gBattleAnimBgTilemapBuffer = gContestResources->contestBgTilemaps[1];
+}
+
+static void FreeContestResources(void)
+{
+    FREE_AND_SET_NULL(gContestResources->contest);
+    FREE_AND_SET_NULL(gContestResources->status);
+    FREE_AND_SET_NULL(gContestResources->appealResults);
+    FREE_AND_SET_NULL(gContestResources->aiData);
+    FREE_AND_SET_NULL(gContestResources->excitement);
+    FREE_AND_SET_NULL(gContestResources->gfxState);
+    FREE_AND_SET_NULL(gContestResources->moveAnim);
+    FREE_AND_SET_NULL(gContestResources->tv);
+    FREE_AND_SET_NULL(gContestResources->unused);
+    FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[0]);
+    FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[1]);
+    FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[2]);
+    FREE_AND_SET_NULL(gContestResources->contestBgTilemaps[3]);
+    FREE_AND_SET_NULL(gContestResources->boxBlinkTiles1);
+    FREE_AND_SET_NULL(gContestResources->boxBlinkTiles2);
+    FREE_AND_SET_NULL(gContestResources->animBgTileBuffer);
+    FREE_AND_SET_NULL(gContestResources);
+    gBattleAnimBgTileBuffer = NULL;
+    gBattleAnimBgTilemapBuffer = NULL;
+}
+
+void CB2_StartContest(void)
+{
+    switch (gMain.state)
+    {
+    case 0:
+        sContestBgCopyFlags = 0;
+        AllocContestResources();
+        AllocateMonSpritesGfx();
+        FREE_AND_SET_NULL(gMonSpritesGfxPtr->firstDecompressed);
+        gMonSpritesGfxPtr->firstDecompressed = AllocZeroed(0x4000);
+        SetVBlankCallback(NULL);
+        InitContestInfoBgs();
+        InitContestWindows();
+        SetupContestGpuRegs();
+        ScanlineEffect_Clear();
+        ResetPaletteFade();
+        gPaletteFade.bufferTransferDisabled = TRUE;
+        ResetSpriteData();
+        ResetTasks();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 4;
+        eContestDebugMode = CONTEST_DEBUG_MODE_OFF;
+        ClearBattleMonForms();
+        InitContestResources();
+        gMain.state++;
+        break;
+    case 1:
+        gMain.state++;
+        break;
+    case 2:
+        if (SetupContestGraphics(&eContest.contestSetupState))
+        {
+            eContest.contestSetupState = 0;
+            gMain.state++;
+        }
+        break;
+    case 3:
+        SetBgForCurtainDrop();
+        gBattle_BG1_X = 0;
+        gBattle_BG1_Y = 0;
+        BeginFastPaletteFade(2);
+        gPaletteFade.bufferTransferDisabled = FALSE;
+        SetVBlankCallback(VBlankCB_Contest);
+        eContest.mainTaskId = CreateTask(Task_StartContestWaitFade, 10);
+        SetMainCallback2(CB2_ContestMain);
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
+        {
+            LoadWirelessStatusIndicatorSpriteGfx();
+            CreateWirelessStatusIndicatorSprite(8, 8);
+        }
+        break;
+    }
+}
+
+static void Task_StartContestWaitFade(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_TryStartLinkContest;
+    }
+}
+
+// If this is a link contest try to start appeals communication
+// Otherwise skip ahead
+static void Task_TryStartLinkContest(u8 taskId)
+{
+    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+    {
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
+        {
+            switch (gTasks[taskId].data[0])
+            {
+            case 0:
+                ContestPrintLinkStandby();
+                gTasks[taskId].data[0]++;
+                // fallthrough
+            case 1:
+                if (IsLinkTaskFinished())
+                {
+                    SetLinkStandbyCallback();
+                    gTasks[taskId].data[0]++;
+                }
+                return;
+            case 2:
+                if (IsLinkTaskFinished() != TRUE)
+                    return;
+                gTasks[taskId].data[0]++;
+                break;
+            }
+        }
+
+        if (!gPaletteFade.active)
+        {
+            gPaletteFade.bufferTransferDisabled = FALSE;
+            if (!(gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS))
+                ContestPrintLinkStandby();
+            CreateTask(Task_CommunicateMonIdxs, 0);
+            gTasks[taskId].data[0] = 0;
+            gTasks[taskId].func = TaskDummy1;
+        }
+    }
+    else
+    {
+        gTasks[taskId].func = Task_WaitToRaiseCurtainAtStart;
+    }
+}
+
+static void Task_CommunicateMonIdxs(u8 taskId)
+{
+    SetTaskFuncWithFollowupFunc(taskId, Task_LinkContest_CommunicateMonIdxs, Task_EndCommunicateMonIdxs);
+}
+
+static void Task_EndCommunicateMonIdxs(u8 taskId)
+{
+    gTasks[taskId].data[0] = 1;
+    gTasks[taskId].func = Task_ReadyStartLinkContest;
+}
+
+static void Task_ReadyStartLinkContest(u8 taskId)
+{
+    // data[0] always 1 here
+    gTasks[taskId].data[0]--;
+    if (gTasks[taskId].data[0] <= 0)
+    {
+        GetMultiplayerId();  // unused return value
+        DestroyTask(taskId);
+        gTasks[eContest.mainTaskId].func = Task_WaitToRaiseCurtainAtStart;
+        gRngValue = gContestRngValue;
+    }
+}
+
+static bool8 SetupContestGraphics(u8 *stateVar)
+{
+    u16 ALIGNED(4) tempPalette1[16];
+    u16 ALIGNED(4) tempPalette2[16];
+
+    switch (*stateVar)
+    {
+    case 0:
+        gPaletteFade.bufferTransferDisabled = TRUE;
+        RequestDma3Fill(0, (void *)VRAM, 0x8000, 1);
+        RequestDma3Fill(0, (void *)VRAM + 0x8000, 0x8000, 1);
+        RequestDma3Fill(0, (void *)VRAM + 0x10000, 0x8000, 1);
+        break;
+    case 1:
+        LZDecompressVram(gContestInterfaceGfx, (void *)VRAM);
+        break;
+    case 2:
+        LZDecompressVram(gContestAudienceGfx, (void *)(BG_SCREEN_ADDR(4)));
+        DmaCopyLarge32(3, (void *)(BG_SCREEN_ADDR(4)), eUnzippedContestAudience_Gfx, 0x2000, 0x1000);
+        break;
+    case 3:
+        CopyToBgTilemapBuffer(3, gContestAudienceTilemap, 0, 0);
+        CopyBgTilemapBufferToVram(3);
+        break;
+    case 4:
+        CopyToBgTilemapBuffer(2, gContestInterfaceTilemap, 0, 0);
+        CopyBgTilemapBufferToVram(2);
+        // This is a bug, and copies random junk. savedJunk is never read.
+        DmaCopy32Defvars(3, gContestResources->contestBgTilemaps[2], eContestTempSave.savedJunk, sizeof(eContestTempSave.savedJunk));
+        break;
+    case 5:
+        LoadCompressedPalette(gContestInterfaceAudiencePalette, BG_PLTT_OFFSET, BG_PLTT_SIZE);
+        CpuCopy32(&gPlttBufferUnfaded[BG_PLTT_ID(8)], tempPalette1, PLTT_SIZE_4BPP);
+        CpuCopy32(&gPlttBufferUnfaded[BG_PLTT_ID(5 + gContestPlayerMonIndex)], tempPalette2, PLTT_SIZE_4BPP);
+        CpuCopy32(tempPalette2, &gPlttBufferUnfaded[BG_PLTT_ID(8)], PLTT_SIZE_4BPP);
+        CpuCopy32(tempPalette1, &gPlttBufferUnfaded[BG_PLTT_ID(5 + gContestPlayerMonIndex)], PLTT_SIZE_4BPP);
+        DmaCopy32Defvars(3, gPlttBufferUnfaded, eContestTempSave.cachedWindowPalettes, sizeof(eContestTempSave.cachedWindowPalettes));
+        LoadContestPalettes();
+        break;
+    case 6:
+        DrawContestantWindows();
+        FillContestantWindowBgs();
+        SwapMoveDescAndContestTilemaps();
+        eContest.judgeSpeechBubbleSpriteId = CreateJudgeSpeechBubbleSprite();
+        CreateSliderHeartSprites();
+        CreateNextTurnSprites();
+        CreateApplauseMeterSprite();
+        CreateJudgeAttentionEyeTask();
+        CreateUnusedBlendTask();
+        gBattlerPositions[B_BATTLER_0] = B_POSITION_PLAYER_LEFT;
+        gBattlerPositions[B_BATTLER_1] = B_POSITION_OPPONENT_LEFT;
+        gBattlerPositions[B_BATTLER_2] = B_POSITION_OPPONENT_RIGHT;
+        gBattlerPositions[B_BATTLER_3] = B_POSITION_PLAYER_RIGHT;
+        gBattleTypeFlags = 0;
+        gBattlerAttacker = B_BATTLER_2;
+        gBattlerTarget = B_BATTLER_3;
+        // Unclear why judge sprite is assigned here
+        // Overwritten in APPEALSTATE_SLIDE_MON_IN with the attacking contest mon
+        gBattlerSpriteIds[gBattlerAttacker] = CreateJudgeSprite();
+        CreateInvisibleBattleTargetSprite();
+        CopyBgTilemapBufferToVram(3);
+        CopyBgTilemapBufferToVram(2);
+        CopyBgTilemapBufferToVram(1);
+        ShowBg(3);
+        ShowBg(2);
+        ShowBg(0);
+        ShowBg(1);
+        break;
+    default:
+        *stateVar = 0;
+        return TRUE;
+    }
+
+    (*stateVar)++;
+    return FALSE;
+}
+
+static void Task_WaitToRaiseCurtainAtStart(u8 taskId)
+{
+    gPaletteFade.bufferTransferDisabled = FALSE;
+    if (!gPaletteFade.active)
+    {
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].func = Task_RaiseCurtainAtStart;
+    }
+}
+
+static void Task_RaiseCurtainAtStart(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        if (gTasks[taskId].data[1]++ <= 60)
+            break;
+        gTasks[taskId].data[1] = 0;
+        PlaySE12WithPanning(SE_CONTEST_CURTAIN_RISE, 0);
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        *(s16 *)&gBattle_BG1_Y += 7;
+        if ((s16)gBattle_BG1_Y <= DISPLAY_HEIGHT)
+            break;
+        gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        UpdateContestantBoxOrder();
+        gTasks[taskId].data[0]++;
+        break;
+    case 3:
+    {
+        u16 bg0Cnt = GetGpuReg(REG_OFFSET_BG0CNT);
+        u16 bg2Cnt = GetGpuReg(REG_OFFSET_BG2CNT);
+        ((struct BgCnt *)&bg0Cnt)->priority = 0;
+        ((struct BgCnt *)&bg2Cnt)->priority = 0;
+        SetGpuReg(REG_OFFSET_BG0CNT, bg0Cnt);
+        SetGpuReg(REG_OFFSET_BG2CNT, bg2Cnt);
+        SlideApplauseMeterIn();
+        gTasks[taskId].data[0]++;
+        break;
+    }
+    case 4:
+    default:
+        if (eContest.applauseMeterIsMoving)
+            break;
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].func = Task_DisplayAppealNumberText;
+        break;
+    }
+}
+
+static void CB2_ContestMain(void)
+{
+    s32 i;
+
+    AnimateSprites();
+    RunTasks();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+
+    for (i = 0; i < 4; i++)
+    {
+        if ((sContestBgCopyFlags >> i) & 1)
+            CopyBgTilemapBufferToVram(i);
+    }
+    sContestBgCopyFlags = 0;
+}
+
+static void VBlankCB_Contest(void)
+{
+    SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X);
+    SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y);
+    SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X);
+    SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y);
+    SetGpuReg(REG_OFFSET_BG2HOFS, gBattle_BG2_X);
+    SetGpuReg(REG_OFFSET_BG2VOFS, gBattle_BG2_Y);
+    SetGpuReg(REG_OFFSET_BG3HOFS, gBattle_BG3_X);
+    SetGpuReg(REG_OFFSET_BG3VOFS, gBattle_BG3_Y);
+    SetGpuReg(REG_OFFSET_WIN0H, gBattle_WIN0H);
+    SetGpuReg(REG_OFFSET_WIN0V, gBattle_WIN0V);
+    SetGpuReg(REG_OFFSET_WIN1H, gBattle_WIN1H);
+    SetGpuReg(REG_OFFSET_WIN1V, gBattle_WIN1V);
+    TransferPlttBuffer();
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    ScanlineEffect_InitHBlankDmaTransfer();
+}
+
+static void Task_DisplayAppealNumberText(u8 taskId)
+{
+    if (gTasks[taskId].data[0] == 0)
+    {
+        u8 *str;
+
+        gBattle_BG0_Y = 0;
+        gBattle_BG2_Y = 0;
+        ContestDebugDoPrint();
+        DmaCopy32Defvars(3, gPlttBufferUnfaded, eContestTempSave.cachedPlttBufferUnfaded, PLTT_SIZE);
+        str = ConvertIntToDecimalStringN(gDisplayedStringBattle, eContest.appealNumber + 1, STR_CONV_MODE_LEFT_ALIGN, 1);
+        if (!Contest_IsMonsTurnDisabled(gContestPlayerMonIndex))
+            StringCopy(str, gText_AppealNumWhichMoveWillBePlayed);
+        else
+            StringCopy(str, gText_AppealNumButItCantParticipate);
+        ContestClearGeneralTextWindow();
+        StringExpandPlaceholders(gStringVar4, gDisplayedStringBattle);
+        Contest_StartTextPrinter(gStringVar4, TRUE);
+        gTasks[taskId].data[0]++;
+    }
+    else
+    {
+        if (!Contest_RunTextPrinters())
+        {
+            gTasks[taskId].data[0] = 0;
+            gTasks[taskId].func = Task_TryShowMoveSelectScreen;
+        }
+    }
+}
+
+static void Task_TryShowMoveSelectScreen(u8 taskId)
+{
+    // Wait for button press to show move select screen
+    if ((JOY_NEW(A_BUTTON)) || (gMain.newKeys == B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        if (!Contest_IsMonsTurnDisabled(gContestPlayerMonIndex))
+        {
+            SetBottomSliderHeartsInvisibility(TRUE);
+            gTasks[taskId].func = Task_ShowMoveSelectScreen;
+        }
+        else
+        {
+            // Skip move selection (selected move will be MOVE_NONE)
+            gTasks[taskId].func = Task_SelectedMove;
+        }
+    }
+}
+
+static void Task_ShowMoveSelectScreen(u8 taskId)
+{
+    u8 i;
+    u8 moveName[32];
+
+    gBattle_BG0_Y = DISPLAY_HEIGHT;
+    gBattle_BG2_Y = DISPLAY_HEIGHT;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u16 move = gContestMons[gContestPlayerMonIndex].moves[i];
+        u8 *moveNameBuffer = moveName;
+
+        if (eContestantStatus[gContestPlayerMonIndex].prevMove != MOVE_NONE
+            && IsContestantAllowedToCombo(gContestPlayerMonIndex)
+            && AreMovesContestCombo(eContestantStatus[gContestPlayerMonIndex].prevMove, move)
+            && eContestantStatus[gContestPlayerMonIndex].hasJudgesAttention)
+        {
+            // Highlight the text because it's a combo move
+            moveNameBuffer = StringCopy(moveName, gText_ColorLightShadowDarkGray);
+        }
+        else if (move != MOVE_NONE
+                 && eContestantStatus[gContestPlayerMonIndex].prevMove == move
+                 && gContestMoves[move].effect != CONTEST_EFFECT_REPETITION_NOT_BORING)
+        {
+            // Gray the text because it's a repeated move
+            moveNameBuffer = StringCopy(moveName, gText_ColorBlue);
+        }
+        moveNameBuffer = StringCopy(moveNameBuffer, gMoveNames[move]);
+
+        FillWindowPixelBuffer(i + MOVE_WINDOWS_START, PIXEL_FILL(0));
+        Contest_PrintTextToBg0WindowStd(i + MOVE_WINDOWS_START, moveName);
+    }
+
+    DrawMoveSelectArrow(eContest.playerMoveChoice);
+    PrintContestMoveDescription(gContestMons[gContestPlayerMonIndex].moves[eContest.playerMoveChoice]);
+    gTasks[taskId].func = Task_HandleMoveSelectInput;
+}
+
+static void Task_HandleMoveSelectInput(u8 taskId)
+{
+    u8 *str;
+    u8 numMoves = 0;
+    s32 i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (gContestMons[gContestPlayerMonIndex].moves[i] != MOVE_NONE)
+            numMoves++;
+    }
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        gTasks[taskId].func = Task_SelectedMove;
+    }
+    else
+    {
+        switch (gMain.newAndRepeatedKeys)
+        {
+        case B_BUTTON:
+            // Cancel move selection
+            PlaySE(SE_SELECT);
+            SetBottomSliderHeartsInvisibility(FALSE);
+            str = ConvertIntToDecimalStringN(gDisplayedStringBattle, eContest.appealNumber + 1, STR_CONV_MODE_LEFT_ALIGN, 1);
+            if (!Contest_IsMonsTurnDisabled(gContestPlayerMonIndex))
+                StringCopy(str, gText_AppealNumWhichMoveWillBePlayed);
+            else
+                StringCopy(str, gText_AppealNumButItCantParticipate);
+            ContestClearGeneralTextWindow();
+            StringExpandPlaceholders(gStringVar4, gDisplayedStringBattle);
+            Contest_StartTextPrinter(gStringVar4, FALSE);
+            gBattle_BG0_Y = 0;
+            gBattle_BG2_Y = 0;
+            gTasks[taskId].func = Task_TryShowMoveSelectScreen;
+            break;
+        case DPAD_LEFT:
+        case DPAD_RIGHT:
+            break;
+        case DPAD_UP:
+            EraseMoveSelectArrow(eContest.playerMoveChoice);
+            if (eContest.playerMoveChoice == 0)
+                eContest.playerMoveChoice = numMoves - 1;
+            else
+                eContest.playerMoveChoice--;
+            DrawMoveSelectArrow(eContest.playerMoveChoice);
+            PrintContestMoveDescription(gContestMons[gContestPlayerMonIndex].moves[eContest.playerMoveChoice]);
+            if (numMoves > 1)
+                PlaySE(SE_SELECT);
+            break;
+        case DPAD_DOWN:
+            EraseMoveSelectArrow(eContest.playerMoveChoice);
+            if (eContest.playerMoveChoice == numMoves - 1)
+                eContest.playerMoveChoice = 0;
+            else
+                eContest.playerMoveChoice++;
+            DrawMoveSelectArrow(eContest.playerMoveChoice);
+            PrintContestMoveDescription(gContestMons[gContestPlayerMonIndex].moves[eContest.playerMoveChoice]);
+            if (numMoves > 1)
+                PlaySE(SE_SELECT);
+            break;
+        }
+    }
+}
+
+static void DrawMoveSelectArrow(s8 moveIndex)
+{
+    ContestBG_FillBoxWithIncrementingTile(2, 1, 1, 31 + moveIndex * 2, 1, 2, 17, 1);
+}
+
+static void EraseMoveSelectArrow(s8 moveIndex)
+{
+    ContestBG_FillBoxWithTile(2, 12, 1, 31 + moveIndex * 2, 1, 2, 17);
+}
+
+static void Task_SelectedMove(u8 taskId)
+{
+    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+    {
+        u16 move = GetChosenMove(gContestPlayerMonIndex);
+        u8 taskId2;
+
+        eContestantStatus[gContestPlayerMonIndex].currMove = move;
+        taskId2 = CreateTask(Task_LinkContest_CommunicateMoveSelections, 0);
+        SetTaskFuncWithFollowupFunc(taskId2, Task_LinkContest_CommunicateMoveSelections, Task_EndCommunicateMoveSelections);
+        gTasks[taskId].func = TaskDummy1;
+        ContestPrintLinkStandby();
+        SetBottomSliderHeartsInvisibility(FALSE);
+    }
+    else
+    {
+        GetAllChosenMoves();
+        gTasks[taskId].func = Task_HideMoveSelectScreen;
+    }
+}
+
+static void Task_EndCommunicateMoveSelections(u8 taskId)
+{
+    DestroyTask(taskId);
+    gTasks[eContest.mainTaskId].func = Task_HideMoveSelectScreen;
+}
+
+static void Task_HideMoveSelectScreen(u8 taskId)
+{
+    s32 i;
+
+    ContestClearGeneralTextWindow();
+    gBattle_BG0_Y = 0;
+    gBattle_BG2_Y = 0;
+    SetBottomSliderHeartsInvisibility(FALSE);
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        FillWindowPixelBuffer(MOVE_WINDOWS_START + i, PIXEL_FILL(0));
+        PutWindowTilemap(MOVE_WINDOWS_START + i);
+        CopyWindowToVram(MOVE_WINDOWS_START + i, COPYWIN_GFX);
+    }
+    Contest_SetBgCopyFlags(0);
+    // This seems to be a bug; it should have just copied PLTT_BUFFER_SIZE.
+    DmaCopy32Defvars(3, gPlttBufferFaded, eContestTempSave.cachedPlttBufferFaded, PLTT_SIZE);
+    LoadPalette(eContestTempSave.cachedPlttBufferUnfaded, 0, PLTT_SIZE);
+    gTasks[taskId].data[0] = 0;
+    gTasks[taskId].data[1] = 0;
+    gTasks[taskId].func = Task_HideApplauseMeterForAppealStart;
+}
+
+static void Task_HideApplauseMeterForAppealStart(u8 taskId)
+{
+    if (++gTasks[taskId].data[0] > 2)
+    {
+        gTasks[taskId].data[0] = 0;
+        if (++gTasks[taskId].data[1] == 2)
+        {
+            SlideApplauseMeterOut();
+            AnimateSliderHearts(SLIDER_HEART_ANIM_DISAPPEAR);
+            gTasks[taskId].func = Task_WaitHideApplauseMeterForAppealStart;
+        }
+    }
+}
+
+static void Task_WaitHideApplauseMeterForAppealStart(u8 taskId)
+{
+    if (!eContest.applauseMeterIsMoving && !eContest.sliderHeartsAnimating)
+        gTasks[taskId].func = Task_AppealSetup;
+}
+
+#define tState data[0]
+#define tMonSpriteId data[2]
+#define tCounter data[10]
+
+static void Task_AppealSetup(u8 taskId)
+{
+    if (++gTasks[taskId].data[0] > 19)
+    {
+        eContest.turnNumber = 0;
+        eContest.unusedRng = gRngValue;
+        if ((gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK) && IsPlayerLinkLeader())
+        {
+            s32 i;
+
+            for (i = 0; i + gNumLinkContestPlayers < CONTESTANT_COUNT; i++)
+            {
+                eContestantStatus[gNumLinkContestPlayers + i].currMove = GetChosenMove(gNumLinkContestPlayers + i);
+            }
+        }
+        gTasks[taskId].tState = APPEALSTATE_START_TURN;
+        gTasks[taskId].func = Task_DoAppeals;
+    }
+}
+
+static void Task_DoAppeals(u8 taskId)
+{
+    u8 spriteId;
+    s32 i;
+    u8 contestant = eContest.currentContestant;
+    s8 r3;
+
+    switch (gTasks[taskId].tState)
+    {
+    case APPEALSTATE_START_TURN:
+        ContestDebugDoPrint();
+        for (i = 0; eContest.turnNumber != eContestAppealResults.turnOrder[i]; i++)
+            ;
+        eContest.currentContestant = i;
+        contestant = eContest.currentContestant;
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+        {
+            u8 taskId2;
+
+            eContest.waitForLink = TRUE;
+            if (IsPlayerLinkLeader())
+                CalculateAppealMoveImpact(eContest.currentContestant);
+            taskId2 = CreateTask(Task_LinkContest_CommunicateAppealsState, 0);
+            SetTaskFuncWithFollowupFunc(taskId2, Task_LinkContest_CommunicateAppealsState, Task_EndWaitForLink);
+            ContestPrintLinkStandby();
+            gTasks[taskId].tState = APPEALSTATE_WAIT_LINK;
+        }
+        else
+        {
+            CalculateAppealMoveImpact(eContest.currentContestant);
+            gTasks[taskId].tState = APPEALSTATE_CHECK_SKIP_TURN;
+        }
+        return;
+    case APPEALSTATE_WAIT_LINK:
+        if (!eContest.waitForLink)
+            gTasks[taskId].tState = APPEALSTATE_CHECK_SKIP_TURN;
+        return;
+    case APPEALSTATE_CHECK_SKIP_TURN:
+        SetContestLiveUpdateFlags(contestant);
+        ContestDebugPrintBitStrings();
+        if (eContestantStatus[contestant].numTurnsSkipped != 0
+            || eContestantStatus[contestant].noMoreTurns)
+        {
+            gTasks[taskId].tState = APPEALSTATE_PRINT_SKIP_TURN_MSG;
+        }
+        else
+        {
+            ContestClearGeneralTextWindow();
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_SLIDE_MON_IN;
+        }
+        return;
+    case APPEALSTATE_SLIDE_MON_IN:
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+            gBattleMonForms[i] = 0;
+        memset(gContestResources->moveAnim, 0, sizeof(*gContestResources->moveAnim));
+        SetMoveAnimAttackerData(eContest.currentContestant);
+        spriteId = CreateContestantSprite(
+            gContestMons[eContest.currentContestant].species,
+            gContestMons[eContest.currentContestant].otId,
+            gContestMons[eContest.currentContestant].personality,
+            eContest.currentContestant);
+        gSprites[spriteId].x2 = 120;
+        gSprites[spriteId].callback = SpriteCB_MonSlideIn;
+        gTasks[taskId].tMonSpriteId = spriteId;
+        gBattlerSpriteIds[gBattlerAttacker] = spriteId;
+        BlinkContestantBox(CreateContestantBoxBlinkSprites(eContest.currentContestant), FALSE);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_SLIDE_MON;
+        return;
+    case APPEALSTATE_WAIT_SLIDE_MON:
+        spriteId = gTasks[taskId].tMonSpriteId;
+        if (gSprites[spriteId].callback == SpriteCallbackDummy)
+        {
+            // Once mon has slid in, also wait for box to finish blinking
+            if (!eContestGfxState[contestant].boxBlinking)
+                gTasks[taskId].tState = APPEALSTATE_PRINT_USED_MOVE_MSG;
+        }
+        return;
+    case APPEALSTATE_PRINT_USED_MOVE_MSG:
+        if (eContestantStatus[contestant].nervous)
+        {
+            gTasks[taskId].tState = APPEALSTATE_PRINT_TOO_NERVOUS_MSG;
+        }
+        else
+        {
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gContestMons[contestant].nickname);
+            if (eContestantStatus[contestant].currMove < MOVES_COUNT)
+                StringCopy(gStringVar2, gMoveNames[eContestantStatus[contestant].currMove]);
+            else
+                StringCopy(gStringVar2, sInvalidContestMoveNames[eContestantStatus[contestant].moveCategory]);
+            StringExpandPlaceholders(gStringVar4, gText_MonAppealedWithMove);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].tState = APPEALSTATE_WAIT_USED_MOVE_MSG;
+        }
+        return;
+    case APPEALSTATE_WAIT_USED_MOVE_MSG:
+        if (!Contest_RunTextPrinters())
+        {
+            eContest.moveAnimTurnCount = 0;
+            gTasks[taskId].tState = APPEALSTATE_MOVE_ANIM;
+        }
+        return;
+    case APPEALSTATE_MOVE_ANIM:
+        {
+            u16 move = SanitizeMove(eContestantStatus[eContest.currentContestant].currMove);
+            SetMoveSpecificAnimData(eContest.currentContestant);
+            SetMoveAnimAttackerData(eContest.currentContestant);
+            SetMoveTargetPosition(move);
+            DoMoveAnim(move);
+            gTasks[taskId].tState = APPEALSTATE_WAIT_MOVE_ANIM;
+        }
+        return;
+    case APPEALSTATE_WAIT_MOVE_ANIM:
+        gAnimScriptCallback();
+        if (!gAnimScriptActive)
+        {
+            ClearMoveAnimData(contestant);
+            if (eContest.moveAnimTurnCount != 0)
+            {
+                gTasks[taskId].tCounter = 0;
+                gTasks[taskId].tState = APPEALSTATE_MOVE_ANIM_MULTITURN;
+            }
+            else
+            {
+                if (!eContestantStatus[contestant].hasJudgesAttention)
+                    StopFlashJudgeAttentionEye(contestant);
+                DrawUnnervedSymbols();
+                gTasks[taskId].tState = APPEALSTATE_TRY_PRINT_MOVE_RESULT;
+            }
+        }
+        return;
+    case APPEALSTATE_MOVE_ANIM_MULTITURN:
+        if (gTasks[taskId].tCounter++ > 30)
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_MOVE_ANIM;
+        }
+        return;
+    case APPEALSTATE_TRY_PRINT_MOVE_RESULT:
+        gTasks[taskId].data[1] = 0;
+        if (eContestantStatus[contestant].effectStringId != CONTEST_STRING_NONE)
+        {
+            PrintAppealMoveResultText(contestant, eContestantStatus[contestant].effectStringId);
+            eContestantStatus[contestant].effectStringId = CONTEST_STRING_NONE;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_MOVE_RESULT_MSG;
+        }
+        else
+        {
+            if (eContestantStatus[contestant].effectStringId2 != CONTEST_STRING_NONE)
+            {
+                for (i = 0; i < CONTESTANT_COUNT; i++)
+                {
+                    if (i != contestant && eContestantStatus[i].effectStringId != CONTEST_STRING_NONE)
+                        break;
+                }
+                if (i == CONTESTANT_COUNT)
+                {
+                    PrintAppealMoveResultText(contestant, eContestantStatus[contestant].effectStringId2);
+                    eContestantStatus[contestant].effectStringId2 = CONTEST_STRING_NONE;
+                    gTasks[taskId].tState = APPEALSTATE_WAIT_MOVE_RESULT_MSG;
+                }
+                else
+                {
+                    gTasks[taskId].tState = APPEALSTATE_CHECK_TURN_ORDER_MOD;
+                }
+            }
+            else
+            {
+                gTasks[taskId].tState = APPEALSTATE_CHECK_TURN_ORDER_MOD;
+            }
+        }
+        return;
+    case APPEALSTATE_WAIT_MOVE_RESULT_MSG:
+        if (!Contest_RunTextPrinters())
+            gTasks[taskId].tState = APPEALSTATE_TRY_PRINT_MOVE_RESULT;
+        return;
+    case APPEALSTATE_CHECK_TURN_ORDER_MOD:
+        if (eContestantStatus[contestant].turnOrderModAction == 1)
+        {
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_NUMBER_ONE);
+        }
+        else if (eContestantStatus[contestant].turnOrderModAction == 2)
+        {
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_NUMBER_FOUR);
+        }
+        else if (eContestantStatus[contestant].turnOrderModAction == 3)
+        {
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_QUESTION_MARK);
+        }
+        else
+        {
+            gTasks[taskId].tState = APPEALSTATE_TRY_SHOW_NEXT_TURN_GFX;
+            return;
+        }
+        gTasks[taskId].tState = APPEALSTATE_WAIT_JUDGE_TURN_ORDER;
+        return;
+    case APPEALSTATE_WAIT_JUDGE_TURN_ORDER:
+        if (!eContest.waitForJudgeSpeechBubble)
+            gTasks[taskId].tState = APPEALSTATE_TRY_SHOW_NEXT_TURN_GFX;
+        return;
+    case APPEALSTATE_TRY_SHOW_NEXT_TURN_GFX:
+        ShowHideNextTurnGfx(TRUE);
+        gTasks[taskId].tState = APPEALSTATE_UPDATE_MOVE_USERS_HEARTS;
+        return;
+    case APPEALSTATE_UPDATE_MOVE_USERS_HEARTS:
+        UpdateAppealHearts(0, eContestantStatus[contestant].appeal, contestant);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_MOVE_USERS_HEARTS;
+        return;
+    case APPEALSTATE_WAIT_MOVE_USERS_HEARTS:
+        if (!eContestGfxState[eContest.currentContestant].updatingAppealHearts)
+            gTasks[taskId].tState = APPEALSTATE_TRY_JUDGE_STAR;
+        return;
+    case APPEALSTATE_TRY_JUDGE_STAR:
+        if (eContestantStatus[contestant].conditionMod == CONDITION_GAIN)
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_STAR);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_JUDGE_STAR;
+        return;
+    case APPEALSTATE_WAIT_JUDGE_STAR:
+        if (!eContest.waitForJudgeSpeechBubble)
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_MOVE_USERS_STARS;
+        return;
+    case APPEALSTATE_UPDATE_MOVE_USERS_STARS:
+        if (UpdateConditionStars(contestant, TRUE))
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_MOVE_USERS_STARS;
+        }
+        else
+        {
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_MOVE_USERS_STATUS;
+        }
+        return;
+    case APPEALSTATE_WAIT_MOVE_USERS_STARS:
+        if (++gTasks[taskId].tCounter > 20)
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_MOVE_USERS_STATUS;
+        }
+        return;
+    case APPEALSTATE_UPDATE_MOVE_USERS_STATUS:
+        if (DrawStatusSymbol(contestant))
+            PlaySE(SE_CONTEST_ICON_CHANGE);
+        gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENTS;
+        return;
+    case APPEALSTATE_UPDATE_OPPONENTS:
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT;
+        return;
+    case APPEALSTATE_UPDATE_OPPONENT:
+        {
+            // Update each other contestant as a result of this move appeal
+            s32 j = 0;
+
+            r3 = FALSE; // Can't get this to use local variable. Should be "needsUpdate"
+            for (i = gTasks[taskId].data[1]; i < CONTESTANT_COUNT; i++)
+            {
+                r3 = FALSE;
+                for (j = 0; j < CONTESTANT_COUNT; j++)
+                {
+                    if (j != contestant && gContestantTurnOrder[j] == i
+                        && eContestantStatus[j].effectStringId != CONTEST_STRING_NONE)
+                    {
+                        r3 = TRUE;
+                        break;
+                    }
+                }
+                if (r3)
+                    break;
+            }
+            if (r3)
+            {
+                // Update contestant
+                gTasks[taskId].data[1] = gContestantTurnOrder[j];
+                PrintAppealMoveResultText(j, eContestantStatus[j].effectStringId);
+                eContestantStatus[j].effectStringId = CONTEST_STRING_NONE;
+                gTasks[taskId].tState = APPEALSTATE_WAIT_OPPONENT_RESPONSE_MSG;
+            }
+            else
+            {
+                // Done updating contestants
+                gTasks[taskId].data[1] = 0;
+                gTasks[taskId].tCounter = 0;
+                gTasks[taskId].tState = APPEALSTATE_TRY_PRINT_SKIP_NEXT_TURN_MSG;
+                DrawStatusSymbols();
+            }
+        }
+        return;
+    case APPEALSTATE_WAIT_OPPONENT_RESPONSE_MSG:
+        // Wait for contestants response to current appeal
+        // i.e. "Contestant managed to avert its gaze"
+        if (!Contest_RunTextPrinters())
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT_HEARTS;
+        return;
+    case APPEALSTATE_UPDATE_OPPONENT_HEARTS:
+        for (i = 0; gTasks[taskId].data[1] != gContestantTurnOrder[i]; i++)
+            ;
+        UpdateAppealHearts(eContestantStatus[i].appeal + eContestantStatus[i].jam, -eContestantStatus[i].jam, i);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_OPPONENT_HEARTS;
+        return;
+    case APPEALSTATE_WAIT_OPPONENT_HEARTS:
+        for (i = 0; gTasks[taskId].data[1] != gContestantTurnOrder[i]; i++)
+            ;
+        if (!eContestGfxState[i].updatingAppealHearts)
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT_STARS;
+        return;
+    case APPEALSTATE_UPDATE_OPPONENT_STARS:
+        for (i = 0; gTasks[taskId].data[1] != gContestantTurnOrder[i]; i++)
+            ;
+        if (UpdateConditionStars(i, TRUE))
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_OPPONENT_STARS;
+        }
+        else
+        {
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT_STATUS;
+        }
+        return;
+    case APPEALSTATE_WAIT_OPPONENT_STARS:
+        if (++gTasks[taskId].tCounter > 20)
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT_STATUS;
+        }
+        return;
+    case APPEALSTATE_UPDATE_OPPONENT_STATUS:
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            if (gContestantTurnOrder[i] == gTasks[taskId].data[1])
+                break;
+        }
+        if (DrawStatusSymbol(i))
+            PlaySE(SE_CONTEST_ICON_CHANGE);
+        else
+            PlaySE(SE_CONTEST_ICON_CLEAR);
+        if (eContestantStatus[i].judgesAttentionWasRemoved)
+        {
+            StopFlashJudgeAttentionEye(i);
+            eContestantStatus[i].judgesAttentionWasRemoved = FALSE;
+        }
+        gTasks[taskId].data[1]++;
+        gTasks[taskId].tState = APPEALSTATE_UPDATE_OPPONENT;
+        return;
+    case APPEALSTATE_TRY_PRINT_SKIP_NEXT_TURN_MSG:
+        if (gTasks[taskId].tCounter++ > 9)
+        {
+            gTasks[taskId].tCounter = 0;
+            if (eContestantStatus[contestant].numTurnsSkipped != 0
+                || eContestantStatus[contestant].turnSkipped)
+            {
+                ContestClearGeneralTextWindow();
+                StringCopy(gStringVar1, gContestMons[contestant].nickname);
+                StringExpandPlaceholders(gStringVar4, gText_MonCantAppealNextTurn);
+                Contest_StartTextPrinter(gStringVar4, TRUE);
+            }
+            gTasks[taskId].tState = APPEALSTATE_WAIT_SKIP_NEXT_TURN_MSG;
+        }
+        return;
+    case APPEALSTATE_WAIT_SKIP_NEXT_TURN_MSG:
+        if (!Contest_RunTextPrinters())
+        {
+            if (!eContestantStatus[contestant].usedComboMove)
+                gTasks[taskId].tState = APPEALSTATE_CHECK_REPEATED_MOVE;
+            else
+                gTasks[taskId].tState = APPEALSTATE_PRINT_COMBO_MSG;
+        }
+        return;
+    case APPEALSTATE_PRINT_COMBO_MSG:
+    {
+        s8 completedCombo = eContestantStatus[contestant].completedCombo;
+        if (eContestantStatus[contestant].completedCombo)
+        {
+            // Finished combo
+
+            // Looks like there were originally meant to be move combos of
+            // different effectivenesses. completedCombo however is only ever 0 or 1,
+            // so in here only "Went over well" will ever be used
+            ContestClearGeneralTextWindow();
+            if (completedCombo == 1)
+                Contest_StartTextPrinter(gText_AppealComboWentOverWell, TRUE);
+            else if (completedCombo == 2)
+                Contest_StartTextPrinter(gText_AppealComboWentOverVeryWell, TRUE);
+            else
+                Contest_StartTextPrinter(gText_AppealComboWentOverExcellently, TRUE);
+
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_TWO_EXCLAMATIONS);
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_JUDGE_COMBO;
+        }
+        else
+        {
+            // Started combo
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gContestMons[contestant].nickname);
+            StringExpandPlaceholders(gStringVar4, gText_JudgeLookedAtMonExpectantly);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_ONE_EXCLAMATION);
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_JUDGE_COMBO;
+        }
+        return;
+    }
+    case APPEALSTATE_WAIT_JUDGE_COMBO:
+        if (!eContest.waitForJudgeSpeechBubble)
+        {
+            StartStopFlashJudgeAttentionEye(eContest.currentContestant);
+            gTasks[taskId].tState = APPEALSTATE_TRY_UPDATE_HEARTS_FROM_COMBO;
+        }
+        return;
+    case APPEALSTATE_TRY_UPDATE_HEARTS_FROM_COMBO:
+        if (!Contest_RunTextPrinters())
+        {
+            if (++gTasks[taskId].tCounter > 50)
+            {
+                if (!eContestantStatus[contestant].hasJudgesAttention)
+                {
+                    UpdateAppealHearts(
+                        eContestantStatus[contestant].appeal,
+                        eContestantStatus[contestant].comboAppealBonus,
+                        contestant);
+                    eContestantStatus[contestant].appeal += eContestantStatus[contestant].comboAppealBonus;
+                }
+                gTasks[taskId].tState = APPEALSTATE_WAIT_HEARTS_FROM_COMBO;
+            }
+        }
+        return;
+    case APPEALSTATE_WAIT_HEARTS_FROM_COMBO:
+        if (!eContestGfxState[contestant].updatingAppealHearts)
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_CHECK_REPEATED_MOVE;
+        }
+        return;
+    case APPEALSTATE_CHECK_REPEATED_MOVE:
+        if (eContestantStatus[contestant].repeatedMove)
+        {
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gContestMons[contestant].nickname);
+            StringExpandPlaceholders(gStringVar4, gText_RepeatedAppeal);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].tCounter = 0;
+            DoJudgeSpeechBubble(JUDGE_SYMBOL_SWIRL);
+            gTasks[taskId].tState = APPEALSTATE_WAIT_JUDGE_REPEATED_MOVE;
+        }
+        else
+        {
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_CROWD;
+        }
+        return;
+    case APPEALSTATE_WAIT_JUDGE_REPEATED_MOVE:
+        if (!eContest.waitForJudgeSpeechBubble)
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_HEARTS_FROM_REPEAT;
+        return;
+    case APPEALSTATE_UPDATE_HEARTS_FROM_REPEAT:
+        if (!Contest_RunTextPrinters())
+        {
+            UpdateAppealHearts(eContestantStatus[contestant].appeal, -eContestantStatus[contestant].repeatJam, contestant);
+            eContestantStatus[contestant].appeal -= eContestantStatus[contestant].repeatJam;
+            gTasks[taskId].tState = APPEALSTATE_WAIT_HEARTS_FROM_REPEAT;
+        }
+        return;
+    case APPEALSTATE_WAIT_HEARTS_FROM_REPEAT:
+        ContestDebugDoPrint();
+        if (!eContestGfxState[contestant].updatingAppealHearts)
+        {
+            gTasks[taskId].tCounter = 0;
+            ContestClearGeneralTextWindow();
+            gTasks[taskId].tState = APPEALSTATE_UPDATE_CROWD;
+        }
+        return;
+    case APPEALSTATE_UPDATE_CROWD:
+        if (eContestExcitement.frozen && contestant != eContestExcitement.freezer)
+        {
+            gTasks[taskId].tState = APPEALSTATE_PRINT_CROWD_WATCHES_MSG;
+        }
+        else
+        {
+            r3 = eContestExcitement.moveExcitement; // Can't get this to use local variable. Should be "moveExcitement"
+            if (eContestantStatus[contestant].overrideCategoryExcitementMod)
+            {
+                r3 = 1;
+                StringCopy(gStringVar3, gMoveNames[eContestantStatus[contestant].currMove]);
+            }
+            else
+            {
+                StringCopy(gStringVar3, sContestConditions[gContestMoves[eContestantStatus[contestant].currMove].contestCategory]);
+            }
+
+            if (r3 > 0 && eContestantStatus[contestant].repeatedMove)
+                r3 = 0;
+
+            ContestClearGeneralTextWindow();
+            StringCopy(gStringVar1, gContestMons[contestant].nickname);
+            eContest.applauseLevel += r3;
+            if (eContest.applauseLevel < 0)
+                eContest.applauseLevel = 0;
+            if (r3 == 0)
+            {
+                gTasks[taskId].tState = APPEALSTATE_SLIDE_APPLAUSE_OUT;
+            }
+            else
+            {
+                if (r3 < 0)
+                    StringExpandPlaceholders(gStringVar4, gText_MonsXDidntGoOverWell);
+                else if (r3 > 0 && eContest.applauseLevel <= 4)
+                    StringExpandPlaceholders(gStringVar4, gText_MonsXWentOverGreat);
+                else
+                    StringExpandPlaceholders(gStringVar4, gText_MonsXGotTheCrowdGoing);
+                Contest_StartTextPrinter(gStringVar4, TRUE);
+                gTasks[taskId].tCounter = 0;
+                gTasks[taskId].data[11] = 0;
+                if (r3 < 0)
+                    gTasks[taskId].tState = APPEALSTATE_DO_CROWD_UNEXCITED;
+                else
+                    gTasks[taskId].tState = APPEALSTATE_DO_CROWD_EXCITED;
+            }
+        }
+        return;
+    case APPEALSTATE_DO_CROWD_UNEXCITED:
+        switch (gTasks[taskId].tCounter)
+        {
+        case 0:
+            BlendAudienceBackground(-1, 1);
+            PlayFanfare(MUS_TOO_BAD);
+            gTasks[taskId].tCounter++;
+            break;
+        case 1:
+            if (!eContest.waitForAudienceBlend && !Contest_RunTextPrinters())
+            {
+                ShowAndUpdateApplauseMeter(-1);
+                gTasks[taskId].tCounter++;
+            }
+            break;
+        case 2:
+            if (!eContest.isShowingApplauseMeter)
+            {
+                if (gTasks[taskId].data[11]++ > 29)
+                {
+                    gTasks[taskId].data[11] = 0;
+                    BlendAudienceBackground(-1, -1);
+                    gTasks[taskId].tCounter++;
+                }
+            }
+            break;
+        case 3:
+            if (!gPaletteFade.active)
+            {
+                gTasks[taskId].tCounter = 0;
+                gTasks[taskId].data[11] = 0;
+                gTasks[taskId].tState = APPEALSTATE_WAIT_EXCITEMENT_HEARTS;
+            }
+            break;
+        }
+        return;
+    case APPEALSTATE_DO_CROWD_EXCITED:
+        switch (gTasks[taskId].tCounter)
+        {
+        case 0:
+            if (!Contest_RunTextPrinters())
+            {
+                BlendAudienceBackground(1, 1);
+                gTasks[taskId].tCounter++;
+            }
+            break;
+        case 1:
+            if (!eContest.waitForAudienceBlend)
+            {
+                AnimateAudience();
+                PlaySE(SE_M_ENCORE2);
+                ShowAndUpdateApplauseMeter(1);
+                gTasks[taskId].tCounter++;
+            }
+            break;
+        case 2:
+            if (!eContest.isShowingApplauseMeter)
+            {
+                if (gTasks[taskId].data[11]++ > 29)
+                {
+                    gTasks[taskId].data[11] = 0;
+                    UpdateAppealHearts(eContestantStatus[contestant].appeal, eContestExcitement.excitementAppealBonus, contestant);
+                    eContestantStatus[contestant].appeal += eContestExcitement.excitementAppealBonus;
+                    gTasks[taskId].tCounter++;
+                }
+            }
+            break;
+        case 3:
+            if (!eContestGfxState[contestant].updatingAppealHearts)
+            {
+                if (!eContest.animatingAudience)
+                {
+                    BlendAudienceBackground(1, -1);
+                    gTasks[taskId].tCounter++;
+                }
+            }
+            break;
+        case 4:
+            if (!gPaletteFade.active)
+            {
+                gTasks[taskId].tCounter = 0;
+                gTasks[taskId].data[11] = 0;
+                gTasks[taskId].tState = APPEALSTATE_WAIT_EXCITEMENT_HEARTS;
+            }
+            break;
+        }
+        return;
+    case APPEALSTATE_WAIT_EXCITEMENT_HEARTS:
+        if (!eContestGfxState[contestant].updatingAppealHearts)
+        {
+            ContestClearGeneralTextWindow();
+            gTasks[taskId].tState = APPEALSTATE_SLIDE_APPLAUSE_OUT;
+        }
+        return;
+    case APPEALSTATE_PRINT_CROWD_WATCHES_MSG:
+        ContestClearGeneralTextWindow();
+        StringCopy(gStringVar3, gContestMons[eContestExcitement.freezer].nickname);
+        StringCopy(gStringVar1, gContestMons[contestant].nickname);
+        StringCopy(gStringVar2, gMoveNames[eContestantStatus[contestant].currMove]);
+        StringExpandPlaceholders(gStringVar4, gText_CrowdContinuesToWatchMon);
+        Contest_StartTextPrinter(gStringVar4, TRUE);
+        gTasks[taskId].tState = APPEALSTATE_PRINT_MON_MOVE_IGNORED_MSG;
+        return;
+    case APPEALSTATE_PRINT_MON_MOVE_IGNORED_MSG:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            StringExpandPlaceholders(gStringVar4, gText_MonsMoveIsIgnored);
+            Contest_StartTextPrinter(gStringVar4, TRUE);
+            gTasks[taskId].tState = APPEALSTATE_WAIT_MON_MOVE_IGNORED_MSG;
+        }
+        return;
+    case APPEALSTATE_WAIT_MON_MOVE_IGNORED_MSG:
+        if (!Contest_RunTextPrinters())
+        {
+            ContestClearGeneralTextWindow();
+            gTasks[taskId].tState = APPEALSTATE_SLIDE_APPLAUSE_OUT;
+        }
+        return;
+    case APPEALSTATE_PRINT_TOO_NERVOUS_MSG:
+        if (eContestantStatus[contestant].hasJudgesAttention)
+            eContestantStatus[contestant].hasJudgesAttention = FALSE;
+        StartStopFlashJudgeAttentionEye(contestant);
+        StringCopy(gStringVar1, gContestMons[contestant].nickname);
+        StringCopy(gStringVar2, gMoveNames[eContestantStatus[contestant].currMove]);
+        StringExpandPlaceholders(gStringVar4, gText_MonWasTooNervousToMove);
+        Contest_StartTextPrinter(gStringVar4, TRUE);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_TOO_NERVOUS_MSG;
+        return;
+    case APPEALSTATE_WAIT_TOO_NERVOUS_MSG:
+        if (!Contest_RunTextPrinters())
+            gTasks[taskId].tState = APPEALSTATE_SLIDE_APPLAUSE_OUT;
+        return;
+    case APPEALSTATE_SLIDE_APPLAUSE_OUT:
+        SlideApplauseMeterOut();
+        gTasks[taskId].tState = APPEALSTATE_WAIT_SLIDE_APPLAUSE;
+        return;
+    case APPEALSTATE_WAIT_SLIDE_APPLAUSE:
+        if (!eContest.applauseMeterIsMoving)
+        {
+            if (eContest.applauseLevel > 4)
+            {
+                eContest.applauseLevel = 0;
+                UpdateApplauseMeter();
+            }
+            gTasks[taskId].tState = APPEALSTATE_SLIDE_MON_OUT;
+        }
+        return;
+    case APPEALSTATE_SLIDE_MON_OUT:
+        spriteId = gTasks[taskId].tMonSpriteId;
+        gSprites[spriteId].callback = SpriteCB_MonSlideOut;
+        gTasks[taskId].tState = APPEALSTATE_FREE_MON_SPRITE;
+        return;
+    case APPEALSTATE_FREE_MON_SPRITE:
+        spriteId = gTasks[taskId].tMonSpriteId;
+        if (gSprites[spriteId].invisible)
+        {
+            FreeSpriteOamMatrix(&gSprites[spriteId]);
+            DestroySprite(&gSprites[spriteId]);
+            gTasks[taskId].tState = APPEALSTATE_START_TURN_END_DELAY;
+        }
+        return;
+    case APPEALSTATE_START_TURN_END_DELAY:
+        gTasks[taskId].tCounter = 0;
+        gTasks[taskId].tState = APPEALSTATE_TURN_END_DELAY;
+        return;
+    case APPEALSTATE_PRINT_SKIP_TURN_MSG:
+        ContestClearGeneralTextWindow();
+        StringCopy(gStringVar1, gContestMons[contestant].nickname);
+        StringExpandPlaceholders(gStringVar4, gText_MonWasWatchingOthers);
+        Contest_StartTextPrinter(gStringVar4, TRUE);
+        gTasks[taskId].tState = APPEALSTATE_WAIT_SKIP_TURN_MSG;
+        return;
+    case APPEALSTATE_WAIT_SKIP_TURN_MSG:
+        if (!Contest_RunTextPrinters())
+            gTasks[taskId].tState = APPEALSTATE_TURN_END_DELAY;
+        return;
+    case APPEALSTATE_TURN_END_DELAY:
+        if (++gTasks[taskId].tCounter > 29)
+        {
+            gTasks[taskId].tCounter = 0;
+            gTasks[taskId].tState = APPEALSTATE_START_NEXT_TURN;
+        }
+        return;
+    case APPEALSTATE_START_NEXT_TURN:
+        if (++eContest.turnNumber == CONTESTANT_COUNT)
+        {
+            gTasks[taskId].tState = 0;
+            gTasks[taskId].data[1] = 0;
+            gTasks[taskId].tMonSpriteId = 0;
+            gTasks[taskId].func = Task_FinishRoundOfAppeals;
+        }
+        else
+        {
+            gTasks[taskId].tState = APPEALSTATE_START_TURN;
+        }
+        return;
+    }
+}
+
+static void Task_EndWaitForLink(u8 taskId)
+{
+    eContest.waitForLink = FALSE;
+    DestroyTask(taskId);
+}
+
+static void SpriteCB_MonSlideIn(struct Sprite *sprite)
+{
+    if (sprite->x2 != 0)
+    {
+        sprite->x2 -= 2;
+    }
+    else
+    {
+        if (++sprite->data[0] == 31)
+        {
+            sprite->data[0] = 0;
+            sprite->callback = SpriteCallbackDummy;
+        }
+    }
+}
+
+static void SpriteCB_MonSlideOut(struct Sprite *sprite)
+{
+    sprite->x2 -= 6;
+    if (sprite->x + sprite->x2 < -32)
+    {
+        sprite->callback = SpriteCallbackDummy;
+        sprite->invisible = TRUE;
+    }
+}
+
+static void Task_FinishRoundOfAppeals(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+        {
+            u8 taskId2;
+
+            eContest.waitForLink = TRUE;
+            if (IsPlayerLinkLeader())
+            {
+                RankContestants();
+                SetAttentionLevels();
+            }
+            taskId2 = CreateTask(Task_LinkContest_CommunicateAppealsState, 0);
+            SetTaskFuncWithFollowupFunc(taskId2, Task_LinkContest_CommunicateAppealsState, Task_EndWaitForLink);
+            ContestPrintLinkStandby();
+            gTasks[taskId].data[0] = 1;
+        }
+        else
+        {
+            RankContestants();
+            SetAttentionLevels();
+            gTasks[taskId].data[0] = 2;
+        }
+        break;
+    case 1:
+        if (!eContest.waitForLink)
+            gTasks[taskId].data[0] = 2;
+        break;
+    case 2:
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_ReadyUpdateHeartSliders;
+        break;
+    }
+}
+
+static void Task_ReadyUpdateHeartSliders(u8 taskId)
+{
+    ShowHideNextTurnGfx(FALSE);
+    gTasks[taskId].data[0] = 0;
+    gTasks[taskId].data[1] = 0;
+    gTasks[taskId].func = Task_UpdateHeartSliders;
+}
+
+static void Task_UpdateHeartSliders(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        if (++gTasks[taskId].data[1] > 20)
+        {
+            AnimateSliderHearts(SLIDER_HEART_ANIM_APPEAR);
+            gTasks[taskId].data[1] = 0;
+            gTasks[taskId].data[0]++;
+        }
+        break;
+    case 1:
+        if (!eContest.sliderHeartsAnimating)
+        {
+            if (++gTasks[taskId].data[1] > 20)
+            {
+                gTasks[taskId].data[1] = 0;
+                gTasks[taskId].data[0]++;
+            }
+        }
+        break;
+    case 2:
+        UpdateHeartSliders();
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].func = Task_WaitForHeartSliders;
+        break;
+    }
+}
+
+static void Task_WaitForHeartSliders(u8 taskId)
+{
+    if (SlidersDoneUpdating())
+        gTasks[taskId].func = Task_RestorePlttBufferUnfaded;
+}
+
+static void Task_RestorePlttBufferUnfaded(u8 taskId)
+{
+    DmaCopy32Defvars(3, eContestTempSave.cachedPlttBufferUnfaded, gPlttBufferUnfaded, PLTT_SIZE);
+    gTasks[taskId].data[0] = 0;
+    gTasks[taskId].data[1] = 2;
+    gTasks[taskId].func = Task_WaitPrintRoundResult;
+}
+
+static void Task_WaitPrintRoundResult(u8 taskId)
+{
+    if (++gTasks[taskId].data[0] > 2)
+    {
+        gTasks[taskId].data[0] = 0;
+        if (--gTasks[taskId].data[1] == 0)
+            gTasks[taskId].func = Task_PrintRoundResultText;
+    }
+}
+
+static void Task_PrintRoundResultText(u8 taskId)
+{
+    if (gTasks[taskId].data[0] == 0)
+    {
+        u8 attention = eContestantStatus[gContestPlayerMonIndex].attentionLevel;
+
+        ContestClearGeneralTextWindow();
+        StringCopy(gStringVar1, gContestMons[gContestPlayerMonIndex].nickname);
+        StringExpandPlaceholders(gStringVar4, sRoundResultTexts[attention]);
+        Contest_StartTextPrinter(gStringVar4, TRUE);
+        gTasks[taskId].data[0]++;
+    }
+    else
+    {
+        if (!Contest_RunTextPrinters())
+        {
+            gTasks[taskId].data[0] = 0;
+            gTasks[taskId].func = Task_ReUpdateHeartSliders;
+            ContestDebugDoPrint();
+        }
+    }
+}
+
+static void Task_ReUpdateHeartSliders(u8 taskId)
+{
+    if (gTasks[taskId].data[0]++ > 29)
+    {
+        gTasks[taskId].data[0] = 0;
+        UpdateHeartSliders(); // ? Sliders have already been updated
+        gTasks[taskId].func = Task_WaitForHeartSlidersAgain;
+    }
+}
+
+static void Task_WaitForHeartSlidersAgain(u8 taskId)
+{
+    if (SlidersDoneUpdating())
+    {
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_DropCurtainAtRoundEnd;
+    }
+}
+
+static void Task_DropCurtainAtRoundEnd(u8 taskId)
+{
+    SetBgForCurtainDrop();
+    gTasks[taskId].func = Task_StartDropCurtainAtRoundEnd;
+}
+
+static void Task_UpdateContestantBoxOrder(u8 taskId)
+{
+    UpdateContestantBoxOrder();
+    gTasks[taskId].func = Task_TryStartNextRoundOfAppeals;
+}
+
+static void Task_TryStartNextRoundOfAppeals(u8 taskId)
+{
+    vu16 sp0 = GetGpuReg(REG_OFFSET_BG0CNT);
+    vu16 sp2 = GetGpuReg(REG_OFFSET_BG2CNT);
+    ((vBgCnt *)&sp0)->priority = 0;
+    ((vBgCnt *)&sp2)->priority = 0;
+    SetGpuReg(REG_OFFSET_BG0CNT, sp0);
+    SetGpuReg(REG_OFFSET_BG2CNT, sp2);
+    eContest.appealNumber++;
+    if (eContest.appealNumber == CONTEST_NUM_APPEALS)
+    {
+        gTasks[taskId].func = Task_EndAppeals;
+    }
+    else
+    {
+        SlideApplauseMeterIn();
+        gTasks[taskId].func = Task_StartNewRoundOfAppeals;
+    }
+}
+
+static void Task_StartNewRoundOfAppeals(u8 taskId)
+{
+    if (!eContest.applauseMeterIsMoving)
+        gTasks[taskId].func = Task_DisplayAppealNumberText;
+}
+
+static void Task_EndAppeals(u8 taskId)
+{
+    s32 i;
+
+    gBattle_BG0_Y = 0;
+    gBattle_BG2_Y = 0;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gContestMonAppealPointTotals[i] = eContestantStatus[i].pointTotal;
+    CalculateFinalScores();
+    ContestClearGeneralTextWindow();
+    if (!(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
+    {
+        BravoTrainerPokemonProfile_BeforeInterview1(eContestantStatus[gContestPlayerMonIndex].prevMove);
+    }
+    else
+    {
+        CalculateContestLiveUpdateData();
+        SetConestLiveUpdateTVData();
+        ContestDebugPrintBitStrings();
+    }
+    gContestRngValue = gRngValue;
+    StringExpandPlaceholders(gStringVar4, gText_AllOutOfAppealTime);
+    Contest_StartTextPrinter(gStringVar4, TRUE);
+    gTasks[taskId].data[2] = 0;
+    gTasks[taskId].func = Task_WaitForOutOfTimeMsg;
+}
+
+static void Task_WaitForOutOfTimeMsg(u8 taskId)
+{
+    if (!Contest_RunTextPrinters())
+    {
+        SetBgForCurtainDrop();
+        gBattle_BG1_X = 0;
+        gBattle_BG1_Y = DISPLAY_HEIGHT;
+        PlaySE12WithPanning(SE_CONTEST_CURTAIN_FALL, 0);
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_DropCurtainAtAppealsEnd;
+    }
+}
+
+static void Task_DropCurtainAtAppealsEnd(u8 taskId)
+{
+    gBattle_BG1_Y -= 7;
+    if ((s16)gBattle_BG1_Y < 0)
+        gBattle_BG1_Y = 0;
+    if (gBattle_BG1_Y == 0)
+    {
+        gTasks[taskId].func = Task_TryCommunicateFinalStandings;
+        gTasks[taskId].data[0] = 0;
+    }
+}
+
+static void Task_TryCommunicateFinalStandings(u8 taskId)
+{
+    if (gTasks[taskId].data[0]++ >= 50)
+    {
+        gTasks[taskId].data[0] = 0;
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+        {
+            gTasks[taskId].func = Task_CommunicateFinalStandings;
+        }
+        else
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+            gTasks[taskId].func = Task_ContestReturnToField;
+        }
+    }
+}
+
+static void Task_CommunicateFinalStandings(u8 taskId)
+{
+    u8 taskId2 = CreateTask(Task_LinkContest_CommunicateFinalStandings, 0);
+
+    SetTaskFuncWithFollowupFunc(taskId2, Task_LinkContest_CommunicateFinalStandings, Task_EndCommunicateFinalStandings);
+    gTasks[taskId].func = TaskDummy1;
+    ContestPrintLinkStandby();
+    SetBottomSliderHeartsInvisibility(FALSE);
+}
+
+static void Task_EndCommunicateFinalStandings(u8 taskId)
+{
+    DestroyTask(taskId);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    gTasks[eContest.mainTaskId].func = Task_ContestReturnToField;
+}
+
+static void Task_ContestReturnToField(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        DestroyTask(taskId);
+        gFieldCallback = FieldCB_ContestReturnToField;
+        FreeAllWindowBuffers();
+        FreeContestResources();
+        FreeMonSpritesGfx();
+        SetMainCallback2(CB2_ReturnToField);
+    }
+}
+
+static void FieldCB_ContestReturnToField(void)
+{
+    UnlockPlayerFieldControls();
+    ScriptContext_Enable();
+}
+
+static void TryPutPlayerLast(void)
+{
+    if (!(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
+        gContestPlayerMonIndex = CONTESTANT_COUNT - 1;
+}
+
+static bool8 IsPlayerLinkLeader(void)
+{
+    if (gContestPlayerMonIndex == gContestLinkLeaderIndex)
+        return TRUE;
+    return FALSE;
+}
+
+void CreateContestMonFromParty(u8 partyIndex)
+{
+    u8 name[max(PLAYER_NAME_LENGTH + 1, POKEMON_NAME_BUFFER_SIZE)];
+    u16 heldItem;
+    s16 cool;
+    s16 beauty;
+    s16 cute;
+    s16 smart;
+    s16 tough;
+
+    StringCopy(name, gSaveBlock2Ptr->playerName);
+    name[5] = EOS; // JP trainer names use at most five characters.
+    StringCopy(gContestMons[gContestPlayerMonIndex].trainerName, name);
+    if (gSaveBlock2Ptr->playerGender == MALE)
+        gContestMons[gContestPlayerMonIndex].trainerGfxId = OBJ_EVENT_GFX_LINK_BRENDAN;
+    else
+        gContestMons[gContestPlayerMonIndex].trainerGfxId = OBJ_EVENT_GFX_LINK_MAY;
+    gContestMons[gContestPlayerMonIndex].aiFlags = 0;
+    gContestMons[gContestPlayerMonIndex].highestRank = 0;
+    gContestMons[gContestPlayerMonIndex].species = GetMonData(&gPlayerParty[partyIndex], MON_DATA_SPECIES);
+    GetMonData(&gPlayerParty[partyIndex], MON_DATA_NICKNAME, name);
+    StringGet_Nickname(name);
+    StringCopy(gContestMons[gContestPlayerMonIndex].nickname, name);
+    gContestMons[gContestPlayerMonIndex].cool = GetMonData(&gPlayerParty[partyIndex], MON_DATA_COOL);
+    gContestMons[gContestPlayerMonIndex].beauty = GetMonData(&gPlayerParty[partyIndex], MON_DATA_BEAUTY);
+    gContestMons[gContestPlayerMonIndex].cute = GetMonData(&gPlayerParty[partyIndex], MON_DATA_CUTE);
+    gContestMons[gContestPlayerMonIndex].smart = GetMonData(&gPlayerParty[partyIndex], MON_DATA_SMART);
+    gContestMons[gContestPlayerMonIndex].tough = GetMonData(&gPlayerParty[partyIndex], MON_DATA_TOUGH);
+    gContestMons[gContestPlayerMonIndex].sheen = GetMonData(&gPlayerParty[partyIndex], MON_DATA_SHEEN);
+    gContestMons[gContestPlayerMonIndex].moves[0] = GetMonData(&gPlayerParty[partyIndex], MON_DATA_MOVE1);
+    gContestMons[gContestPlayerMonIndex].moves[1] = GetMonData(&gPlayerParty[partyIndex], MON_DATA_MOVE2);
+    gContestMons[gContestPlayerMonIndex].moves[2] = GetMonData(&gPlayerParty[partyIndex], MON_DATA_MOVE3);
+    gContestMons[gContestPlayerMonIndex].moves[3] = GetMonData(&gPlayerParty[partyIndex], MON_DATA_MOVE4);
+    gContestMons[gContestPlayerMonIndex].personality = GetMonData(&gPlayerParty[partyIndex], MON_DATA_PERSONALITY);
+    gContestMons[gContestPlayerMonIndex].otId = GetMonData(&gPlayerParty[partyIndex], MON_DATA_OT_ID);
+
+    heldItem = GetMonData(&gPlayerParty[partyIndex], MON_DATA_HELD_ITEM);
+    cool   = gContestMons[gContestPlayerMonIndex].cool;
+    beauty = gContestMons[gContestPlayerMonIndex].beauty;
+    cute   = gContestMons[gContestPlayerMonIndex].cute;
+    smart  = gContestMons[gContestPlayerMonIndex].smart;
+    tough  = gContestMons[gContestPlayerMonIndex].tough;
+    if      (heldItem == ITEM_RED_SCARF)
+        cool += 20;
+    else if (heldItem == ITEM_BLUE_SCARF)
+        beauty += 20;
+    else if (heldItem == ITEM_PINK_SCARF)
+        cute += 20;
+    else if (heldItem == ITEM_GREEN_SCARF)
+        smart += 20;
+    else if (heldItem == ITEM_YELLOW_SCARF)
+        tough += 20;
+    if (cool > 255)
+        cool = 255;
+    if (beauty > 255)
+        beauty = 255;
+    if (cute > 255)
+        cute = 255;
+    if (smart > 255)
+        smart = 255;
+    if (tough > 255)
+        tough = 255;
+    gContestMons[gContestPlayerMonIndex].cool = cool;
+    gContestMons[gContestPlayerMonIndex].beauty = beauty;
+    gContestMons[gContestPlayerMonIndex].cute = cute;
+    gContestMons[gContestPlayerMonIndex].smart = smart;
+    gContestMons[gContestPlayerMonIndex].tough = tough;
+}
+
+void SetContestants(u8 contestType, u8 rank)
+{
+    s32 i;
+    u8 opponentsCount = 0;
+    u8 opponents[100];
+    bool8 allowPostgameContestants = FALSE;
+    const u8 *filter;
+
+    TryPutPlayerLast();
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR) && !(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
+        allowPostgameContestants = TRUE;
+
+    // Find all suitable opponents
+    filter = gPostgameContestOpponentFilter;
+    for (i = 0; i < ARRAY_COUNT(gContestOpponents); i++)
+    {
+        if (rank == gContestOpponents[i].whichRank)
+        {
+            if (allowPostgameContestants == TRUE)
+            {
+                if (filter[i] == CONTEST_FILTER_NO_POSTGAME)
+                    continue;
+            }
+            else
+            {
+                if (filter[i] == CONTEST_FILTER_ONLY_POSTGAME)
+                    continue;
+            }
+            if      (contestType == CONTEST_CATEGORY_COOL && gContestOpponents[i].aiPool_Cool)
+                opponents[opponentsCount++] = i;
+            else if (contestType == CONTEST_CATEGORY_BEAUTY && gContestOpponents[i].aiPool_Beauty)
+                opponents[opponentsCount++] = i;
+            else if (contestType == CONTEST_CATEGORY_CUTE && gContestOpponents[i].aiPool_Cute)
+                opponents[opponentsCount++] = i;
+            else if (contestType == CONTEST_CATEGORY_SMART && gContestOpponents[i].aiPool_Smart)
+                opponents[opponentsCount++] = i;
+            else if (contestType == CONTEST_CATEGORY_TOUGH && gContestOpponents[i].aiPool_Tough)
+                opponents[opponentsCount++] = i;
+        }
+    }
+    opponents[opponentsCount] = CONTESTANT_NONE;
+
+    // Choose three random opponents from the list
+    for (i = 0; i < CONTESTANT_COUNT - 1; i++)
+    {
+        u16 rnd = Random() % opponentsCount;
+        s32 j;
+
+        gContestMons[i] = gContestOpponents[opponents[rnd]];
+        for (j = rnd; opponents[j] != CONTESTANT_NONE; j++)
+            opponents[j] = opponents[j + 1];
+        opponentsCount--;
+    }
+
+    CreateContestMonFromParty(gContestMonPartyIndex);
+}
+
+void SetLinkAIContestants(u8 contestType, u8 rank, bool32 isPostgame)
+{
+    s32 i, j;
+    u8 opponentsCount = 0;
+    u8 opponents[100];
+
+    if (gNumLinkContestPlayers == CONTESTANT_COUNT)
+        return;
+
+    // Find all suitable AI opponents
+    for (i = 0; i < ARRAY_COUNT(gContestOpponents); i++)
+    {
+        if (rank != gContestOpponents[i].whichRank)
+            continue;
+
+        if (isPostgame == TRUE)
+        {
+            if (gPostgameContestOpponentFilter[i] == CONTEST_FILTER_NO_POSTGAME)
+                continue;
+        }
+        else
+        {
+            if (gPostgameContestOpponentFilter[i] == CONTEST_FILTER_ONLY_POSTGAME)
+                continue;
+        }
+        if ((contestType == CONTEST_CATEGORY_COOL && gContestOpponents[i].aiPool_Cool)
+            || (contestType == CONTEST_CATEGORY_BEAUTY && gContestOpponents[i].aiPool_Beauty)
+            || (contestType == CONTEST_CATEGORY_CUTE && gContestOpponents[i].aiPool_Cute)
+            || (contestType == CONTEST_CATEGORY_SMART && gContestOpponents[i].aiPool_Smart)
+            || (contestType == CONTEST_CATEGORY_TOUGH && gContestOpponents[i].aiPool_Tough))
+            opponents[opponentsCount++] = i;
+    }
+    opponents[opponentsCount] = CONTESTANT_NONE;
+
+    // Fill remaining contestant slots with random AI opponents from the list
+    for (i = 0; i < CONTESTANT_COUNT - gNumLinkContestPlayers; i++)
+    {
+        u16 rnd = GetContestRand() % opponentsCount;
+
+        gContestMons[gNumLinkContestPlayers + i] = gContestOpponents[opponents[rnd]];
+        for (j = rnd; opponents[j] != CONTESTANT_NONE; j++)
+            opponents[j] = opponents[j + 1];
+        opponentsCount--;
+    }
+}
+
+u8 GetContestEntryEligibility(struct Pokemon *pkmn)
+{
+    u8 ribbon;
+    u8 eligibility;
+
+    if (GetMonData(pkmn, MON_DATA_IS_EGG))
+        return CANT_ENTER_CONTEST_EGG;
+    if (GetMonData(pkmn, MON_DATA_HP) == 0)
+        return CANT_ENTER_CONTEST_FAINTED;
+    switch (gSpecialVar_ContestCategory)
+    {
+    case CONTEST_CATEGORY_COOL:
+        ribbon = GetMonData(pkmn, MON_DATA_COOL_RIBBON);
+        break;
+    case CONTEST_CATEGORY_BEAUTY:
+        ribbon = GetMonData(pkmn, MON_DATA_BEAUTY_RIBBON);
+        break;
+    case CONTEST_CATEGORY_CUTE:
+        ribbon = GetMonData(pkmn, MON_DATA_CUTE_RIBBON);
+        break;
+    case CONTEST_CATEGORY_SMART:
+        ribbon = GetMonData(pkmn, MON_DATA_SMART_RIBBON);
+        break;
+    case CONTEST_CATEGORY_TOUGH:
+        ribbon = GetMonData(pkmn, MON_DATA_TOUGH_RIBBON);
+        break;
+    default:
+        return CANT_ENTER_CONTEST;
+    }
+
+    // Couldn't get this to match any other way.
+    // Returns 2, 1, or 0 respectively if ribbon's rank is above, equal, or below
+    // the current contest rank.
+    if (ribbon > gSpecialVar_ContestRank)
+        eligibility = CAN_ENTER_CONTEST_HIGH_RANK;
+    else if (ribbon >= gSpecialVar_ContestRank)
+        eligibility = CAN_ENTER_CONTEST_EQUAL_RANK;
+    else
+        eligibility = CANT_ENTER_CONTEST;
+    return eligibility;
+}
+
+static void DrawContestantWindowText(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        FillWindowPixelBuffer(gContestantTurnOrder[i], PIXEL_FILL(0));
+        FillWindowPixelBuffer(gContestantTurnOrder[i] + WIN_TRAINER0_NAME, PIXEL_FILL(0));
+        PrintContestantTrainerName(i);
+        PrintContestantMonName(i);
+    }
+}
+
+static u8 *Contest_CopyStringWithColor(const u8 *string, u8 color)
+{
+    u8 *ptr = StringCopy(gDisplayedStringBattle, gText_ColorTransparent);
+    *ptr++ = color;
+    return StringCopy(ptr, string);
+}
+
+static void PrintContestantTrainerName(u8 contestant)
+{
+    PrintContestantTrainerNameWithColor(contestant, contestant + CONTESTANT_TEXT_COLOR_START);
+}
+
+static void PrintContestantTrainerNameWithColor(u8 contestant, u8 color)
+{
+    u8 buffer[32];
+
+    StringCopy(buffer, gText_Slash);
+    StringAppend(buffer, gContestMons[contestant].trainerName);
+    Contest_CopyStringWithColor(buffer, color);
+    Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[contestant] + WIN_TRAINER0_NAME, gDisplayedStringBattle);
+}
+
+static void PrintContestantMonName(u8 contestant)
+{
+    PrintContestantMonNameWithColor(contestant, contestant + CONTESTANT_TEXT_COLOR_START);
+}
+
+static void PrintContestantMonNameWithColor(u8 contestant, u8 color)
+{
+    Contest_CopyStringWithColor(gContestMons[contestant].nickname, color);
+    Contest_PrintTextToBg0WindowStd(gContestantTurnOrder[contestant], gDisplayedStringBattle);
+}
+
+static u16 CalculateContestantRound1Points(u8 who, u8 contestCategory)
+{
+    u8 statMain;
+    u8 statSub1;
+    u8 statSub2;
+
+    switch (contestCategory)
+    {
+    case CONTEST_CATEGORY_COOL:
+        statMain = gContestMons[who].cool;
+        statSub1 = gContestMons[who].tough;
+        statSub2 = gContestMons[who].beauty;
+        break;
+    case CONTEST_CATEGORY_BEAUTY:
+        statMain = gContestMons[who].beauty;
+        statSub1 = gContestMons[who].cool;
+        statSub2 = gContestMons[who].cute;
+        break;
+    case CONTEST_CATEGORY_CUTE:
+        statMain = gContestMons[who].cute;
+        statSub1 = gContestMons[who].beauty;
+        statSub2 = gContestMons[who].smart;
+        break;
+    case CONTEST_CATEGORY_SMART:
+        statMain = gContestMons[who].smart;
+        statSub1 = gContestMons[who].cute;
+        statSub2 = gContestMons[who].tough;
+        break;
+    case CONTEST_CATEGORY_TOUGH:
+    default:
+        statMain = gContestMons[who].tough;
+        statSub1 = gContestMons[who].smart;
+        statSub2 = gContestMons[who].cool;
+        break;
+    }
+    return statMain + (statSub1 + statSub2 + gContestMons[who].sheen) / 2;
+}
+
+void CalculateRound1Points(u8 contestCategory)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gContestMonRound1Points[i] = CalculateContestantRound1Points(i, contestCategory);
+}
+
+static u8 CreateJudgeSprite(void)
+{
+    u8 spriteId;
+
+    LoadCompressedSpriteSheet(&sSpriteSheet_Judge);
+    LoadCompressedPalette(gContest2Pal, OBJ_PLTT_ID(1), PLTT_SIZE_4BPP);
+    spriteId = CreateSprite(&sSpriteTemplate_Judge, 112, 36, 30);
+    gSprites[spriteId].oam.paletteNum = 1;
+    gSprites[spriteId].callback = SpriteCallbackDummy;
+    return spriteId;
+}
+
+static u8 CreateJudgeSpeechBubbleSprite(void)
+{
+    u8 spriteId;
+
+    LoadCompressedSpriteSheet(&sSpriteSheet_JudgeSymbols);
+    LoadCompressedSpritePalette(&sSpritePalette_JudgeSymbols);
+    spriteId = CreateSprite(&sSpriteTemplate_JudgeSpeechBubble, 96, 10, 29);
+    gSprites[spriteId].invisible = TRUE;
+    gSprites[spriteId].data[0] = gSprites[spriteId].oam.tileNum;
+    return spriteId;
+}
+
+static u8 CreateContestantSprite(u16 species, u32 otId, u32 personality, u32 index)
+{
+    u8 spriteId;
+    species = SanitizeSpecies(species);
+
+    if (index == gContestPlayerMonIndex)
+        HandleLoadSpecialPokePic_2(&gMonBackPicTable[species], gMonSpritesGfxPtr->sprites.ptr[B_POSITION_PLAYER_LEFT], species, personality);
+    else
+        HandleLoadSpecialPokePic_DontHandleDeoxys(&gMonBackPicTable[species], gMonSpritesGfxPtr->sprites.ptr[B_POSITION_PLAYER_LEFT], species, personality);
+
+    LoadCompressedPalette(GetMonSpritePalFromSpeciesAndPersonality(species, otId, personality), OBJ_PLTT_ID(2), PLTT_SIZE_4BPP);
+    SetMultiuseSpriteTemplateToPokemon(species, B_POSITION_PLAYER_LEFT);
+
+    spriteId = CreateSprite(&gMultiuseSpriteTemplate, 0x70, GetBattlerSpriteFinal_Y(2, species, FALSE), 30);
+    gSprites[spriteId].oam.paletteNum = 2;
+    gSprites[spriteId].oam.priority = 2;
+    gSprites[spriteId].subpriority = GetBattlerSpriteSubpriority(2);
+    gSprites[spriteId].callback = SpriteCallbackDummy;
+    gSprites[spriteId].data[0] = gSprites[spriteId].oam.paletteNum;
+    gSprites[spriteId].data[2] = species;
+    if (IsSpeciesNotUnown(species))
+        gSprites[spriteId].affineAnims = gAffineAnims_BattleSpriteContest;
+    else
+        gSprites[spriteId].affineAnims = gAffineAnims_BattleSpriteOpponentSide;
+    StartSpriteAffineAnim(&gSprites[spriteId], BATTLER_AFFINE_NORMAL);
+
+    return spriteId;
+}
+
+bool8 IsSpeciesNotUnown(u16 species)
+{
+    if (species == SPECIES_UNOWN)
+        return FALSE;
+    else
+        return TRUE;
+}
+
+// The contestant info windows and general-purpose text box are drawn on one half, while
+// the moves and move description windows are drawn on another screen. Only the first 32 * 20
+// tiles are actually drawn on screen.
+static void SwapMoveDescAndContestTilemaps(void)
+{
+    CpuCopy16(gContestResources->contestBgTilemaps[0], gContestResources->contestBgTilemaps[0] + 0x500, 32 * 20);
+    CpuCopy16(gContestResources->contestBgTilemaps[2], gContestResources->contestBgTilemaps[2] + 0x500, 32 * 20);
+}
+
+// Functionally unused
+static u16 GetMoveEffectSymbolTileOffset(u16 move, u8 contestant)
+{
+    u16 offset;
+
+    switch (gContestEffects[gContestMoves[move].effect].effectType)
+    {
+    case CONTEST_EFFECT_TYPE_APPEAL:
+    case CONTEST_EFFECT_TYPE_AVOID_STARTLE:
+    case CONTEST_EFFECT_TYPE_UNKNOWN:
+        offset = 0x9082;
+        break;
+    case CONTEST_EFFECT_TYPE_STARTLE_MON:
+    case CONTEST_EFFECT_TYPE_STARTLE_MONS:
+        offset = 0x9088;
+        break;
+    default:
+    //case CONTEST_EFFECT_TYPE_WORSEN:
+    //case CONTEST_EFFECT_TYPE_SPECIAL_APPEAL:
+    //case CONTEST_EFFECT_TYPE_TURN_ORDER:
+        offset = 0x9086;
+        break;
+    }
+    offset += 0x9000 + (contestant << 12);
+    return offset;
+}
+
+static void PrintContestMoveDescription(u16 move)
+{
+    u8 category;
+    u16 categoryTile;
+    u8 numHearts;
+
+    // The contest category icon is implemented as a 5x2 group of tiles.
+    category = gContestMoves[move].contestCategory;
+    if      (category == CONTEST_CATEGORY_COOL)
+        categoryTile = 0x4040;
+    else if (category == CONTEST_CATEGORY_BEAUTY)
+        categoryTile = 0x4045;
+    else if (category == CONTEST_CATEGORY_CUTE)
+        categoryTile = 0x404A;
+    else if (category == CONTEST_CATEGORY_SMART)
+        categoryTile = 0x406A;
+    else
+        categoryTile = 0x408A;
+
+    ContestBG_FillBoxWithIncrementingTile(0, categoryTile,        0x0b, 0x1f, 0x05, 0x01, 0x11, 0x01);
+    ContestBG_FillBoxWithIncrementingTile(0, categoryTile + 0x10, 0x0b, 0x20, 0x05, 0x01, 0x11, 0x01);
+
+    // Appeal hearts
+    if (gContestEffects[gContestMoves[move].effect].appeal == 0xFF)
+        numHearts = 0;
+    else
+        numHearts = gContestEffects[gContestMoves[move].effect].appeal / 10;
+    if (numHearts > MAX_CONTEST_MOVE_HEARTS)
+        numHearts = MAX_CONTEST_MOVE_HEARTS;
+    ContestBG_FillBoxWithTile(0, TILE_EMPTY_APPEAL_HEART, 0x15, 0x1f, MAX_CONTEST_MOVE_HEARTS, 0x01, 0x11);
+    ContestBG_FillBoxWithTile(0, TILE_FILLED_APPEAL_HEART, 0x15, 0x1f, numHearts, 0x01, 0x11);
+
+    // Jam hearts
+    if (gContestEffects[gContestMoves[move].effect].jam == 0xFF)
+        numHearts = 0;
+    else
+        numHearts = gContestEffects[gContestMoves[move].effect].jam / 10;
+    if (numHearts > MAX_CONTEST_MOVE_HEARTS)
+        numHearts = MAX_CONTEST_MOVE_HEARTS;
+    ContestBG_FillBoxWithTile(0, TILE_EMPTY_JAM_HEART, 0x15, 0x20, MAX_CONTEST_MOVE_HEARTS, 0x01, 0x11);
+    ContestBG_FillBoxWithTile(0, TILE_FILLED_JAM_HEART, 0x15, 0x20, numHearts, 0x01, 0x11);
+
+    FillWindowPixelBuffer(WIN_MOVE_DESCRIPTION, PIXEL_FILL(0));
+    Contest_PrintTextToBg0WindowStd(WIN_MOVE_DESCRIPTION, gContestEffectDescriptionPointers[gContestMoves[move].effect]);
+    Contest_PrintTextToBg0WindowStd(WIN_SLASH, gText_Slash);
+}
+
+static void DrawMoveEffectSymbol(u16 move, u8 contestant)
+{
+    u8 contestantOffset = gContestantTurnOrder[contestant] * 5 + 2;
+
+    if (!Contest_IsMonsTurnDisabled(contestant) && move != MOVE_NONE)
+    {
+        u16 tile = GetMoveEffectSymbolTileOffset(move, contestant);
+
+        ContestBG_FillBoxWithIncrementingTile(0, tile,      20, contestantOffset,     2, 1, 17, 1);
+        ContestBG_FillBoxWithIncrementingTile(0, tile + 16, 20, contestantOffset + 1, 2, 1, 17, 1);
+    }
+    else
+    {
+        ContestBG_FillBoxWithTile(0, 0, 20, contestantOffset, 2, 2, 17);
+    }
+}
+
+static void UNUSED DrawMoveEffectSymbols(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        DrawMoveEffectSymbol(eContestantStatus[i].currMove, i);
+}
+
+static u16 GetStarTileOffset(void)
+{
+    return 0x2034;
+}
+
+static bool8 UpdateConditionStars(u8 contestantIdx, bool8 resetMod)
+{
+    u8 contestantOffset;
+    s32 numStars;
+
+    if (eContestantStatus[contestantIdx].conditionMod == CONDITION_NO_CHANGE)
+        return FALSE;
+    contestantOffset = gContestantTurnOrder[contestantIdx] * 5 + 2;
+    numStars = eContestantStatus[contestantIdx].condition / 10;
+    if (eContestantStatus[contestantIdx].conditionMod == CONDITION_GAIN)
+    {
+        ContestBG_FillBoxWithTile(0, GetStarTileOffset(), 19, contestantOffset, 1, numStars, 17);
+        if (resetMod)
+        {
+            PlaySE(SE_EXP_MAX);
+            eContestantStatus[contestantIdx].conditionMod = CONDITION_NO_CHANGE;
+        }
+    }
+    else // CONDITION_LOSE
+    {
+        ContestBG_FillBoxWithTile(0, 0, 19, contestantOffset + numStars, 1, 3 - numStars, 17);
+        if (resetMod)
+        {
+            PlaySE(SE_CONTEST_CONDITION_LOSE);
+            eContestantStatus[contestantIdx].conditionMod = CONDITION_NO_CHANGE;
+        }
+    }
+    return TRUE;
+}
+
+static void DrawConditionStars(void)
+{
+    s32 i;
+    s32 numStars;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u8 contestantOffset = gContestantTurnOrder[i] * 5 + 2;
+        u16 starOffset = GetStarTileOffset();
+
+        numStars = eContestantStatus[i].condition / 10;
+        ContestBG_FillBoxWithTile(0, starOffset, 19, contestantOffset, 1, numStars, 17);
+        ContestBG_FillBoxWithTile(0,  0, 19, contestantOffset + numStars, 1, 3 - numStars, 17);
+    }
+}
+
+static u16 GetStatusSymbolTileOffset(u8 status)
+{
+    u16 offset = 0;
+
+    switch (status)
+    {
+    case STAT_SYMBOL_CIRCLE: // For resistant
+        offset = 0x80;
+        break;
+    case STAT_SYMBOL_WAVE: // For nervous
+        offset = 0x84;
+        break;
+    case STAT_SYMBOL_X: // For turn skipped
+        offset = 0x86;
+        break;
+    case STAT_SYMBOL_SWIRL: // For jammed/unnerved
+        offset = 0x88;
+        break;
+    case STAT_SYMBOL_SQUARE: // Never used
+        offset = 0x82;
+        break;
+    }
+    offset += 0x9000;
+    return offset;
+}
+
+static bool8 DrawStatusSymbol(u8 contestant)
+{
+    bool8 statused = TRUE;
+    u16 symbolOffset = 0;
+    u8 contestantOffset = gContestantTurnOrder[contestant] * 5 + 2;
+
+    if (eContestantStatus[contestant].resistant
+     || eContestantStatus[contestant].immune
+     || eContestantStatus[contestant].jamSafetyCount != 0
+     || eContestantStatus[contestant].jamReduction != 0)
+        symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_CIRCLE);
+    else if (eContestantStatus[contestant].nervous)
+        symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_WAVE);
+    else if (eContestantStatus[contestant].numTurnsSkipped != 0 || eContestantStatus[contestant].noMoreTurns)
+        symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_X);
+    else
+        statused = FALSE;
+
+    if (statused)
+    {
+        ContestBG_FillBoxWithIncrementingTile(0, symbolOffset,      20, contestantOffset,     2, 1, 17, 1);
+        ContestBG_FillBoxWithIncrementingTile(0, symbolOffset + 16, 20, contestantOffset + 1, 2, 1, 17, 1);
+    }
+    else
+    {
+        ContestBG_FillBoxWithTile(0, 0, 20, contestantOffset, 2, 2, 17);
+    }
+    return statused;
+}
+
+static void DrawStatusSymbols(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        DrawStatusSymbol(i);
+}
+
+static void ContestClearGeneralTextWindow(void)
+{
+    FillWindowPixelBuffer(WIN_GENERAL_TEXT, PIXEL_FILL(0));
+    CopyWindowToVram(WIN_GENERAL_TEXT, COPYWIN_GFX);
+    Contest_SetBgCopyFlags(0);
+}
+
+static u16 GetChosenMove(u8 contestant)
+{
+    if (Contest_IsMonsTurnDisabled(contestant))
+        return MOVE_NONE;
+    if (contestant == gContestPlayerMonIndex)
+    {
+        return gContestMons[contestant].moves[eContest.playerMoveChoice];
+    }
+    else
+    {
+        u8 moveChoice;
+
+        ContestAI_ResetAI(contestant);
+        moveChoice = ContestAI_GetActionToUse();
+        return gContestMons[contestant].moves[moveChoice];
+    }
+}
+
+static void GetAllChosenMoves(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        eContestantStatus[i].currMove = GetChosenMove(i);
+}
+
+static void RankContestants(void)
+{
+    s32 i;
+    s32 j;
+    s16 arr[CONTESTANT_COUNT];
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].pointTotal += eContestantStatus[i].appeal;
+        arr[i] = eContestantStatus[i].pointTotal;
+    }
+
+    // Sort the point totals using bubble-sort.
+    for (i = 0; i < CONTESTANT_COUNT - 1; i++)
+    {
+        for (j = CONTESTANT_COUNT - 1; j > i; j--)
+        {
+            if (arr[j - 1] < arr[j])
+            {
+                u16 temp;
+                SWAP(arr[j], arr[j - 1], temp);
+            }
+        }
+    }
+
+    // For each contestant, find the best rank with their point total.
+    // Normally, each point total is different, and this will output the
+    // rankings as expected. However, if two Pokémon are tied, then they
+    // both get the best rank for that point total.
+    //
+    // For example if the point totals are [100, 80, 80, 50], the ranks will
+    // be [1, 2, 2, 4]. The Pokémon with a point total of 80 stop looking
+    // when they see the first 80 in the array, so they both share the '2'
+    // rank.
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        for (j = 0; j < CONTESTANT_COUNT; j++)
+        {
+            if (eContestantStatus[i].pointTotal == arr[j])
+            {
+                eContestantStatus[i].ranking = j;
+                break;
+            }
+        }
+    }
+    SortContestants(TRUE);
+    ApplyNextTurnOrder();
+}
+
+static void SetAttentionLevels(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u8 attentionLevel;
+
+        if (eContestantStatus[i].currMove == MOVE_NONE)
+            attentionLevel = 5;
+        else if (eContestantStatus[i].appeal <= 0)
+            attentionLevel = 0;
+        else if (eContestantStatus[i].appeal < 30)
+            attentionLevel = 1;
+        else if (eContestantStatus[i].appeal < 60)
+            attentionLevel = 2;
+        else if (eContestantStatus[i].appeal < 80)
+            attentionLevel = 3;
+        else
+            attentionLevel = 4;
+
+        eContestantStatus[i].attentionLevel = attentionLevel;
+    }
+}
+
+static bool8 ContestantCanUseTurn(u8 contestant)
+{
+    if (eContestantStatus[contestant].numTurnsSkipped != 0 || eContestantStatus[contestant].noMoreTurns)
+        return FALSE;
+    else
+        return TRUE;
+}
+
+static void SetContestantStatusesForNextRound(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].appeal = 0;
+        eContestantStatus[i].baseAppeal = 0;
+        eContestantStatus[i].jamSafetyCount = 0;
+        if (eContestantStatus[i].numTurnsSkipped > 0)
+            eContestantStatus[i].numTurnsSkipped--;
+        eContestantStatus[i].jam = 0;
+        eContestantStatus[i].resistant = 0;
+        eContestantStatus[i].jamReduction = 0;
+        eContestantStatus[i].immune = 0;
+        eContestantStatus[i].moreEasilyStartled = 0;
+        eContestantStatus[i].usedRepeatableMove = 0;
+        eContestantStatus[i].nervous = FALSE;
+        eContestantStatus[i].effectStringId = CONTEST_STRING_NONE;
+        eContestantStatus[i].effectStringId2 = CONTEST_STRING_NONE;
+        eContestantStatus[i].conditionMod = CONDITION_NO_CHANGE;
+        eContestantStatus[i].repeatedPrevMove = eContestantStatus[i].repeatedMove;
+        eContestantStatus[i].repeatedMove = FALSE;
+        eContestantStatus[i].turnOrderModAction = 0;
+        eContestantStatus[i].appealTripleCondition = 0;
+        if (eContestantStatus[i].turnSkipped)
+        {
+            eContestantStatus[i].numTurnsSkipped = 1;
+            eContestantStatus[i].turnSkipped = 0;
+        }
+        if (eContestantStatus[i].exploded)
+        {
+            eContestantStatus[i].noMoreTurns = TRUE;
+            eContestantStatus[i].exploded = FALSE;
+        }
+        eContestantStatus[i].overrideCategoryExcitementMod = 0;
+    }
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].prevMove = eContestantStatus[i].currMove;
+        eContest.moveHistory[eContest.appealNumber][i] = eContestantStatus[i].currMove;
+        eContest.excitementHistory[eContest.appealNumber][i] = Contest_GetMoveExcitement(eContestantStatus[i].currMove);
+        eContestantStatus[i].currMove = MOVE_NONE;
+    }
+    eContestExcitement.frozen = FALSE;
+}
+
+bool8 Contest_IsMonsTurnDisabled(u8 contestant)
+{
+    if (eContestantStatus[contestant].numTurnsSkipped != 0 || eContestantStatus[contestant].noMoreTurns)
+        return TRUE;
+    else
+        return FALSE;
+}
+
+static void CalculateTotalPointsForContestant(u8 contestant)
+{
+    gContestMonRound2Points[contestant] = GetContestantRound2Points(contestant);
+    gContestMonTotalPoints[contestant] = gContestMonRound1Points[contestant] + gContestMonRound2Points[contestant];
+}
+
+static void CalculateFinalScores(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        CalculateTotalPointsForContestant(i);
+    DetermineFinalStandings();
+}
+
+static s16 GetContestantRound2Points(u8 contestant)
+{
+    return gContestMonAppealPointTotals[contestant] * 2;
+}
+
+static void DetermineFinalStandings(void)
+{
+    u16 randomOrdering[CONTESTANT_COUNT] = {0};
+    struct ContestFinalStandings standings[CONTESTANT_COUNT];
+    s32 i;
+
+    // Seed random order in case of ties
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        s32 j;
+        randomOrdering[i] = Random();
+        for (j = 0; j < i; j++)
+        {
+            if (randomOrdering[i] == randomOrdering[j])
+            {
+                i--;
+                break;
+            }
+        }
+    }
+
+    // Init data for ranking contestants
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        standings[i].totalPoints = gContestMonTotalPoints[i];
+        standings[i].round1Points = gContestMonRound1Points[i];
+        standings[i].random = randomOrdering[i];
+        standings[i].contestant = i;
+    }
+
+    // Rank contestants
+    for (i = 0; i < CONTESTANT_COUNT - 1; i++)
+    {
+        s32 j;
+        for (j = CONTESTANT_COUNT - 1; j > i; j--)
+        {
+            if (DidContestantPlaceHigher(j - 1, j, standings))
+            {
+                // Swap contestants in array
+                struct ContestFinalStandings temp;
+
+                temp.totalPoints  = standings[j - 1].totalPoints;
+                temp.round1Points = standings[j - 1].round1Points;
+                temp.random       = standings[j - 1].random;
+                temp.contestant   = standings[j - 1].contestant;
+
+                standings[j - 1].totalPoints  = standings[j].totalPoints;
+                standings[j - 1].round1Points = standings[j].round1Points;
+                standings[j - 1].random       = standings[j].random;
+                standings[j - 1].contestant   = standings[j].contestant;
+
+                standings[j].totalPoints  = temp.totalPoints;
+                standings[j].round1Points = temp.round1Points;
+                standings[j].random       = temp.random;
+                standings[j].contestant   = temp.contestant;
+            }
+        }
+    }
+
+    // Assign placements. i is the placing (0 is 1st, 1 is 2nd...)
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gContestFinalStandings[standings[i].contestant] = i;
+}
+
+void SaveLinkContestResults(void)
+{
+    if ((gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK))
+    {
+        gSaveBlock2Ptr->contestLinkResults[gSpecialVar_ContestCategory][gContestFinalStandings[gContestPlayerMonIndex]] =
+        ((gSaveBlock2Ptr->contestLinkResults[gSpecialVar_ContestCategory][gContestFinalStandings[gContestPlayerMonIndex]] + 1) > 9999) ? 9999 :
+        (gSaveBlock2Ptr->contestLinkResults[gSpecialVar_ContestCategory][gContestFinalStandings[gContestPlayerMonIndex]] + 1);
+
+    }
+}
+
+static bool8 DidContestantPlaceHigher(s32 a, s32 b, struct ContestFinalStandings *standings)
+{
+    bool8 retVal;
+
+    // Rank contestants first based on total points
+    if (standings[a].totalPoints < standings[b].totalPoints)
+        retVal = TRUE;
+    else if (standings[a].totalPoints > standings[b].totalPoints)
+        retVal = FALSE;
+    // If tied, rank on round 1 points
+    else if (standings[a].round1Points < standings[b].round1Points)
+        retVal = TRUE;
+    else if (standings[a].round1Points > standings[b].round1Points)
+        retVal = FALSE;
+    // If tied again, choose randomly
+    else if (standings[a].random < standings[b].random)
+        retVal = TRUE;
+    else
+        retVal = FALSE;
+    return retVal;
+}
+
+static void ContestPrintLinkStandby(void)
+{
+    gBattle_BG0_Y = 0;
+    gBattle_BG2_Y = 0;
+    ContestClearGeneralTextWindow();
+    Contest_StartTextPrinter(gText_LinkStandby4, FALSE);
+}
+
+static void FillContestantWindowBgs(void)
+{
+    int i;
+
+    for(i = 0; i < CONTESTANT_COUNT; i++)
+        ContestBG_FillBoxWithTile(0, 0, 0x16, 2 + i * 5, 8, 2, 0x11);
+}
+
+static u16 GetAppealHeartTileOffset(u8 contestant)
+{
+    u16 offset;
+
+    if (contestant == 0)
+        offset = 0x5011;
+    else if (contestant == 1)
+        offset = 0x6011;
+    else if (contestant == 2)
+        offset = 0x7011;
+    else
+        offset = 0x8011;
+    return offset + 1;
+}
+
+static s8 GetNumHeartsFromAppealPoints(s16 appeal)
+{
+    s8 hearts = appeal / 10;
+
+    if (hearts > 16)
+        hearts = 16;
+    else if (hearts < -16)
+        hearts = -16;
+    return hearts;
+}
+
+#define tNumHearts   data[0]
+#define tHeartsDelta data[1]
+#define tHeartsSign  data[2]
+#define tContestant  data[3]
+#define tDelayTimer  data[10]
+
+static u8 UpdateAppealHearts(s16 startAppeal, s16 appealDelta, u8 contestant)
+{
+    u8 taskId;
+    s8 startHearts;
+    s8 heartsDelta;
+
+    eContestGfxState[contestant].updatingAppealHearts = TRUE;
+    taskId = CreateTask(Task_UpdateAppealHearts, 20);
+    startHearts = GetNumHeartsFromAppealPoints(startAppeal);
+    heartsDelta = GetNumHeartsFromAppealPoints(startAppeal + appealDelta) - startHearts;
+    GetAppealHeartTileOffset(contestant);  // unused return value
+    gTasks[taskId].tNumHearts = abs(startHearts);
+    gTasks[taskId].tHeartsDelta = heartsDelta;
+    if (startHearts > 0 || (startHearts == 0 && heartsDelta > 0))
+        gTasks[taskId].tHeartsSign = 1;
+    else
+        gTasks[taskId].tHeartsSign = -1;
+    gTasks[taskId].tContestant = contestant;
+    return taskId;
+}
+
+static void Task_UpdateAppealHearts(u8 taskId)
+{
+    u8 contestant = gTasks[taskId].tContestant;
+    s16 startHearts = gTasks[taskId].tNumHearts;
+    s16 heartsDelta = gTasks[taskId].tHeartsDelta;
+
+    if (++gTasks[taskId].tDelayTimer > 14)
+    {
+        u16 heartOffset;
+        u8 newNumHearts;
+        u8 pitchMod;
+        bool8 onSecondLine;
+
+        gTasks[taskId].tDelayTimer = 0;
+        if (gTasks[taskId].tHeartsDelta == 0)
+        {
+            // No more hearts to add/remove, end
+            DestroyTask(taskId);
+            eContestGfxState[contestant].updatingAppealHearts = FALSE;
+            return;
+        }
+        else if (startHearts == 0)
+        {
+            if (heartsDelta < 0)
+            {
+                // Losing hearts, get black heart offset
+                heartOffset = GetAppealHeartTileOffset(contestant) + 2;
+                gTasks[taskId].tHeartsDelta++;
+            }
+            else
+            {
+                // Gaining hearts, get red heart offset
+                heartOffset = GetAppealHeartTileOffset(contestant);
+                gTasks[taskId].tHeartsDelta--;
+            }
+            newNumHearts = gTasks[taskId].tNumHearts++;
+        }
+        else
+        {
+            if (gTasks[taskId].tHeartsSign < 0)
+            {
+                // Hearts currently black (negative)
+                if (heartsDelta < 0)
+                {
+                    // Losing points, add black heart
+                    newNumHearts = gTasks[taskId].tNumHearts++;
+                    gTasks[taskId].tHeartsDelta++;
+                    heartOffset = GetAppealHeartTileOffset(contestant) + 2;
+                }
+                else
+                {
+                    // Gaining points, remove black heart
+                    newNumHearts = --gTasks[taskId].tNumHearts;
+                    heartOffset = 0;
+                    gTasks[taskId].tHeartsDelta--;
+                }
+            }
+            else
+            {
+                // Hearts currently red (positive)
+                if (heartsDelta < 0)
+                {
+                    // Losing points, remove red heart
+                    newNumHearts = --gTasks[taskId].tNumHearts;
+                    heartOffset = 0;
+                    gTasks[taskId].tHeartsDelta++;
+                }
+                else
+                {
+                    // Gaining points, add red heart
+                    newNumHearts = gTasks[taskId].tNumHearts++;
+                    gTasks[taskId].tHeartsDelta--;
+                    heartOffset = GetAppealHeartTileOffset(contestant);
+                }
+            }
+        }
+        pitchMod = newNumHearts;
+        onSecondLine = FALSE;
+
+        // Check if wrapping to second line of hearts
+        if (newNumHearts > 7)
+        {
+            onSecondLine = TRUE;
+            newNumHearts -= 8;
+        }
+        ContestBG_FillBoxWithTile(0, heartOffset, newNumHearts + 22, gContestantTurnOrder[contestant] * 5 + 2 + onSecondLine,  1, 1, 17);
+        if (heartsDelta > 0)
+        {
+            PlaySE(SE_CONTEST_HEART);
+            m4aMPlayImmInit(&gMPlayInfo_SE1);
+            m4aMPlayPitchControl(&gMPlayInfo_SE1, TRACKS_ALL, pitchMod * 256);
+        }
+        else
+        {
+            PlaySE(SE_BOO);
+        }
+
+        if (!onSecondLine && newNumHearts == 0 && heartOffset == 0)
+            gTasks[taskId].tHeartsSign = -gTasks[taskId].tHeartsSign;
+    }
+}
+
+static void CreateSliderHeartSprites(void)
+{
+    s32 i;
+
+    LoadSpriteSheet(&sSpriteSheet_SliderHeart);
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u8 y = sSliderHeartYPositions[gContestantTurnOrder[i]];
+
+        eContestGfxState[i].sliderHeartSpriteId = CreateSprite(&sSpriteTemplate_SliderHeart, 180, y, 1);
+    }
+}
+
+#define sContestant data[0]
+#define sTargetX    data[1]
+#define sMoveX      data[2]
+
+static void UpdateHeartSlider(u8 contestant)
+{
+    u8 spriteId;
+    s16 slideTarget;
+
+    eContestGfxState[contestant].sliderUpdating = TRUE;
+    spriteId = eContestGfxState[contestant].sliderHeartSpriteId;
+    slideTarget = eContestantStatus[contestant].pointTotal / 10 * 2;
+    if (slideTarget > 56)
+        slideTarget = 56;
+    else if (slideTarget < 0)
+        slideTarget = 0;
+    gSprites[spriteId].invisible = FALSE;
+    gSprites[spriteId].sContestant = contestant;
+    gSprites[spriteId].sTargetX = slideTarget;
+    if (gSprites[spriteId].sTargetX > gSprites[spriteId].x2)
+        gSprites[spriteId].sMoveX = 1;
+    else
+        gSprites[spriteId].sMoveX = -1;
+    gSprites[spriteId].callback = SpriteCB_UpdateHeartSlider;
+}
+
+static void UpdateHeartSliders(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        UpdateHeartSlider(i);
+}
+
+static bool8 SlidersDoneUpdating(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (eContestGfxState[i].sliderUpdating)
+            break;
+    }
+    if (i == CONTESTANT_COUNT)
+        return TRUE;
+    else
+        return FALSE;
+}
+
+static void SpriteCB_UpdateHeartSlider(struct Sprite *sprite)
+{
+    if (sprite->x2 == sprite->sTargetX)
+    {
+        eContestGfxState[sprite->sContestant].sliderUpdating = FALSE;
+        sprite->callback = SpriteCallbackDummy;
+    }
+    else
+    {
+        sprite->x2 += sprite->sMoveX;
+    }
+}
+
+#undef sContestant
+#undef sTargetX
+#undef sMoveX
+
+// Y positions change as the contestants change order
+static void UpdateSliderHeartSpriteYPositions(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gSprites[eContestGfxState[i].sliderHeartSpriteId].y = sSliderHeartYPositions[gContestantTurnOrder[i]];
+}
+
+// Used to hide (or subsequently reshow) the bottom two slider hearts that get hidden by text windows by moving them offscreen
+static void SetBottomSliderHeartsInvisibility(bool8 invisible)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        // Skip the top two contestants sliders
+        if (gContestantTurnOrder[i] > 1)
+        {
+            if (!invisible)
+                gSprites[eContestGfxState[i].sliderHeartSpriteId].x = 180;
+            else
+                gSprites[eContestGfxState[i].sliderHeartSpriteId].x = 256;
+        }
+    }
+}
+
+static void CreateNextTurnSprites(void)
+{
+    s32 i;
+
+    LoadSpritePalette(&sSpritePalette_NextTurn);
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        LoadCompressedSpriteSheet(&sSpriteSheet_NextTurn[i]);
+        eContestGfxState[i].nextTurnSpriteId = CreateSprite(&sSpriteTemplates_NextTurn[i],
+                                                           204,
+                                                           sNextTurnSpriteYPositions[gContestantTurnOrder[i]],
+                                                           0);
+        SetSubspriteTables(&gSprites[eContestGfxState[i].nextTurnSpriteId], sSubspriteTable_NextTurn);
+        gSprites[eContestGfxState[i].nextTurnSpriteId].invisible = TRUE;
+    }
+}
+
+static void CreateApplauseMeterSprite(void)
+{
+    u8 spriteId;
+
+    LoadCompressedSpriteSheet(&sSpriteSheet_ApplauseMeter);
+    LoadSpritePalette(&sSpritePalette_ApplauseMeter);
+    spriteId = CreateSprite(&sSpriteTemplate_ApplauseMeter, 30, 44, 1);
+    gSprites[spriteId].invisible = TRUE;
+    eContest.applauseMeterSpriteId = spriteId;
+}
+
+static void CreateJudgeAttentionEyeTask(void)
+{
+    u8 i;
+    u8 taskId = CreateTask(Task_FlashJudgeAttentionEye, 30);
+
+    eContest.judgeAttentionTaskId = taskId;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gTasks[taskId].data[i * 4] = 0xFF;
+}
+
+static void StartFlashJudgeAttentionEye(u8 contestant)
+{
+    gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 0] = 0;
+    gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 1] = 0;
+}
+
+static void StopFlashJudgeAttentionEye(u8 contestant)
+{
+    u8 taskId = CreateTask(Task_StopFlashJudgeAttentionEye, 31);
+    gTasks[taskId].data[0] = contestant;
+}
+
+static void Task_StopFlashJudgeAttentionEye(u8 taskId)
+{
+    u8 contestant = gTasks[taskId].data[0];
+
+    if (gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 0] == 0
+     || gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 0] == 0xFF)
+    {
+        gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 0] = 0xFF;
+        gTasks[eContest.judgeAttentionTaskId].data[contestant * 4 + 1] = 0;
+        BlendPalette(BG_PLTT_ID(5 + eContest.prevTurnOrder[contestant]) + 6, 2, 0, RGB(31, 31, 18));
+        DestroyTask(taskId);
+    }
+}
+
+static void Task_FlashJudgeAttentionEye(u8 taskId)
+{
+    u8 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u8 offset = i * 4;
+
+        if (gTasks[taskId].data[offset + 0] != 0xFF)
+        {
+            if (gTasks[taskId].data[offset + 1] == 0)
+                gTasks[taskId].data[offset + 0]++;
+            else
+                gTasks[taskId].data[offset + 0]--;
+
+            if (gTasks[taskId].data[offset + 0] == 16
+             || gTasks[taskId].data[offset + 0] == 0)
+                gTasks[taskId].data[offset + 1] ^= 1;
+
+            BlendPalette(BG_PLTT_ID(5 + eContest.prevTurnOrder[i]) + 6, 2, gTasks[taskId].data[offset + 0], RGB(31, 31, 18));
+        }
+    }
+}
+
+// Note: While the below task is run for the entire Appeals portion of the contest,
+//       because data[i * 4] is always 0xFF it never does anything
+//       If turned on by setting that data between 0 and 16, it blends
+//       an odd selection of palette colors (e.g. the text box, the appeal hearts
+//       for only one contestant, the heart outlines in the move selection box, etc)
+//       Given the similarities, it's possible this was an incorrect attempt
+//       at something similar to what CreateJudgeAttentionEyeTask does
+static void CreateUnusedBlendTask(void)
+{
+    s32 i;
+
+    eContest.blendTaskId = CreateTask(Task_UnusedBlend, 30);
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        InitUnusedBlendTaskData(i);
+}
+
+static void InitUnusedBlendTaskData(u8 contestant)
+{
+    gTasks[eContest.blendTaskId].data[contestant * 4] = 0xFF;
+    gTasks[eContest.blendTaskId].data[contestant * 4 + 1] = 0;
+}
+
+static void UpdateBlendTaskContestantsData(void)
+{
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        UpdateBlendTaskContestantData(i);
+}
+
+static void UpdateBlendTaskContestantData(u8 contestant)
+{
+    u32 palOffset1;
+    u32 palOffset2;
+
+    InitUnusedBlendTaskData(contestant);
+
+    palOffset1 = contestant + 5;
+    DmaCopy16Defvars(3,
+                     &gPlttBufferUnfaded[PLTT_ID(palOffset1) + 10],
+                     &gPlttBufferFaded[PLTT_ID(palOffset1) + 10],
+                     PLTT_SIZEOF(1));
+    palOffset2 = PLTT_ID(contestant + 5) + 12 + contestant;
+    DmaCopy16Defvars(3,
+                     &gPlttBufferUnfaded[palOffset2],
+                     &gPlttBufferFaded[palOffset2],
+                     PLTT_SIZEOF(1));
+}
+
+// See comments on CreateUnusedBlendTask
+static void Task_UnusedBlend(u8 taskId)
+{
+    u8 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        u8 idx = i * 4;
+
+        // Below is never true
+        if (gTasks[taskId].data[idx] != 0xFF)
+        {
+            if (++gTasks[taskId].data[idx + 2] > 2)
+            {
+                gTasks[taskId].data[idx + 2] = 0;
+
+                if (gTasks[taskId].data[idx + 1] == 0)
+                    gTasks[taskId].data[idx]++;
+                else
+                    gTasks[taskId].data[idx]--;
+
+                if (gTasks[taskId].data[idx] == 16
+                 || gTasks[taskId].data[idx] == 0)
+                    gTasks[taskId].data[idx + 1] ^= 1;
+
+                BlendPalette(BG_PLTT_ID(5 + i) + 10,     1, gTasks[taskId].data[idx + 0], RGB(31, 31, 18));
+                BlendPalette(BG_PLTT_ID(5 + i) + 12 + i, 1, gTasks[taskId].data[idx + 0], RGB(31, 31, 18));
+            }
+        }
+    }
+}
+
+static void StartStopFlashJudgeAttentionEye(u8 contestant)
+{
+    if (eContestantStatus[contestant].hasJudgesAttention)
+        StartFlashJudgeAttentionEye(contestant);
+    else
+        StopFlashJudgeAttentionEye(contestant);
+}
+
+static u8 CreateContestantBoxBlinkSprites(u8 contestant)
+{
+    u8 spriteId1, spriteId2;
+    u8 x = gContestantTurnOrder[contestant] * 40 + 32;
+
+    LoadCompressedSpriteSheet(&sSpriteSheets_ContestantsTurnBlinkEffect[contestant]);
+    LoadSpritePalette(&sSpritePalettes_ContestantsTurnBlinkEffect[contestant]);
+    spriteId1 = CreateSprite(&sSpriteTemplates_ContestantsTurnBlinkEffect[contestant], 184, x, 29);
+    spriteId2 = CreateSprite(&sSpriteTemplates_ContestantsTurnBlinkEffect[contestant], 248, x, 29);
+    gSprites[spriteId2].oam.tileNum += 64;
+
+    CopySpriteTiles(0,
+                    3,
+                    (void *)VRAM,
+                    (u16 *)(BG_SCREEN_ADDR(28) + gContestantTurnOrder[contestant] * 5 * 64 + 0x26),
+                    gContestResources->boxBlinkTiles1);
+
+    CopySpriteTiles(0,
+                    3, (void *)VRAM,
+                    (u16 *)(BG_SCREEN_ADDR(28) + gContestantTurnOrder[contestant] * 5 * 64 + 0x36),
+                    gContestResources->boxBlinkTiles2);
+
+    CpuFill32(0, gContestResources->boxBlinkTiles1 + 0x500, 0x300);
+    CpuFill32(0, gContestResources->boxBlinkTiles2 + 0x500, 0x300);
+
+    RequestDma3Copy(gContestResources->boxBlinkTiles1,
+                    (u8 *)(OBJ_VRAM0 + gSprites[spriteId1].oam.tileNum * 32),
+                    0x800,
+                    1);
+
+    RequestDma3Copy(gContestResources->boxBlinkTiles2,
+                    (u8 *)(OBJ_VRAM0 + gSprites[spriteId2].oam.tileNum * 32),
+                    0x800,
+                    1);
+
+    gSprites[spriteId1].data[0] = spriteId2;
+    gSprites[spriteId2].data[0] = spriteId1;
+
+    gSprites[spriteId1].data[1] = contestant;
+    gSprites[spriteId2].data[1] = contestant;
+
+    return spriteId1;
+}
+
+static void DestroyContestantBoxBlinkSprites(u8 spriteId)
+{
+    u8 spriteId2 = gSprites[spriteId].data[0];
+
+    FreeSpriteOamMatrix(&gSprites[spriteId2]);
+    DestroySprite(&gSprites[spriteId2]);
+    DestroySpriteAndFreeResources(&gSprites[spriteId]);
+}
+
+static void SetBlendForContestantBoxBlink(void)
+{
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(7, 9));
+}
+
+static void ResetBlendForContestantBoxBlink(void)
+{
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+}
+
+// To indicate whose turn is up
+static void BlinkContestantBox(u8 spriteId, bool8 b)
+{
+    u8 spriteId2;
+
+    SetBlendForContestantBoxBlink();
+    eContestGfxState[gSprites[spriteId].data[1]].boxBlinking = TRUE;
+    spriteId2 = gSprites[spriteId].data[0];
+    StartSpriteAffineAnim(&gSprites[spriteId], 1);
+    StartSpriteAffineAnim(&gSprites[spriteId2], 1);
+    gSprites[spriteId].callback = SpriteCB_BlinkContestantBox;
+    gSprites[spriteId2].callback = SpriteCallbackDummy;
+    if (b == FALSE)
+        PlaySE(SE_CONTEST_MONS_TURN);
+    else
+        PlaySE(SE_PC_LOGIN);
+}
+
+static void SpriteCB_BlinkContestantBox(struct Sprite *sprite)
+{
+    if (sprite->affineAnimEnded)
+    {
+        u8 spriteId2 = sprite->data[0];
+
+        if (gSprites[spriteId2].affineAnimEnded)
+        {
+            sprite->invisible = TRUE;
+            gSprites[spriteId2].invisible = TRUE;
+            sprite->callback = SpriteCB_EndBlinkContestantBox;
+        }
+    }
+}
+
+static void SpriteCB_EndBlinkContestantBox(struct Sprite *sprite)
+{
+    eContestGfxState[sprite->data[1]].boxBlinking = FALSE;
+    DestroyContestantBoxBlinkSprites(sprite->data[0]);
+    ResetBlendForContestantBoxBlink();
+}
+
+static void UNUSED ContestDebugTogglePointTotal(void)
+{
+    if(eContestDebugMode == CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL)
+        eContestDebugMode = CONTEST_DEBUG_MODE_OFF;
+    else
+        eContestDebugMode = CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL;
+
+    if(eContestDebugMode == CONTEST_DEBUG_MODE_OFF)
+    {
+        DrawContestantWindowText();
+        SwapMoveDescAndContestTilemaps();
+    }
+    else
+    {
+        ContestDebugDoPrint();
+    }
+}
+
+// JP clears both name windows. The C debug loop still differs in register allocation.
+static __attribute__((naked)) void ContestDebugDoPrint(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -11989,751 +4408,249 @@ __attribute__((naked)) void ContestDebugDoPrint(void)
     );
 }
 
-__attribute__((naked)) void SortContestants(bool8 useRanking)
+void SortContestants(bool8 useRanking)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	add r4, sp, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	movs r5, #0\n\t"
-        "	add r4, sp, #4\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	movs r7, #0\n\t"
-        "_080DC5E2:\n\t"
-        "	bl Random\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r5\n\t"
-        "	bge _080DC61A\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080DC614\n\t"
-        "_080DC602:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r5\n\t"
-        "	bge _080DC61A\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DC602\n\t"
-        "_080DC614:\n\t"
-        "	subs r6, #2\n\t"
-        "	subs r7, #2\n\t"
-        "	subs r5, #1\n\t"
-        "_080DC61A:\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r7, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DC5E2\n\t"
-        "	mov r2, r8\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DC6E4\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _080DC69C\n\t"
-        "	mov r8, r3\n\t"
-        "_080DC630:\n\t"
-        "	mov r6, r8\n\t"
-        "	strb r5, [r6]\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bge _080DC6AC\n\t"
-        "	ldr r7, _080DC6A0\n\t"
-        "	mov sb, r7\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	add r1, sb\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #4\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	add r0, sp\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldr r3, _080DC69C\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	mov sl, r6\n\t"
-        "_080DC658:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	mov r7, sb\n\t"
-        "	adds r0, r2, r7\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r0, r6]\n\t"
-        "	mov r7, ip\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r7, r6]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080DC680\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DC6A4\n\t"
-        "	ldr r7, [sp, #0xc]\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhs _080DC6A4\n\t"
-        "_080DC680:\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	cmp r5, r4\n\t"
-        "	ble _080DC698\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	mov r6, sl\n\t"
-        "	adds r1, r0, r6\n\t"
-        "_080DC68C:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	subs r1, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, r4\n\t"
-        "	bgt _080DC68C\n\t"
-        "_080DC698:\n\t"
-        "	strb r5, [r3]\n\t"
-        "	b _080DC6AC\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC69C: .4byte gContestantTurnOrder\n\t"
-        "_080DC6A0: .4byte gContestMonRound1Points\n\t"
-        "_080DC6A4:\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, r5\n\t"
-        "	blt _080DC658\n\t"
-        "_080DC6AC:\n\t"
-        "	cmp r4, r5\n\t"
-        "	bne _080DC6B4\n\t"
-        "	mov r7, r8\n\t"
-        "	strb r5, [r7]\n\t"
-        "_080DC6B4:\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DC630\n\t"
-        "	ldr r4, _080DC6E0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memcpy\n\t"
-        "	movs r5, #0\n\t"
-        "_080DC6CC:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DC6CC\n\t"
-        "	b _080DC798\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC6E0: .4byte gContestantTurnOrder\n\t"
-        "_080DC6E4:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memset\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _080DC708\n\t"
-        "	movs r6, #0\n\t"
-        "_080DC6F4:\n\t"
-        "	ldr r0, _080DC70C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r0, [r0, #0xb]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r2, r0, #0x1e\n\t"
-        "	mov r7, sp\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	b _080DC71A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC708: .4byte gContestantTurnOrder\n\t"
-        "_080DC70C: .4byte gContestResources\n\t"
-        "_080DC710:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r0, r2\n\t"
-        "_080DC71A:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DC710\n\t"
-        "	strb r5, [r1]\n\t"
-        "	strb r2, [r3]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r6, #0x1c\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DC6F4\n\t"
-        "	movs r5, #0\n\t"
-        "_080DC730:\n\t"
-        "	movs r4, #3\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r4, r5\n\t"
-        "	ble _080DC792\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r2, _080DC7A8\n\t"
-        "	mov r8, r2\n\t"
-        "	add r3, sp, #4\n\t"
-        "	mov ip, r3\n\t"
-        "_080DC744:\n\t"
-        "	ldr r6, _080DC7AC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	subs r1, #0x1c\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	ldrb r3, [r0, #0xb]\n\t"
-        "	mov r1, sb\n\t"
-        "	ands r1, r2\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r3\n\t"
-        "	subs r3, r4, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DC78C\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r7, r3, r0\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r6, [r7]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r6, r1\n\t"
-        "	bhs _080DC78C\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	add r0, ip\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	add r1, ip\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhs _080DC78C\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r6, [r2]\n\t"
-        "	strb r0, [r7]\n\t"
-        "_080DC78C:\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bgt _080DC744\n\t"
-        "_080DC792:\n\t"
-        "	mov r5, sl\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _080DC730\n\t"
-        "_080DC798:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC7A8: .4byte gContestantTurnOrder\n\t"
-        "_080DC7AC: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 scratch[CONTESTANT_COUNT];
+    u16 randomOrdering[CONTESTANT_COUNT] = {0};
+    s32 i;
+    s32 v3;
+
+    // Generate a unique random number for each contestant.
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        s32 j;
+        randomOrdering[i] = Random();
+
+        // Loop through all the numbers generated so far.
+        for (j = 0; j < i; j++)
+        {
+            if (randomOrdering[i] == randomOrdering[j])
+            {
+                // This number isn't unique; try generating again.
+                i--;
+                break;
+            }
+        }
+    }
+
+    if (!useRanking)
+    {
+        // Order based on the results of the Conditions round using Insertion Sort.
+        // Use the randomOrdering to break ties.
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            // Append this contestant to the list.
+            gContestantTurnOrder[i] = i;
+
+            // Determine where the contestant should be ordered.
+            for (v3 = 0; v3 < i; v3++)
+            {
+                if (gContestMonRound1Points[gContestantTurnOrder[v3]] < gContestMonRound1Points[i]
+                 || (gContestMonRound1Points[gContestantTurnOrder[v3]] == gContestMonRound1Points[i] && randomOrdering[gContestantTurnOrder[v3]] < randomOrdering[i]))
+                {
+                    // Shift everything larger up to make room.
+                    s32 j;
+                    for (j = i; j > v3; j--)
+                        gContestantTurnOrder[j] = gContestantTurnOrder[j - 1];
+
+                    // Insert into the new spot.
+                    gContestantTurnOrder[v3] = i;
+                    break;
+                }
+            }
+
+            // This is redundant.
+            // Perhaps GF switched from true insertion sort to in-place insertion sort, and forgot to
+            // remove this check?
+            if (v3 == i)
+                gContestantTurnOrder[i] = i;
+        }
+
+        // Invert gContestantTurnOrder; above, it was a list of contestant IDs. Now it's a list of turn orderings.
+        //
+        // For example, if contestant 3 had the first turn, then `gContestantTurnOrder[1] = 3`. The turn is the index,
+        // the contestant is the data. After inverting the list, `gContestantTurnOrder[3] = 1`. The contestant is the index,
+        // and the turn is the data.
+        memcpy(scratch, gContestantTurnOrder, sizeof(scratch));
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+            gContestantTurnOrder[scratch[i]] = i;
+    }
+    else
+    {
+        // Order contestants based on their ranking.
+        // If contestants have tied ranking, fill in the next available slot.
+        //
+        // Note that ranking is calculated so that shared places still take up a ranking
+        // space. A ranking like [1, 2, 2, 3] is not possible; it would be [1, 2, 2, 4]
+        // instead.
+        memset(scratch, CONTESTANT_NONE, sizeof(scratch));
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            u8 j = eContestantStatus[i].ranking;
+
+            while (1)
+            {
+                u8 *ptr = &scratch[j];
+                if (*ptr == CONTESTANT_NONE)
+                {
+                    *ptr = i;
+                    gContestantTurnOrder[i] = j;
+                    break;
+                }
+                j++;
+            }
+        }
+
+        // Randomize the order of contestants with tied rankings using Selection Sort.
+        //
+        // Look through the array for tied ranks, and use randomOrdering to break the tie.
+        // This ensures that contestants with the same rank will be randomly ordered. This
+        // uses an in-place slection sort, which involves a lot of extra swapping.
+        for (i = 0; i < CONTESTANT_COUNT - 1; i++)
+        {
+            for (v3 = CONTESTANT_COUNT - 1; v3 > i; v3--)
+            {
+                if (eContestantStatus[v3 - 1].ranking == eContestantStatus[v3].ranking
+                 && gContestantTurnOrder[v3 - 1] < gContestantTurnOrder[v3]
+                 && randomOrdering[v3 - 1] < randomOrdering[v3])
+                {
+                    u8 temp = gContestantTurnOrder[v3];
+                    gContestantTurnOrder[v3] = gContestantTurnOrder[v3 - 1];
+                    gContestantTurnOrder[v3 - 1] = temp;
+                }
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void DrawContestantWindows(void)
+static void DrawContestantWindows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0xa0\n\t"
-        "_080DC7B6:\n\t"
-        "	ldr r0, _080DC7DC\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _080DC7E0\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r5, #0x20\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DC7B6\n\t"
-        "	bl DrawContestantWindowText\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC7DC: .4byte gHeap + 0x1a004\n\t"
-        "_080DC7E0: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        s32 windowId = i + 5;
+        LoadPalette(eContestTempSave.cachedWindowPalettes[windowId], BG_PLTT_ID(5 + gContestantTurnOrder[i]), sizeof(eContestTempSave.cachedWindowPalettes[0]));
+    }
+    DrawContestantWindowText();
 }
 
-__attribute__((naked)) void sub_080DC7E4(void)
+static void CalculateAppealMoveImpact(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r4, _080DC86C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	lsls r7, r6, #3\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1, #2]\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ContestantCanUseTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DC818\n\t"
-        "	b _080DCB28\n\t"
-        "_080DC818:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	ldr r2, _080DC870\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	mov sb, r2\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	ldrh r1, [r2, #8]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080DC874\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC874\n\t"
-        "	ldrb r0, [r2, #0x15]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0x15]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	adds r2, r5, r2\n\t"
-        "	ldrb r3, [r2, #0xb]\n\t"
-        "	lsls r1, r3, #0x19\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r0, #0x71\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xb]\n\t"
-        "	b _080DC890\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC86C: .4byte gContestResources\n\t"
-        "_080DC870: .4byte gContestMoves\n\t"
-        "_080DC874:\n\t"
-        "	ldr r4, _080DC944\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r3, r6, #3\n\t"
-        "	subs r1, r3, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	movs r0, #0x71\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	mov r8, r4\n\t"
-        "	adds r7, r3, #0\n\t"
-        "_080DC890:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	ldr r2, [r4, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldr r3, _080DC948\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r5, r1, #2\n\t"
-        "	adds r3, r5, r3\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	strb r6, [r0, #0x11]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sb, r5\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080DC8CA:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strb r3, [r0, #0xe]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, #0xd\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _080DC8CA\n\t"
-        "	ldr r5, _080DC944\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC918\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	ldrh r1, [r2, #6]\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DC918\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x15]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "_080DC918:\n\t"
-        "	ldr r0, _080DC94C\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	ldr r0, _080DC944\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2, #0x10]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _080DC950\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "	subs r1, #0xa\n\t"
-        "	movs r0, #0xd\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	b _080DC96A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC944: .4byte gContestResources\n\t"
-        "_080DC948: .4byte gContestEffects\n\t"
-        "_080DC94C: .4byte gContestEffectFuncs\n\t"
-        "_080DC950:\n\t"
-        "	ldrb r1, [r2, #0x11]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DC964\n\t"
-        "	movs r1, #0xd\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _080DC968\n\t"
-        "_080DC964:\n\t"
-        "	movs r0, #0xd\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "_080DC968:\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "_080DC96A:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	ldr r5, _080DC9FC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x16]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x15]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl IsContestantAllowedToCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCA46\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	ldrh r1, [r1, #6]\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080DCA00\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCA00\n\t"
-        "	strb r3, [r2, #0x16]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	movs r2, #0x40\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #0x15]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r2, [r0, r1]\n\t"
-        "	ldrb r1, [r0, #0x16]\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	strb r1, [r0, #0x17]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	movs r2, #8\n\t"
-        "	b _080DCA2C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DC9FC: .4byte gContestResources\n\t"
-        "_080DCA00:\n\t"
-        "	ldr r2, _080DCA34\n\t"
-        "	ldr r5, _080DCA38\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r3, r4, r1\n\t"
-        "	ldrh r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCA3C\n\t"
-        "	ldrb r0, [r3, #0x15]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #0x15]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	movs r2, #0x40\n\t"
-        "_080DCA2C:\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	b _080DCA46\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCA34: .4byte gContestMoves\n\t"
-        "_080DCA38: .4byte gContestResources\n\t"
-        "_080DCA3C:\n\t"
-        "	ldrb r1, [r3, #0x15]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3, #0x15]\n\t"
-        "_080DCA46:\n\t"
-        "	ldr r5, _080DCAE4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCA6E\n\t"
-        "	ldrb r0, [r2, #0xb]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	strb r1, [r2, #0x18]\n\t"
-        "_080DCA6E:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCA98\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0x15]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080DCA98:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	bl Contest_GetMoveExcitement\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r1, [r1, #0x10]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #0x11]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DCAC0\n\t"
-        "	ldr r0, [r2, #0x10]\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080DCAC0:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, [r1, #0x10]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DCAEC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r3, r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _080DCAE8\n\t"
-        "	movs r0, #0x3c\n\t"
-        "	b _080DCAEE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCAE4: .4byte gContestResources\n\t"
-        "_080DCAE8:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _080DCAEE\n\t"
-        "_080DCAEC:\n\t"
-        "	movs r0, #0\n\t"
-        "_080DCAEE:\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	b _080DCB12\n\t"
-        "_080DCB06:\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_080DCB0C:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	bgt _080DCB1A\n\t"
-        "_080DCB12:\n\t"
-        "	cmp r2, r6\n\t"
-        "	beq _080DCB0C\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DCB06\n\t"
-        "_080DCB1A:\n\t"
-        "	ldr r0, _080DCB34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0, #0x1b]\n\t"
-        "_080DCB28:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCB34: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 move;
+    u8 effect;
+    u8 rnd;
+    s32 i;
+
+    eContestantStatus[contestant].appeal = 0;
+    eContestantStatus[contestant].baseAppeal = 0;
+    if (!ContestantCanUseTurn(contestant))
+        return;
+
+    move = eContestantStatus[contestant].currMove;
+    effect = gContestMoves[move].effect;
+
+    eContestantStatus[contestant].moveCategory = gContestMoves[eContestantStatus[contestant].currMove].contestCategory;
+    if (eContestantStatus[contestant].currMove == eContestantStatus[contestant].prevMove && eContestantStatus[contestant].currMove != MOVE_NONE)
+    {
+        eContestantStatus[contestant].repeatedMove = TRUE;
+        eContestantStatus[contestant].moveRepeatCount++;
+    }
+    else
+    {
+        eContestantStatus[contestant].moveRepeatCount = 0;
+    }
+    eContestantStatus[contestant].baseAppeal = gContestEffects[effect].appeal;
+    eContestantStatus[contestant].appeal = eContestantStatus[contestant].baseAppeal;
+    eContestAppealResults.jam = gContestEffects[effect].jam;
+    eContestAppealResults.jam2 = eContestAppealResults.jam;
+
+    eContestAppealResults.contestant = contestant;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestantStatus[i].jam = 0;
+        eContestAppealResults.unnervedPokes[i] = 0;
+    }
+
+    if (eContestantStatus[contestant].hasJudgesAttention
+        && !AreMovesContestCombo(eContestantStatus[contestant].prevMove, eContestantStatus[contestant].currMove))
+        eContestantStatus[contestant].hasJudgesAttention = FALSE;
+
+    gContestEffectFuncs[effect]();
+
+    if (eContestantStatus[contestant].conditionMod == CONDITION_GAIN)
+        eContestantStatus[contestant].appeal += eContestantStatus[contestant].condition - 10;
+    else if (eContestantStatus[contestant].appealTripleCondition)
+        eContestantStatus[contestant].appeal += eContestantStatus[contestant].condition * 3;
+    else
+        eContestantStatus[contestant].appeal += eContestantStatus[contestant].condition;
+
+    eContestantStatus[contestant].completedCombo = FALSE;
+    eContestantStatus[contestant].usedComboMove = FALSE;
+    if (IsContestantAllowedToCombo(contestant))
+    {
+        bool8 completedCombo = AreMovesContestCombo(eContestantStatus[contestant].prevMove, eContestantStatus[contestant].currMove);
+
+        if (completedCombo && eContestantStatus[contestant].hasJudgesAttention)
+        {
+            eContestantStatus[contestant].completedCombo = completedCombo;
+            eContestantStatus[contestant].usedComboMove = TRUE;
+            eContestantStatus[contestant].hasJudgesAttention = FALSE;
+            eContestantStatus[contestant].comboAppealBonus = eContestantStatus[contestant].baseAppeal * eContestantStatus[contestant].completedCombo;
+            eContestantStatus[contestant].completedComboFlag = TRUE; // Redundant with completedCombo, used by AI
+        }
+        else
+        {
+            if (gContestMoves[eContestantStatus[contestant].currMove].comboStarterId != 0)
+            {
+                eContestantStatus[contestant].hasJudgesAttention = TRUE;
+                eContestantStatus[contestant].usedComboMove = TRUE;
+            }
+            else
+            {
+                eContestantStatus[contestant].hasJudgesAttention = FALSE;
+            }
+        }
+    }
+    if (eContestantStatus[contestant].repeatedMove)
+        eContestantStatus[contestant].repeatJam = (eContestantStatus[contestant].moveRepeatCount + 1) * 10;
+
+    if (eContestantStatus[contestant].nervous)
+    {
+        eContestantStatus[contestant].hasJudgesAttention = FALSE;
+        eContestantStatus[contestant].appeal = 0;
+        eContestantStatus[contestant].baseAppeal = 0;
+    }
+    eContestExcitement.moveExcitement = Contest_GetMoveExcitement(eContestantStatus[contestant].currMove);
+    if (eContestantStatus[contestant].overrideCategoryExcitementMod)
+        eContestExcitement.moveExcitement = 1;
+
+    if (eContestExcitement.moveExcitement > 0)
+    {
+        if (eContest.applauseLevel + eContestExcitement.moveExcitement > 4)
+            eContestExcitement.excitementAppealBonus = 60;
+        else
+            eContestExcitement.excitementAppealBonus = 10;
+    }
+    else
+    {
+        eContestExcitement.excitementAppealBonus = 0;
+    }
+
+    // Transform and Role Play require a visible target mon
+    // so randomly choose a contestant to be the "target"
+    rnd = Random() % (CONTESTANT_COUNT - 1);
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        // Target can't be the attacker
+        if (i != contestant)
+        {
+            if (rnd == 0)
+                break;
+            rnd--;
+        }
+    }
+    eContestantStatus[contestant].contestantAnimTarget = i;
 }
 
 void SetContestantEffectStringID(u8 contestant, u8 effectStringId)
@@ -12741,4441 +4658,1248 @@ void SetContestantEffectStringID(u8 contestant, u8 effectStringId)
     eContestantStatus[contestant].effectStringId = effectStringId;
 }
 
-
 void SetContestantEffectStringID2(u8 contestant, u8 effectStringId)
 {
     eContestantStatus[contestant].effectStringId2 = effectStringId;
 }
 
-__attribute__((naked)) void SetStartledString(u8 contestant, u8 jam)
+void SetStartledString(u8 contestant, u8 jam)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #0x3b\n\t"
-        "	bls _080DCB8A\n\t"
-        "	movs r1, #0x35\n\t"
-        "	bl SetContestantEffectStringID\n\t"
-        "	b _080DCBBA\n\t"
-        "_080DCB8A:\n\t"
-        "	cmp r1, #0x27\n\t"
-        "	bls _080DCB96\n\t"
-        "	movs r1, #0x34\n\t"
-        "	bl SetContestantEffectStringID\n\t"
-        "	b _080DCBBA\n\t"
-        "_080DCB96:\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bls _080DCBA2\n\t"
-        "	movs r1, #0x33\n\t"
-        "	bl SetContestantEffectStringID\n\t"
-        "	b _080DCBBA\n\t"
-        "_080DCBA2:\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bls _080DCBAE\n\t"
-        "	movs r1, #0x32\n\t"
-        "	bl SetContestantEffectStringID\n\t"
-        "	b _080DCBBA\n\t"
-        "_080DCBAE:\n\t"
-        "	cmp r2, #9\n\t"
-        "	bls _080DCBBA\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	movs r1, #0x31\n\t"
-        "	bl SetContestantEffectStringID\n\t"
-        "_080DCBBA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if      (jam >= 60)
+        SetContestantEffectStringID(contestant, CONTEST_STRING_TRIPPED_OVER);
+    else if (jam >= 40)
+        SetContestantEffectStringID(contestant, CONTEST_STRING_LEAPT_UP);
+    else if (jam >= 30)
+        SetContestantEffectStringID(contestant, CONTEST_STRING_UTTER_CRY);
+    else if (jam >= 20)
+        SetContestantEffectStringID(contestant, CONTEST_STRING_TURNED_BACK);
+    else if (jam >= 10)
+        SetContestantEffectStringID(contestant, CONTEST_STRING_LOOKED_DOWN);
 }
 
-__attribute__((naked)) void sub_080DCBC0(void)
+static void PrintAppealMoveResultText(u8 contestant, u8 stringId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	ldr r0, _080DCC20\n\t"
-        "	lsls r1, r4, #6\n\t"
-        "	ldr r2, _080DCC24\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080DCC28\n\t"
-        "	ldr r5, _080DCC2C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080DCC30\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r3, _080DCC34\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	ldrb r2, [r0, #0x11]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r1, r0, #0x1d\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DCC40\n\t"
-        "	ldr r0, _080DCC38\n\t"
-        "	ldr r1, _080DCC3C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080DCC90\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCC20: .4byte gStringVar1\n\t"
-        "_080DCC24: .4byte gContestMons + 2\n\t"
-        "_080DCC28: .4byte gStringVar2\n\t"
-        "_080DCC2C: .4byte gContestResources\n\t"
-        "_080DCC30: .4byte gMoveNames\n\t"
-        "_080DCC34: .4byte gContestMoves\n\t"
-        "_080DCC38: .4byte gStringVar3\n\t"
-        "_080DCC3C: .4byte gText_Contest_Shyness\n\t"
-        "_080DCC40:\n\t"
-        "	lsrs r0, r1, #0x1d\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DCC58\n\t"
-        "	ldr r0, _080DCC50\n\t"
-        "	ldr r1, _080DCC54\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080DCC90\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCC50: .4byte gStringVar3\n\t"
-        "_080DCC54: .4byte gText_Contest_Anxiety\n\t"
-        "_080DCC58:\n\t"
-        "	lsrs r0, r1, #0x1d\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080DCC70\n\t"
-        "	ldr r0, _080DCC68\n\t"
-        "	ldr r1, _080DCC6C\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080DCC90\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCC68: .4byte gStringVar3\n\t"
-        "_080DCC6C: .4byte gText_Contest_Laziness\n\t"
-        "_080DCC70:\n\t"
-        "	lsrs r0, r1, #0x1d\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080DCC88\n\t"
-        "	ldr r0, _080DCC80\n\t"
-        "	ldr r1, _080DCC84\n\t"
-        "	bl StringCopy\n\t"
-        "	b _080DCC90\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCC80: .4byte gStringVar3\n\t"
-        "_080DCC84: .4byte gText_Contest_Hesitancy\n\t"
-        "_080DCC88:\n\t"
-        "	ldr r0, _080DCCB4\n\t"
-        "	ldr r1, _080DCCB8\n\t"
-        "	bl StringCopy\n\t"
-        "_080DCC90:\n\t"
-        "	ldr r4, _080DCCBC\n\t"
-        "	ldr r1, _080DCCC0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	bl sub_080DB000\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl Contest_StartTextPrinter\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCCB4: .4byte gStringVar3\n\t"
-        "_080DCCB8: .4byte gText_Contest_Fear\n\t"
-        "_080DCCBC: .4byte gStringVar4\n\t"
-        "_080DCCC0: .4byte sAppealResultTexts\n\t"
-        ".syntax divided\n\t"
-    );
+    StringCopy(gStringVar1, gContestMons[contestant].nickname);
+    StringCopy(gStringVar2, gMoveNames[eContestantStatus[contestant].currMove]);
+    if      (gContestMoves[eContestantStatus[eContestAppealResults.contestant].currMove].contestCategory == CONTEST_CATEGORY_COOL)
+        StringCopy(gStringVar3, gText_Contest_Shyness);
+    else if (gContestMoves[eContestantStatus[eContestAppealResults.contestant].currMove].contestCategory == CONTEST_CATEGORY_BEAUTY)
+        StringCopy(gStringVar3, gText_Contest_Anxiety);
+    else if (gContestMoves[eContestantStatus[eContestAppealResults.contestant].currMove].contestCategory == CONTEST_CATEGORY_CUTE)
+        StringCopy(gStringVar3, gText_Contest_Laziness);
+    else if (gContestMoves[eContestantStatus[eContestAppealResults.contestant].currMove].contestCategory == CONTEST_CATEGORY_SMART)
+        StringCopy(gStringVar3, gText_Contest_Hesitancy);
+    else
+        StringCopy(gStringVar3, gText_Contest_Fear);
+    StringExpandPlaceholders(gStringVar4, sAppealResultTexts[stringId]);
+    ContestClearGeneralTextWindow();
+    Contest_StartTextPrinter(gStringVar4, TRUE);
 }
 
-__attribute__((naked)) void MakeContestantNervous(u8 p)
+void MakeContestantNervous(u8 p)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _080DCCF0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r1, r3\n\t"
-        "	ldrb r0, [r3, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCCF0: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    eContestantStatus[p].nervous = TRUE;
+    eContestantStatus[p].currMove = MOVE_NONE;
 }
 
-__attribute__((naked)) void ApplyNextTurnOrder(void)
+// This function calculates the new turn order for the next round. The
+// algorithm first checks for explicit turn assignments in the
+// ContestantStatus::nextTurnOrder field of each contestant. The remaining
+// turns are assigned such that the turn order will reverse.
+//
+// For example, if no Pokémon have a defined nextTurnOrder, then the 4th
+// will become 1st, the 3rd will become 2nd, etc.
+//
+// Note: This function assumes that multiple Pokémon cannot have the same
+// nextTurnOrder value.
+static void ApplyNextTurnOrder(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r0, #0\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _080DCD60\n\t"
-        "	mov sb, r1\n\t"
-        "	add r2, sp, #4\n\t"
-        "	mov r6, sb\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r3, r2, #0\n\t"
-        "_080DCD10:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DCD10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _080DCD64\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r5, r2, #0\n\t"
-        "_080DCD2E:\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "_080DCD34:\n\t"
-        "	ldrb r0, [r1, #0x19]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080DCD68\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _080DCD34\n\t"
-        "_080DCD42:\n\t"
-        "	cmp r2, #4\n\t"
-        "	bne _080DCDE8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DCD76\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldrb r0, [r0, #0x19]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DCD76\n\t"
-        "	mov ip, r2\n\t"
-        "	movs r2, #1\n\t"
-        "	b _080DCD9E\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCD60: .4byte gContestantTurnOrder\n\t"
-        "_080DCD64: .4byte gContestResources\n\t"
-        "_080DCD68:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080DCD42\n\t"
-        "_080DCD76:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	bgt _080DCDDA\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DCD76\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x19]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DCD76\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r2, #1\n\t"
-        "_080DCD9E:\n\t"
-        "	cmp r2, #3\n\t"
-        "	bgt _080DCDDA\n\t"
-        "	ldr r6, _080DCE38\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "_080DCDAA:\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DCDD2\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0, #0x19]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DCDD2\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _080DCDD2\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "_080DCDD2:\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _080DCDAA\n\t"
-        "_080DCDDA:\n\t"
-        "	mov r0, sp\n\t"
-        "	add r0, ip\n\t"
-        "	strb r4, [r0]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080DCDE8:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DCD2E\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _080DCE3C\n\t"
-        "	movs r5, #0\n\t"
-        "_080DCDF4:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #8]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r3, r0, r4\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0, #0x19]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DCDF4\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCE38: .4byte gContestantTurnOrder\n\t"
-        "_080DCE3C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 nextContestant = 0;
+    s32 i;
+    s32 j;
+    u8 newTurnOrder[CONTESTANT_COUNT];
+    bool8 isContestantOrdered[CONTESTANT_COUNT];
+
+    // Copy the current turn order.
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        newTurnOrder[i] = gContestantTurnOrder[i];
+        isContestantOrdered[i] = FALSE;
+    }
+
+    // For each turn, assign a contestant to that turn.
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        // Look for explicit turn assignments.
+        for (j = 0; j < CONTESTANT_COUNT; j++)
+        {
+            if (eContestantStatus[j].nextTurnOrder == i)
+            {
+                newTurnOrder[j] = i;
+                isContestantOrdered[j] = TRUE;
+                break;
+            }
+        }
+
+        if (j == CONTESTANT_COUNT)
+        {
+            // No contestant was assigned to this turn. Look for the unassigned contestant
+            // with the highest turn order.
+            //
+            // First, look for the first unassigned contestant.
+            for (j = 0; j < CONTESTANT_COUNT; j++)
+            {
+                if (!isContestantOrdered[j] && eContestantStatus[j].nextTurnOrder == CONTESTANT_NONE)
+                {
+                    nextContestant = j;
+                    j++;
+                    break;
+                }
+            }
+
+            // Then, look for a better candidate, with a higher turn order.
+            for (; j < CONTESTANT_COUNT; j++)
+            {
+                if (!isContestantOrdered[j] && eContestantStatus[j].nextTurnOrder == CONTESTANT_NONE
+                 && gContestantTurnOrder[nextContestant] > gContestantTurnOrder[j])
+                    nextContestant = j;
+            }
+
+            // Assign the contestant to this turn.
+            newTurnOrder[nextContestant] = i;
+            isContestantOrdered[nextContestant] = TRUE;
+        }
+    }
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        eContestAppealResults.turnOrder[i] = newTurnOrder[i];
+        eContestantStatus[i].nextTurnOrder = CONTESTANT_NONE;
+        eContestantStatus[i].turnOrderMod = 0;
+        gContestantTurnOrder[i] = newTurnOrder[i];
+    }
 }
 
-__attribute__((naked)) void sub_080DCE40(void)
+static void SpriteCB_JudgeSpeechBubble(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r2, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x54\n\t"
-        "	ble _080DCE76\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x30]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, _080DCE7C\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "	ldr r0, _080DCE80\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "_080DCE76:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCE7C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DCE80: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->data[1]++ > 84)
+    {
+        sprite->data[1] = 0;
+        sprite->invisible = TRUE;
+        sprite->callback = SpriteCallbackDummy;
+        eContest.waitForJudgeSpeechBubble = FALSE;
+    }
 }
 
-__attribute__((naked)) void sub_080DCE84(void)
+static void DoJudgeSpeechBubble(u8 symbolId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r0, _080DCEA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r5, [r0, #0x12]\n\t"
-        "	cmp r1, #8\n\t"
-        "	bls _080DCE98\n\t"
-        "	b _080DD038\n\t"
-        "_080DCE98:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _080DCEA8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCEA4: .4byte gContestResources\n\t"
-        "_080DCEA8: .4byte 0x080DCEAC\n\t"
-        "_080DCEAC: @ jump table\n\t"
-        "	.4byte _080DCED0 @ case 0\n\t"
-        "	.4byte _080DCED0 @ case 1\n\t"
-        "	.4byte _080DCF00 @ case 2\n\t"
-        "	.4byte _080DCF34 @ case 3\n\t"
-        "	.4byte _080DCF68 @ case 4\n\t"
-        "	.4byte _080DCF9C @ case 5\n\t"
-        "	.4byte _080DCFD0 @ case 6\n\t"
-        "	.4byte _080DD038 @ case 7\n\t"
-        "	.4byte _080DD004 @ case 8\n\t"
-        "_080DCED0:\n\t"
-        "	ldr r0, _080DCEF4\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	ldr r2, _080DCEF8\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DCEFC\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCEF4: .4byte gSprites\n\t"
-        "_080DCEF8: .4byte 0x000003FF\n\t"
-        "_080DCEFC: .4byte 0xFFFFFC00\n\t"
-        "_080DCF00:\n\t"
-        "	ldr r0, _080DCF28\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #4\n\t"
-        "	ldr r3, _080DCF2C\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DCF30\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCF28: .4byte gSprites\n\t"
-        "_080DCF2C: .4byte 0x000003FF\n\t"
-        "_080DCF30: .4byte 0xFFFFFC00\n\t"
-        "_080DCF34:\n\t"
-        "	ldr r0, _080DCF5C\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #8\n\t"
-        "	ldr r3, _080DCF60\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DCF64\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCF5C: .4byte gSprites\n\t"
-        "_080DCF60: .4byte 0x000003FF\n\t"
-        "_080DCF64: .4byte 0xFFFFFC00\n\t"
-        "_080DCF68:\n\t"
-        "	ldr r0, _080DCF90\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #0xc\n\t"
-        "	ldr r3, _080DCF94\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DCF98\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x2d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCF90: .4byte gSprites\n\t"
-        "_080DCF94: .4byte 0x000003FF\n\t"
-        "_080DCF98: .4byte 0xFFFFFC00\n\t"
-        "_080DCF9C:\n\t"
-        "	ldr r0, _080DCFC4\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #0xc\n\t"
-        "	ldr r3, _080DCFC8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DCFCC\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x2d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCFC4: .4byte gSprites\n\t"
-        "_080DCFC8: .4byte 0x000003FF\n\t"
-        "_080DCFCC: .4byte 0xFFFFFC00\n\t"
-        "_080DCFD0:\n\t"
-        "	ldr r0, _080DCFF8\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #0x10\n\t"
-        "	ldr r3, _080DCFFC\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DD000\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x2d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DCFF8: .4byte gSprites\n\t"
-        "_080DCFFC: .4byte 0x000003FF\n\t"
-        "_080DD000: .4byte 0xFFFFFC00\n\t"
-        "_080DD004:\n\t"
-        "	ldr r0, _080DD02C\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #0x18\n\t"
-        "	ldr r3, _080DD030\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DD034\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0xc3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080DD05C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD02C: .4byte gSprites\n\t"
-        "_080DD030: .4byte 0x000003FF\n\t"
-        "_080DD034: .4byte 0xFFFFFC00\n\t"
-        "_080DD038:\n\t"
-        "	ldr r0, _080DD090\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r1, r4, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	adds r2, #0x14\n\t"
-        "	ldr r3, _080DD094\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrh r3, [r1, #4]\n\t"
-        "	ldr r0, _080DD098\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #0x2d\n\t"
-        "	bl PlaySE\n\t"
-        "_080DD05C:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ldr r4, _080DD090\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	subs r0, #5\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r0, _080DD09C\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _080DD0A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD090: .4byte gSprites\n\t"
-        "_080DD094: .4byte 0x000003FF\n\t"
-        "_080DD098: .4byte 0xFFFFFC00\n\t"
-        "_080DD09C: .4byte sub_080DCE40 + 1\n\t"
-        "_080DD0A0: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = eContest.judgeSpeechBubbleSpriteId;
+
+    switch (symbolId)
+    {
+    case JUDGE_SYMBOL_SWIRL:
+    case JUDGE_SYMBOL_SWIRL_UNUSED:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0];
+        PlaySE(SE_FAILURE);
+        break;
+    case JUDGE_SYMBOL_ONE_EXCLAMATION:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 4;
+        PlaySE(SE_SUCCESS);
+        break;
+    case JUDGE_SYMBOL_TWO_EXCLAMATIONS:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 8;
+        PlaySE(SE_SUCCESS);
+        break;
+    case JUDGE_SYMBOL_NUMBER_ONE_UNUSED: // Identical to JUDGE_SYMBOL_NUMBER_ONE
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 12;
+        PlaySE(SE_WARP_IN);
+        break;
+    case JUDGE_SYMBOL_NUMBER_ONE:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 12;
+        PlaySE(SE_WARP_IN);
+        break;
+    case JUDGE_SYMBOL_NUMBER_FOUR:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 16;
+        PlaySE(SE_WARP_IN);
+        break;
+    case JUDGE_SYMBOL_STAR:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 24;
+        PlaySE(SE_M_HEAL_BELL);
+        break;
+    case JUDGE_SYMBOL_QUESTION_MARK:
+    default:
+        gSprites[spriteId].oam.tileNum = gSprites[spriteId].data[0] + 20;
+        PlaySE(SE_WARP_IN);
+        break;
+    }
+    gSprites[spriteId].data[1] = 0;
+    gSprites[spriteId].invisible = FALSE;
+    gSprites[spriteId].callback = SpriteCB_JudgeSpeechBubble;
+    eContest.waitForJudgeSpeechBubble = TRUE;
 }
 
-__attribute__((naked)) void UpdateApplauseMeter(void)
+static void UpdateApplauseMeter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _080DD140\n\t"
-        "	ldr r0, _080DD144\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _080DD148\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, _080DD14C\n\t"
-        "_080DD0BA:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x13\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldr r4, _080DD150\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _080DD0CA\n\t"
-        "	adds r4, #0x40\n\t"
-        "_080DD0CA:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x11\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	add r1, r8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x20\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, #0x58\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sb\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x19\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	add r1, r8\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _080DD12C\n\t"
-        "	bl StartApplauseOverflowAnimation\n\t"
-        "_080DD12C:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _080DD0BA\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD140: .4byte gContestResources\n\t"
-        "_080DD144: .4byte gSprites\n\t"
-        "_080DD148: .4byte 0x06010000\n\t"
-        "_080DD14C: .4byte 0x04000008\n\t"
-        "_080DD150: .4byte gContestApplauseMeterGfx\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < APPLAUSE_METER_SIZE; i++)
+    {
+        const u8 *src;
+
+        if (i < eContest.applauseLevel)
+            src = &gContestApplauseMeterGfx[64];
+        else
+            src = gContestApplauseMeterGfx;
+        CpuCopy32(src, (void *)(OBJ_VRAM0 + (gSprites[eContest.applauseMeterSpriteId].oam.tileNum + 17 + i) * 32), 32);
+        CpuCopy32(src + 32, (void *)(OBJ_VRAM0 + (gSprites[eContest.applauseMeterSpriteId].oam.tileNum + 25 + i) * 32), 32);
+
+        if (eContest.applauseLevel > 4)
+            StartApplauseOverflowAnimation();
+    }
 }
 
-__attribute__((naked)) s8 Contest_GetMoveExcitement(u16 move)
+s8 Contest_GetMoveExcitement(u16 move)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r3, _080DD178\n\t"
-        "	ldr r1, _080DD17C\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r1, r1, #0x1d\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	ldr r0, _080DD180\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD178: .4byte sContestExcitementTable\n\t"
-        "_080DD17C: .4byte gContestMoves\n\t"
-        "_080DD180: .4byte gSpecialVar_ContestCategory\n\t"
-        ".syntax divided\n\t"
-    );
+    return sContestExcitementTable[gSpecialVar_ContestCategory][gContestMoves[move].contestCategory];
 }
 
-__attribute__((naked)) void StartApplauseOverflowAnimation(void)
+static u8 StartApplauseOverflowAnimation(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080DD1B8\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r0, _080DD1BC\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r0, _080DD1C0\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD1B8: .4byte Task_ApplauseOverflowAnimation + 1\n\t"
-        "_080DD1BC: .4byte gTasks\n\t"
-        "_080DD1C0: .4byte 0x0000ABE2\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_ApplauseOverflowAnimation, 10);
+
+    gTasks[taskId].data[1] = 1;
+    gTasks[taskId].data[2] = IndexOfSpritePaletteTag(TAG_APPLAUSE_METER);
+    return taskId;
 }
 
-__attribute__((naked)) void Task_ApplauseOverflowAnimation(void)
+static void Task_ApplauseOverflowAnimation(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080DD1F4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DD262\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD1F8\n\t"
-        "	ldrh r0, [r2, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080DD1FC\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD1F4: .4byte gTasks\n\t"
-        "_080DD1F8:\n\t"
-        "	ldrh r0, [r2, #0x10]\n\t"
-        "	subs r0, #1\n\t"
-        "_080DD1FC:\n\t"
-        "	strh r0, [r2, #0x10]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	movs r3, #0x84\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r2, [r4, #0x10]\n\t"
-        "	ldr r3, _080DD268\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BlendPalette\n\t"
-        "	movs r1, #0x10\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DD22E\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _080DD262\n\t"
-        "_080DD22E:\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	movs r1, #1\n\t"
-        "	eors r0, r1\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	ldr r0, _080DD26C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _080DD262\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x1f\n\t"
-        "	bl BlendPalette\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DD262:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD268: .4byte 0x00007FFF\n\t"
-        "_080DD26C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    // Skip every other frame.
+    if (++gTasks[taskId].data[0] == 1)
+    {
+        gTasks[taskId].data[0] = 0;
+
+        // Alternate between normal colors and white.
+        if (gTasks[taskId].data[3] == 0)
+            gTasks[taskId].data[4]++;
+        else
+            gTasks[taskId].data[4]--;
+
+        BlendPalette(OBJ_PLTT_ID(gTasks[taskId].data[2]) + 8, 1, gTasks[taskId].data[4], RGB_WHITE);
+
+        // At the maximum or minimum blending, switch directions.
+        if (gTasks[taskId].data[4] == 0 || gTasks[taskId].data[4] == 16)
+        {
+            gTasks[taskId].data[3] ^= 1;
+
+            // Continue the animation until the applause meter is cleared.
+            if (eContest.applauseLevel < 5)
+            {
+                BlendPalette(OBJ_PLTT_ID(gTasks[taskId].data[2]) + 8, 1, 0, RGB_RED);
+                DestroyTask(taskId);
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void StartMoveApplauseMeterOnscreen(void)
+static void SlideApplauseMeterIn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080DD2C0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r3, _080DD2C4\n\t"
-        "	ldr r4, _080DD2C8\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _080DD2CC\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD2C0: .4byte Task_MoveApplauseMeterOnscreen + 1\n\t"
-        "_080DD2C4: .4byte gSprites\n\t"
-        "_080DD2C8: .4byte gContestResources\n\t"
-        "_080DD2CC: .4byte 0x0000FFBA\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateTask(Task_SlideApplauseMeterIn, 10);
+    gSprites[eContest.applauseMeterSpriteId].x2 = -70;
+    gSprites[eContest.applauseMeterSpriteId].invisible = FALSE;
+    eContest.applauseMeterIsMoving = TRUE;
 }
 
-__attribute__((naked)) void Task_MoveApplauseMeterOnscreen(void)
+static void Task_SlideApplauseMeterIn(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r4, _080DD340\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DD344\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r0, _080DD348\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r5, #0xd0\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrh r5, [r1, #0x1c]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	ldrh r5, [r2, #0x24]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r0, [r2, #0x24]\n\t"
-        "	ldrb r0, [r1, #0x1c]\n\t"
-        "	strh r0, [r1, #0x1c]\n\t"
-        "	movs r1, #0x24\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DD31C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x24]\n\t"
-        "_080DD31C:\n\t"
-        "	movs r5, #0x24\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD338\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DD338:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD340: .4byte gContestResources\n\t"
-        "_080DD344: .4byte gSprites\n\t"
-        "_080DD348: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Sprite *sprite = &gSprites[eContest.applauseMeterSpriteId];
+
+    gTasks[taskId].data[10] += 1664;
+    sprite->x2 += gTasks[taskId].data[10] >> 8;
+    gTasks[taskId].data[10] = gTasks[taskId].data[10] & 0xFF;
+    if (sprite->x2 > 0)
+        sprite->x2 = 0;
+    if (sprite->x2 == 0)
+    {
+        eContest.applauseMeterIsMoving = FALSE;
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void TryMoveApplauseMeterOffscreen(void)
+static void SlideApplauseMeterOut(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _080DD378\n\t"
-        "	ldr r4, _080DD37C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DD380\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	b _080DD3A4\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD378: .4byte gSprites\n\t"
-        "_080DD37C: .4byte gContestResources\n\t"
-        "_080DD380:\n\t"
-        "	ldr r0, _080DD3AC\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "_080DD3A4:\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD3AC: .4byte Task_MoveApplauseMeterOffscreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[eContest.applauseMeterSpriteId].invisible == TRUE)
+    {
+        eContest.applauseMeterIsMoving = FALSE;
+    }
+    else
+    {
+        CreateTask(Task_SlideApplauseMeterOut, 10);
+        gSprites[eContest.applauseMeterSpriteId].x2 = 0;
+        eContest.applauseMeterIsMoving = TRUE;
+    }
 }
 
-__attribute__((naked)) void Task_MoveApplauseMeterOffscreen(void)
+static void Task_SlideApplauseMeterOut(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r5, _080DD430\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DD434\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldr r0, _080DD438\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrh r1, [r2, #0x1c]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r3, #0x24]\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strh r1, [r3, #0x24]\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	strh r0, [r2, #0x1c]\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	movs r1, #0x46\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _080DD400\n\t"
-        "	ldr r0, _080DD43C\n\t"
-        "	strh r0, [r3, #0x24]\n\t"
-        "_080DD400:\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080DD428\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x41\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DD428:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD430: .4byte gContestResources\n\t"
-        "_080DD434: .4byte gSprites\n\t"
-        "_080DD438: .4byte gTasks\n\t"
-        "_080DD43C: .4byte 0x0000FFBA\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Sprite *sprite = &gSprites[eContest.applauseMeterSpriteId];
+
+    gTasks[taskId].data[10] += 1664;
+    sprite->x2 -= gTasks[taskId].data[10] >> 8;
+    gTasks[taskId].data[10] = gTasks[taskId].data[10] & 0xFF;
+    if (sprite->x2 < -70)
+        sprite->x2 = -70;
+    if (sprite->x2 == -70)
+    {
+        sprite->invisible = TRUE;
+        eContest.applauseMeterIsMoving = FALSE;
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void ShowAndUpdateApplauseMeter(void)
+static void ShowAndUpdateApplauseMeter(s8 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080DD478\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DD47C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	strh r4, [r1, #8]\n\t"
-        "	ldr r0, _080DD480\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD478: .4byte Task_ShowAndUpdateApplauseMeter + 1\n\t"
-        "_080DD47C: .4byte gTasks\n\t"
-        "_080DD480: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_ShowAndUpdateApplauseMeter, 5);
+
+    gTasks[taskId].data[0] = unused;
+    eContest.isShowingApplauseMeter = TRUE;
 }
 
-__attribute__((naked)) void Task_ShowAndUpdateApplauseMeter(void)
+static void Task_ShowAndUpdateApplauseMeter(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080DD4A8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DD4B8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080DD4AC\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DD4B2\n\t"
-        "	b _080DD500\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD4A8: .4byte gTasks\n\t"
-        "_080DD4AC:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080DD4D4\n\t"
-        "	b _080DD500\n\t"
-        "_080DD4B2:\n\t"
-        "	bl StartMoveApplauseMeterOnscreen\n\t"
-        "	b _080DD4C8\n\t"
-        "_080DD4B8:\n\t"
-        "	ldr r0, _080DD4D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD500\n\t"
-        "_080DD4C8:\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	b _080DD500\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD4D0: .4byte gContestResources\n\t"
-        "_080DD4D4:\n\t"
-        "	ldrh r0, [r4, #0x1e]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #0x1e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	ble _080DD500\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1e]\n\t"
-        "	bl UpdateApplauseMeter\n\t"
-        "	ldr r0, _080DD508\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DD500:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD508: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gTasks[taskId].data[10])
+    {
+    case 0:
+        SlideApplauseMeterIn();
+        gTasks[taskId].data[10]++;
+        break;
+    case 1:
+        if (!eContest.applauseMeterIsMoving)
+        {
+            gTasks[taskId].data[10]++;
+        }
+        break;
+    case 2:
+        if (gTasks[taskId].data[11]++ > 20)
+        {
+            gTasks[taskId].data[11] = 0;
+            UpdateApplauseMeter();
+            eContest.isShowingApplauseMeter = FALSE;
+            DestroyTask(taskId);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void HideApplauseMeterNoAnim(void)
+static void UNUSED HideApplauseMeterNoAnim(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _080DD540\n\t"
-        "	ldr r0, _080DD544\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD540: .4byte gSprites\n\t"
-        "_080DD544: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    gSprites[eContest.applauseMeterSpriteId].x2 = 0;
+    gSprites[eContest.applauseMeterSpriteId].invisible = FALSE;
 }
 
-__attribute__((naked)) void ShowApplauseMeterNoAnim(void)
+static void UNUSED ShowApplauseMeterNoAnim(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _080DD568\n\t"
-        "	ldr r0, _080DD56C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x58\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD568: .4byte gSprites\n\t"
-        "_080DD56C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    gSprites[eContest.applauseMeterSpriteId].invisible = TRUE;
 }
 
-__attribute__((naked)) void sub_080DD570(void)
+#define tDelay  data[10]
+#define tFrame  data[11]
+#define tCycles data[12]
+
+static void AnimateAudience(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DD58C\n\t"
-        "	movs r1, #0xf\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r0, _080DD590\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD58C: .4byte sub_080DD594 + 1\n\t"
-        "_080DD590: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateTask(Task_AnimateAudience, 15);
+    eContest.animatingAudience = TRUE;
 }
 
-
-__attribute__((naked)) void sub_080DD594(void)
+static void Task_AnimateAudience(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080DD5D0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x1c]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r4, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #6\n\t"
-        "	ble _080DD61E\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x1c]\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD5DC\n\t"
-        "	ldr r0, _080DD5D4\n\t"
-        "	ldr r1, _080DD5D8\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Copy\n\t"
-        "	b _080DD5F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD5D0: .4byte gTasks\n\t"
-        "_080DD5D4: .4byte gHeap + 0x19000\n\t"
-        "_080DD5D8: .4byte 0x06002000\n\t"
-        "_080DD5DC:\n\t"
-        "	ldr r0, _080DD624\n\t"
-        "	ldr r1, _080DD628\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Copy\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_080DD5F0:\n\t"
-        "	ldr r1, _080DD62C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0x1e]\n\t"
-        "	movs r2, #1\n\t"
-        "	eors r1, r2\n\t"
-        "	strh r1, [r0, #0x1e]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bne _080DD61E\n\t"
-        "	ldr r0, _080DD630\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DD61E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD624: .4byte gHeap + 0x18000\n\t"
-        "_080DD628: .4byte 0x06002000\n\t"
-        "_080DD62C: .4byte gTasks\n\t"
-        "_080DD630: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[taskId].tDelay++ > 6)
+    {
+        gTasks[taskId].tDelay = 0;
+        if (gTasks[taskId].tFrame == 0)
+        {
+            RequestDma3Copy(eContestAudienceFrame2_Gfx, (void *)(BG_SCREEN_ADDR(4)), 0x1000, 1);
+        }
+        else
+        {
+            RequestDma3Copy(eUnzippedContestAudience_Gfx, (void *)(BG_SCREEN_ADDR(4)), 0x1000, 1);
+            gTasks[taskId].tCycles++;
+        }
+
+        gTasks[taskId].tFrame ^= 1;
+
+        if (gTasks[taskId].tCycles == 9)
+        {
+            eContest.animatingAudience = FALSE;
+            DestroyTask(taskId);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080DD634(void)
+#undef tDelay
+#undef tFrame
+#undef tCycles
+
+#define tBlendColor       data[0]
+#define tBlendCoeff       data[1]
+#define tBlendDir         data[2]
+#define tTargetBlendCoeff data[3]
+#define tBlendDelay       data[10]
+
+static void BlendAudienceBackground(s8 excitementDir, s8 blendDir)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	ldr r0, _080DD674\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _080DD69C\n\t"
-        "	ldr r7, _080DD678\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _080DD680\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080DD67C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x13\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	b _080DD6B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD674: .4byte sub_080DD6E4 + 1\n\t"
-        "_080DD678: .4byte 0x0000237E\n\t"
-        "_080DD67C: .4byte gContestResources\n\t"
-        "_080DD680:\n\t"
-        "	ldr r2, _080DD698\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x13\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r3, #0\n\t"
-        "	b _080DD6B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD698: .4byte gContestResources\n\t"
-        "_080DD69C:\n\t"
-        "	movs r7, #0\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _080DD6AC\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r3, #0xc\n\t"
-        "	b _080DD6B0\n\t"
-        "_080DD6AC:\n\t"
-        "	movs r5, #0xc\n\t"
-        "	movs r3, #0\n\t"
-        "_080DD6B0:\n\t"
-        "	ldr r2, _080DD6DC\n\t"
-        "_080DD6B2:\n\t"
-        "	ldr r1, _080DD6E0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r7, [r0, #8]\n\t"
-        "	strh r5, [r0, #0xa]\n\t"
-        "	asrs r1, r4, #0x18\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	strh r3, [r0, #0xe]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #7]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD6DC: .4byte gContestResources\n\t"
-        "_080DD6E0: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_BlendAudienceBackground, 10);
+    u16 blendColor;
+    u8 blendCoeff;
+    u8 targetBlendCoeff;
+
+    if (excitementDir > 0)
+    {
+        blendColor = RGB(30, 27, 8);
+        if (blendDir > 0)
+        {
+            // Blend to yellow (amount depends on applause meter)
+            blendCoeff = 0;
+            targetBlendCoeff = eContest.applauseLevel * 3;
+        }
+        else
+        {
+            // Blend back to original
+            blendCoeff = eContest.applauseLevel * 3;
+            targetBlendCoeff = 0;
+        }
+    }
+    else
+    {
+        blendColor = RGB_BLACK;
+        if (blendDir > 0)
+        {
+            // Blend to black
+            blendCoeff = 0;
+            targetBlendCoeff = 12;
+        }
+        else
+        {
+            // Black back to original
+            blendCoeff = 12;
+            targetBlendCoeff = 0;
+        }
+    }
+    gTasks[taskId].tBlendColor = blendColor;
+    gTasks[taskId].tBlendCoeff = blendCoeff;
+    gTasks[taskId].tBlendDir = blendDir;
+    gTasks[taskId].tTargetBlendCoeff = targetBlendCoeff;
+    // Because this isn't set to TRUE here, the main task doesn't wait for the color blend
+    // Unclear if this was intentional or not (perhaps waiting added too much delay). In any case it does nothing now
+    eContest.waitForAudienceBlend = FALSE;
+
 }
 
-__attribute__((naked)) void sub_080DD6E4(void)
+static void Task_BlendAudienceBackground(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r2, _080DD714\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	ldrh r0, [r3, #0x1c]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r3, #0x1c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DD760\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3, #0x1c]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DD718\n\t"
-        "	ldrh r0, [r3, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _080DD71C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD714: .4byte gTasks\n\t"
-        "_080DD718:\n\t"
-        "	ldrh r0, [r3, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "_080DD71C:\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	ldrb r2, [r4, #0xa]\n\t"
-        "	ldrh r3, [r4, #8]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BlendPalette\n\t"
-        "	ldrb r2, [r4, #0xa]\n\t"
-        "	ldrh r3, [r4, #8]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BlendPalette\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080DD760\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080DD768\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #7]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "_080DD760:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD768: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[taskId].tBlendDelay++ >= 0)
+    {
+        gTasks[taskId].tBlendDelay = 0;
+        if (gTasks[taskId].tBlendDir > 0)
+            gTasks[taskId].tBlendCoeff++;
+        else
+            gTasks[taskId].tBlendCoeff--;
+
+        BlendPalette(BG_PLTT_ID(1) + 1,  1, gTasks[taskId].tBlendCoeff, gTasks[taskId].tBlendColor);
+        BlendPalette(BG_PLTT_ID(1) + 10, 1, gTasks[taskId].tBlendCoeff, gTasks[taskId].tBlendColor);
+
+        if (gTasks[taskId].tBlendCoeff == gTasks[taskId].tTargetBlendCoeff)
+        {
+            DestroyTask(taskId);
+            eContest.waitForAudienceBlend = FALSE;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080DD76C(void)
+#undef tBlendColor
+#undef tBlendCoeff
+#undef tTargetBlendCoeff
+#undef tBlendDelay
+
+static void ShowHideNextTurnGfx(bool8 show)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080DD808\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, sb\n\t"
-        "	ldr r6, _080DD80C\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r7, #0\n\t"
-        "_080DD78A:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DD820\n\t"
-        "	mov r2, sl\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080DD820\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetTurnOrderNumberGfx\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x11\n\t"
-        "	ldr r2, _080DD810\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _080DD814\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, [r3, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r2, _080DD818\n\t"
-        "	ldr r0, _080DD81C\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r0, [r3, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r3, #5\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	b _080DD83A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD808: .4byte gContestResources\n\t"
-        "_080DD80C: .4byte gSprites\n\t"
-        "_080DD810: .4byte 0x06010040\n\t"
-        "_080DD814: .4byte 0x04000008\n\t"
-        "_080DD818: .4byte sNextTurnSpriteYPositions\n\t"
-        "_080DD81C: .4byte gContestantTurnOrder\n\t"
-        "_080DD820:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "_080DD83A:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r7, #0x1c\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DD78A\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (eContestantStatus[i].turnOrderMod != 0 && show)
+        {
+            CpuCopy32(GetTurnOrderNumberGfx(i), (void *)(OBJ_VRAM0 + (gSprites[eContestGfxState[i].nextTurnSpriteId].oam.tileNum + 2) * 32), 32);
+            gSprites[eContestGfxState[i].nextTurnSpriteId].y = sNextTurnSpriteYPositions[gContestantTurnOrder[i]];
+            gSprites[eContestGfxState[i].nextTurnSpriteId].invisible = FALSE;
+        }
+        else
+        {
+            gSprites[eContestGfxState[i].nextTurnSpriteId].invisible = TRUE;
+        }
+    }
 }
 
-__attribute__((naked)) void GetTurnOrderNumberGfx(void)
+static const u8 *GetTurnOrderNumberGfx(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DD87C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldrb r1, [r2, #0x10]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _080DD884\n\t"
-        "	ldrb r0, [r2, #0x19]\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldr r1, _080DD880\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _080DD886\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD87C: .4byte gContestResources\n\t"
-        "_080DD880: .4byte gContestNextTurnNumbersGfx\n\t"
-        "_080DD884:\n\t"
-        "	ldr r0, _080DD88C\n\t"
-        "_080DD886:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD88C: .4byte gContestNextTurnRandomGfx\n\t"
-        ".syntax divided\n\t"
-    );
+    if (eContestantStatus[contestant].turnOrderMod != 1)
+        return gContestNextTurnRandomGfx;
+    else
+        return gContestNextTurnNumbersGfx + eContestantStatus[contestant].nextTurnOrder * 32;
 }
 
-__attribute__((naked)) void sub_080DD890(void)
+static void DrawUnnervedSymbols(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0x11\n\t"
-        "	mov sb, r0\n\t"
-        "_080DD8AA:\n\t"
-        "	ldr r0, _080DD944\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, #0xd\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DD92E\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD92E\n\t"
-        "	ldr r0, _080DD948\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r6, r5, #2\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_080DAEAC\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	adds r4, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r5, #3\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	movs r0, #0x63\n\t"
-        "	bl PlaySE\n\t"
-        "_080DD92E:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _080DD8AA\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD944: .4byte gContestResources\n\t"
-        "_080DD948: .4byte gContestantTurnOrder\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i = 0;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (eContestAppealResults.unnervedPokes[i] != 0 && !Contest_IsMonsTurnDisabled(i))
+        {
+            u32 contestantOffset = gContestantTurnOrder[i] * 5 + 2;
+            u16 symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_SWIRL);
+
+            ContestBG_FillBoxWithIncrementingTile(0, symbolOffset, 20, contestantOffset, 2, 1, 17, 1);
+            symbolOffset += 16;
+            ContestBG_FillBoxWithIncrementingTile(0, symbolOffset, 20, contestantOffset + 1, 2, 1, 17, 1);
+            PlaySE(SE_CONTEST_ICON_CHANGE);
+        }
+    }
 }
 
-__attribute__((naked)) bool8 IsContestantAllowedToCombo(u8 contestant)
+bool8 IsContestantAllowedToCombo(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080DD97C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DD976\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DD980\n\t"
-        "_080DD976:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DD982\n\t"
-        "	.align 2, 0\n\t"
-        "_080DD97C: .4byte gContestResources\n\t"
-        "_080DD980:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DD982:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (eContestantStatus[contestant].repeatedMove || eContestantStatus[contestant].nervous)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_080DD988(void)
+static void SetBgForCurtainDrop(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r4, #4\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #8\n\t"
-        "	bl GetGpuReg\n\t"
-        "	mov r6, sp\n\t"
-        "	adds r6, #2\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl GetGpuReg\n\t"
-        "	add r5, sp, #4\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r1\n\t"
-        "	strb r4, [r5]\n\t"
-        "	ldrh r1, [r6]\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080DDA9C\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r4, _080DDAA0\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldr r4, _080DDAA4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r1, [r1, #0x28]\n\t"
-        "	ldr r2, _080DDAA8\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, _080DDAAC\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _080DDAB0\n\t"
-        "	movs r6, #4\n\t"
-        "_080DDA54:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	lsls r3, r5, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r6\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r6\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DDA54\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDA9C: .4byte gBattle_BG1_X\n\t"
-        "_080DDAA0: .4byte gBattle_BG1_Y\n\t"
-        "_080DDAA4: .4byte gContestResources\n\t"
-        "_080DDAA8: .4byte 0x05000400\n\t"
-        "_080DDAAC: .4byte gContestCurtainTilemap\n\t"
-        "_080DDAB0: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u16 bg0Cnt, bg1Cnt, bg2Cnt;
+
+    bg1Cnt = GetGpuReg(REG_OFFSET_BG1CNT);
+    ((vBgCnt *)&bg1Cnt)->priority = 0;
+    ((vBgCnt *)&bg1Cnt)->screenSize = 2;
+    ((vBgCnt *)&bg1Cnt)->areaOverflowMode = 0;
+    ((vBgCnt *)&bg1Cnt)->charBaseBlock = 0;
+
+    SetGpuReg(REG_OFFSET_BG1CNT, bg1Cnt);
+
+    bg0Cnt = GetGpuReg(REG_OFFSET_BG0CNT);
+    bg2Cnt = GetGpuReg(REG_OFFSET_BG2CNT);
+    ((vBgCnt *)&bg0Cnt)->priority = 1;
+    ((vBgCnt *)&bg2Cnt)->priority = 1;
+
+    SetGpuReg(REG_OFFSET_BG0CNT, bg0Cnt);
+    SetGpuReg(REG_OFFSET_BG2CNT, bg2Cnt);
+
+    gBattle_BG1_X = DISPLAY_WIDTH;
+    gBattle_BG1_Y = DISPLAY_HEIGHT;
+    SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X);
+    SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y);
+
+    CpuFill32(0, gContestResources->contestBgTilemaps[1], 0x1000);
+
+    CopyToBgTilemapBuffer(1, gContestCurtainTilemap, 0, 0);
+    Contest_SetBgCopyFlags(1);
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        gSprites[eContestGfxState[i].sliderHeartSpriteId].oam.priority = 1;
+        gSprites[eContestGfxState[i].nextTurnSpriteId].oam.priority = 1;
+    }
 }
 
-__attribute__((naked)) void sub_080DDAB4(void)
+static void UpdateContestantBoxOrder(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r1, _080DDB70\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Fill\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp]\n\t"
-        "	ldr r6, _080DDB74\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #0x28]\n\t"
-        "	ldr r2, _080DDB78\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl GetGpuReg\n\t"
-        "	add r3, sp, #4\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #5\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r4, #0xd\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080DDB7C\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r0, _080DDB80\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r7, _080DDB84\n\t"
-        "_080DDB2E:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	lsls r3, r5, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DDB2E\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDB70: .4byte 0x06008000\n\t"
-        "_080DDB74: .4byte gContestResources\n\t"
-        "_080DDB78: .4byte 0x05000400\n\t"
-        "_080DDB7C: .4byte gBattle_BG1_X\n\t"
-        "_080DDB80: .4byte gBattle_BG1_Y\n\t"
-        "_080DDB84: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u16 bg1Cnt;
+
+    RequestDma3Fill(0,(void *)(BG_CHAR_ADDR(2)), 0x2000, 1);
+    CpuFill32(0, gContestResources->contestBgTilemaps[1], 0x1000);
+    Contest_SetBgCopyFlags(1);
+    bg1Cnt = GetGpuReg(REG_OFFSET_BG1CNT);
+    ((vBgCnt *) &bg1Cnt)->priority = 1;
+    ((vBgCnt *) &bg1Cnt)->screenSize = 0;
+    ((vBgCnt *) &bg1Cnt)->areaOverflowMode = 0;
+    ((vBgCnt *) &bg1Cnt)->charBaseBlock = 2;
+
+    SetGpuReg(REG_OFFSET_BG1CNT, bg1Cnt);
+
+    gBattle_BG1_X = 0;
+    gBattle_BG1_Y = 0;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        gSprites[eContestGfxState[i].sliderHeartSpriteId].oam.priority = 0;
+        gSprites[eContestGfxState[i].nextTurnSpriteId].oam.priority = 0;
+    }
 }
 
-__attribute__((naked)) void sub_080DDB88(void)
+static void Task_StartDropCurtainAtRoundEnd(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _080DDBB8\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080DDBBC\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x62\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	ldr r1, _080DDBC0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080DDBC4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDBB8: .4byte gBattle_BG1_X\n\t"
-        "_080DDBBC: .4byte gBattle_BG1_Y\n\t"
-        "_080DDBC0: .4byte gTasks\n\t"
-        "_080DDBC4: .4byte sub_080DDBC8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gBattle_BG1_X = 0;
+    gBattle_BG1_Y = DISPLAY_HEIGHT;
+    PlaySE12WithPanning(SE_CONTEST_CURTAIN_FALL, 0);
+    gTasks[taskId].func = Task_UpdateCurtainDropAtRoundEnd;
 }
 
-__attribute__((naked)) void sub_080DDBC8(void)
+static void Task_UpdateCurtainDropAtRoundEnd(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r1, _080DDC00\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DDBE0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080DDBE0:\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DDBFA\n\t"
-        "	ldr r0, _080DDC04\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	strh r2, [r1, #0xa]\n\t"
-        "	strh r2, [r1, #0xc]\n\t"
-        "	ldr r0, _080DDC08\n\t"
-        "	str r0, [r1]\n\t"
-        "_080DDBFA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDC00: .4byte gBattle_BG1_Y\n\t"
-        "_080DDC04: .4byte gTasks\n\t"
-        "_080DDC08: .4byte sub_080DDC0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if ((s16)(gBattle_BG1_Y -= 7) < 0)
+        gBattle_BG1_Y = 0;
+    if (gBattle_BG1_Y == 0)
+    {
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].data[2] = 0;
+        gTasks[taskId].func = Task_ResetForNextRound;
+    }
 }
 
-__attribute__((naked)) void sub_080DDC0C(void)
+static void Task_ResetForNextRound(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _080DDC30\n\t"
-        "	lsls r3, r4, #2\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080DDC90\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _080DDC34\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080DDC3E\n\t"
-        "	b _080DDD18\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDC30: .4byte gTasks\n\t"
-        "_080DDC34:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080DDCEE\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080DDD08\n\t"
-        "	b _080DDD18\n\t"
-        "_080DDC3E:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	ldr r5, _080DDC84\n\t"
-        "	ldr r3, _080DDC88\n\t"
-        "_080DDC46:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _080DDC46\n\t"
-        "	bl FillContestantWindowBgs\n\t"
-        "	bl sub_080DBFC8\n\t"
-        "	bl sub_080DAE00\n\t"
-        "	bl DrawContestantWindows\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080DD76C\n\t"
-        "	bl sub_080DBBB0\n\t"
-        "	ldr r0, _080DDC8C\n\t"
-        "	adds r1, r6, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080DDD18\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDC84: .4byte gContestResources\n\t"
-        "_080DDC88: .4byte gContestantTurnOrder\n\t"
-        "_080DDC8C: .4byte gTasks\n\t"
-        "_080DDC90:\n\t"
-        "	ldr r0, _080DDCD8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080DDCE8\n\t"
-        "	ldr r0, _080DDCDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	bl sub_080DA094\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DDCB6\n\t"
-        "	bl sub_080DB204\n\t"
-        "_080DDCB6:\n\t"
-        "	ldr r4, _080DDCE0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DDCE4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetTaskFuncWithFollowupFunc\n\t"
-        "	bl ContestPrintLinkStandby\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080DDD18\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDCD8: .4byte gLinkContestFlags\n\t"
-        "_080DDCDC: .4byte gContestResources\n\t"
-        "_080DDCE0: .4byte Task_LinkContest_CommunicateAppealsState + 1\n\t"
-        "_080DDCE4: .4byte sub_080D9900 + 1\n\t"
-        "_080DDCE8:\n\t"
-        "	bl sub_080DB204\n\t"
-        "	b _080DDCFE\n\t"
-        "_080DDCEE:\n\t"
-        "	ldr r0, _080DDD04\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DDD18\n\t"
-        "_080DDCFE:\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080DDD18\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDD04: .4byte gContestResources\n\t"
-        "_080DDD08:\n\t"
-        "	bl sub_080DAFE8\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	ldr r0, _080DDD20\n\t"
-        "	str r0, [r5]\n\t"
-        "_080DDD18:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDD20: .4byte sub_080DDD58 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+            eContest.prevTurnOrder[i] = gContestantTurnOrder[i];
+        FillContestantWindowBgs();
+        UpdateBlendTaskContestantsData();
+        DrawConditionStars();
+        DrawContestantWindows();
+        ShowHideNextTurnGfx(TRUE);
+        UpdateSliderHeartSpriteYPositions();
+        gTasks[taskId].data[0] = 1;
+        break;
+    case 1:
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+        {
+            u8 taskId2;
+
+            eContest.waitForLink = TRUE;
+            if (IsPlayerLinkLeader())
+                SetContestantStatusesForNextRound();
+            taskId2 = CreateTask(Task_LinkContest_CommunicateAppealsState, 0);
+            SetTaskFuncWithFollowupFunc(taskId2, Task_LinkContest_CommunicateAppealsState, Task_EndWaitForLink);
+            ContestPrintLinkStandby();
+            gTasks[taskId].data[0] = 2;
+        }
+        else
+        {
+            SetContestantStatusesForNextRound();
+            gTasks[taskId].data[0] = 3;
+        }
+        break;
+    case 2:
+        if (!eContest.waitForLink)
+            gTasks[taskId].data[0] = 3;
+        break;
+    case 3:
+        DrawStatusSymbols();
+        SwapMoveDescAndContestTilemaps();
+        gTasks[taskId].data[0] = 0;
+        gTasks[taskId].func = Task_WaitRaiseCurtainAtRoundEnd;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080DDD24(void)
+static void Task_UpdateRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r1, _080DDD4C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xa0\n\t"
-        "	ble _080DDD48\n\t"
-        "	ldr r0, _080DDD50\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080DDD54\n\t"
-        "	str r0, [r1]\n\t"
-        "_080DDD48:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDD4C: .4byte gBattle_BG1_Y\n\t"
-        "_080DDD50: .4byte gTasks\n\t"
-        "_080DDD54: .4byte sub_080D9CE4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if ((s16)(gBattle_BG1_Y += 7) > DISPLAY_HEIGHT)
+        gTasks[taskId].func = Task_UpdateContestantBoxOrder;
 }
 
-__attribute__((naked)) void sub_080DDD58(void)
+static void Task_WaitRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DDD78\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1, #0xc]\n\t"
-        "	movs r3, #0xc\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _080DDD7C\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	b _080DDDB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDD78: .4byte gTasks\n\t"
-        "_080DDD7C:\n\t"
-        "	ldrh r3, [r1, #0xa]\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r0, [r1, r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DDD9A\n\t"
-        "	ldrh r2, [r1, #8]\n\t"
-        "	movs r4, #8\n\t"
-        "	ldrsh r0, [r1, r4]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _080DDD96\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080DDDB8\n\t"
-        "_080DDD96:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	b _080DDDB6\n\t"
-        "_080DDD9A:\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r2, [r1, r3]\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DDDB4\n\t"
-        "	strh r2, [r1, #0xa]\n\t"
-        "	strh r2, [r1, #0xc]\n\t"
-        "	ldr r0, _080DDDB0\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080DDDB8\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDDB0: .4byte sub_080DDDC0 + 1\n\t"
-        "_080DDDB4:\n\t"
-        "	subs r0, #1\n\t"
-        "_080DDDB6:\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "_080DDDB8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[taskId].data[2] < 10)
+    {
+        gTasks[taskId].data[2]++;
+    }
+    else
+    {
+        if (gTasks[taskId].data[1] == 0)
+        {
+            if (gTasks[taskId].data[0] == 16)
+                gTasks[taskId].data[1]++;
+            else
+                gTasks[taskId].data[0]++;
+        }
+        else
+        {
+            if (gTasks[taskId].data[0] == 0)
+            {
+                gTasks[taskId].data[1] = 0;
+                gTasks[taskId].data[2] = 0;
+                gTasks[taskId].func = Task_StartRaiseCurtainAtRoundEnd;
+            }
+            else
+            {
+                gTasks[taskId].data[0]--;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080DDDC0(void)
+static void Task_StartRaiseCurtainAtRoundEnd(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DDDE0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _080DDDE4\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _080DDDF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDDE0: .4byte gTasks\n\t"
-        "_080DDDE4:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	movs r0, #0x61\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	ldr r0, _080DDDFC\n\t"
-        "	str r0, [r4]\n\t"
-        "_080DDDF4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDDFC: .4byte sub_080DDD24 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[taskId].data[2] < 10)
+    {
+        gTasks[taskId].data[2]++;
+    }
+    else
+    {
+        gTasks[taskId].data[2] = 0;
+        PlaySE12WithPanning(SE_CONTEST_CURTAIN_RISE, 0);
+        gTasks[taskId].func = Task_UpdateRaiseCurtainAtRoundEnd;
+    }
 }
 
-__attribute__((naked)) void sub_080DDE00(void)
+#define tAnimId data[0]
+
+static void AnimateSliderHearts(u8 animId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r6, _080DDEE8\n\t"
-        "	ldr r5, _080DDEEC\n\t"
-        "_080DDE12:\n\t"
-        "	bl AllocOamMatrix\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r1, [r1, #0x14]\n\t"
-        "	lsls r4, r7, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r3, r1, #4\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	movs r2, #0x3f\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	mov ip, r2\n\t"
-        "	mov r2, ip\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #3]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r2, [r0, #1]\n\t"
-        "	movs r3, #4\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r2, r1\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r1, r8\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080DDEB0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl AnimateSprite\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r3, #5\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080DDEB0:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _080DDE12\n\t"
-        "	ldr r0, _080DDEF0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DDEF4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _080DDEEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #7]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDEE8: .4byte gSprites\n\t"
-        "_080DDEEC: .4byte gContestResources\n\t"
-        "_080DDEF0: .4byte sub_080DDEF8 + 1\n\t"
-        "_080DDEF4: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 taskId;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        gSprites[eContestGfxState[i].sliderHeartSpriteId].oam.matrixNum = AllocOamMatrix();
+        gSprites[eContestGfxState[i].sliderHeartSpriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
+        StartSpriteAffineAnim(&gSprites[eContestGfxState[i].sliderHeartSpriteId], animId);
+        if (animId == SLIDER_HEART_ANIM_APPEAR)
+        {
+            AnimateSprite(&gSprites[eContestGfxState[i].sliderHeartSpriteId]);
+            gSprites[eContestGfxState[i].sliderHeartSpriteId].invisible = FALSE;
+        }
+    }
+    taskId = CreateTask(Task_WaitForSliderHeartAnim, 5);
+    gTasks[taskId].tAnimId = animId;
+    eContest.sliderHeartsAnimating = TRUE;
 }
 
-__attribute__((naked)) void sub_080DDEF8(void)
+static void Task_WaitForSliderHeartAnim(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _080DDF8C\n\t"
-        "	ldr r3, _080DDF90\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080DDF86\n\t"
-        "	ldr r0, _080DDF94\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DDF50\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	movs r2, #4\n\t"
-        "_080DDF30:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DDF30\n\t"
-        "_080DDF50:\n\t"
-        "	movs r4, #0\n\t"
-        "_080DDF52:\n\t"
-        "	ldr r5, _080DDF90\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0x14]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DDF8C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DDF52\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #7]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080DDF86:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDF8C: .4byte gSprites\n\t"
-        "_080DDF90: .4byte gContestResources\n\t"
-        "_080DDF94: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void SanitizeMove(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	movs r0, #0xb1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _080DDFA8\n\t"
-        "	movs r1, #1\n\t"
-        "_080DDFA8:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void SanitizeSpecies(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _080DDFC4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _080DDFBE\n\t"
-        "	movs r1, #0\n\t"
-        "_080DDFBE:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DDFC4: .4byte SPECIAL_BufferTMHMMoveName\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    if (gSprites[eContestGfxState[0].sliderHeartSpriteId].affineAnimEnded)
+    {
+        if ((u8)gTasks[taskId].tAnimId == SLIDER_HEART_ANIM_DISAPPEAR)
+        {
+            for (i = 0; i < CONTESTANT_COUNT; i++)
+                gSprites[eContestGfxState[i].sliderHeartSpriteId].invisible = TRUE;
+        }
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+            FreeSpriteOamMatrix(&gSprites[eContestGfxState[i].sliderHeartSpriteId]);
+        eContest.sliderHeartsAnimating = FALSE;
+        DestroyTask(taskId);
+    }
 }
 
+#undef tAnimId
 
-
-__attribute__((naked)) void sub_080DDFC8(void)
+static u16 SanitizeMove(u16 move)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r4, _080DE02C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	bl SanitizeMove\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r1, _080DE030\n\t"
-        "	lsls r0, r7, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl SanitizeSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memset\n\t"
-        "	bl ClearBattleAnimationVars\n\t"
-        "	ldr r1, _080DE034\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r1, #3\n\t"
-        "_080DE00C:\n\t"
-        "	strb r2, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _080DE00C\n\t"
-        "	cmp r5, #0x90\n\t"
-        "	beq _080DE084\n\t"
-        "	cmp r5, #0x90\n\t"
-        "	bgt _080DE042\n\t"
-        "	cmp r5, #0x4c\n\t"
-        "	beq _080DE0DC\n\t"
-        "	cmp r5, #0x4c\n\t"
-        "	bgt _080DE038\n\t"
-        "	cmp r5, #0xd\n\t"
-        "	beq _080DE0DC\n\t"
-        "	b _080DE106\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE02C: .4byte gContestResources\n\t"
-        "_080DE030: .4byte gContestMons\n\t"
-        "_080DE034: .4byte gBattleMonForms\n\t"
-        "_080DE038:\n\t"
-        "	cmp r5, #0x82\n\t"
-        "	beq _080DE0DC\n\t"
-        "	cmp r5, #0x8f\n\t"
-        "	beq _080DE0DC\n\t"
-        "	b _080DE106\n\t"
-        "_080DE042:\n\t"
-        "	cmp r5, #0xd8\n\t"
-        "	beq _080DE0C4\n\t"
-        "	cmp r5, #0xd8\n\t"
-        "	bgt _080DE050\n\t"
-        "	cmp r5, #0xae\n\t"
-        "	beq _080DE05E\n\t"
-        "	b _080DE106\n\t"
-        "_080DE050:\n\t"
-        "	cmp r5, #0xda\n\t"
-        "	beq _080DE0D0\n\t"
-        "	movs r0, #0x88\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _080DE084\n\t"
-        "	b _080DE106\n\t"
-        "_080DE05E:\n\t"
-        "	ldr r0, _080DE07C\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	subs r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _080DE074\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bne _080DE100\n\t"
-        "_080DE074:\n\t"
-        "	ldr r1, _080DE080\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DE104\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE07C: .4byte gSpeciesInfo\n\t"
-        "_080DE080: .4byte gAnimMoveTurn\n\t"
-        "_080DE084:\n\t"
-        "	ldr r6, _080DE0BC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0, #0x1b]\n\t"
-        "	ldr r5, _080DE0C0\n\t"
-        "	lsls r4, r4, #6\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl SanitizeSpecies\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, [r2, #0x18]\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	ldr r2, [r2, #0x18]\n\t"
-        "	adds r5, #0x38\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [r2, #0x10]\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	b _080DE106\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE0BC: .4byte gContestResources\n\t"
-        "_080DE0C0: .4byte gContestMons\n\t"
-        "_080DE0C4:\n\t"
-        "	ldr r1, _080DE0CC\n\t"
-        "	movs r0, #0xff\n\t"
-        "	b _080DE104\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE0CC: .4byte gAnimFriendship\n\t"
-        "_080DE0D0:\n\t"
-        "	ldr r1, _080DE0D8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DE104\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE0D8: .4byte gAnimFriendship\n\t"
-        "_080DE0DC:\n\t"
-        "	ldr r0, _080DE0F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x5a\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DE100\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _080DE0FC\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080DE106\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE0F8: .4byte gContestResources\n\t"
-        "_080DE0FC: .4byte gAnimMoveTurn\n\t"
-        "_080DE100:\n\t"
-        "	ldr r1, _080DE110\n\t"
-        "	movs r0, #1\n\t"
-        "_080DE104:\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080DE106:\n\t"
-        "	bl sub_080DE1C0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE110: .4byte gAnimMoveTurn\n\t"
-        ".syntax divided\n\t"
-    );
+    if (move >= MOVES_COUNT)
+        move = MOVE_POUND;
+    return move;
 }
 
-
-__attribute__((naked)) void sub_080DE114(void)
+static u16 SanitizeSpecies(u16 species)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080DE13C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x5a\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE136\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080DE136:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE13C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    if (species >= NUM_SPECIES)
+        species = SPECIES_NONE;
+    return species;
 }
 
-__attribute__((naked)) void sub_080DE140(void)
+static void SetMoveSpecificAnimData(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r6, _080DE17C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	strb r4, [r0, #5]\n\t"
-        "	ldr r5, _080DE180\n\t"
-        "	lsls r4, r4, #6\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl SanitizeSpecies\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, [r2, #0x18]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, [r2, #0x18]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	adds r5, #0x3c\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [r1, #0xc]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE17C: .4byte gContestResources\n\t"
-        "_080DE180: .4byte gContestMons\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u16 move = SanitizeMove(eContestantStatus[contestant].currMove);
+    u16 species = SanitizeSpecies(gContestMons[contestant].species);
+    u8 targetContestant;
+
+    memset(&gContestResources->moveAnim->species, 0, 20);
+    ClearBattleAnimationVars();
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        gBattleMonForms[i] = 0;
+    switch (move)
+    {
+    case MOVE_CURSE:
+        if (gSpeciesInfo[species].types[0] == TYPE_GHOST || gSpeciesInfo[species].types[1] == TYPE_GHOST)
+            gAnimMoveTurn = 0;
+        else
+            gAnimMoveTurn = 1;
+        break;
+    case MOVE_TRANSFORM:
+    case MOVE_ROLE_PLAY:
+        targetContestant = eContestantStatus[contestant].contestantAnimTarget;
+        gContestResources->moveAnim->targetSpecies = SanitizeSpecies(gContestMons[targetContestant].species);
+        gContestResources->moveAnim->targetPersonality = gContestMons[targetContestant].personality;
+        gContestResources->moveAnim->hasTargetAnim = TRUE;
+        break;
+    case MOVE_RETURN:
+        gAnimFriendship = MAX_FRIENDSHIP;
+        break;
+    case MOVE_FRUSTRATION:
+        gAnimFriendship = 0;
+        break;
+    case MOVE_SOLAR_BEAM:
+    case MOVE_RAZOR_WIND:
+    case MOVE_SKULL_BASH:
+    case MOVE_SKY_ATTACK:
+        if (eContest.moveAnimTurnCount == 0)
+        {
+            eContest.moveAnimTurnCount = 2;
+            gAnimMoveTurn = 0;
+        }
+        else
+        {
+            gAnimMoveTurn = 1;
+        }
+        break;
+    }
+    SetBattleTargetSpritePosition();
 }
 
-__attribute__((naked)) void sub_080DE184(void)
+static void ClearMoveAnimData(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DE1B0\n\t"
-        "	bl CreateInvisibleSpriteWithCallback\n\t"
-        "	ldr r1, _080DE1B4\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r0, _080DE1B8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DE1BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl InitSpriteAffineAnim\n\t"
-        "	bl sub_080DE1C0\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE1B0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DE1B4: .4byte gBattlerSpriteIds\n\t"
-        "_080DE1B8: .4byte gBattlerTarget\n\t"
-        "_080DE1BC: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(gContestResources->moveAnim, 0, sizeof(struct ContestMoveAnimData));
+    if (eContest.moveAnimTurnCount != 0)
+        eContest.moveAnimTurnCount--;
 }
 
-__attribute__((naked)) void sub_080DE1C0(void)
+static void SetMoveAnimAttackerData(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080DE204\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	lsls r4, r0, #4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r0, _080DE208\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetBattlerSpriteCoord\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetBattlerSpriteCoord\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	adds r4, #0x3e\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE204: .4byte gBattlerSpriteIds\n\t"
-        "_080DE208: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    gContestResources->moveAnim->contestant = contestant;
+    gContestResources->moveAnim->species = SanitizeSpecies(gContestMons[contestant].species);
+    gContestResources->moveAnim->personality = gContestMons[contestant].personality;
+    gContestResources->moveAnim->otId = gContestMons[contestant].otId;
 }
 
-__attribute__((naked)) void SelectContestMoveBankTarget(void)
+static void CreateInvisibleBattleTargetSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r2, _080DE22C\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bhi _080DE2C4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DE230\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE22C: .4byte gBattleMoves\n\t"
-        "_080DE230: .4byte 0x080DE234\n\t"
-        "_080DE234: @ jump table\n\t"
-        "	.4byte _080DE2C4 @ case 0\n\t"
-        "	.4byte _080DE2C4 @ case 1\n\t"
-        "	.4byte _080DE2B8 @ case 2\n\t"
-        "	.4byte _080DE2C4 @ case 3\n\t"
-        "	.4byte _080DE2C4 @ case 4\n\t"
-        "	.4byte _080DE2C4 @ case 5\n\t"
-        "	.4byte _080DE2C4 @ case 6\n\t"
-        "	.4byte _080DE2C4 @ case 7\n\t"
-        "	.4byte _080DE2C4 @ case 8\n\t"
-        "	.4byte _080DE2C4 @ case 9\n\t"
-        "	.4byte _080DE2C4 @ case 10\n\t"
-        "	.4byte _080DE2C4 @ case 11\n\t"
-        "	.4byte _080DE2C4 @ case 12\n\t"
-        "	.4byte _080DE2C4 @ case 13\n\t"
-        "	.4byte _080DE2C4 @ case 14\n\t"
-        "	.4byte _080DE2C4 @ case 15\n\t"
-        "	.4byte _080DE2B8 @ case 16\n\t"
-        "	.4byte _080DE2C4 @ case 17\n\t"
-        "	.4byte _080DE2C4 @ case 18\n\t"
-        "	.4byte _080DE2C4 @ case 19\n\t"
-        "	.4byte _080DE2C4 @ case 20\n\t"
-        "	.4byte _080DE2C4 @ case 21\n\t"
-        "	.4byte _080DE2C4 @ case 22\n\t"
-        "	.4byte _080DE2C4 @ case 23\n\t"
-        "	.4byte _080DE2C4 @ case 24\n\t"
-        "	.4byte _080DE2C4 @ case 25\n\t"
-        "	.4byte _080DE2C4 @ case 26\n\t"
-        "	.4byte _080DE2C4 @ case 27\n\t"
-        "	.4byte _080DE2C4 @ case 28\n\t"
-        "	.4byte _080DE2C4 @ case 29\n\t"
-        "	.4byte _080DE2C4 @ case 30\n\t"
-        "	.4byte _080DE2C4 @ case 31\n\t"
-        "	.4byte _080DE2C4 @ case 32\n\t"
-        "_080DE2B8:\n\t"
-        "	ldr r1, _080DE2C0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080DE2C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE2C0: .4byte gBattlerTarget\n\t"
-        "_080DE2C4:\n\t"
-        "	ldr r1, _080DE2D0\n\t"
-        "	movs r0, #3\n\t"
-        "_080DE2C8:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE2D0: .4byte gBattlerTarget\n\t"
-        ".syntax divided\n\t"
-    );
+    gBattlerSpriteIds[B_POSITION_OPPONENT_RIGHT] = CreateInvisibleSpriteWithCallback(SpriteCallbackDummy);
+    InitSpriteAffineAnim(&gSprites[gBattlerSpriteIds[gBattlerTarget]]);
+    SetBattleTargetSpritePosition();
 }
 
-__attribute__((naked)) void Contest_PrintTextToBg0WindowStd(void)
+static void SetBattleTargetSpritePosition(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	strb r2, [r0, #8]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	subs r1, #0x12\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Sprite *sprite = &gSprites[gBattlerSpriteIds[B_POSITION_OPPONENT_RIGHT]];
+
+    sprite->x2 = 0;
+    sprite->y2 = 0;
+    sprite->x = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_X);
+    sprite->y = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_Y);
+    sprite->invisible = TRUE;
 }
 
-__attribute__((naked)) void Contest_StartTextPrinter(void)
+static void SetMoveTargetPosition(u16 move)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r5, #1\n\t"
-        "	strb r5, [r0, #5]\n\t"
-        "	strb r3, [r0, #6]\n\t"
-        "	movs r2, #2\n\t"
-        "	strb r2, [r0, #7]\n\t"
-        "	strb r3, [r0, #8]\n\t"
-        "	strb r2, [r0, #9]\n\t"
-        "	strb r3, [r0, #0xa]\n\t"
-        "	strb r3, [r0, #0xb]\n\t"
-        "	mov r4, sp\n\t"
-        "	ldrb r3, [r4, #0xc]\n\t"
-        "	subs r2, #0x12\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	mov r3, sp\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	ldrb r0, [r3, #0xd]\n\t"
-        "	ands r2, r0\n\t"
-        "	strb r2, [r3, #0xd]\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DE388\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	b _080DE3AC\n\t"
-        "_080DE388:\n\t"
-        "	ldr r0, _080DE398\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE39C\n\t"
-        "	movs r1, #4\n\t"
-        "	b _080DE3A4\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE398: .4byte gLinkContestFlags\n\t"
-        "_080DE39C:\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "_080DE3A4:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "_080DE3AC:\n\t"
-        "	movs r0, #8\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gBattleMoves[move].target)
+    {
+    case MOVE_TARGET_USER_OR_SELECTED:
+    case MOVE_TARGET_USER:
+        gBattlerTarget = B_POSITION_PLAYER_RIGHT;
+        break;
+    case MOVE_TARGET_SELECTED:
+    case MOVE_TARGET_RANDOM:
+    case MOVE_TARGET_BOTH:
+    case MOVE_TARGET_FOES_AND_ALLY:
+    default:
+        gBattlerTarget = B_POSITION_OPPONENT_RIGHT;
+        break;
+    }
 }
 
-__attribute__((naked)) void ContestBG_FillBoxWithIncrementingTile(void)
+static void Contest_PrintTextToBg0WindowStd(u32 windowId, const u8 *b)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	mov r7, r8\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "	lsrs r7, r7, #0x18\n\t"
-        "	mov r8, r7\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	asrs r6, r6, #0x10\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl WriteSequenceToBgTilemapBuffer\n\t"
-        "	mov r0, r8\n\t"
-        "	bl Contest_SetBgCopyFlags\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printerTemplate;
+
+    printerTemplate.currentChar = b;
+    printerTemplate.windowId = windowId;
+    printerTemplate.fontId = FONT_NORMAL;
+    printerTemplate.x = 0;
+    printerTemplate.y = 2;
+    printerTemplate.currentX = 0;
+    printerTemplate.currentY = 2;
+    printerTemplate.letterSpacing = 0;
+    printerTemplate.lineSpacing = 0;
+    printerTemplate.unk = 0;
+    printerTemplate.fgColor = 15;
+    printerTemplate.bgColor = 0;
+    printerTemplate.shadowColor = 8;
+
+    AddTextPrinter(&printerTemplate, 0, 0);
+    PutWindowTilemap(windowId);
+    Contest_SetBgCopyFlags(0);
 }
 
-__attribute__((naked)) void ContestBG_FillBoxWithTile(void)
+static void Contest_StartTextPrinter(const u8 *currChar, bool32 b)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	ldr r6, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	bl ContestBG_FillBoxWithIncrementingTile\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printerTemplate;
+    u8 speed;
+
+    printerTemplate.currentChar = currChar;
+    printerTemplate.windowId = WIN_GENERAL_TEXT;
+    printerTemplate.fontId = FONT_NORMAL;
+    printerTemplate.x = 0;
+    printerTemplate.y = 2;
+    printerTemplate.currentX = 0;
+    printerTemplate.currentY = 2;
+    printerTemplate.letterSpacing = 0;
+    printerTemplate.lineSpacing = 0;
+    printerTemplate.unk = 0;
+    printerTemplate.fgColor = 1;
+    printerTemplate.bgColor = 0;
+    printerTemplate.shadowColor = 8;
+
+    if (!b)
+    {
+        AddTextPrinter(&printerTemplate, 0, 0);
+    }
+    else
+    {
+        if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+            speed = 4;
+        else
+            speed = GetPlayerTextSpeedDelay();
+        AddTextPrinter(&printerTemplate, speed, 0);
+    }
+
+    PutWindowTilemap(WIN_GENERAL_TEXT);
+    Contest_SetBgCopyFlags(0);
 }
 
-__attribute__((naked)) void Contest_RunTextPrinters(void)
+static void ContestBG_FillBoxWithIncrementingTile(u8 bg, u16 firstTileNum, u8 x, u8 y, u8 width, u8 height, u8 paletteSlot, s16 tileNumData)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	movs r0, #8\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    WriteSequenceToBgTilemapBuffer(bg, firstTileNum, x, y, width, height, paletteSlot, tileNumData);
+    Contest_SetBgCopyFlags(bg);
 }
 
-void Contest_SetBgCopyFlags(u32 flagIndex)
+static void ContestBG_FillBoxWithTile(u8 bg, u16 firstTileNum, u8 x, u8 y, u8 width, u8 height, u8 paletteSlot)
+{
+    ContestBG_FillBoxWithIncrementingTile(bg, firstTileNum, x, y, width, height, paletteSlot, 0);
+}
+
+static bool32 Contest_RunTextPrinters(void)
+{
+    RunTextPrinters();
+    return IsTextPrinterActive(WIN_GENERAL_TEXT);
+}
+
+static void Contest_SetBgCopyFlags(u32 flagIndex)
 {
     sContestBgCopyFlags |= 1 << flagIndex;
 }
 
-__attribute__((naked)) void ResetContestLinkResults(void)
+void ResetContestLinkResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r6, _080DE4A8\n\t"
-        "	ldr r5, _080DE4AC\n\t"
-        "	movs r4, #0\n\t"
-        "_080DE486:\n\t"
-        "	adds r3, r0, #1\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	movs r2, #3\n\t"
-        "_080DE48C:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r4, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _080DE48C\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _080DE486\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE4A8: .4byte gSaveBlock2Ptr\n\t"
-        "_080DE4AC: .4byte 0x00000624\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    s32 j;
+
+    for(i = 0; i < CONTEST_CATEGORIES_COUNT; i++)
+        for(j = 0; j < CONTESTANT_COUNT; j++)
+            gSaveBlock2Ptr->contestLinkResults[i][j] = 0;
 }
 
-__attribute__((naked)) void sub_080DE4B0(void)
+bool8 SaveContestWinner(u8 rank)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r1, _080DE500\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE4EE\n\t"
-        "_080DE4E0:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	bgt _080DE4EE\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE4E0\n\t"
-        "_080DE4EE:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DE508\n\t"
-        "	ldr r0, _080DE504\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _080DE508\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DE698\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE500: .4byte gContestFinalStandings\n\t"
-        "_080DE504: .4byte gContestPlayerMonIndex\n\t"
-        "_080DE508:\n\t"
-        "	ldr r0, _080DE51C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080DE554\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DE520\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE51C: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080DE520: .4byte 0x080DE524\n\t"
-        "_080DE524: @ jump table\n\t"
-        "	.4byte _080DE554 @ case 0\n\t"
-        "	.4byte _080DE538 @ case 1\n\t"
-        "	.4byte _080DE53E @ case 2\n\t"
-        "	.4byte _080DE544 @ case 3\n\t"
-        "	.4byte _080DE54A @ case 4\n\t"
-        "_080DE538:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #3\n\t"
-        "	b _080DE54E\n\t"
-        "_080DE53E:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #6\n\t"
-        "	b _080DE54E\n\t"
-        "_080DE544:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #9\n\t"
-        "	b _080DE54E\n\t"
-        "_080DE54A:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0xc\n\t"
-        "_080DE54E:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "_080DE554:\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r1, #0xfe\n\t"
-        "	bne _080DE55C\n\t"
-        "	b _080DE658\n\t"
-        "_080DE55C:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080DE6B0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r2, _080DE5E0\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r7, r3, #5\n\t"
-        "	ldr r6, _080DE5E4\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	ldr r4, _080DE5E8\n\t"
-        "	lsls r5, r5, #6\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x38\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r2]\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	adds r2, r5, r4\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	ldr r3, _080DE5EC\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r1, _080DE5F0\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r2]\n\t"
-        "	adds r6, r7, r6\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, #0x16\n\t"
-        "	adds r4, #0xd\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080DE5F4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE5FC\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _080DE5F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	b _080DE60A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE5E0: .4byte gSaveBlock1Ptr\n\t"
-        "_080DE5E4: .4byte 0x00002E90\n\t"
-        "_080DE5E8: .4byte gContestMons\n\t"
-        "_080DE5EC: .4byte 0x00002E98\n\t"
-        "_080DE5F0: .4byte 0x00002E94\n\t"
-        "_080DE5F4: .4byte gLinkContestFlags\n\t"
-        "_080DE5F8: .4byte 0x00002EAE\n\t"
-        "_080DE5FC:\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _080DE628\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r3, _080DE62C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "_080DE60A:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DE63C\n\t"
-        "	ldr r0, _080DE630\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080DE634\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r3, _080DE638\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080DE696\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE628: .4byte gSpecialVar_ContestRank\n\t"
-        "_080DE62C: .4byte 0x00002EAE\n\t"
-        "_080DE630: .4byte gSaveBlock1Ptr\n\t"
-        "_080DE634: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080DE638: .4byte 0x00002E9A\n\t"
-        "_080DE63C:\n\t"
-        "	ldr r0, _080DE650\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _080DE654\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080DE696\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE650: .4byte gSaveBlock1Ptr\n\t"
-        "_080DE654: .4byte 0x00002E9A\n\t"
-        "_080DE658:\n\t"
-        "	ldr r6, _080DE6A8\n\t"
-        "	ldr r4, _080DE6AC\n\t"
-        "	lsls r5, r5, #6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x38\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r6, #4]\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0xb\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x16\n\t"
-        "	adds r4, #0xd\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, r8\n\t"
-        "	strb r2, [r6, #0xa]\n\t"
-        "_080DE696:\n\t"
-        "	movs r0, #1\n\t"
-        "_080DE698:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE6A8: .4byte gCurContestWinner\n\t"
-        "_080DE6AC: .4byte gContestMons\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 captionId = Random() % NUM_PAINTING_CAPTIONS;
+
+    // Get the index of the winner among the contestants
+    for (i = 0; i < CONTESTANT_COUNT - 1; i++)
+        if (gContestFinalStandings[i] == 0)
+            break;
+
+    // Exit if attempting to save a Pokémon other than the player's to the museum
+    if (rank == CONTEST_SAVE_FOR_MUSEUM && i != gContestPlayerMonIndex)
+        return FALSE;
+
+    // Adjust the random painting caption depending on the category
+    switch (gSpecialVar_ContestCategory)
+    {
+    case CONTEST_CATEGORY_COOL:
+        captionId += NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_COOL;
+        break;
+    case CONTEST_CATEGORY_BEAUTY:
+        captionId += NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_BEAUTY;
+        break;
+    case CONTEST_CATEGORY_CUTE:
+        captionId += NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_CUTE;
+        break;
+    case CONTEST_CATEGORY_SMART:
+        captionId += NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_SMART;
+        break;
+    case CONTEST_CATEGORY_TOUGH:
+        captionId += NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_TOUGH;
+        break;
+    }
+
+    if (rank != CONTEST_SAVE_FOR_ARTIST)
+    {
+        // Save winner in the saveblock
+        // Used to save any winner for the Contest Hall or the Museum
+        // but excludes the temporary save used by the artist
+        u8 id = GetContestWinnerSaveIdx(rank, TRUE);
+        gSaveBlock1Ptr->contestWinners[id].personality = gContestMons[i].personality;
+        gSaveBlock1Ptr->contestWinners[id].species = gContestMons[i].species;
+        gSaveBlock1Ptr->contestWinners[id].trainerId = gContestMons[i].otId;
+        StringCopy(gSaveBlock1Ptr->contestWinners[id].monName, gContestMons[i].nickname);
+        StringCopy(gSaveBlock1Ptr->contestWinners[id].trainerName, gContestMons[i].trainerName);
+        if(gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
+            gSaveBlock1Ptr->contestWinners[id].contestRank = CONTEST_RANK_LINK;
+        else
+            gSaveBlock1Ptr->contestWinners[id].contestRank = gSpecialVar_ContestRank;
+
+        if (rank != CONTEST_SAVE_FOR_MUSEUM)
+            gSaveBlock1Ptr->contestWinners[id].contestCategory = gSpecialVar_ContestCategory;
+        else
+            gSaveBlock1Ptr->contestWinners[id].contestCategory = captionId;
+    }
+    else
+    {
+        // Set the most recent winner so the artist can show the player their painting
+        gCurContestWinner.personality = gContestMons[i].personality;
+        gCurContestWinner.trainerId = gContestMons[i].otId;
+        gCurContestWinner.species = gContestMons[i].species;
+        StringCopy(gCurContestWinner.monName, gContestMons[i].nickname);
+        StringCopy(gCurContestWinner.trainerName, gContestMons[i].trainerName);
+        gCurContestWinner.contestCategory = captionId;
+    }
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080DE6B0(void)
+// Rank is either a regular contest rank (for saving winners to show in the Contest Hall)
+// Or one of two special IDs listed below (for saving winners to show in Museum, or from the artist)
+// If just retrieving the index where the winner *would* go, shift is FALSE
+// If actually preparing to insert the winner into the saveblock, shift is TRUE
+u8 GetContestWinnerSaveIdx(u8 rank, bool8 shift)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bgt _080DE700\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _080DE700\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080DE6EE\n\t"
-        "	movs r2, #5\n\t"
-        "	ldr r0, _080DE6F4\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r4, _080DE6F8\n\t"
-        "	ldr r3, _080DE6FC\n\t"
-        "_080DE6D0:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldm r1!, {r5, r6, r7}\n\t"
-        "	stm r0!, {r5, r6, r7}\n\t"
-        "	ldm r1!, {r5, r6, r7}\n\t"
-        "	stm r0!, {r5, r6, r7}\n\t"
-        "	ldm r1!, {r5, r6}\n\t"
-        "	stm r0!, {r5, r6}\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bgt _080DE6D0\n\t"
-        "_080DE6EE:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080DE742\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE6F4: .4byte gSaveBlock1Ptr\n\t"
-        "_080DE6F8: .4byte 0x00002E90\n\t"
-        "_080DE6FC: .4byte 0x00002E70\n\t"
-        "_080DE700:\n\t"
-        "	ldr r0, _080DE714\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080DE740\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DE718\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE714: .4byte gSpecialVar_ContestCategory\n\t"
-        "_080DE718: .4byte 0x080DE71C\n\t"
-        "_080DE71C: @ jump table\n\t"
-        "	.4byte _080DE730 @ case 0\n\t"
-        "	.4byte _080DE734 @ case 1\n\t"
-        "	.4byte _080DE738 @ case 2\n\t"
-        "	.4byte _080DE73C @ case 3\n\t"
-        "	.4byte _080DE740 @ case 4\n\t"
-        "_080DE730:\n\t"
-        "	movs r0, #8\n\t"
-        "	b _080DE742\n\t"
-        "_080DE734:\n\t"
-        "	movs r0, #9\n\t"
-        "	b _080DE742\n\t"
-        "_080DE738:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _080DE742\n\t"
-        "_080DE73C:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	b _080DE742\n\t"
-        "_080DE740:\n\t"
-        "	movs r0, #0xc\n\t"
-        "_080DE742:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    switch (rank)
+    {
+    case CONTEST_RANK_NORMAL:
+    case CONTEST_RANK_SUPER:
+    case CONTEST_RANK_HYPER:
+    case CONTEST_RANK_MASTER:
+        if (shift)
+        {
+            for (i = NUM_CONTEST_HALL_WINNERS - 1; i > 0; i--)
+                memcpy(&gSaveBlock1Ptr->contestWinners[i], &gSaveBlock1Ptr->contestWinners[i - 1], sizeof(struct ContestWinner));
+        }
+        return CONTEST_WINNER_HALL_1 - 1;
+    default:
+//  case CONTEST_SAVE_FOR_MUSEUM:
+//  case CONTEST_SAVE_FOR_ARTIST:
+        switch (gSpecialVar_ContestCategory)
+        {
+        case CONTEST_CATEGORY_COOL:
+            return CONTEST_WINNER_MUSEUM_COOL - 1;
+        case CONTEST_CATEGORY_BEAUTY:
+            return CONTEST_WINNER_MUSEUM_BEAUTY - 1;
+        case CONTEST_CATEGORY_CUTE:
+            return CONTEST_WINNER_MUSEUM_CUTE - 1;
+        case CONTEST_CATEGORY_SMART:
+            return CONTEST_WINNER_MUSEUM_SMART - 1;
+        case CONTEST_CATEGORY_TOUGH:
+        default:
+            return CONTEST_WINNER_MUSEUM_TOUGH - 1;
+        }
+    }
 }
 
-__attribute__((naked)) void ClearContestWinnerPicsInContestHall(void)
+void ClearContestWinnerPicsInContestHall(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _080DE77C\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r4, _080DE780\n\t"
-        "	ldr r3, _080DE784\n\t"
-        "_080DE754:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ldm r1!, {r5, r6, r7}\n\t"
-        "	stm r0!, {r5, r6, r7}\n\t"
-        "	ldm r1!, {r5, r6, r7}\n\t"
-        "	stm r0!, {r5, r6, r7}\n\t"
-        "	ldm r1!, {r5, r6}\n\t"
-        "	stm r0!, {r5, r6}\n\t"
-        "	adds r3, #0x20\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _080DE754\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE77C: .4byte gSaveBlock1Ptr\n\t"
-        "_080DE780: .4byte 0x00002E90\n\t"
-        "_080DE784: .4byte gDefaultContestWinners\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < MUSEUM_CONTEST_WINNERS_START; i++)
+        gSaveBlock1Ptr->contestWinners[i] = gDefaultContestWinners[i];
 }
 
-__attribute__((naked)) void sub_080DE788(void)
+static void SetContestLiveUpdateFlags(u8 contestant)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r2, _080DE8C0\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r5, [r3, #0x10]\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	movs r7, #1\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE7DA\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080DE7DA\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE7DA\n\t"
-        "	ldr r1, [r3, #0x1c]\n\t"
-        "	lsls r2, r4, #4\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r3, [r1, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "_080DE7DA:\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	lsls r2, r4, #3\n\t"
-        "	subs r0, r2, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r5, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE802\n\t"
-        "	ldr r0, [r3, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "_080DE802:\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r2, [r3, #0x10]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE82E\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE82E\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	bne _080DE82E\n\t"
-        "	ldr r0, [r3, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "_080DE82E:\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	subs r0, r7, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2, #0x15]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE856\n\t"
-        "	ldrb r0, [r2, #0x16]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE856\n\t"
-        "	ldr r0, [r3, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "_080DE856:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080DE85A:\n\t"
-        "	cmp r3, r4\n\t"
-        "	beq _080DE888\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE888\n\t"
-        "	ldr r0, [r1, #0x1c]\n\t"
-        "	lsls r2, r4, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #0xc]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #0xc]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "_080DE888:\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DE85A\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	subs r0, r7, r4\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrb r3, [r1, #0xc]\n\t"
-        "	movs r0, #6\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE8AE\n\t"
-        "	ldrb r1, [r1, #0xb]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE8C4\n\t"
-        "_080DE8AE:\n\t"
-        "	ldr r0, [r2, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	b _080DE8FE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE8C0: .4byte gContestResources\n\t"
-        "_080DE8C4:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE8FE\n\t"
-        "	ldr r2, [r2, #0x1c]\n\t"
-        "	lsls r3, r4, #4\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r0, [r2, #0xc]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r0, [r1, #0xe]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, [r1, #0x1c]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	strh r0, [r3]\n\t"
-        "_080DE8FE:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	subs r0, r7, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #0x15]\n\t"
-        "	movs r5, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE922\n\t"
-        "	ldr r0, [r2, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "_080DE922:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _080DE952\n\t"
-        "	ldr r3, [r2, #0x10]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE952\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DE952\n\t"
-        "	ldr r0, [r2, #0x1c]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "_080DE952:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    if (!eContestExcitement.frozen
+        && eContestExcitement.moveExcitement > 0
+        && !eContestantStatus[contestant].repeatedMove)
+    {
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_EXCITING_APPEAL;
+        gContestResources->tv[contestant].madeExcitingAppeal = TRUE;
+    }
+
+    if (eContestantStatus[contestant].nervous)
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_GOT_NERVOUS;
+
+    if (!eContestExcitement.frozen
+        && eContestExcitement.moveExcitement != 0
+        && eContestExcitement.excitementAppealBonus == 60)
+    {
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_MAXED_EXCITEMENT;
+    }
+
+    if (eContestantStatus[contestant].usedComboMove
+        && eContestantStatus[contestant].completedCombo)
+    {
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_USED_COMBO;
+    }
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (i != contestant && eContestantStatus[i].jam != 0)
+        {
+            gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_STARTLED_OTHER;
+            gContestResources->tv[i].winnerFlags |= CONTESTLIVE_FLAG_GOT_STARTLED;
+        }
+    }
+
+    if (eContestantStatus[contestant].numTurnsSkipped != 0
+        || eContestantStatus[contestant].noMoreTurns)
+    {
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_SKIPPED_TURN;
+    }
+    else if (!eContestantStatus[contestant].nervous)
+    {
+        gContestResources->tv[contestant].winnerFlags |= CONTESTLIVE_FLAG_MADE_APPEAL;
+        gContestResources->tv[contestant].madeAppeal = TRUE;
+        gContestResources->tv[contestant].appeals[eContest.appealNumber] = eContestantStatus[contestant].currMove;
+    }
+
+    if (eContestantStatus[contestant].repeatedMove)
+        gContestResources->tv[contestant].loserFlags |= CONTESTLIVE_FLAG_REPEATED_MOVE;
+
+    if (eContest.applauseLevel == 4
+        && !eContestExcitement.frozen
+        && eContestExcitement.moveExcitement != 0)
+    {
+        gContestResources->tv[contestant].loserFlags |= CONTESTLIVE_FLAG_MISSED_EXCITEMENT;
+    }
 }
 
-__attribute__((naked)) void sub_080DE958(void)
+#define APPEAL_MOVES_END 0xFFFF
+
+static void CalculateContestLiveUpdateData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x38\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _080DE998\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0xc\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0x14\n\t"
-        "	str r3, [sp, #0x2c]\n\t"
-        "	mov r7, sp\n\t"
-        "	adds r7, #2\n\t"
-        "	str r7, [sp, #0x24]\n\t"
-        "	ldr r5, _080DE99C\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #0x11\n\t"
-        "_080DE988:\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DE9A0\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	b _080DE9A6\n\t"
-        "	.align 2, 0\n\t"
-        "_080DE998: .4byte gContestResources\n\t"
-        "_080DE99C: .4byte gContestFinalStandings\n\t"
-        "_080DE9A0:\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080DE9A6\n\t"
-        "	lsrs r1, r2, #0x18\n\t"
-        "_080DE9A6:\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _080DE988\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #0xd]\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	str r1, [sp, #0x30]\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r4\n\t"
-        "_080DE9CA:\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	cmp r4, r2\n\t"
-        "	beq _080DE9F6\n\t"
-        "	ldr r1, _080DEB94\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	add r1, sl\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r1, r6]\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	cmp r2, #0x32\n\t"
-        "	bgt _080DE9F6\n\t"
-        "	ldr r7, _080DEB98\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, [r0, #0x1c]\n\t"
-        "	add r2, sb\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "_080DE9F6:\n\t"
-        "	ldr r1, _080DEB98\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	mov r3, sb\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DEA12\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	movs r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "_080DEA12:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080DEB9C\n\t"
-        "	add r2, sl\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r2, r6]\n\t"
-        "	ldr r7, _080DEB9C\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r7, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080DEA3E\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "_080DEA2A:\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _080DEA3E\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r3, r6]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r2, r7]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080DEA2A\n\t"
-        "_080DEA3E:\n\t"
-        "	cmp r5, #4\n\t"
-        "	bne _080DEA5C\n\t"
-        "	ldr r1, _080DEBA0\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DEA5C\n\t"
-        "	ldr r2, _080DEB98\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, [r0, #0x1c]\n\t"
-        "	add r2, sb\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "_080DEA5C:\n\t"
-        "	movs r3, #0\n\t"
-        "	mov ip, r3\n\t"
-        "	mov r8, r3\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080DEB9C\n\t"
-        "	add r0, sl\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r6, [r0, r7]\n\t"
-        "	str r6, [sp, #0x34]\n\t"
-        "	ldr r2, _080DEB9C\n\t"
-        "	ldr r0, _080DEBA4\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_080DEA78:\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r2, r7]\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _080DEA86\n\t"
-        "	movs r7, #1\n\t"
-        "	mov ip, r7\n\t"
-        "_080DEA86:\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r3, r7]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _080DEA96\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "_080DEA96:\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _080DEA78\n\t"
-        "	mov r1, ip\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DEABC\n\t"
-        "	mov r2, r8\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DEABC\n\t"
-        "	ldr r3, _080DEB98\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, [r0, #0x1c]\n\t"
-        "	add r2, sb\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "_080DEABC:\n\t"
-        "	ldr r6, _080DEB98\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	mov r7, sb\n\t"
-        "	adds r2, r7, r0\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DEAD8\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xd]\n\t"
-        "_080DEAD8:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	add sb, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	add sl, r1\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	bgt _080DEAE8\n\t"
-        "	b _080DE9CA\n\t"
-        "_080DEAE8:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	mov r1, sp\n\t"
-        "_080DEAF2:\n\t"
-        "	strh r3, [r1]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #4\n\t"
-        "	ble _080DEAF2\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _080DEBA8\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _080DEB98\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, [sp, #0x30]\n\t"
-        "_080DEB16:\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3, #0x1c]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	mov ip, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DEB58\n\t"
-        "	ldr r0, _080DEB98\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	ldr r3, [sp, #0x28]\n\t"
-        "	mov r4, sp\n\t"
-        "	movs r5, #4\n\t"
-        "_080DEB34:\n\t"
-        "	ldr r0, [r6, #0x1c]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _080DEB48\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080DEB4E\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080DEB48:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_080DEB4E:\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r4, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _080DEB34\n\t"
-        "_080DEB58:\n\t"
-        "	mov r4, ip\n\t"
-        "	cmp r4, #4\n\t"
-        "	ble _080DEB16\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r6, [sp, #0x2c]\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r7, [sp, #0x28]\n\t"
-        "	ldrb r3, [r7]\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r4, #1\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _080DEBA8\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080DEBC8\n\t"
-        "	ldr r5, [sp, #0x2c]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #2\n\t"
-        "_080DEB80:\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _080DEBAC\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	movs r6, #1\n\t"
-        "	b _080DEBBE\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEB94: .4byte gContestMonTotalPoints\n\t"
-        "_080DEB98: .4byte gContestResources\n\t"
-        "_080DEB9C: .4byte gContestMonRound1Points\n\t"
-        "_080DEBA0: .4byte gContestFinalStandings\n\t"
-        "_080DEBA4: .4byte gContestMonRound2Points\n\t"
-        "_080DEBA8: .4byte 0x0000FFFF\n\t"
-        "_080DEBAC:\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _080DEBBE\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080DEBBE:\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _080DEB80\n\t"
-        "_080DEBC8:\n\t"
-        "	bl Random\n\t"
-        "	ldr r1, _080DEBFC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r4, [r1, #0x1c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	add sp, #0x38\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEBFC: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 loser;
+    s32 i, j;
+    bool32 notLastInRound1, notLastInRound2;
+    u16 appealMoves[CONTEST_NUM_APPEALS + 1];
+    u8 numMoveUses[CONTEST_NUM_APPEALS + 1];
+    u16 moveCandidates[CONTEST_NUM_APPEALS];
+    u8 winner;
+    u8 mostUses;
+    u8 numMoveCandidates;
+
+    loser = 0;
+    winner = 0;
+
+    // Get loser/winner ids
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (gContestFinalStandings[i] == 0)
+            winner = i;
+        else if (gContestFinalStandings[i] == CONTESTANT_COUNT - 1)
+            loser = i;
+    }
+
+    // Set flags for commenting on loser
+    gContestResources->tv[loser].loserFlags |= CONTESTLIVE_FLAG_LOST;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (i != winner && gContestMonTotalPoints[winner] - gContestMonTotalPoints[i] <= 50)
+            gContestResources->tv[i].loserFlags |= CONTESTLIVE_FLAG_LOST_SMALL_MARGIN;
+
+        if (!gContestResources->tv[i].madeExcitingAppeal)
+            gContestResources->tv[i].loserFlags |= CONTESTLIVE_FLAG_NO_EXCITEMENT;
+
+        for (j = 0; j < CONTESTANT_COUNT; j++)
+        {
+            if (gContestMonRound1Points[i] < gContestMonRound1Points[j])
+                break;
+        }
+        if (j == CONTESTANT_COUNT && gContestFinalStandings[i] != 0)
+            gContestResources->tv[i].loserFlags |= CONTESTLIVE_FLAG_BLEW_LEAD;
+
+        notLastInRound1 = FALSE;
+        notLastInRound2 = FALSE;
+        for (j = 0; j < CONTESTANT_COUNT; j++)
+        {
+            if (gContestMonRound1Points[i] > gContestMonRound1Points[j])
+                notLastInRound1 = TRUE;
+            if (gContestMonRound2Points[i] > gContestMonRound2Points[j])
+                notLastInRound2 = TRUE;
+        }
+        if (!notLastInRound1 && !notLastInRound2)
+            gContestResources->tv[i].loserFlags |= CONTESTLIVE_FLAG_LAST_BOTH_ROUNDS;
+
+        if (!gContestResources->tv[i].madeAppeal)
+            gContestResources->tv[i].loserFlags |= CONTESTLIVE_FLAG_NO_APPEALS;
+    }
+
+    // Get what moves the winner used and how many times they used them
+    for (i = 0; i < CONTEST_NUM_APPEALS; i++)
+    {
+        appealMoves[i] = MOVE_NONE;
+        numMoveUses[i] = 0;
+    }
+    appealMoves[CONTEST_NUM_APPEALS] = APPEAL_MOVES_END;
+    numMoveUses[CONTEST_NUM_APPEALS] = 0;
+
+    for (i = 0; i < CONTEST_NUM_APPEALS; i++)
+    {
+        if (gContestResources->tv[winner].appeals[i] != MOVE_NONE)
+        {
+            for (j = 0; j < CONTEST_NUM_APPEALS; j++)
+            {
+                if (gContestResources->tv[winner].appeals[i] != appealMoves[j])
+                {
+                    if (appealMoves[j] == MOVE_NONE)
+                    {
+                        appealMoves[j] = gContestResources->tv[winner].appeals[i];
+                        numMoveUses[j]++;
+                    }
+                }
+                else
+                {
+                    numMoveUses[j]++;
+                }
+            }
+        }
+    }
+
+    // Choose an appeal move to comment on for the winner (most commonly used)
+    moveCandidates[0] = appealMoves[0];
+    mostUses = numMoveUses[0];
+    numMoveCandidates = 0;
+    for (i = 1; appealMoves[i] != APPEAL_MOVES_END; i++)
+    {
+        if (mostUses < numMoveUses[i])
+        {
+            moveCandidates[0] = appealMoves[i];
+            mostUses = numMoveUses[i];
+            numMoveCandidates = 1;
+        }
+        else if (mostUses == numMoveUses[i])
+        {
+            moveCandidates[numMoveCandidates] = appealMoves[i];
+            numMoveCandidates++;
+        }
+    }
+
+    gContestResources->tv[winner].move = moveCandidates[Random() % numMoveCandidates];
 }
 
-__attribute__((naked)) void sub_080DEC00(void)
+// JP compares all four contestants, including the winner. The C loop still differs in register allocation.
+static __attribute__((naked)) void SetConestLiveUpdateTVData(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -17397,20 +6121,20 @@ __attribute__((naked)) void sub_080DEC00(void)
         "	beq _080DED8E\n\t"
         "_080DEDA4:\n\t"
         "	mov r0, sl\n\t"
-        "	bl ContestLiveUpdates_BeforeInterview_1\n\t"
+        "	bl ContestLiveUpdates_Init\n\t"
         "	ldr r0, [sp, #4]\n\t"
-        "	bl ContestLiveUpdates_BeforeInterview_2\n\t"
+        "	bl ContestLiveUpdates_SetRound2Placing\n\t"
         "	lsrs r0, r6, #0x18\n\t"
-        "	bl ContestLiveUpdates_BeforeInterview_3\n\t"
+        "	bl ContestLiveUpdates_SetWinnerAppealFlag\n\t"
         "	ldr r0, _080DEDDC\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldr r0, [r0, #0x1c]\n\t"
         "	add r0, r8\n\t"
         "	ldrh r0, [r0, #0xa]\n\t"
-        "	bl ContestLiveUpdates_BeforeInterview_4\n\t"
+        "	bl ContestLiveUpdates_SetWinnerMoveUsed\n\t"
         "	adds r0, r4, #0\n\t"
         "	adds r1, r7, #0\n\t"
-        "	bl ContestLiveUpdates_BeforeInterview_5\n\t"
+        "	bl ContestLiveUpdates_SetLoserData\n\t"
         "_080DEDCC:\n\t"
         "	add sp, #8\n\t"
         "	pop {r3, r4, r5}\n\t"
@@ -17426,54 +6150,34 @@ __attribute__((naked)) void sub_080DEC00(void)
     );
 }
 
-__attribute__((naked)) void ContestDebugToggleBitfields(void)
+// Unused
+void ContestDebugToggleBitfields(bool8 loserFlags)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r0, _080DEE00\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080DEE08\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080DEE04\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080DEE0A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEE00: .4byte 0x02000000\n\t"
-        "_080DEE04:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080DEE0A\n\t"
-        "_080DEE08:\n\t"
-        "	movs r0, #0\n\t"
-        "_080DEE0A:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DEE22\n\t"
-        "	bl DrawContestantWindowText\n\t"
-        "	bl SwapMoveDescAndContestTilemaps\n\t"
-        "	b _080DEE26\n\t"
-        "_080DEE22:\n\t"
-        "	bl ContestDebugPrintBitStrings\n\t"
-        "_080DEE26:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (eContestDebugMode == CONTEST_DEBUG_MODE_OFF)
+    {
+        if (!loserFlags)
+            eContestDebugMode = CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS;
+        else
+            eContestDebugMode = CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS;
+    }
+    else
+    {
+        eContestDebugMode = CONTEST_DEBUG_MODE_OFF;
+    }
+
+    if (eContestDebugMode == CONTEST_DEBUG_MODE_OFF)
+    {
+        DrawContestantWindowText();
+        SwapMoveDescAndContestTilemaps();
+    }
+    else
+    {
+        ContestDebugPrintBitStrings();
+    }
 }
 
-__attribute__((naked)) void ContestDebugPrintBitStrings(void)
+// JP clears both name windows. The C debug loop still differs in register allocation.
+static __attribute__((naked)) void ContestDebugPrintBitStrings(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

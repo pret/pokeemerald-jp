@@ -2612,7 +2612,7 @@ __attribute__((naked)) void PutFanClubSpecialOnTheAir(void)
     );
 }
 
-__attribute__((naked)) void ContestLiveUpdates_BeforeInterview_1(void)
+__attribute__((naked)) void ContestLiveUpdates_Init(u8 round1Placing)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2655,7 +2655,7 @@ __attribute__((naked)) void ContestLiveUpdates_BeforeInterview_1(void)
     );
 }
 
-__attribute__((naked)) void ContestLiveUpdates_BeforeInterview_2(void)
+__attribute__((naked)) void ContestLiveUpdates_SetRound2Placing(u8 round2Placing)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2691,7 +2691,7 @@ __attribute__((naked)) void ContestLiveUpdates_BeforeInterview_2(void)
     );
 }
 
-__attribute__((naked)) void ContestLiveUpdates_BeforeInterview_3(void)
+__attribute__((naked)) void ContestLiveUpdates_SetWinnerAppealFlag(u8 flag)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2727,7 +2727,7 @@ __attribute__((naked)) void ContestLiveUpdates_BeforeInterview_3(void)
     );
 }
 
-__attribute__((naked)) void ContestLiveUpdates_BeforeInterview_4(void)
+__attribute__((naked)) void ContestLiveUpdates_SetWinnerMoveUsed(u16 move)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2763,7 +2763,7 @@ __attribute__((naked)) void ContestLiveUpdates_BeforeInterview_4(void)
     );
 }
 
-__attribute__((naked)) void ContestLiveUpdates_BeforeInterview_5(void)
+__attribute__((naked)) void ContestLiveUpdates_SetLoserData(u8 flag, u8 loser)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
