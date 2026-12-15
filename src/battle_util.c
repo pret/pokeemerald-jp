@@ -308,372 +308,99 @@ void HandleAction_Switch(void)
         gBattleResults.playerSwitchesCounter++;
 }
 
-__attribute__((naked)) void HandleAction_UseItem(void)
+void HandleAction_UseItem(void)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r4, _0803E5AC\n\t"
-        "	ldr r2, _0803E5B0\n\t"
-        "	ldr r1, _0803E5B4\n\t"
-        "	ldr r0, _0803E5B8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r0, _0803E5BC\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0803E5C0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearFuryCutterDestinyBondGrudge\n\t"
-        "	ldr r5, _0803E5C4\n\t"
-        "	ldr r2, _0803E5C8\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r3, r0\n\t"
-        "	strh r3, [r5]\n\t"
-        "	cmp r3, #0xc\n\t"
-        "	bhi _0803E5D8\n\t"
-        "	ldr r2, _0803E5CC\n\t"
-        "	ldr r1, _0803E5D0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _0803E5D4\n\t"
-        "	mov sl, r0\n\t"
-        "	b _0803E836\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E5AC: .4byte gBattlerAttacker\n\t"
-        "_0803E5B0: .4byte gBattlerTarget\n\t"
-        "_0803E5B4: .4byte gBattlerByTurnOrder\n\t"
-        "_0803E5B8: .4byte gCurrentTurnActionNumber\n\t"
-        "_0803E5BC: .4byte gBattle_BG0_X\n\t"
-        "_0803E5C0: .4byte gBattle_BG0_Y\n\t"
-        "_0803E5C4: .4byte gLastUsedItem\n\t"
-        "_0803E5C8: .4byte gBattleBufferB\n\t"
-        "_0803E5CC: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E5D0: .4byte gBattlescriptsForBallThrow\n\t"
-        "_0803E5D4: .4byte gCurrentActionFuncId\n\t"
-        "_0803E5D8:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	subs r0, #0x50\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0803E600\n\t"
-        "	ldr r0, _0803E5F4\n\t"
-        "	ldr r1, _0803E5F8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _0803E5FC\n\t"
-        "	mov sl, r1\n\t"
-        "	b _0803E836\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E5F4: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E5F8: .4byte gBattlescriptsForRunningByItem\n\t"
-        "_0803E5FC: .4byte gCurrentActionFuncId\n\t"
-        "_0803E600:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0803E628\n\t"
-        "	ldr r0, _0803E61C\n\t"
-        "	ldr r1, _0803E620\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r2, _0803E624\n\t"
-        "	mov sl, r2\n\t"
-        "	b _0803E836\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E61C: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E620: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E624: .4byte gCurrentActionFuncId\n\t"
-        "_0803E628:\n\t"
-        "	ldr r3, _0803E660\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strb r0, [r3, #0x17]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x19\n\t"
-        "	ldr r2, _0803E664\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r1, _0803E668\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r6, _0803E66C\n\t"
-        "	mov ip, r3\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	ldr r2, _0803E670\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _0803E654\n\t"
-        "	b _0803E81E\n\t"
-        "_0803E654:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0803E674\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E660: .4byte gBattleScripting\n\t"
-        "_0803E664: .4byte gBattleStruct\n\t"
-        "_0803E668: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E66C: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E670: .4byte gCurrentActionFuncId\n\t"
-        "_0803E674: .4byte .LAIItemTypeJumpTable\n\t"
-        ".LAIItemTypeJumpTable: @ jump table\n\t"
-        "	.4byte _0803E81E @ case 0\n\t"
-        "	.4byte _0803E81E @ case 1\n\t"
-        "	.4byte _0803E68C @ case 2\n\t"
-        "	.4byte _0803E720 @ case 3\n\t"
-        "	.4byte _0803E7F0 @ case 4\n\t"
-        "_0803E68C:\n\t"
-        "	ldr r5, _0803E6C4\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	ldr r2, _0803E6C8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r8, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0803E6D8\n\t"
-        "	movs r0, #0x3e\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r1, _0803E6CC\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r6, _0803E6D0\n\t"
-        "	ldr r2, _0803E6D4\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0803E6BE\n\t"
-        "	b _0803E81E\n\t"
-        "_0803E6BE:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	b _0803E81E\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E6C4: .4byte gBattleCommunication\n\t"
-        "_0803E6C8: .4byte gBattlerAttacker\n\t"
-        "_0803E6CC: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E6D0: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E6D4: .4byte gCurrentActionFuncId\n\t"
-        "_0803E6D8:\n\t"
-        "	ldr r0, _0803E714\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r6, _0803E718\n\t"
-        "	ldr r1, _0803E71C\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_0803E6E8:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsrs r1, r1, #1\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xc6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0803E6E8\n\t"
-        "	b _0803E81E\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E714: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E718: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E71C: .4byte gCurrentActionFuncId\n\t"
-        "_0803E720:\n\t"
-        "	ldr r3, _0803E754\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r3, #5]\n\t"
-        "	ldr r2, _0803E758\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r6, #0xc6\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0803E768\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r3, #5]\n\t"
-        "	ldr r2, _0803E75C\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r6, _0803E760\n\t"
-        "	ldr r0, _0803E764\n\t"
-        "	mov sl, r0\n\t"
-        "	b _0803E81E\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E754: .4byte gBattleCommunication\n\t"
-        "_0803E758: .4byte gBattlerAttacker\n\t"
-        "_0803E75C: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E760: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E764: .4byte gCurrentActionFuncId\n\t"
-        "_0803E768:\n\t"
-        "	ldr r3, _0803E7DC\n\t"
-        "	movs r4, #0xfd\n\t"
-        "	strb r4, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	movs r2, #1\n\t"
-        "	strb r2, [r3, #2]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r3, #3]\n\t"
-        "	ldr r1, _0803E7E0\n\t"
-        "	strb r4, [r1]\n\t"
-        "	strb r5, [r1, #1]\n\t"
-        "	movs r0, #0xd2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	strb r5, [r1, #3]\n\t"
-        "	subs r0, #0xd3\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ands r2, r0\n\t"
-        "	ldr r1, _0803E7E4\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r6, _0803E7E8\n\t"
-        "	ldr r0, _0803E7EC\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0803E7CC\n\t"
-        "	mov r5, r8\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "_0803E7A2:\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsrs r1, r1, #1\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xc6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0803E7A2\n\t"
-        "_0803E7CC:\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r2, ip\n\t"
-        "	strb r0, [r2, #0x10]\n\t"
-        "	strb r1, [r2, #0x11]\n\t"
-        "	b _0803E81E\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E7DC: .4byte gBattleTextBuff1\n\t"
-        "_0803E7E0: .4byte gBattleTextBuff2\n\t"
-        "_0803E7E4: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E7E8: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E7EC: .4byte gCurrentActionFuncId\n\t"
-        "_0803E7F0:\n\t"
-        "	ldr r0, _0803E804\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0803E80C\n\t"
-        "	ldr r1, _0803E808\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	b _0803E810\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E804: .4byte gBattleTypeFlags\n\t"
-        "_0803E808: .4byte gBattleCommunication\n\t"
-        "_0803E80C:\n\t"
-        "	ldr r0, _0803E84C\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "_0803E810:\n\t"
-        "	ldr r0, _0803E850\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _0803E854\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r6, _0803E858\n\t"
-        "	ldr r2, _0803E85C\n\t"
-        "	mov sl, r2\n\t"
-        "_0803E81E:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	str r0, [r2]\n\t"
-        "_0803E836:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0803E84C: .4byte gBattleCommunication\n\t"
-        "_0803E850: .4byte gBattlerAttacker\n\t"
-        "_0803E854: .4byte gBattlescriptCurrInstr\n\t"
-        "_0803E858: .4byte gBattlescriptsForUsingItem\n\t"
-        "_0803E85C: .4byte gCurrentActionFuncId\n\t"
-        ".syntax divided\n\t"
-    );
+    gBattlerAttacker = gBattlerTarget = gBattlerByTurnOrder[gCurrentTurnActionNumber];
+    gBattle_BG0_X = 0;
+    gBattle_BG0_Y = 0;
+    ClearFuryCutterDestinyBondGrudge(gBattlerAttacker);
+    gLastUsedItem = gBattleBufferB[gBattlerAttacker][1] | (gBattleBufferB[gBattlerAttacker][2] << 8);
+
+    if (gLastUsedItem <= LAST_BALL) // is ball
+    {
+        gBattlescriptCurrInstr = gBattlescriptsForBallThrow[gLastUsedItem];
+    }
+    else if (gLastUsedItem == ITEM_POKE_DOLL || gLastUsedItem == ITEM_FLUFFY_TAIL)
+    {
+        gBattlescriptCurrInstr = gBattlescriptsForRunningByItem[0]; // BattleScript_RunByUsingItem
+    }
+    else if (GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER)
+    {
+        gBattlescriptCurrInstr = gBattlescriptsForUsingItem[0]; // BattleScript_PlayerUsesItem
+    }
+    else
+    {
+        gBattleScripting.battler = gBattlerAttacker;
+
+        switch (*(gBattleStruct->AI_itemType + (gBattlerAttacker >> 1)))
+        {
+        case AI_ITEM_FULL_RESTORE:
+        case AI_ITEM_HEAL_HP:
+            break;
+        case AI_ITEM_CURE_CONDITION:
+            gBattleCommunication[MULTISTRING_CHOOSER] = AI_HEAL_CONFUSION;
+            if (*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & (1 << AI_HEAL_CONFUSION))
+            {
+                if (*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & ((1 << AI_HEAL_PARALYSIS)
+                                                                           | (1 << AI_HEAL_FREEZE)
+                                                                           | (1 << AI_HEAL_BURN)
+                                                                           | (1 << AI_HEAL_POISON)
+                                                                           | (1 << AI_HEAL_SLEEP)))
+                    gBattleCommunication[MULTISTRING_CHOOSER] = AI_HEAL_SLEEP;
+            }
+            else
+            {
+                // Check for other statuses, stopping at first (shouldn't be more than one)
+                while (!(*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & 1))
+                {
+                    *(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) >>= 1;
+                    gBattleCommunication[MULTISTRING_CHOOSER]++;
+                    // MULTISTRING_CHOOSER will be either AI_HEAL_PARALYSIS, AI_HEAL_FREEZE,
+                    // AI_HEAL_BURN, AI_HEAL_POISON, or AI_HEAL_SLEEP
+                }
+            }
+            break;
+        case AI_ITEM_X_STAT:
+            gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_STAT_ROSE_ITEM;
+            if (*(gBattleStruct->AI_itemFlags + (gBattlerAttacker >> 1)) & (1 << AI_DIRE_HIT))
+            {
+                gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_USED_DIRE_HIT;
+            }
+            else
+            {
+                PREPARE_STAT_BUFFER(gBattleTextBuff1, STAT_ATK)
+                PREPARE_STRING_BUFFER(gBattleTextBuff2, CHAR_X)
+
+                while (!((*(gBattleStruct->AI_itemFlags + (gBattlerAttacker >> 1))) & 1))
+                {
+                    *(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) >>= 1;
+                    gBattleTextBuff1[2]++;
+                }
+
+                gBattleScripting.animArg1 = gBattleTextBuff1[2] + STAT_ANIM_PLUS1;
+                gBattleScripting.animArg2 = 0;
+            }
+            break;
+        case AI_ITEM_GUARD_SPEC:
+            // It seems probable that at some point there was a special message for
+            // an AI trainer using Guard Spec in a double battle.
+            // There isn't now however, and the assignment to 2 below goes out of
+            // bounds for gMistUsedStringIds and instead prints "{mon} is getting pumped"
+            // from the next table, gFocusEnergyUsedStringIds.
+            // In any case this isn't an issue in the retail version, as no trainers
+            // are ever given any Guard Spec to use.
+#ifndef UBFIX
+            if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+                gBattleCommunication[MULTISTRING_CHOOSER] = 2;
+            else
+#endif
+                gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_SET_MIST;
+            break;
+        }
+
+        gBattlescriptCurrInstr = gBattlescriptsForUsingItem[*(gBattleStruct->AI_itemType + gBattlerAttacker / 2)];
+    }
+    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
 
 bool8 TryRunFromBattle(u8 battler)

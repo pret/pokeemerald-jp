@@ -1470,33 +1470,12 @@ static void MoveSelectionDisplayMoveNames(void)
     }
 }
 
-static __attribute__((naked)) void MoveSelectionDisplayPPString(void)
+static void MoveSelectionDisplayPPString(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08059760\n\t"
-        "	ldr r1, _08059764\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	bl BattlePutTextOnWindow\n\t"
-        "	ldr r1, _08059768\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl BattlePutTextOnWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08059760: .4byte gDisplayedStringBattle\n\t"
-        "_08059764: .4byte gText_MoveInterfacePP\n\t"
-        "_08059768: .4byte gText_MoveInterfaceType\n\t"
-        ".syntax divided\n\t"
-    );
+    StringCopy(gDisplayedStringBattle, gText_MoveInterfacePP);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_PP);
+    StringCopy(gDisplayedStringBattle, gText_MoveInterfaceType);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_TYPE_LABEL);
 }
 
 static void MoveSelectionDisplayPPNumber(void)
@@ -1516,217 +1495,52 @@ static void MoveSelectionDisplayPPNumber(void)
     BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_PP_REMAINING);
 }
 
-static __attribute__((naked)) void MoveSelectionDisplayMoveType(void)
+static void MoveSelectionDisplayMoveType(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08059824\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r2, r1, #9\n\t"
-        "	ldr r0, _08059828\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r4, _0805982C\n\t"
-        "	ldr r3, _08059830\n\t"
-        "	ldr r0, _08059834\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08059838\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl BattlePutTextOnWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08059824: .4byte gActiveBattler\n\t"
-        "_08059828: .4byte gBattleBufferA + 4\n\t"
-        "_0805982C: .4byte gDisplayedStringBattle\n\t"
-        "_08059830: .4byte gBattleMoves\n\t"
-        "_08059834: .4byte gMoveSelectionCursor\n\t"
-        "_08059838: .4byte gTypeNames\n\t"
-        ".syntax divided\n\t"
-    );
+    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
+    StringCopy(gDisplayedStringBattle, gTypeNames[gBattleMoves[moveInfo->moves[gMoveSelectionCursor[gActiveBattler]]].type]);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MOVE_TYPE);
 }
 
-static __attribute__((naked)) void MoveSelectionCreateCursorAt(u8 cursorPosition, u8 baseTileNum)
+static void MoveSelectionCreateCursorAt(u8 cursorPosition, u8 baseTileNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, #2\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, #1\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r3, r0\n\t"
-        "	adds r3, #0x37\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 src[2];
+    src[0] = baseTileNum + 1;
+    src[1] = baseTileNum + 2;
+
+    CopyToBgTilemapBufferRect_ChangePalette(0, src, 8 * (cursorPosition & 1) + 1, 55 + (cursorPosition & 2), 1, 2, 0x11);
+    CopyBgTilemapBufferToVram(0);
 }
 
-static __attribute__((naked)) void MoveSelectionDestroyCursorAt(u8 cursorPosition)
+static void MoveSelectionDestroyCursorAt(u8 cursorPosition)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldr r1, _080598C4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, #1\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r3, r0\n\t"
-        "	adds r3, #0x37\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080598C4: .4byte 0x00001016\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 src[2];
+    src[0] = 0x1016;
+    src[1] = 0x1016;
+
+    CopyToBgTilemapBufferRect_ChangePalette(0, src, 8 * (cursorPosition & 1) + 1, 55 + (cursorPosition & 2), 1, 2, 0x11);
+    CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void ActionSelectionCreateCursorAt(u8 cursorPosition, u8 baseTileNum)
+void ActionSelectionCreateCursorAt(u8 cursorPosition, u8 baseTileNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r4, #1\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r4\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	movs r0, #0x90\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ands r3, r1\n\t"
-        "	adds r3, #0x23\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 src[2];
+    src[0] = 1;
+    src[1] = 2;
+
+    CopyToBgTilemapBufferRect_ChangePalette(0, src, 6 * (cursorPosition & 1) + 18, 35 + (cursorPosition & 2), 1, 2, 0x11);
+    CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void ActionSelectionDestroyCursorAt(u8 cursorPosition)
+void ActionSelectionDestroyCursorAt(u8 cursorPosition)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldr r1, _08059958\n\t"
-        "	strh r1, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	movs r0, #0x90\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r3, r0\n\t"
-        "	adds r3, #0x23\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08059958: .4byte 0x00001016\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 src[2];
+    src[0] = 0x1016;
+    src[1] = 0x1016;
+
+    CopyToBgTilemapBufferRect_ChangePalette(0, src, 6 * (cursorPosition & 1) + 18, 35 + (cursorPosition & 2), 1, 2, 0x11);
+    CopyBgTilemapBufferToVram(0);
 }
 
 void CB2_SetUpReshowBattleScreenAfterMenu(void)

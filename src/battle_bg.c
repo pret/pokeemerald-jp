@@ -235,7 +235,7 @@ static const struct WindowTemplate sStandardBattleWindowTemplates[] =
         .paletteNum = 5,
         .baseBlock = 0x0290,
     },
-    [B_WIN_DUMMY] = {
+    [B_WIN_MOVE_TYPE_LABEL] = {
         .bg = 0,
         .tilemapLeft = 19,
         .tilemapTop = 57,
@@ -456,7 +456,7 @@ static const struct WindowTemplate sBattleArenaWindowTemplates[] =
         .paletteNum = 5,
         .baseBlock = 0x0290,
     },
-    [B_WIN_DUMMY] = {
+    [B_WIN_MOVE_TYPE_LABEL] = {
         .bg = 0,
         .tilemapLeft = 19,
         .tilemapTop = 57,
