@@ -74,9 +74,6 @@ static const u32 sWinStreakMasks[][2] =
     {~STREAK_PALACE_DOUBLES_50, ~STREAK_PALACE_DOUBLES_OPEN},
 };
 
-// JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
-void sub_081A482C(void);
-
 void CallBattlePalaceFunction(void)
 {
     sBattlePalaceFunctions[gSpecialVar_0x8004]();
@@ -183,7 +180,7 @@ static void SavePalaceChallenge(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 static void SetRandomPalacePrize(void)

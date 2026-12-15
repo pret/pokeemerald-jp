@@ -3984,7 +3984,7 @@ __attribute__((naked)) void CopyFrontierTrainerText(u8 whichText, u16 trainerId)
         "	adds r0, #0x70\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl CopyFriendsApprenticeChallengeText\n\t"
+        "	bl BufferApprenticeChallengeText\n\t"
         "	b _081A368E\n\t"
         "_081A34F6:\n\t"
         "	movs r0, #0xfa\n\t"
@@ -4413,7 +4413,7 @@ __attribute__((naked)) u32 GetCurrentFacilityWinStreak()
     );
 }
 
-__attribute__((naked)) void sub_081A3864(void)
+__attribute__((naked)) void ResetFrontierTrainerIds(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6520,7 +6520,7 @@ __attribute__((naked)) void ClearRankingHallRecords()
     );
 }
 
-__attribute__((naked)) void sub_081A482C(void)
+__attribute__((naked)) void SaveGameFrontier(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6746,7 +6746,7 @@ __attribute__((naked)) bool8 IsFrontierBrainFemale()
     );
 }
 
-__attribute__((naked)) void SetFrontierBrainEventObjGfx_2(void)
+__attribute__((naked)) void SetFrontierBrainObjEventGfx_2(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

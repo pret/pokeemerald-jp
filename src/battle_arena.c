@@ -44,7 +44,6 @@ static const u16 sLongStreakPrizeItems[9];
 static const struct SpriteTemplate sSpriteTemplate_JudgmentIcon;
 static const struct CompressedSpriteSheet sBattleArenaJudgmentSymbolsSpriteSheet[2];
 
-extern void sub_081A482C(void);
 void ShowJudgmentSprite(u8 x, u8 y, u8 category, u8 battler);
 
 
@@ -422,7 +421,7 @@ void sub_081A56B4(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 

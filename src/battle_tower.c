@@ -1,26 +1,83 @@
 #include "global.h"
 #include "battle_tower.h"
+#include "apprentice.h"
+#include "event_data.h"
+#include "battle_setup.h"
+#include "overworld.h"
+#include "random.h"
+#include "text.h"
+#include "main.h"
+#include "international_string_util.h"
+#include "battle.h"
+#include "frontier_util.h"
 #include "strings.h"
+#include "recorded_battle.h"
+#include "easy_chat.h"
+#include "gym_leader_rematch.h"
+#include "battle_transition.h"
+#include "trainer_see.h"
+#include "new_game.h"
+#include "string_util.h"
+#include "data.h"
+#include "link.h"
+#include "field_message_box.h"
+#include "tv.h"
+#include "battle_factory.h"
 #include "constants/apprentice.h"
+#include "constants/battle_dome.h"
 #include "constants/battle_frontier.h"
-#include "constants/battle_tower.h"
 #include "constants/battle_frontier_mons.h"
-#include "constants/battle_frontier_trainers.h"
+#include "constants/battle_tent.h"
 #include "constants/battle_tent_mons.h"
 #include "constants/battle_tent_trainers.h"
-#include "constants/easy_chat.h"
-#include "constants/event_objects.h"
+#include "constants/battle_tower.h"
 #include "constants/frontier_util.h"
 #include "constants/items.h"
-#include "constants/moves.h"
-#include "constants/pokemon.h"
-#include "constants/species.h"
 #include "constants/trainers.h"
+#include "constants/event_objects.h"
+#include "constants/moves.h"
 
-COMMON_DATA u16 gFrontierTempParty[MAX_FRONTIER_PARTY_SIZE] = {0};
+extern const u8 MossdeepCity_SpaceCenter_2F_EventScript_MaxieTrainer[];
+extern const u8 MossdeepCity_SpaceCenter_2F_EventScript_TabithaTrainer[];
 
+// EWRAM vars.
 EWRAM_DATA const struct BattleFrontierTrainer *gFacilityTrainers = NULL;
 EWRAM_DATA const struct FacilityMon *gFacilityTrainerMons = NULL;
+
+// IWRAM common
+COMMON_DATA u16 gFrontierTempParty[MAX_FRONTIER_PARTY_SIZE] = {0};
+
+// This file's functions.
+static void InitTowerChallenge(void);
+static void GetTowerData(void);
+static void SetTowerData(void);
+static void SetNextFacilityOpponent(void);
+static void SetTowerBattleWon(void);
+static void AwardBattleTowerRibbons(void);
+static void SaveTowerChallenge(void);
+static void GetOpponentIntroSpeech(void);
+static void BattleTowerNop1(void);
+static void BattleTowerNop2(void);
+static void LoadMultiPartnerCandidatesData(void);
+static void ShowPartnerCandidateMessage(void);
+static void LoadLinkMultiOpponentsData(void);
+static void TowerTryCloseLink(void);
+static void SetMultiPartnerGfx(void);
+static void SetTowerInterviewData(void);
+static void ValidateBattleTowerRecordChecksums(void);
+static void SaveCurrentWinStreak(void);
+static void ValidateApprenticesChecksums(void);
+static void SetNextBattleTentOpponent(void);
+static void CopyEReaderTrainerFarewellMessage(void);
+static void ClearBattleTowerRecord(struct EmeraldBattleTowerRecord *record);
+static void FillTrainerParty(u16 trainerId, u8 firstMonId, u8 monCount);
+static void FillTentTrainerParty_(u16 trainerId, u8 firstMonId, u8 monCount);
+static void FillFactoryFrontierTrainerParty(u16 trainerId, u8 firstMonId);
+static void FillFactoryTentTrainerParty(u16 trainerId, u8 firstMonId);
+static u8 GetFrontierTrainerFixedIvs(u16 trainerId);
+static void FillPartnerParty(u16 trainerId);
+static void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderTrainer);
+static u8 SetTentPtrsGetLevel(void);
 
 const u16 gBattleFrontierHeldItems[] =
 {
@@ -90,12 +147,7 @@ const u16 gBattleFrontierHeldItems[] =
 };
 
 #include "data/battle_frontier/battle_frontier_trainer_mons.h"
-
-// The original trainer-mon lists are followed by two explicit alignment bytes.
-static const u8 sBattleFrontierTrainerMonsPadding[2] = {0};
-
 #include "data/battle_frontier/battle_frontier_trainers.h"
-
 #include "data/battle_frontier/battle_frontier_mons.h"
 
 const u8 gTowerMaleFacilityClasses[30] =
@@ -214,7 +266,7 @@ const u8 gTowerFemaleTrainerGfxIds[20] =
     OBJ_EVENT_GFX_LASS
 };
 
-// Excludes the unused RS_FACILITY_CLASS_BOARDER_1 and _2.
+// Excludes the unused RS_FACILITY_CLASS_BOARDER_1 and _2
 static const u8 sRubyFacilityClassToEmerald[RS_FACILITY_CLASSES_COUNT - 2][2] =
 {
     {RS_FACILITY_CLASS_AQUA_LEADER_ARCHIE, FACILITY_CLASS_AQUA_LEADER_ARCHIE},
@@ -709,47 +761,62 @@ static const u8 *const *const sPartnerApprenticeTextTables[NUM_APPRENTICES] =
     sPartnerApprenticeTexts16
 };
 
-#undef PARTNER_TEXTS
+struct
+{
+    u16 species;
+    u8 fixedIV;
+    u8 level;
+    u8 nature;
+    u8 evs[NUM_STATS];
+    u16 moves[MAX_MON_MOVES];
+} static const sStevenMons[MULTI_PARTY_SIZE] =
+{
+    {
+        .species = SPECIES_METANG,
+        .fixedIV = MAX_PER_STAT_IVS,
+        .level = 42,
+        .nature = NATURE_BRAVE,
+        .evs = {0, 252, 252, 0, 6, 0},
+        .moves = {MOVE_LIGHT_SCREEN, MOVE_PSYCHIC, MOVE_REFLECT, MOVE_METAL_CLAW}
+    },
+    {
+        .species = SPECIES_SKARMORY,
+        .fixedIV = MAX_PER_STAT_IVS,
+        .level = 43,
+        .nature = NATURE_IMPISH,
+        .evs = {252, 0, 0, 0, 6, 252},
+        .moves = {MOVE_TOXIC, MOVE_AERIAL_ACE, MOVE_PROTECT, MOVE_STEEL_WING}
+    },
+    {
+        .species = SPECIES_AGGRON,
+        .fixedIV = MAX_PER_STAT_IVS,
+        .level = 44,
+        .nature = NATURE_ADAMANT,
+        .evs = {0, 252, 0, 0, 252, 6},
+        .moves = {MOVE_THUNDER, MOVE_PROTECT, MOVE_SOLAR_BEAM, MOVE_DRAGON_CLAW}
+    }
+};
 
 #include "data/battle_frontier/battle_tent.h"
 
-void sub_08161EA8(void);
-void sub_08161F68(void);
-void sub_08162008(void);
-void ChooseNextBattleTowerTrainer(void);
-void sub_081620D4(void);
-void AwardBattleTowerRibbons(void);
-void SaveBattleTowerProgress(void);
-void sub_0816383C(void);
-static void BattleTowerNop1(void);
-static void BattleTowerNop2(void);
-void sub_081641C8(void);
-void sub_08164718(void);
-void sub_08164A54(void);
-void sub_08164CAC(void);
-void sub_08164CC4(void);
-void sub_08164CE4(void);
-
-// Entries use the standard Battle Tower function IDs while retaining JP function
-// symbols until their corresponding naked functions are fully named.
 static void (*const sBattleTowerFuncs[])(void) =
 {
-    [BATTLE_TOWER_FUNC_INIT]                = sub_08161EA8,
-    [BATTLE_TOWER_FUNC_GET_DATA]            = sub_08161F68,
-    [BATTLE_TOWER_FUNC_SET_DATA]            = sub_08162008,
-    [BATTLE_TOWER_FUNC_SET_OPPONENT]        = ChooseNextBattleTowerTrainer,
-    [BATTLE_TOWER_FUNC_SET_BATTLE_WON]      = sub_081620D4,
+    [BATTLE_TOWER_FUNC_INIT]                = InitTowerChallenge,
+    [BATTLE_TOWER_FUNC_GET_DATA]            = GetTowerData,
+    [BATTLE_TOWER_FUNC_SET_DATA]            = SetTowerData,
+    [BATTLE_TOWER_FUNC_SET_OPPONENT]        = SetNextFacilityOpponent,
+    [BATTLE_TOWER_FUNC_SET_BATTLE_WON]      = SetTowerBattleWon,
     [BATTLE_TOWER_FUNC_GIVE_RIBBONS]        = AwardBattleTowerRibbons,
-    [BATTLE_TOWER_FUNC_SAVE]                = SaveBattleTowerProgress,
-    [BATTLE_TOWER_FUNC_GET_OPPONENT_INTRO]  = sub_0816383C,
+    [BATTLE_TOWER_FUNC_SAVE]                = SaveTowerChallenge,
+    [BATTLE_TOWER_FUNC_GET_OPPONENT_INTRO]  = GetOpponentIntroSpeech,
     [BATTLE_TOWER_FUNC_NOP]                 = BattleTowerNop1,
     [BATTLE_TOWER_FUNC_NOP2]                = BattleTowerNop2,
-    [BATTLE_TOWER_FUNC_LOAD_PARTNERS]       = sub_081641C8,
-    [BATTLE_TOWER_FUNC_PARTNER_MSG]         = sub_08164718,
-    [BATTLE_TOWER_FUNC_LOAD_LINK_OPPONENTS] = sub_08164A54,
-    [BATTLE_TOWER_FUNC_TRY_CLOSE_LINK]      = sub_08164CAC,
-    [BATTLE_TOWER_FUNC_SET_PARTNER_GFX]     = sub_08164CC4,
-    [BATTLE_TOWER_FUNC_SET_INTERVIEW_DATA]  = sub_08164CE4,
+    [BATTLE_TOWER_FUNC_LOAD_PARTNERS]       = LoadMultiPartnerCandidatesData,
+    [BATTLE_TOWER_FUNC_PARTNER_MSG]         = ShowPartnerCandidateMessage,
+    [BATTLE_TOWER_FUNC_LOAD_LINK_OPPONENTS] = LoadLinkMultiOpponentsData,
+    [BATTLE_TOWER_FUNC_TRY_CLOSE_LINK]      = TowerTryCloseLink,
+    [BATTLE_TOWER_FUNC_SET_PARTNER_GFX]     = SetMultiPartnerGfx,
+    [BATTLE_TOWER_FUNC_SET_INTERVIEW_DATA]  = SetTowerInterviewData,
 };
 
 static const u32 sWinStreakFlags[][2] =
@@ -768,13 +835,13 @@ static const u32 sWinStreakMasks[][2] =
     {~(STREAK_TOWER_LINK_MULTIS_50), ~(STREAK_TOWER_LINK_MULTIS_OPEN)},
 };
 
-// The challenge number at which an Apprentice can appear, by answered-question count.
+// The challenge number at which an Apprentice can appear, depending on how many of their questions were answered
 static const u8 sApprenticeChallengeThreshold[MAX_APPRENTICE_QUESTIONS] =
 {
     1, 2, 3, 4, 5, 8, 9, 10, 11, 12
 };
 
-// The JP build shares this physical table for the tower party-size lookup.
+// Unclear why this was duplicated
 static const u8 sBattleTowerPartySizes2[] =
 {
     [FRONTIER_MODE_SINGLES]     = FRONTIER_PARTY_SIZE,
@@ -783,32 +850,34 @@ static const u8 sBattleTowerPartySizes2[] =
     [FRONTIER_MODE_LINK_MULTIS] = FRONTIER_MULTI_PARTY_SIZE,
 };
 
+// Trainer ID ranges for possible frontier trainers to encounter on particular challenges
+// Trainers are scaled by difficulty, so higher trainer IDs have better teams
 static const u16 sFrontierTrainerIdRanges[][2] =
 {
-    {FRONTIER_TRAINER_BRADY,   FRONTIER_TRAINER_JILL},
-    {FRONTIER_TRAINER_TREVIN,  FRONTIER_TRAINER_CHLOE},
-    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_SOFIA},
-    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_JAZLYN},
-    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_ALISON},
-    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_LAMAR},
-    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_TESS},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
+    {FRONTIER_TRAINER_BRADY,   FRONTIER_TRAINER_JILL},   //   0 -  99
+    {FRONTIER_TRAINER_TREVIN,  FRONTIER_TRAINER_CHLOE},  //  80 - 119
+    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_SOFIA},  // 100 - 139
+    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_JAZLYN}, // 120 - 159
+    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_ALISON}, // 140 - 179
+    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_LAMAR},  // 160 - 199
+    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_TESS},   // 180 - 219
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL}, // 200 - 299
 };
 
 static const u16 sFrontierTrainerIdRangesHard[][2] =
 {
-    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_CHLOE},
-    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_SOFIA},
-    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_JAZLYN},
-    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_ALISON},
-    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_LAMAR},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_TESS},
-    {FRONTIER_TRAINER_LEON,    FRONTIER_TRAINER_RAUL},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
+    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_CHLOE},  // 100 - 119
+    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_SOFIA},  // 120 - 139
+    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_JAZLYN}, // 140 - 159
+    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_ALISON}, // 160 - 179
+    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_LAMAR},  // 180 - 199
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_TESS},   // 200 - 219
+    {FRONTIER_TRAINER_LEON,    FRONTIER_TRAINER_RAUL},   // 220 - 239
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL}, // 200 - 299
 };
 
-// Unused data retained in its original contiguous position.
-static const u16 sUnused[] = {179, 141, 200, 183};
+// Unknown, unused data
+static const u16 sUnused[] = { 179, 141, 200, 183 };
 
 // Easy Chat IDs are JP-specific; retain their exact encoded group/index pairs.
 static const u16 sRecordTrainerSpeechWon[] =
@@ -823,4342 +892,1310 @@ static const u16 sRecordTrainerSpeechLost[] =
     EC_WORD(3, 48), EC_WORD(9, 31), EC_WORD(6, 6)
 };
 
-__attribute__((naked)) void CallBattleTowerFunc(void)
+// code
+void CallBattleTowerFunc(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08161EA0\n\t"
-        "	ldr r0, _08161EA4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	pop {r0}\n\t"
-        ".syntax divided\n\t"
-    );
+    sBattleTowerFuncs[gSpecialVar_0x8004]();
 }
 
-__attribute__((naked)) void nullsub_61(void)
+static void InitTowerChallenge(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08161EA0: .4byte sBattleTowerFuncs\n\t"
-        "_08161EA4: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    gSaveBlock2Ptr->frontier.challengeStatus = CHALLENGE_STATUS_SAVING;
+    gSaveBlock2Ptr->frontier.curChallengeBattleNum = 0;
+    gSaveBlock2Ptr->frontier.challengePaused = FALSE;
+    gSaveBlock2Ptr->frontier.disableRecordBattle = FALSE;
+    ResetFrontierTrainerIds();
+    if (!(gSaveBlock2Ptr->frontier.winStreakActiveFlags & sWinStreakFlags[battleMode][lvlMode]))
+        gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] = 0;
+
+    ValidateBattleTowerRecordChecksums();
+    SetDynamicWarp(0, gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE);
+    gTrainerBattleOpponent_A = 0;
 }
 
-__attribute__((naked)) void sub_08161EA8(void)
+static void GetTowerData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r4, _08161F48\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08161F4C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r5, r0, #0x1e\n\t"
-        "	ldr r0, _08161F50\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _08161F54\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r2, #0xa\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r7, [r0]\n\t"
-        "	ldr r0, _08161F4C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _08161F4C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_081A3864\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r0, _08161F58\n\t"
-        "	adds r3, r4, r0\n\t"
-        "	ldr r2, _08161F5C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08161F22\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xce\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r7, [r1]\n\t"
-        "_08161F22:\n\t"
-        "	bl ValidateBattleTowerRecordChecksums\n\t"
-        "	ldr r0, _08161F60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetDynamicWarp\n\t"
-        "	ldr r0, _08161F64\n\t"
-        "	strh r7, [r0]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08161F48: .4byte gSaveBlock2Ptr\n\t"
-        "_08161F4C: .4byte 0x00000CA9\n\t"
-        "_08161F50: .4byte 0x000040CE\n\t"
-        "_08161F54: .4byte 0x00000CA8\n\t"
-        "_08161F58: .4byte 0x00000CDC\n\t"
-        "_08161F5C: .4byte sWinStreakFlags\n\t"
-        "_08161F60: .4byte gSaveBlock1Ptr\n\t"
-        "_08161F64: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    switch (gSpecialVar_0x8005)
+    {
+    case 0:
+        break;
+    case TOWER_DATA_WIN_STREAK:
+        gSpecialVar_Result = GetCurrentBattleTowerWinStreak(lvlMode, battleMode);
+        break;
+    case TOWER_DATA_WIN_STREAK_ACTIVE:
+        gSpecialVar_Result = ((gSaveBlock2Ptr->frontier.winStreakActiveFlags & sWinStreakFlags[battleMode][lvlMode]) != 0);
+        break;
+    case TOWER_DATA_LVL_MODE:
+        gSaveBlock2Ptr->frontier.towerLvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08161F68(void)
+static void SetTowerData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _08161F98\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _08161F9C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r6, r0, #0x1e\n\t"
-        "	ldr r0, _08161FA0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _08161FA4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08161FA8\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _08161FFC\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08161FBC\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08161FEC\n\t"
-        "	b _08161FFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08161F98: .4byte gSaveBlock2Ptr\n\t"
-        "_08161F9C: .4byte 0x00000CA9\n\t"
-        "_08161FA0: .4byte 0x000040CE\n\t"
-        "_08161FA4: .4byte gSpecialVar_0x8005\n\t"
-        "_08161FA8:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	ldr r1, _08161FB8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08161FFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08161FB8: .4byte gSpecialVar_Result\n\t"
-        "_08161FBC:\n\t"
-        "	ldr r4, _08161FE0\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, _08161FE4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r3, _08161FE8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ands r1, r0\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	strh r0, [r4]\n\t"
-        "	b _08161FFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08161FE0: .4byte gSpecialVar_Result\n\t"
-        "_08161FE4: .4byte 0x00000CDC\n\t"
-        "_08161FE8: .4byte sWinStreakFlags\n\t"
-        "_08161FEC:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	ldr r2, _08162004\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08161FFC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162004: .4byte 0x00000D07\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    switch (gSpecialVar_0x8005)
+    {
+    case 0:
+        break;
+    case TOWER_DATA_WIN_STREAK:
+        gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] = gSpecialVar_0x8006;
+        break;
+    case TOWER_DATA_WIN_STREAK_ACTIVE:
+        if (gSpecialVar_0x8006)
+            gSaveBlock2Ptr->frontier.winStreakActiveFlags |= sWinStreakFlags[battleMode][lvlMode];
+        else
+            gSaveBlock2Ptr->frontier.winStreakActiveFlags &= sWinStreakMasks[battleMode][lvlMode];
+        break;
+    case TOWER_DATA_LVL_MODE:
+        gSaveBlock2Ptr->frontier.towerLvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08162008(void)
+static void SetTowerBattleWon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r6, _08162038\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r7, _0816203C\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r5, r0, #0x1e\n\t"
-        "	ldr r0, _08162040\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _08162044\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08162048\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _081620C8\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08162064\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _081620B8\n\t"
-        "	b _081620C8\n\t"
-        "	.align 2, 0\n\t"
-        "_08162038: .4byte gSaveBlock2Ptr\n\t"
-        "_0816203C: .4byte 0x00000CA9\n\t"
-        "_08162040: .4byte 0x000040CE\n\t"
-        "_08162044: .4byte gSpecialVar_0x8005\n\t"
-        "_08162048:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xce\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _08162060\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _081620C8\n\t"
-        "	.align 2, 0\n\t"
-        "_08162060: .4byte gSpecialVar_0x8006\n\t"
-        "_08162064:\n\t"
-        "	ldr r0, _08162088\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162094\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r0, _0816208C\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r3, _08162090\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _081620C8\n\t"
-        "	.align 2, 0\n\t"
-        "_08162088: .4byte gSpecialVar_0x8006\n\t"
-        "_0816208C: .4byte 0x00000CDC\n\t"
-        "_08162090: .4byte sWinStreakFlags\n\t"
-        "_08162094:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, _081620B0\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r3, _081620B4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _081620C8\n\t"
-        "	.align 2, 0\n\t"
-        "_081620B0: .4byte 0x00000CDC\n\t"
-        "_081620B4: .4byte sWinStreakMasks\n\t"
-        "_081620B8:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	ldr r2, _081620D0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081620C8:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081620D0: .4byte 0x00000D07\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTrainerBattleOpponent_A == TRAINER_EREADER)
+        ClearEReaderTrainer(&gSaveBlock2Ptr->frontier.ereaderTrainer);
+
+    // towerNumWins is never read outside this conditional
+    if (gSaveBlock2Ptr->frontier.towerNumWins < MAX_STREAK)
+        gSaveBlock2Ptr->frontier.towerNumWins++;
+
+    gSaveBlock2Ptr->frontier.curChallengeBattleNum++;
+    SaveCurrentWinStreak();
+    gSpecialVar_Result = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
 }
 
-__attribute__((naked)) void sub_081620D4(void)
+static bool8 ChooseSpecialBattleTowerTrainer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _08162124\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081620EE\n\t"
-        "	ldr r0, _08162128\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816212C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ClearEReaderTrainer\n\t"
-        "_081620EE:\n\t"
-        "	ldr r5, _08162128\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08162130\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _08162134\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _08162102\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_08162102:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r4, _08162138\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl SaveCurrentWinStreak\n\t"
-        "	ldr r1, _0816213C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162124: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08162128: .4byte gSaveBlock2Ptr\n\t"
-        "_0816212C: .4byte 0x00000BEC\n\t"
-        "_08162130: .4byte 0x00000D04\n\t"
-        "_08162134: .4byte 0x0000270E\n\t"
-        "_08162138: .4byte 0x00000CB2\n\t"
-        "_0816213C: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j, validMons;
+    s32 trainerIds[9];
+    s32 idsCount = 0;
+    s32 winStreak = 0;
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    if (VarGet(VAR_FRONTIER_FACILITY) != FRONTIER_FACILITY_TOWER)
+        return FALSE;
+
+    winStreak = GetCurrentBattleTowerWinStreak(lvlMode, battleMode);
+    for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        u32 *record = (u32 *)(&gSaveBlock2Ptr->frontier.towerRecords[i]);
+        u32 recordHasData = 0;
+        u32 checksum = 0;
+        for (j = 0; j < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; j++) // - 4, because of the last field being the checksum itself.
+        {
+            recordHasData |= record[j];
+            checksum += record[j];
+        }
+        validMons = 0;
+        for (j = 0; j < MAX_FRONTIER_PARTY_SIZE; j++)
+        {
+            if (gSaveBlock2Ptr->frontier.towerRecords[i].party[j].species != SPECIES_NONE
+                && gSaveBlock2Ptr->frontier.towerRecords[i].party[j].level <= GetFrontierEnemyMonLevel(lvlMode))
+                validMons++;
+        }
+
+        if (validMons >= sBattleTowerPartySizes2[battleMode]
+            && gSaveBlock2Ptr->frontier.towerRecords[i].winStreak == winStreak
+            && gSaveBlock2Ptr->frontier.towerRecords[i].lvlMode == lvlMode
+            && recordHasData
+            && gSaveBlock2Ptr->frontier.towerRecords[i].checksum == checksum)
+        {
+            trainerIds[idsCount] = i + TRAINER_RECORD_MIXING_FRIEND;
+            idsCount++;
+        }
+    }
+
+    if (battleMode == FRONTIER_MODE_SINGLES)
+    {
+        ValidateApprenticesChecksums();
+        for (i = 0; i < APPRENTICE_COUNT; i++)
+        {
+            if (gSaveBlock2Ptr->apprentices[i].lvlMode != 0
+                && sApprenticeChallengeThreshold[gSaveBlock2Ptr->apprentices[i].numQuestions] == winStreak
+                && gSaveBlock2Ptr->apprentices[i].lvlMode - 1 == lvlMode)
+            {
+                trainerIds[idsCount] = i + TRAINER_RECORD_MIXING_APPRENTICE;
+                idsCount++;
+            }
+        }
+    }
+
+    if (idsCount != 0)
+    {
+        gTrainerBattleOpponent_A = trainerIds[Random() % idsCount];
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
 }
 
-__attribute__((naked)) void ChooseSpecialBattleTowerTrainer(void)
+static void SetNextFacilityOpponent(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x3c\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	ldr r4, _081622B4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081622B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _081622BC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x2c]\n\t"
-        "	ldr r0, _081622C0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816217A\n\t"
-        "	b _081622B0\n\t"
-        "_0816217A:\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	str r2, [sp, #0x34]\n\t"
-        "_0816218E:\n\t"
-        "	movs r3, #0xec\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	movs r4, #0xe7\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r5, _081622B4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r3, r7, #1\n\t"
-        "	str r3, [sp, #0x30]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_081621AC:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	mov r4, r8\n\t"
-        "	orrs r4, r0\n\t"
-        "	mov r8, r4\n\t"
-        "	add sb, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x39\n\t"
-        "	bls _081621AC\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "_081621C6:\n\t"
-        "	ldr r3, _081622B4\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, _081622C4\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081621F8\n\t"
-        "	movs r0, #0xef\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	mov r0, sl\n\t"
-        "	str r2, [sp, #0x38]\n\t"
-        "	bl GetFrontierEnemyMonLevel\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x38]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _081621F8\n\t"
-        "	adds r6, #1\n\t"
-        "_081621F8:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _081621C6\n\t"
-        "	ldr r0, _081622C8\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _08162252\n\t"
-        "	ldr r3, _081622B4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0xec\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	muls r3, r4, r3\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r5, _081622CC\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08162252\n\t"
-        "	subs r5, #2\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _08162252\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162252\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _08162252\n\t"
-        "	movs r2, #0x96\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	stm r3!, {r0}\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	adds r4, #1\n\t"
-        "	str r4, [sp, #0x24]\n\t"
-        "_08162252:\n\t"
-        "	ldr r7, [sp, #0x30]\n\t"
-        "	cmp r7, #4\n\t"
-        "	ble _0816218E\n\t"
-        "	ldr r5, [sp, #0x2c]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081622AA\n\t"
-        "	bl ValidateApprenticesChecksums\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _081622B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _081622D0\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0xdc\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r3, r0, r5\n\t"
-        "_08162276:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #0x19\n\t"
-        "	lsrs r0, r1, #0x1e\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081622A2\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r5, [sp, #0x28]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _081622A2\n\t"
-        "	lsrs r0, r1, #0x1e\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _081622A2\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	stm r3!, {r0}\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	adds r5, #1\n\t"
-        "	str r5, [sp, #0x24]\n\t"
-        "_081622A2:\n\t"
-        "	adds r2, #0x44\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _08162276\n\t"
-        "_081622AA:\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081622D4\n\t"
-        "_081622B0:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081622EE\n\t"
-        "	.align 2, 0\n\t"
-        "_081622B4: .4byte gSaveBlock2Ptr\n\t"
-        "_081622B8: .4byte 0x00000CA9\n\t"
-        "_081622BC: .4byte 0x000040CE\n\t"
-        "_081622C0: .4byte 0x000040CF\n\t"
-        "_081622C4: .4byte 0x0000076C\n\t"
-        "_081622C8: .4byte sBattleTowerPartySizes2\n\t"
-        "_081622CC: .4byte 0x0000073A\n\t"
-        "_081622D0: .4byte sApprenticeChallengeThreshold\n\t"
-        "_081622D4:\n\t"
-        "	ldr r4, _08162300\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "_081622EE:\n\t"
-        "	add sp, #0x3c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08162300: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    if (lvlMode == FRONTIER_LVL_TENT)
+    {
+        SetNextBattleTentOpponent();
+    }
+    else
+    {
+        u16 id;
+        u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+        u16 winStreak = GetCurrentFacilityWinStreak();
+        u32 challengeNum = winStreak / FRONTIER_STAGES_PER_CHALLENGE;
+        SetFacilityPtrsGetLevel();
+
+        if (battleMode == FRONTIER_MODE_MULTIS || battleMode == FRONTIER_MODE_LINK_MULTIS)
+        {
+            id = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+            gTrainerBattleOpponent_A = gSaveBlock2Ptr->frontier.trainerIds[id * 2];
+            gTrainerBattleOpponent_B = gSaveBlock2Ptr->frontier.trainerIds[id * 2 + 1];
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_B, 1);
+        }
+        else if (ChooseSpecialBattleTowerTrainer())
+        {
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+            gSaveBlock2Ptr->frontier.trainerIds[gSaveBlock2Ptr->frontier.curChallengeBattleNum] = gTrainerBattleOpponent_A;
+        }
+        else
+        {
+            s32 i;
+            while (1)
+            {
+                id = GetRandomScaledFrontierTrainerId(challengeNum, gSaveBlock2Ptr->frontier.curChallengeBattleNum);
+
+                // Ensure trainer wasn't previously fought in this challenge.
+                for (i = 0; i < gSaveBlock2Ptr->frontier.curChallengeBattleNum; i++)
+                {
+                    if (gSaveBlock2Ptr->frontier.trainerIds[i] == id)
+                        break;
+                }
+                if (i == gSaveBlock2Ptr->frontier.curChallengeBattleNum)
+                    break;
+            }
+
+            gTrainerBattleOpponent_A = id;
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+            if (gSaveBlock2Ptr->frontier.curChallengeBattleNum + 1 < FRONTIER_STAGES_PER_CHALLENGE)
+                gSaveBlock2Ptr->frontier.trainerIds[gSaveBlock2Ptr->frontier.curChallengeBattleNum] = gTrainerBattleOpponent_A;
+        }
+    }
 }
 
-__attribute__((naked)) void ChooseNextBattleTowerTrainer(void)
+u16 GetRandomScaledFrontierTrainerId(u8 challengeNum, u8 battleNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r6, _08162320\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _08162324\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08162328\n\t"
-        "	bl sub_08165C24\n\t"
-        "	b _08162444\n\t"
-        "	.align 2, 0\n\t"
-        "_08162320: .4byte gSaveBlock2Ptr\n\t"
-        "_08162324: .4byte 0x00000CA9\n\t"
-        "_08162328:\n\t"
-        "	ldr r0, _08162388\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl GetCurrentFacilityWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	subs r4, #2\n\t"
-        "	cmp r4, #1\n\t"
-        "	bhi _0816239C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _0816238C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	ldr r2, _08162390\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	ldr r4, _08162394\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r4, _08162398\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	b _08162444\n\t"
-        "	.align 2, 0\n\t"
-        "_08162388: .4byte 0x000040CE\n\t"
-        "_0816238C: .4byte 0x00000CB2\n\t"
-        "_08162390: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08162394: .4byte 0x00000CB4\n\t"
-        "_08162398: .4byte gTrainerBattleOpponent_B\n\t"
-        "_0816239C:\n\t"
-        "	bl ChooseSpecialBattleTowerTrainer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081623C8\n\t"
-        "	ldr r4, _081623C0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _081623C4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, #2\n\t"
-        "	b _0816243C\n\t"
-        "	.align 2, 0\n\t"
-        "_081623C0: .4byte gTrainerBattleOpponent_A\n\t"
-        "_081623C4: .4byte 0x00000CB2\n\t"
-        "_081623C8:\n\t"
-        "	lsls r7, r5, #0x18\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	ldr r6, _0816244C\n\t"
-        "_081623CE:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsrs r0, r7, #0x18\n\t"
-        "	bl sub_0816245C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _08162410\n\t"
-        "	ldr r2, _08162450\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08162410\n\t"
-        "	ldr r0, _08162454\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	subs r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _08162450\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08162402:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, r2\n\t"
-        "	bge _08162410\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08162402\n\t"
-        "_08162410:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _0816244C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081623CE\n\t"
-        "	ldr r4, _08162458\n\t"
-        "	strh r3, [r4]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r0, _08162454\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _0816244C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	cmp r0, #6\n\t"
-        "	bgt _08162444\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	ldr r2, _08162450\n\t"
-        "_0816243C:\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08162444:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816244C: .4byte 0x00000CB2\n\t"
-        "_08162450: .4byte 0x00000CB4\n\t"
-        "_08162454: .4byte gSaveBlock2Ptr\n\t"
-        "_08162458: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 trainerId;
+
+    if (challengeNum <= 7)
+    {
+        if (battleNum == FRONTIER_STAGES_PER_CHALLENGE - 1)
+        {
+            // The last battle in each challenge has a jump in difficulty, pulls from a table with higher ranges
+            trainerId = (sFrontierTrainerIdRangesHard[challengeNum][1] - sFrontierTrainerIdRangesHard[challengeNum][0]) + 1;
+            trainerId = sFrontierTrainerIdRangesHard[challengeNum][0] + (Random() % trainerId);
+        }
+        else
+        {
+            trainerId = (sFrontierTrainerIdRanges[challengeNum][1] - sFrontierTrainerIdRanges[challengeNum][0]) + 1;
+            trainerId = sFrontierTrainerIdRanges[challengeNum][0] + (Random() % trainerId);
+        }
+    }
+    else
+    {
+        // After challenge 7, trainer IDs always come from the last, hardest range, which is the same for both trainer ID tables
+        trainerId = (sFrontierTrainerIdRanges[7][1] - sFrontierTrainerIdRanges[7][0]) + 1;
+        trainerId = sFrontierTrainerIdRanges[7][0] + (Random() % trainerId);
+    }
+
+    return trainerId;
 }
 
-__attribute__((naked)) void sub_0816245C(void)
+static void UNUSED GetRandomScaledFrontierTrainerIdRange(u8 challengeNum, u8 battleNum, u16 *trainerIdPtr, u8 *rangePtr)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _08162498\n\t"
-        "	cmp r1, #6\n\t"
-        "	bne _08162484\n\t"
-        "	ldr r2, _08162480\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r0, r2, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r4, [r1]\n\t"
-        "	b _0816249E\n\t"
-        "	.align 2, 0\n\t"
-        "_08162480: .4byte sFrontierTrainerIdRangesHard\n\t"
-        "_08162484:\n\t"
-        "	ldr r2, _08162494\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r0, r2, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r4, [r1]\n\t"
-        "	b _0816249E\n\t"
-        "	.align 2, 0\n\t"
-        "_08162494: .4byte sFrontierTrainerIdRanges\n\t"
-        "_08162498:\n\t"
-        "	ldr r1, _081624C4\n\t"
-        "	ldrh r0, [r1, #0x1e]\n\t"
-        "	ldrh r4, [r1, #0x1c]\n\t"
-        "_0816249E:\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r5, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081624C4: .4byte sFrontierTrainerIdRanges\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 trainerId, range;
+
+    if (challengeNum <= 7)
+    {
+        if (battleNum == FRONTIER_STAGES_PER_CHALLENGE - 1)
+        {
+            // The last battle in each challenge has a jump in difficulty, pulls from a table with higher ranges
+            range = (sFrontierTrainerIdRangesHard[challengeNum][1] - sFrontierTrainerIdRangesHard[challengeNum][0]) + 1;
+            trainerId = sFrontierTrainerIdRangesHard[challengeNum][0];
+        }
+        else
+        {
+            range = (sFrontierTrainerIdRanges[challengeNum][1] - sFrontierTrainerIdRanges[challengeNum][0]) + 1;
+            trainerId = sFrontierTrainerIdRanges[challengeNum][0];
+        }
+    }
+    else
+    {
+        // After challenge 7, trainer IDs always come from the last, hardest range, which is the same for both trainer ID tables
+        range = (sFrontierTrainerIdRanges[7][1] - sFrontierTrainerIdRanges[7][0]) + 1;
+        trainerId = sFrontierTrainerIdRanges[7][0];
+    }
+
+    *trainerIdPtr = trainerId;
+    *rangePtr = range;
 }
 
-__attribute__((naked)) void sub_081624C8(void)
+void SetBattleFacilityTrainerGfxId(u16 trainerId, u8 tempVarId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _08162508\n\t"
-        "	cmp r1, #6\n\t"
-        "	bne _081624E8\n\t"
-        "	ldr r1, _081624E4\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	b _081624EC\n\t"
-        "	.align 2, 0\n\t"
-        "_081624E4: .4byte sFrontierTrainerIdRangesHard\n\t"
-        "_081624E8:\n\t"
-        "	ldr r1, _08162504\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "_081624EC:\n\t"
-        "	adds r0, r1, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	b _08162518\n\t"
-        "	.align 2, 0\n\t"
-        "_08162504: .4byte sFrontierTrainerIdRanges\n\t"
-        "_08162508:\n\t"
-        "	ldr r0, _08162524\n\t"
-        "	ldrh r1, [r0, #0x1e]\n\t"
-        "	ldrh r2, [r0, #0x1c]\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldrh r0, [r0, #0x1c]\n\t"
-        "_08162518:\n\t"
-        "	strh r0, [r4]\n\t"
-        "	strb r1, [r3]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162524: .4byte sFrontierTrainerIdRanges\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u8 facilityClass;
+    u8 trainerObjectGfxId;
+
+    SetFacilityPtrsGetLevel();
+    if (trainerId == TRAINER_EREADER)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass;
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        SetFrontierBrainObjEventGfx_2();
+        return;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        facilityClass = gFacilityTrainers[trainerId].facilityClass;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass;
+    }
+    else
+    {
+        facilityClass = gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass;
+    }
+
+    // Search male classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses); i++)
+    {
+        if (gTowerMaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerMaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerMaleTrainerGfxIds[i];
+        switch (tempVarId)
+        {
+        case 0:
+        default:
+            VarSet(VAR_OBJ_GFX_ID_0, trainerObjectGfxId);
+            return;
+        case 1:
+            VarSet(VAR_OBJ_GFX_ID_1, trainerObjectGfxId);
+            return;
+        case 15:
+            VarSet(VAR_OBJ_GFX_ID_E, trainerObjectGfxId);
+            return;
+        }
+    }
+
+    // Search female classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses); i++)
+    {
+        if (gTowerFemaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerFemaleTrainerGfxIds[i];
+        switch (tempVarId)
+        {
+        case 0:
+        default:
+            VarSet(VAR_OBJ_GFX_ID_0, trainerObjectGfxId);
+            return;
+        case 1:
+            VarSet(VAR_OBJ_GFX_ID_1, trainerObjectGfxId);
+            return;
+        case 15:
+            VarSet(VAR_OBJ_GFX_ID_E, trainerObjectGfxId);
+            return;
+        }
+    }
+
+    switch (tempVarId)
+    {
+    case 0:
+    default:
+        VarSet(VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_BOY_1);
+        return;
+    case 1:
+        VarSet(VAR_OBJ_GFX_ID_1, OBJ_EVENT_GFX_BOY_1);
+        return;
+    case 15:
+        VarSet(VAR_OBJ_GFX_ID_E, OBJ_EVENT_GFX_BOY_1);
+        return;
+    }
 }
 
-__attribute__((naked)) void SetBattleFacilityTrainerGfxId(u16 trainerId, u8 tempVarId)
+void SetEReaderTrainerGfxId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162550\n\t"
-        "	ldr r0, _08162548\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816254C\n\t"
-        "	b _0816258E\n\t"
-        "	.align 2, 0\n\t"
-        "_08162548: .4byte gSaveBlock2Ptr\n\t"
-        "_0816254C: .4byte 0x00000BED\n\t"
-        "_08162550:\n\t"
-        "	ldr r0, _0816255C\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162560\n\t"
-        "	bl SetFrontierBrainEventObjGfx_2\n\t"
-        "	b _08162694\n\t"
-        "	.align 2, 0\n\t"
-        "_0816255C: .4byte 0x000003FE\n\t"
-        "_08162560:\n\t"
-        "	ldr r0, _08162570\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162578\n\t"
-        "	ldr r0, _08162574\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	b _0816258E\n\t"
-        "	.align 2, 0\n\t"
-        "_08162570: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162574: .4byte gFacilityTrainers\n\t"
-        "_08162578:\n\t"
-        "	ldr r0, _08162594\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _081625A4\n\t"
-        "	ldr r0, _08162598\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816259C\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081625A0\n\t"
-        "_0816258E:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	b _081625C8\n\t"
-        "	.align 2, 0\n\t"
-        "_08162594: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162598: .4byte gSaveBlock2Ptr\n\t"
-        "_0816259C: .4byte 0xFFFFFED4\n\t"
-        "_081625A0: .4byte 0x00000739\n\t"
-        "_081625A4:\n\t"
-        "	ldr r3, _081625F8\n\t"
-        "	ldr r0, _081625FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162600\n\t"
-        "	adds r2, r6, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "_081625C8:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08162604\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _081625E0\n\t"
-        "_081625D2:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bhi _081625E0\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081625D2\n\t"
-        "_081625E0:\n\t"
-        "	cmp r1, #0x1e\n\t"
-        "	beq _0816260C\n\t"
-        "	ldr r0, _08162608\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _08162650\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _0816263A\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bne _0816263A\n\t"
-        "	b _0816265C\n\t"
-        "	.align 2, 0\n\t"
-        "_081625F8: .4byte gApprentices\n\t"
-        "_081625FC: .4byte gSaveBlock2Ptr\n\t"
-        "_08162600: .4byte 0xFFFFFE70\n\t"
-        "_08162604: .4byte gTowerMaleFacilityClasses\n\t"
-        "_08162608: .4byte gTowerMaleTrainerGfxIds\n\t"
-        "_0816260C:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08162644\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08162624\n\t"
-        "_08162616:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bhi _08162624\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08162616\n\t"
-        "_08162624:\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	beq _08162668\n\t"
-        "	ldr r0, _08162648\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _08162650\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _0816263A\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	beq _0816265C\n\t"
-        "_0816263A:\n\t"
-        "	ldr r0, _0816264C\n\t"
-        "	bl VarSet\n\t"
-        "	b _08162694\n\t"
-        "	.align 2, 0\n\t"
-        "_08162644: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08162648: .4byte gTowerFemaleTrainerGfxIds\n\t"
-        "_0816264C: .4byte 0x00004010\n\t"
-        "_08162650:\n\t"
-        "	ldr r0, _08162658\n\t"
-        "	bl VarSet\n\t"
-        "	b _08162694\n\t"
-        "	.align 2, 0\n\t"
-        "_08162658: .4byte 0x00004011\n\t"
-        "_0816265C:\n\t"
-        "	ldr r0, _08162664\n\t"
-        "	bl VarSet\n\t"
-        "	b _08162694\n\t"
-        "	.align 2, 0\n\t"
-        "_08162664: .4byte 0x0000401E\n\t"
-        "_08162668:\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _0816267C\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _08162674\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	beq _0816268C\n\t"
-        "_08162674:\n\t"
-        "	ldr r0, _08162678\n\t"
-        "	b _0816267E\n\t"
-        "	.align 2, 0\n\t"
-        "_08162678: .4byte 0x00004010\n\t"
-        "_0816267C:\n\t"
-        "	ldr r0, _08162688\n\t"
-        "_0816267E:\n\t"
-        "	movs r1, #7\n\t"
-        "	bl VarSet\n\t"
-        "	b _08162694\n\t"
-        "	.align 2, 0\n\t"
-        "_08162688: .4byte 0x00004011\n\t"
-        "_0816268C:\n\t"
-        "	ldr r0, _0816269C\n\t"
-        "	movs r1, #7\n\t"
-        "	bl VarSet\n\t"
-        "_08162694:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816269C: .4byte 0x0000401E\n\t"
-        ".syntax divided\n\t"
-    );
+    SetBattleFacilityTrainerGfxId(TRAINER_EREADER, 0);
 }
 
-__attribute__((naked)) void SetEReaderTrainerGfxId()
+u8 GetBattleFacilityTrainerGfxId(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u8 facilityClass;
+    u8 trainerObjectGfxId;
+
+    SetFacilityPtrsGetLevel();
+    if (trainerId == TRAINER_EREADER)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        facilityClass = gFacilityTrainers[trainerId].facilityClass;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass;
+    }
+    else
+    {
+        facilityClass = gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass;
+    }
+
+    // Search male classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses); i++)
+    {
+        if (gTowerMaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerMaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerMaleTrainerGfxIds[i];
+        return trainerObjectGfxId;
+    }
+
+    // Search female classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses); i++)
+    {
+        if (gTowerFemaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerFemaleTrainerGfxIds[i];
+        return trainerObjectGfxId;
+    }
+    else
+    {
+        return OBJ_EVENT_GFX_BOY_1;
+    }
 }
 
-__attribute__((naked)) u8 GetBattleFacilityTrainerGfxId(u16 trainerId)
+void PutNewBattleTowerRecord(struct EmeraldBattleTowerRecord *newRecordEm)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081626D4\n\t"
-        "	ldr r0, _081626CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081626D0\n\t"
-        "	b _08162702\n\t"
-        "	.align 2, 0\n\t"
-        "_081626CC: .4byte gSaveBlock2Ptr\n\t"
-        "_081626D0: .4byte 0x00000BED\n\t"
-        "_081626D4:\n\t"
-        "	ldr r0, _081626E4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _081626EC\n\t"
-        "	ldr r0, _081626E8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	b _08162702\n\t"
-        "	.align 2, 0\n\t"
-        "_081626E4: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_081626E8: .4byte gFacilityTrainers\n\t"
-        "_081626EC:\n\t"
-        "	ldr r0, _08162708\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162718\n\t"
-        "	ldr r0, _0816270C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162710\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08162714\n\t"
-        "_08162702:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	b _0816273C\n\t"
-        "	.align 2, 0\n\t"
-        "_08162708: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_0816270C: .4byte gSaveBlock2Ptr\n\t"
-        "_08162710: .4byte 0xFFFFFED4\n\t"
-        "_08162714: .4byte 0x00000739\n\t"
-        "_08162718:\n\t"
-        "	ldr r3, _0816275C\n\t"
-        "	ldr r0, _08162760\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162764\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "_0816273C:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08162768\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08162754\n\t"
-        "_08162746:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bhi _08162754\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08162746\n\t"
-        "_08162754:\n\t"
-        "	cmp r1, #0x1e\n\t"
-        "	beq _08162770\n\t"
-        "	ldr r0, _0816276C\n\t"
-        "	b _08162796\n\t"
-        "	.align 2, 0\n\t"
-        "_0816275C: .4byte gApprentices\n\t"
-        "_08162760: .4byte gSaveBlock2Ptr\n\t"
-        "_08162764: .4byte 0xFFFFFE70\n\t"
-        "_08162768: .4byte gTowerMaleFacilityClasses\n\t"
-        "_0816276C: .4byte gTowerMaleTrainerGfxIds\n\t"
-        "_08162770:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08162790\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08162788\n\t"
-        "_0816277A:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bhi _08162788\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0816277A\n\t"
-        "_08162788:\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	bne _08162794\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0816279A\n\t"
-        "	.align 2, 0\n\t"
-        "_08162790: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08162794:\n\t"
-        "	ldr r0, _081627A0\n\t"
-        "_08162796:\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_0816279A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081627A0: .4byte gTowerFemaleTrainerGfxIds\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 slotValues[6];
+    u16 slotIds[6];
+    s32 i, j, k;
+    s32 slotsCount = 0;
+    struct EmeraldBattleTowerRecord *newRecord = newRecordEm; // Needed to match.
+
+    // Find a record slot of the same player and replace it.
+    for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        k = 0;
+        for (j = 0; j < TRAINER_ID_LENGTH; j++)
+        {
+            if (gSaveBlock2Ptr->frontier.towerRecords[i].trainerId[j] != newRecord->trainerId[j])
+                break;
+        }
+        if (j == TRAINER_ID_LENGTH)
+        {
+            for (k = 0; k < PLAYER_NAME_LENGTH; k++)
+            {
+            // Incorrect index being used
+            #ifdef BUGFIX
+                #define INDEX k
+            #else
+                #define INDEX j
+            #endif
+                if (gSaveBlock2Ptr->frontier.towerRecords[i].name[INDEX] != newRecord->name[INDEX])
+                    break;
+                if (newRecord->name[INDEX] == EOS)
+                {
+                    k = PLAYER_NAME_LENGTH;
+                    break;
+                }
+            }
+        }
+
+        if (k == PLAYER_NAME_LENGTH)
+            break;
+    }
+    if (i < BATTLE_TOWER_RECORD_COUNT)
+    {
+        gSaveBlock2Ptr->frontier.towerRecords[i] = *newRecord;
+        return;
+    }
+
+    // Find an empty record slot.
+    for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        if (gSaveBlock2Ptr->frontier.towerRecords[i].winStreak == 0)
+            break;
+    }
+    if (i < BATTLE_TOWER_RECORD_COUNT)
+    {
+        gSaveBlock2Ptr->frontier.towerRecords[i] = *newRecord;
+        return;
+    }
+
+    // Find possible slots to replace the record.
+    slotValues[0] = gSaveBlock2Ptr->frontier.towerRecords[0].winStreak;
+    slotIds[0] = 0;
+    slotsCount++;
+
+    for (i = 1; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        for (j = 0; j < slotsCount; j++)
+        {
+            if (gSaveBlock2Ptr->frontier.towerRecords[i].winStreak < slotValues[j])
+            {
+                j = 0;
+                slotsCount = 1;
+                slotValues[0] = gSaveBlock2Ptr->frontier.towerRecords[i].winStreak;
+                slotIds[0] = i;
+                break;
+            }
+            else if (gSaveBlock2Ptr->frontier.towerRecords[i].winStreak > slotValues[j])
+            {
+                break;
+            }
+        }
+
+        if (j == slotsCount)
+        {
+            slotValues[slotsCount] = gSaveBlock2Ptr->frontier.towerRecords[i].winStreak;
+            slotIds[slotsCount] = i;
+            slotsCount++;
+        }
+    }
+
+    i = Random() % slotsCount;
+    gSaveBlock2Ptr->frontier.towerRecords[slotIds[i]] = *newRecord;
 }
 
-__attribute__((naked)) void PutNewBattleTowerRecord(struct EmeraldBattleTowerRecord *newRecordEm)
+u8 GetFrontierTrainerFrontSpriteId(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _08162828\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r4, sl\n\t"
-        "	ldrb r4, [r4, #0xc]\n\t"
-        "	str r4, [sp, #0x18]\n\t"
-        "	mov sb, r5\n\t"
-        "	movs r7, #4\n\t"
-        "	str r7, [sp, #0x1c]\n\t"
-        "	ldr r1, _0816282C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov ip, r1\n\t"
-        "_081627CE:\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldr r4, [sp, #0x18]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _081627FE\n\t"
-        "	mov r4, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r2, #0xc\n\t"
-        "_081627E2:\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	bgt _081627FE\n\t"
-        "	ldr r7, _08162828\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldr r7, _0816282C\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081627E2\n\t"
-        "_081627FE:\n\t"
-        "	cmp r3, #4\n\t"
-        "	bne _08162848\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _08162828\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r3, _08162830\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r4, sl\n\t"
-        "	ldrb r4, [r4, #8]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08162848\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r2, #4\n\t"
-        "_08162820:\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _08162834\n\t"
-        "	movs r6, #7\n\t"
-        "	b _08162848\n\t"
-        "	.align 2, 0\n\t"
-        "_08162828: .4byte gSaveBlock2Ptr\n\t"
-        "_0816282C: .4byte 0x00000744\n\t"
-        "_08162830: .4byte 0x0000073C\n\t"
-        "_08162834:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #6\n\t"
-        "	bgt _08162848\n\t"
-        "	ldr r7, _08162874\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08162820\n\t"
-        "_08162848:\n\t"
-        "	cmp r6, #7\n\t"
-        "	beq _0816285E\n\t"
-        "	movs r0, #0xec\n\t"
-        "	add sb, r0\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	adds r1, #0xec\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "	add ip, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _081627CE\n\t"
-        "_0816285E:\n\t"
-        "	cmp r5, #4\n\t"
-        "	bgt _08162878\n\t"
-        "	ldr r2, _08162874\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r4, #0xe7\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	b _081628B6\n\t"
-        "	.align 2, 0\n\t"
-        "_08162874: .4byte gSaveBlock2Ptr\n\t"
-        "_08162878:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _081628C0\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _081628C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081628A2\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_0816288E:\n\t"
-        "	adds r1, #0xec\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #4\n\t"
-        "	bgt _081628C8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816288E\n\t"
-        "_081628A2:\n\t"
-        "	cmp r5, #4\n\t"
-        "	bgt _081628C8\n\t"
-        "	ldr r1, _081628C0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xe7\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "_081628B6:\n\t"
-        "	mov r1, sl\n\t"
-        "	movs r2, #0xec\n\t"
-        "	bl memcpy\n\t"
-        "	b _0816298E\n\t"
-        "	.align 2, 0\n\t"
-        "_081628C0: .4byte gSaveBlock2Ptr\n\t"
-        "_081628C4: .4byte 0x0000073A\n\t"
-        "_081628C8:\n\t"
-        "	mov r2, sp\n\t"
-        "	ldr r4, _08162920\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r3, _08162924\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r7, #1\n\t"
-        "	add r8, r7\n\t"
-        "	movs r5, #1\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	mov sb, r0\n\t"
-        "	mov ip, r3\n\t"
-        "_081628E8:\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	cmp r3, r8\n\t"
-        "	bge _08162932\n\t"
-        "	ldr r1, _08162920\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0xec\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	mov r6, sp\n\t"
-        "_08162902:\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhs _08162928\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r4, #1\n\t"
-        "	mov r8, r4\n\t"
-        "	strh r2, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	strh r5, [r0]\n\t"
-        "	b _08162932\n\t"
-        "	.align 2, 0\n\t"
-        "_08162920: .4byte gSaveBlock2Ptr\n\t"
-        "_08162924: .4byte 0x0000073A\n\t"
-        "_08162928:\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _08162932\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, r8\n\t"
-        "	blt _08162902\n\t"
-        "_08162932:\n\t"
-        "	cmp r3, r8\n\t"
-        "	bne _08162958\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r2, r1, #1\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r3, r4, r2\n\t"
-        "	ldr r1, _081629A0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r4, #0xec\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	add r0, ip\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	add r2, sb\n\t"
-        "	strh r5, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "_08162958:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _081628E8\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _081629A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	add r1, sp\n\t"
-        "	adds r1, #0xc\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, sl\n\t"
-        "	movs r2, #0xec\n\t"
-        "	bl memcpy\n\t"
-        "_0816298E:\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081629A0: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_EREADER)
+    {
+        return gFacilityClassToPicIndex[gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass];
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        return GetFrontierBrainTrainerPicIndex();
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        return gFacilityClassToPicIndex[gFacilityTrainers[trainerId].facilityClass];
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+            return gFacilityClassToPicIndex[GetRecordedBattleRecordMixFriendClass()];
+        else
+            return gFacilityClassToPicIndex[gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass];
+    }
+    else
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+            return gFacilityClassToPicIndex[gApprentices[GetRecordedBattleApprenticeId()].facilityClass];
+        else
+            return gFacilityClassToPicIndex[gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass];
+    }
 }
 
-__attribute__((naked)) u8 GetFrontierTrainerFrontSpriteId(u16 trainerId)
+u8 GetFrontierOpponentClass(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081629D4\n\t"
-        "	ldr r1, _081629C8\n\t"
-        "	ldr r0, _081629CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081629D0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _08162ACC\n\t"
-        "	.align 2, 0\n\t"
-        "_081629C8: .4byte gFacilityClassToPicIndex\n\t"
-        "_081629CC: .4byte gSaveBlock2Ptr\n\t"
-        "_081629D0: .4byte 0x00000BED\n\t"
-        "_081629D4:\n\t"
-        "	ldr r0, _081629E4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _081629E8\n\t"
-        "	bl GetFrontierBrainTrainerPicIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _08162ACE\n\t"
-        "	.align 2, 0\n\t"
-        "_081629E4: .4byte 0x000003FE\n\t"
-        "_081629E8:\n\t"
-        "	ldr r0, _08162A00\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162A0C\n\t"
-        "	ldr r2, _08162A04\n\t"
-        "	ldr r0, _08162A08\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	b _08162ACC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162A00: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162A04: .4byte gFacilityClassToPicIndex\n\t"
-        "_08162A08: .4byte gFacilityTrainers\n\t"
-        "_08162A0C:\n\t"
-        "	ldr r0, _08162A30\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162A68\n\t"
-        "	ldr r0, _08162A34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162A3C\n\t"
-        "	ldr r4, _08162A38\n\t"
-        "	bl GetRecordedBattleRecordMixFriendClass\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	b _08162ACC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162A30: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162A34: .4byte gBattleTypeFlags\n\t"
-        "_08162A38: .4byte gFacilityClassToPicIndex\n\t"
-        "_08162A3C:\n\t"
-        "	ldr r3, _08162A58\n\t"
-        "	ldr r0, _08162A5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162A60\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _08162A64\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	b _08162ACC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162A58: .4byte gFacilityClassToPicIndex\n\t"
-        "_08162A5C: .4byte gSaveBlock2Ptr\n\t"
-        "_08162A60: .4byte 0xFFFFFED4\n\t"
-        "_08162A64: .4byte 0x00000739\n\t"
-        "_08162A68:\n\t"
-        "	ldr r0, _08162AA0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08162AB4\n\t"
-        "	ldr r4, _08162AA4\n\t"
-        "	ldr r3, _08162AA8\n\t"
-        "	ldr r0, _08162AAC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162AB0\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	b _08162ACC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162AA0: .4byte gBattleTypeFlags\n\t"
-        "_08162AA4: .4byte gFacilityClassToPicIndex\n\t"
-        "_08162AA8: .4byte gApprentices\n\t"
-        "_08162AAC: .4byte gSaveBlock2Ptr\n\t"
-        "_08162AB0: .4byte 0xFFFFFE70\n\t"
-        "_08162AB4:\n\t"
-        "	ldr r5, _08162AD4\n\t"
-        "	ldr r4, _08162AD8\n\t"
-        "	bl GetRecordedBattleApprenticeId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "_08162ACC:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08162ACE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08162AD4: .4byte gFacilityClassToPicIndex\n\t"
-        "_08162AD8: .4byte gApprentices\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 trainerClass = 0;
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_EREADER)
+    {
+        trainerClass = gFacilityClassToTrainerClass[gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass];
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        return GetFrontierBrainTrainerClass();
+    }
+    else if (trainerId == TRAINER_STEVEN_PARTNER)
+    {
+        trainerClass = gTrainers[TRAINER_STEVEN].trainerClass;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        trainerClass = gFacilityClassToTrainerClass[gFacilityTrainers[trainerId].facilityClass];
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+        {
+            trainerClass = gFacilityClassToTrainerClass[GetRecordedBattleRecordMixFriendClass()];
+        }
+        else
+        {
+            trainerClass = gFacilityClassToTrainerClass[gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass];
+        }
+    }
+    else
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+        {
+            trainerClass = gFacilityClassToTrainerClass[gApprentices[GetRecordedBattleApprenticeId()].facilityClass];
+        }
+        else
+        {
+            trainerClass = gFacilityClassToTrainerClass[gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass];
+        }
+    }
+
+    return trainerClass;
 }
 
-__attribute__((naked)) u8 GetFrontierOpponentClass(u16 trainerId)
+static u8 GetFrontierTrainerFacilityClass(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162B0C\n\t"
-        "	ldr r1, _08162B00\n\t"
-        "	ldr r0, _08162B04\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08162B08\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162B2A\n\t"
-        "	.align 2, 0\n\t"
-        "_08162B00: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162B04: .4byte gSaveBlock2Ptr\n\t"
-        "_08162B08: .4byte 0x00000BED\n\t"
-        "_08162B0C:\n\t"
-        "	ldr r0, _08162B1C\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162B20\n\t"
-        "	bl GetFrontierBrainTrainerClass\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162B1C: .4byte 0x000003FE\n\t"
-        "_08162B20:\n\t"
-        "	ldr r0, _08162B30\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162B3C\n\t"
-        "	ldr r0, _08162B34\n\t"
-        "	ldr r1, _08162B38\n\t"
-        "_08162B2A:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162B30: .4byte 0x00000C03\n\t"
-        "_08162B34: .4byte gTrainers\n\t"
-        "_08162B38: .4byte 0x00006481\n\t"
-        "_08162B3C:\n\t"
-        "	ldr r0, _08162B58\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162B64\n\t"
-        "	ldr r2, _08162B5C\n\t"
-        "	ldr r0, _08162B60\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162B58: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162B5C: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162B60: .4byte gFacilityTrainers\n\t"
-        "_08162B64:\n\t"
-        "	ldr r0, _08162B88\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162BC0\n\t"
-        "	ldr r0, _08162B8C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162B94\n\t"
-        "	ldr r4, _08162B90\n\t"
-        "	bl GetRecordedBattleRecordMixFriendClass\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162B88: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162B8C: .4byte gBattleTypeFlags\n\t"
-        "_08162B90: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162B94:\n\t"
-        "	ldr r3, _08162BB0\n\t"
-        "	ldr r0, _08162BB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162BB8\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _08162BBC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162BB0: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162BB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08162BB8: .4byte 0xFFFFFED4\n\t"
-        "_08162BBC: .4byte 0x00000739\n\t"
-        "_08162BC0:\n\t"
-        "	ldr r0, _08162BEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162BF8\n\t"
-        "	ldr r5, _08162BF0\n\t"
-        "	ldr r4, _08162BF4\n\t"
-        "	bl GetRecordedBattleApprenticeId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08162BEC: .4byte gBattleTypeFlags\n\t"
-        "_08162BF0: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162BF4: .4byte gApprentices\n\t"
-        "_08162BF8:\n\t"
-        "	ldr r4, _08162C28\n\t"
-        "	ldr r3, _08162C2C\n\t"
-        "	ldr r0, _08162C30\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162C34\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08162C22:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08162C28: .4byte gFacilityClassToTrainerClass\n\t"
-        "_08162C2C: .4byte gApprentices\n\t"
-        "_08162C30: .4byte gSaveBlock2Ptr\n\t"
-        "_08162C34: .4byte 0xFFFFFE70\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 facilityClass;
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_EREADER)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        facilityClass = gFacilityTrainers[trainerId].facilityClass;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+            facilityClass = GetRecordedBattleRecordMixFriendClass();
+        else
+            facilityClass = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass;
+    }
+    else
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+            facilityClass = gApprentices[GetRecordedBattleApprenticeId()].facilityClass;
+        else
+            facilityClass = gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass;
+    }
+
+    return facilityClass;
 }
 
-__attribute__((naked)) void GetFrontierTrainerFacilityClass(void)
+void GetFrontierTrainerName(u8 *dst, u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162C5C\n\t"
-        "	ldr r0, _08162C54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162C58\n\t"
-        "	b _08162CAC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162C54: .4byte gSaveBlock2Ptr\n\t"
-        "_08162C58: .4byte 0x00000BED\n\t"
-        "_08162C5C:\n\t"
-        "	ldr r0, _08162C6C\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162C74\n\t"
-        "	ldr r0, _08162C70\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	b _08162CAC\n\t"
-        "	.align 2, 0\n\t"
-        "_08162C6C: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162C70: .4byte gFacilityTrainers\n\t"
-        "_08162C74:\n\t"
-        "	ldr r0, _08162C94\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162CC0\n\t"
-        "	ldr r0, _08162C98\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162C9C\n\t"
-        "	bl GetRecordedBattleRecordMixFriendClass\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _08162D10\n\t"
-        "	.align 2, 0\n\t"
-        "_08162C94: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162C98: .4byte gBattleTypeFlags\n\t"
-        "_08162C9C:\n\t"
-        "	ldr r0, _08162CB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162CB8\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08162CBC\n\t"
-        "_08162CAC:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _08162D10\n\t"
-        "	.align 2, 0\n\t"
-        "_08162CB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08162CB8: .4byte 0xFFFFFED4\n\t"
-        "_08162CBC: .4byte 0x00000739\n\t"
-        "_08162CC0:\n\t"
-        "	ldr r0, _08162CE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162CEC\n\t"
-        "	ldr r4, _08162CE8\n\t"
-        "	bl GetRecordedBattleApprenticeId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	b _08162D10\n\t"
-        "	.align 2, 0\n\t"
-        "_08162CE4: .4byte gBattleTypeFlags\n\t"
-        "_08162CE8: .4byte gApprentices\n\t"
-        "_08162CEC:\n\t"
-        "	ldr r3, _08162D18\n\t"
-        "	ldr r0, _08162D1C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162D20\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "_08162D10:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08162D18: .4byte gApprentices\n\t"
-        "_08162D1C: .4byte gSaveBlock2Ptr\n\t"
-        "_08162D20: .4byte 0xFFFFFE70\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i = 0;
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_EREADER)
+    {
+        for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+            dst[i] = gSaveBlock2Ptr->frontier.ereaderTrainer.name[i];
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        CopyFrontierBrainTrainerName(dst);
+        return;
+    }
+    else if (trainerId == TRAINER_STEVEN_PARTNER)
+    {
+        for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+            dst[i] = gTrainers[TRAINER_STEVEN].trainerName[i];
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+            dst[i] = gFacilityTrainers[trainerId].trainerName[i];
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+        {
+            GetRecordedBattleRecordMixFriendName(dst);
+            return;
+        }
+        else
+        {
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                dst[i] = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].name[i];
+        }
+    }
+    else
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
+        {
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                dst[i] = gApprentices[GetRecordedBattleApprenticeId()].name[i];
+        }
+        else
+        {
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                dst[i] = gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].name[i];
+        }
+    }
+
+    dst[i] = EOS;
 }
 
-__attribute__((naked)) void GetFrontierTrainerName(u8 *dst, u16 trainerId)
+static bool8 IsFrontierTrainerFemale(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08162D58\n\t"
-        "	ldr r0, _08162D54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xbf\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r0, r1\n\t"
-        "_08162D44:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162D44\n\t"
-        "	b _08162E76\n\t"
-        "	.align 2, 0\n\t"
-        "_08162D54: .4byte gSaveBlock2Ptr\n\t"
-        "_08162D58:\n\t"
-        "	ldr r0, _08162D68\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08162D6C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CopyFrontierBrainTrainerName\n\t"
-        "	b _08162E7C\n\t"
-        "	.align 2, 0\n\t"
-        "_08162D68: .4byte 0x000003FE\n\t"
-        "_08162D6C:\n\t"
-        "	ldr r0, _08162D84\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _08162D8C\n\t"
-        "	ldr r2, _08162D88\n\t"
-        "_08162D74:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162D74\n\t"
-        "	b _08162E76\n\t"
-        "	.align 2, 0\n\t"
-        "_08162D84: .4byte 0x00000C03\n\t"
-        "_08162D88: .4byte 0x082E9CC0\n\t"
-        "_08162D8C:\n\t"
-        "	ldr r0, _08162DB0\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _08162DB8\n\t"
-        "	ldr r0, _08162DB4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, r0, #4\n\t"
-        "_08162D9E:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162D9E\n\t"
-        "	b _08162E76\n\t"
-        "	.align 2, 0\n\t"
-        "_08162DB0: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162DB4: .4byte gFacilityTrainers\n\t"
-        "_08162DB8:\n\t"
-        "	ldr r0, _08162DD4\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _08162E0C\n\t"
-        "	ldr r0, _08162DD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162DDC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetRecordedBattleRecordMixFriendName\n\t"
-        "	b _08162E7C\n\t"
-        "	.align 2, 0\n\t"
-        "_08162DD4: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162DD8: .4byte gBattleTypeFlags\n\t"
-        "_08162DDC:\n\t"
-        "	ldr r0, _08162E00\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162E04\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	movs r0, #0xec\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	ldr r2, _08162E08\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "_08162DEE:\n\t"
-        "	adds r1, r6, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162DEE\n\t"
-        "	b _08162E76\n\t"
-        "	.align 2, 0\n\t"
-        "_08162E00: .4byte gSaveBlock2Ptr\n\t"
-        "_08162E04: .4byte 0xFFFFFED4\n\t"
-        "_08162E08: .4byte 0x0000073C\n\t"
-        "_08162E0C:\n\t"
-        "	ldr r0, _08162E3C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08162E44\n\t"
-        "	ldr r5, _08162E40\n\t"
-        "_08162E1C:\n\t"
-        "	bl GetRecordedBattleApprenticeId\n\t"
-        "	adds r2, r6, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162E1C\n\t"
-        "	b _08162E76\n\t"
-        "	.align 2, 0\n\t"
-        "_08162E3C: .4byte gBattleTypeFlags\n\t"
-        "_08162E40: .4byte gApprentices\n\t"
-        "_08162E44:\n\t"
-        "	ldr r7, _08162E84\n\t"
-        "	ldr r0, _08162E88\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _08162E8C\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0xdc\n\t"
-        "_08162E5A:\n\t"
-        "	adds r2, r6, r4\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #6\n\t"
-        "	ble _08162E5A\n\t"
-        "_08162E76:\n\t"
-        "	adds r1, r6, r4\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08162E7C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162E84: .4byte gApprentices\n\t"
-        "_08162E88: .4byte gSaveBlock2Ptr\n\t"
-        "_08162E8C: .4byte 0xFFFFFE70\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u8 facilityClass;
+
+    SetFacilityPtrsGetLevel();
+    if (trainerId == TRAINER_EREADER)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass;
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        return IsFrontierBrainFemale();
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        facilityClass = gFacilityTrainers[trainerId].facilityClass;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        facilityClass = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].facilityClass;
+    }
+    else
+    {
+        facilityClass = gApprentices[gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id].facilityClass;
+    }
+
+    // Search female classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses); i++)
+    {
+        if (gTowerFemaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void IsFrontierTrainerFemale(void)
+void FillFrontierTrainerParty(u8 monsCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162EB4\n\t"
-        "	ldr r0, _08162EAC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162EB0\n\t"
-        "	b _08162EF6\n\t"
-        "	.align 2, 0\n\t"
-        "_08162EAC: .4byte gSaveBlock2Ptr\n\t"
-        "_08162EB0: .4byte 0x00000BED\n\t"
-        "_08162EB4:\n\t"
-        "	ldr r0, _08162EC4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08162EC8\n\t"
-        "	bl IsFrontierBrainFemale\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _08162F62\n\t"
-        "	.align 2, 0\n\t"
-        "_08162EC4: .4byte 0x000003FE\n\t"
-        "_08162EC8:\n\t"
-        "	ldr r0, _08162ED8\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162EE0\n\t"
-        "	ldr r0, _08162EDC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	b _08162EF6\n\t"
-        "	.align 2, 0\n\t"
-        "_08162ED8: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08162EDC: .4byte gFacilityTrainers\n\t"
-        "_08162EE0:\n\t"
-        "	ldr r0, _08162EFC\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhi _08162F0C\n\t"
-        "	ldr r0, _08162F00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08162F04\n\t"
-        "	adds r2, r4, r1\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08162F08\n\t"
-        "_08162EF6:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	b _08162F30\n\t"
-        "	.align 2, 0\n\t"
-        "_08162EFC: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08162F00: .4byte gSaveBlock2Ptr\n\t"
-        "_08162F04: .4byte 0xFFFFFED4\n\t"
-        "_08162F08: .4byte 0x00000739\n\t"
-        "_08162F0C:\n\t"
-        "	ldr r3, _08162F50\n\t"
-        "	ldr r0, _08162F54\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08162F58\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x1b\n\t"
-        "	lsrs r1, r1, #0x1b\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "_08162F30:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08162F5C\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08162F48\n\t"
-        "_08162F3A:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bhi _08162F48\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08162F3A\n\t"
-        "_08162F48:\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	bne _08162F60\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08162F62\n\t"
-        "	.align 2, 0\n\t"
-        "_08162F50: .4byte gApprentices\n\t"
-        "_08162F54: .4byte gSaveBlock2Ptr\n\t"
-        "_08162F58: .4byte 0xFFFFFE70\n\t"
-        "_08162F5C: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08162F60:\n\t"
-        "	movs r0, #1\n\t"
-        "_08162F62:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    FillTrainerParty(gTrainerBattleOpponent_A, 0, monsCount);
 }
 
-__attribute__((naked)) void FillFrontierTrainerParty(u8 monsCount)
+void FillFrontierTrainersParties(u8 monsCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _08162F88\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FillTrainerParty\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162F88: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    FillTrainerParty(gTrainerBattleOpponent_A, 0, monsCount);
+    FillTrainerParty(gTrainerBattleOpponent_B, 3, monsCount);
 }
 
-__attribute__((naked)) void FillFrontierTrainersParties(u8 monsCount)
+static void FillTentTrainerParty(u8 monsCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _08162FB8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FillTrainerParty\n\t"
-        "	ldr r0, _08162FBC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FillTrainerParty\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162FB8: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08162FBC: .4byte gTrainerBattleOpponent_B\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    FillTentTrainerParty_(gTrainerBattleOpponent_A, 0, monsCount);
 }
 
-__attribute__((naked)) void FillTentTrainerParty(void)
+static void FillTrainerParty(u16 trainerId, u8 firstMonId, u8 monCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _08162FE0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FillTentTrainerParty_\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08162FE0: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u16 chosenMonIndices[MAX_FRONTIER_PARTY_SIZE];
+    u8 friendship = MAX_FRIENDSHIP;
+    u8 level = SetFacilityPtrsGetLevel();
+    u8 fixedIV = 0;
+    u8 bfMonCount;
+    const u16 *monSet = NULL;
+    u32 otID = 0;
+
+    if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        // Normal battle frontier trainer.
+        fixedIV = GetFrontierTrainerFixedIvs(trainerId);
+        monSet = gFacilityTrainers[gTrainerBattleOpponent_A].monSet;
+    }
+    else if (trainerId == TRAINER_EREADER)
+    {
+        for (i = firstMonId; i < firstMonId + FRONTIER_PARTY_SIZE; i++)
+            CreateBattleTowerMon(&gEnemyParty[i], &gSaveBlock2Ptr->frontier.ereaderTrainer.party[i - firstMonId]);
+        return;
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        CreateFrontierBrainPokemon();
+        return;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        // Record mixed player.
+        for (j = 0, i = firstMonId; i < firstMonId + monCount; j++, i++)
+        {
+            if (gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j].species != SPECIES_NONE
+                && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j].level <= level)
+            {
+                CreateBattleTowerMon_HandleLevel(&gEnemyParty[i], &gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[j], FALSE);
+            }
+        }
+        return;
+    }
+    else
+    {
+        // Apprentice.
+        for (i = firstMonId; i < firstMonId + FRONTIER_PARTY_SIZE; i++)
+            CreateApprenticeMon(&gEnemyParty[i], &gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE], i - firstMonId);
+        return;
+    }
+
+    // Regular battle frontier trainer.
+    // Attempt to fill the trainer's party with random Pokémon until 3 have been
+    // successfully chosen. The trainer's party may not have duplicate Pokémon species
+    // or duplicate held items.
+    for (bfMonCount = 0; monSet[bfMonCount] != 0xFFFF; bfMonCount++)
+        ;
+    i = 0;
+    otID = Random32();
+    while (i != monCount)
+    {
+        u16 monId = monSet[Random() % bfMonCount];
+
+        // "High tier" Pokémon are only allowed on open level mode
+        // 20 is not a possible value for level here
+        if ((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER)
+            continue;
+
+        // Ensure this Pokémon species isn't a duplicate.
+        for (j = 0; j < i + firstMonId; j++)
+        {
+            if (GetMonData(&gEnemyParty[j], MON_DATA_SPECIES, NULL) == gFacilityTrainerMons[monId].species)
+                break;
+        }
+        if (j != i + firstMonId)
+            continue;
+
+        // Ensure this Pokemon's held item isn't a duplicate.
+        for (j = 0; j < i + firstMonId; j++)
+        {
+            if (GetMonData(&gEnemyParty[j], MON_DATA_HELD_ITEM, NULL) != ITEM_NONE
+             && GetMonData(&gEnemyParty[j], MON_DATA_HELD_ITEM, NULL) == gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId])
+                break;
+        }
+        if (j != i + firstMonId)
+            continue;
+
+        // Ensure this exact Pokémon index isn't a duplicate. This check doesn't seem necessary
+        // because the species and held items were already checked directly above.
+        for (j = 0; j < i; j++)
+        {
+            if (chosenMonIndices[j] == monId)
+                break;
+        }
+        if (j != i)
+            continue;
+
+        chosenMonIndices[i] = monId;
+
+        // Place the chosen Pokémon into the trainer's party.
+        CreateMonWithEVSpreadNatureOTID(&gEnemyParty[i + firstMonId],
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             fixedIV,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otID);
+
+        friendship = MAX_FRIENDSHIP;
+        // Give the chosen Pokémon its specified moves.
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            SetMonMoveSlot(&gEnemyParty[i + firstMonId], gFacilityTrainerMons[monId].moves[j], j);
+            if (gFacilityTrainerMons[monId].moves[j] == MOVE_FRUSTRATION)
+                friendship = 0;  // Frustration is more powerful the lower the pokemon's friendship is.
+        }
+
+        SetMonData(&gEnemyParty[i + firstMonId], MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&gEnemyParty[i + firstMonId], MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+
+        // The Pokémon was successfully added to the trainer's party, so it's safe to move on to
+        // the next party slot.
+        i++;
+    }
 }
 
-__attribute__((naked)) void FillTrainerParty(void)
+// Probably an early draft before the 'CreateApprenticeMon' was written.
+static void UNUSED Unused_CreateApprenticeMons(u16 trainerId, u8 firstMonId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x40\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	add r4, sp, #0x14\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	ldr r0, _08163048\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _08163058\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetFrontierTrainerFixedIvs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	ldr r0, _0816304C\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _08163050\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0, #0x30]\n\t"
-        "	str r0, [sp, #0x2c]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _08163054\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08163044\n\t"
-        "	b _08163198\n\t"
-        "_08163044:\n\t"
-        "	b _08163180\n\t"
-        "	.align 2, 0\n\t"
-        "_08163048: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_0816304C: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08163050: .4byte gFacilityTrainers\n\t"
-        "_08163054: .4byte 0x0000FFFF\n\t"
-        "_08163058:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081630A0\n\t"
-        "	ldr r7, [sp, #0x18]\n\t"
-        "	adds r0, r7, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _0816306A\n\t"
-        "	b _08163346\n\t"
-        "_0816306A:\n\t"
-        "	ldr r4, _08163098\n\t"
-        "_0816306C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r1, _0816309C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r5, [sp, #0x18]\n\t"
-        "	subs r2, r7, r5\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	muls r2, r1, r2\n\t"
-        "	movs r6, #0xc2\n\t"
-        "	lsls r6, r6, #4\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl CreateBattleTowerMon\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _0816306C\n\t"
-        "	b _08163346\n\t"
-        "	.align 2, 0\n\t"
-        "_08163098: .4byte gSaveBlock2Ptr\n\t"
-        "_0816309C: .4byte gEnemyParty\n\t"
-        "_081630A0:\n\t"
-        "	ldr r0, _081630AC\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _081630B0\n\t"
-        "	bl CreateFrontierBrainPokemon\n\t"
-        "	b _08163346\n\t"
-        "	.align 2, 0\n\t"
-        "_081630AC: .4byte 0x000003FE\n\t"
-        "_081630B0:\n\t"
-        "	ldr r0, _08163120\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _08163138\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, [sp, #0x18]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _081630C4\n\t"
-        "	b _08163346\n\t"
-        "_081630C4:\n\t"
-        "	ldr r2, _08163124\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	mov r8, r2\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r5, _08163128\n\t"
-        "	adds r4, r0, r5\n\t"
-        "_081630D6:\n\t"
-        "	ldr r0, _0816312C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	ldr r5, _08163130\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163110\n\t"
-        "	adds r5, #0xc\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _08163110\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r1, _08163134\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	adds r2, #0x34\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CreateBattleTowerMon_HandleLevel\n\t"
-        "_08163110:\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r7, #1\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	ldr r5, [sp, #0x1c]\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _081630D6\n\t"
-        "	b _08163346\n\t"
-        "	.align 2, 0\n\t"
-        "_08163120: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08163124: .4byte 0xFFFFFED4\n\t"
-        "_08163128: .4byte 0xFFFEF2A8\n\t"
-        "_0816312C: .4byte gSaveBlock2Ptr\n\t"
-        "_08163130: .4byte 0x0000076C\n\t"
-        "_08163134: .4byte gEnemyParty\n\t"
-        "_08163138:\n\t"
-        "	ldr r7, [sp, #0x18]\n\t"
-        "	adds r0, r7, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _08163142\n\t"
-        "	b _08163346\n\t"
-        "_08163142:\n\t"
-        "	ldr r6, _08163174\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08163178\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "_08163150:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r1, _0816317C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsrs r2, r4, #0x18\n\t"
-        "	bl CreateApprenticeMon\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x11\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	adds r7, #1\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _08163150\n\t"
-        "	b _08163346\n\t"
-        "	.align 2, 0\n\t"
-        "_08163174: .4byte gSaveBlock2Ptr\n\t"
-        "_08163178: .4byte 0xFFFF969C\n\t"
-        "_0816317C: .4byte gEnemyParty\n\t"
-        "_08163180:\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r5, [sp, #0x2c]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _081631E8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08163180\n\t"
-        "_08163198:\n\t"
-        "	movs r7, #0\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #0x30]\n\t"
-        "	ldr r6, [sp, #0x1c]\n\t"
-        "	cmp r7, r6\n\t"
-        "	bne _081631B6\n\t"
-        "	b _08163346\n\t"
-        "_081631B6:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	cmp r2, #0x32\n\t"
-        "	beq _081631D6\n\t"
-        "	cmp r2, #0x14\n\t"
-        "	bne _081631DE\n\t"
-        "_081631D6:\n\t"
-        "	ldr r0, _081631EC\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _081631DE\n\t"
-        "	b _0816333E\n\t"
-        "_081631DE:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, [sp, #0x18]\n\t"
-        "	adds r5, r5, r7\n\t"
-        "	mov r8, r5\n\t"
-        "	b _081631F2\n\t"
-        "	.align 2, 0\n\t"
-        "_081631E8: .4byte 0x0000FFFF\n\t"
-        "_081631EC: .4byte 0x00000351\n\t"
-        "_081631F0:\n\t"
-        "	adds r6, #1\n\t"
-        "_081631F2:\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08163216\n\t"
-        "	movs r1, #0x64\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r2, _08163358\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, _0816335C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081631F0\n\t"
-        "_08163216:\n\t"
-        "	cmp r6, r8\n\t"
-        "	beq _0816321C\n\t"
-        "	b _0816333E\n\t"
-        "_0816321C:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08163266\n\t"
-        "	ldr r5, _08163360\n\t"
-        "	mov sb, r5\n\t"
-        "	movs r3, #0\n\t"
-        "_08163228:\n\t"
-        "	ldr r0, _08163358\n\t"
-        "	adds r5, r3, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	str r3, [sp, #0x38]\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816325E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, _0816335C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08163266\n\t"
-        "_0816325E:\n\t"
-        "	adds r3, #0x64\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r8\n\t"
-        "	blt _08163228\n\t"
-        "_08163266:\n\t"
-        "	cmp r6, r8\n\t"
-        "	bne _0816333E\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bge _08163288\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08163288\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "_0816327A:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r7\n\t"
-        "	bge _08163288\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0816327A\n\t"
-        "_08163288:\n\t"
-        "	cmp r6, r7\n\t"
-        "	bne _0816333E\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	add r0, sp\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r2, _08163358\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r5, _0816335C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	ldr r6, [sp, #0x24]\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	movs r0, #0xff\n\t"
-        "	mov r6, sp\n\t"
-        "	strb r0, [r6, #0x14]\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "	mov sb, r4\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r3, r8\n\t"
-        "	muls r3, r0, r3\n\t"
-        "	mov r1, sb\n\t"
-        "	str r1, [sp, #0x3c]\n\t"
-        "	ldr r2, _08163358\n\t"
-        "	mov sl, r2\n\t"
-        "_081632D8:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r7, [sp, #0x3c]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r2, r6, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r7, sl\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	str r3, [sp, #0x38]\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _0816330C\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	strb r0, [r2, #0x14]\n\t"
-        "_0816330C:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _081632D8\n\t"
-        "	movs r5, #0x64\n\t"
-        "	mov r4, r8\n\t"
-        "	muls r4, r5, r4\n\t"
-        "	ldr r6, _08163358\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, _0816335C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _08163360\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r7, [sp, #0x34]\n\t"
-        "_0816333E:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _08163346\n\t"
-        "	b _081631B6\n\t"
-        "_08163346:\n\t"
-        "	add sp, #0x40\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163358: .4byte gEnemyParty\n\t"
-        "_0816335C: .4byte gFacilityTrainerMons\n\t"
-        "_08163360: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u8 friendship = MAX_FRIENDSHIP;
+    u8 level = 0;
+    u8 fixedIV = 0;
+    struct Apprentice *apprentice = &gSaveBlock2Ptr->apprentices[0];
+
+    if (apprentice->numQuestions < 5)
+        fixedIV = 6;
+    else
+        fixedIV = 9;
+
+    if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_50)
+        level = FRONTIER_MAX_LEVEL_OPEN;
+    else
+        level = FRONTIER_MAX_LEVEL_50;
+
+    for (i = 0; i != FRONTIER_PARTY_SIZE; i++)
+    {
+        CreateMonWithEVSpread(&gEnemyParty[firstMonId + i], apprentice->party[i].species, level, fixedIV, 8);
+        friendship = MAX_FRIENDSHIP;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            if (apprentice->party[i].moves[j] == MOVE_FRUSTRATION)
+                friendship = 0;
+        }
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_HELD_ITEM, &apprentice->party[i].item);
+    }
 }
 
-__attribute__((naked)) void Unused_CreateApprenticeMons(void)
+u16 GetRandomFrontierMonFromSet(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	add r0, sp, #4\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08163438\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xdc\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	mov sl, r0\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	movs r1, #9\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08163394\n\t"
-        "	movs r0, #6\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "_08163394:\n\t"
-        "	ldr r1, _0816343C\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x32\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081633AA\n\t"
-        "	movs r0, #0x64\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "_081633AA:\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r2, #0xe2\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	add r1, sp, #4\n\t"
-        "	mov sb, r1\n\t"
-        "_081633B4:\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r6, r2, r7\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r1, _08163440\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r5, r7, #1\n\t"
-        "	adds r4, r5, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	movs r2, #8\n\t"
-        "	str r2, [sp]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	bl CreateMonWithEVSpread\n\t"
-        "	movs r0, #0xff\n\t"
-        "	mov r1, sb\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, r7, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r1, #3\n\t"
-        "_081633E4:\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _081633F4\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	strb r2, [r0]\n\t"
-        "_081633F4:\n\t"
-        "	adds r4, #2\n\t"
-        "	subs r1, #1\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _081633E4\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08163440\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #4\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r2, r5, r7\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	add r2, sl\n\t"
-        "	adds r2, #0xe\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r7, r8\n\t"
-        "	cmp r7, #3\n\t"
-        "	bne _081633B4\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163438: .4byte gSaveBlock2Ptr\n\t"
-        "_0816343C: .4byte 0x00000CA9\n\t"
-        "_08163440: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 level = SetFacilityPtrsGetLevel();
+    const u16 *monSet = gFacilityTrainers[trainerId].monSet;
+    u8 numMons = 0;
+    u32 monId = monSet[numMons];
+
+    while (monId != 0xFFFF)
+    {
+        numMons++;
+        monId = monSet[numMons];
+        if (monId == 0xFFFF)
+            break;
+    }
+
+    do
+    {
+        // "High tier" Pokémon are only allowed on open level mode
+        // 20 is not a possible value for level here
+        monId = monSet[Random() % numMons];
+    } while((level == FRONTIER_MAX_LEVEL_50 || level == 20) && monId > FRONTIER_MONS_HIGH_TIER);
+
+    return monId;
 }
 
-__attribute__((naked)) void RandomizeFacilityTrainerMonSet(void)
+static void FillFactoryTrainerParty(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _08163468\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r5, [r0, #0x30]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	b _08163478\n\t"
-        "	.align 2, 0\n\t"
-        "_08163468: .4byte gFacilityTrainers\n\t"
-        "_0816346C:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "_08163478:\n\t"
-        "	ldr r0, _081634A8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816346C\n\t"
-        "_0816347E:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r6, #0x32\n\t"
-        "	beq _0816349A\n\t"
-        "	cmp r6, #0x14\n\t"
-        "	bne _081634A0\n\t"
-        "_0816349A:\n\t"
-        "	ldr r0, _081634AC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _0816347E\n\t"
-        "_081634A0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081634A8: .4byte 0x0000FFFF\n\t"
-        "_081634AC: .4byte 0x00000351\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_TENT)
+        FillFactoryFrontierTrainerParty(gTrainerBattleOpponent_A, 0);
+    else
+        FillFactoryTentTrainerParty(gTrainerBattleOpponent_A, 0);
 }
 
-__attribute__((naked)) void FillFactoryTrainerParty(void)
+static void FillFactoryFrontierTrainerParty(u16 trainerId, u8 firstMonId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _081634D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081634D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081634E0\n\t"
-        "	ldr r0, _081634DC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillFactoryFrontierTrainerParty\n\t"
-        "	b _081634EA\n\t"
-        "	.align 2, 0\n\t"
-        "_081634D4: .4byte gSaveBlock2Ptr\n\t"
-        "_081634D8: .4byte 0x00000CA9\n\t"
-        "_081634DC: .4byte gTrainerBattleOpponent_A\n\t"
-        "_081634E0:\n\t"
-        "	ldr r0, _081634F0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillFactoryTentTrainerParty\n\t"
-        "_081634EA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081634F0: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+    u8 friendship;
+    u8 level;
+    u8 fixedIV;
+    u32 otID;
+
+    if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+    // By mistake Battle Tower's Level 50 challenge number is used to determine the IVs for Battle Factory.
+    #ifdef BUGFIX
+        u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+        u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+        u8 challengeNum = gSaveBlock2Ptr->frontier.factoryWinStreaks[battleMode][lvlMode] / FRONTIER_STAGES_PER_CHALLENGE;
+    #else
+        u8 UNUSED lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+        u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+        u8 challengeNum = gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][FRONTIER_LVL_50] / FRONTIER_STAGES_PER_CHALLENGE;
+    #endif
+        if (gSaveBlock2Ptr->frontier.curChallengeBattleNum < FRONTIER_STAGES_PER_CHALLENGE - 1)
+            fixedIV = GetFactoryMonFixedIV(challengeNum, FALSE);
+        else
+            fixedIV = GetFactoryMonFixedIV(challengeNum, TRUE); // Last trainer in challenge uses higher IVs
+    }
+    else if (trainerId == TRAINER_EREADER)
+    {
+        for (i = firstMonId; i < firstMonId + FRONTIER_PARTY_SIZE; i++)
+            CreateBattleTowerMon(&gEnemyParty[i], &gSaveBlock2Ptr->frontier.ereaderTrainer.party[i - firstMonId]);
+        return;
+    }
+    else if (trainerId == TRAINER_FRONTIER_BRAIN)
+    {
+        FillFactoryBrainParty();
+        return;
+    }
+    else
+    {
+        fixedIV = MAX_PER_STAT_IVS;
+    }
+
+    level = SetFacilityPtrsGetLevel();
+    otID = T1_READ_32(gSaveBlock2Ptr->playerTrainerId);
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        u16 monId = gFrontierTempParty[i];
+        CreateMonWithEVSpreadNatureOTID(&gEnemyParty[firstMonId + i],
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             fixedIV,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otID);
+
+        friendship = 0;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+            SetMonMoveAvoidReturn(&gEnemyParty[firstMonId + i], gFacilityTrainerMons[monId].moves[j], j);
+
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+    }
 }
 
-__attribute__((naked)) void FillFactoryFrontierTrainerParty(void)
+static void FillFactoryTentTrainerParty(u16 trainerId, u8 firstMonId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	ldr r0, _0816354C\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhi _0816356A\n\t"
-        "	ldr r4, _08163550\n\t"
-        "	ldr r0, _08163554\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	movs r2, #0xce\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _08163558\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _0816355C\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFactoryMonFixedIV\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _081635C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0816354C: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08163550: .4byte gSaveBlock2Ptr\n\t"
-        "_08163554: .4byte 0x000040CE\n\t"
-        "_08163558: .4byte 0x00000CB2\n\t"
-        "_0816355C:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetFactoryMonFixedIV\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _081635C6\n\t"
-        "_0816356A:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081635B4\n\t"
-        "	ldr r7, [sp, #0x10]\n\t"
-        "	adds r0, r7, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _0816357C\n\t"
-        "	b _08163696\n\t"
-        "_0816357C:\n\t"
-        "	ldr r4, _081635AC\n\t"
-        "_0816357E:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r1, _081635B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	subs r2, r7, r1\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	muls r2, r1, r2\n\t"
-        "	movs r3, #0xc2\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl CreateBattleTowerMon\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r0, #3\n\t"
-        "	cmp r7, r0\n\t"
-        "	blt _0816357E\n\t"
-        "	b _08163696\n\t"
-        "	.align 2, 0\n\t"
-        "_081635AC: .4byte gSaveBlock2Ptr\n\t"
-        "_081635B0: .4byte gEnemyParty\n\t"
-        "_081635B4:\n\t"
-        "	ldr r0, _081635C0\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _081635C4\n\t"
-        "	bl FillFactoryBrainParty\n\t"
-        "	b _08163696\n\t"
-        "	.align 2, 0\n\t"
-        "_081635C0: .4byte 0x000003FE\n\t"
-        "_081635C4:\n\t"
-        "	movs r0, #0x1f\n\t"
-        "_081635C6:\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r0, _081636A8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r2, r0\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r7, #0\n\t"
-        "_081635EE:\n\t"
-        "	ldr r1, _081636AC\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	adds r5, r3, r7\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	muls r6, r0, r6\n\t"
-        "	ldr r1, _081636B0\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldr r3, _081636B4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r4, r1, #4\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r7, #1\n\t"
-        "	mov sl, r7\n\t"
-        "	adds r7, r4, #0\n\t"
-        "_08163638:\n\t"
-        "	ldr r0, _081636B4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r2, _081636B0\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	bl SetMonMoveAvoidReturn\n\t"
-        "	ldr r3, [sp, #0x1c]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _08163638\n\t"
-        "	movs r3, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r3, r4\n\t"
-        "	ldr r0, _081636B0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r1, _081636B4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _081636B8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #2\n\t"
-        "	bls _081635EE\n\t"
-        "_08163696:\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081636A8: .4byte gSaveBlock2Ptr\n\t"
-        "_081636AC: .4byte gFrontierTempParty\n\t"
-        "_081636B0: .4byte gEnemyParty\n\t"
-        "_081636B4: .4byte gFacilityTrainerMons\n\t"
-        "_081636B8: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+    u8 friendship;
+    u8 level = TENT_MIN_LEVEL;
+    u8 fixedIV = 0;
+    u32 otID = T1_READ_32(gSaveBlock2Ptr->playerTrainerId);
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        u16 monId = gFrontierTempParty[i];
+        CreateMonWithEVSpreadNatureOTID(&gEnemyParty[firstMonId + i],
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             fixedIV,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otID);
+
+        friendship = 0;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            SetMonMoveAvoidReturn(&gEnemyParty[firstMonId + i], gFacilityTrainerMons[monId].moves[j], j);
+            if (gFacilityTrainerMons[monId].moves[j] == MOVE_FRUSTRATION)
+                friendship = 0;
+        }
+
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&gEnemyParty[firstMonId + i], MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+    }
 }
 
-__attribute__((naked)) void FillFactoryTentTrainerParty(void)
+void FrontierSpeechToString(const u16 *words)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	ldr r0, _081637B8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	mov r2, sb\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r2, r0\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r8, r7\n\t"
-        "_081636F0:\n\t"
-        "	ldr r1, _081637BC\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	ldr r5, [sp, #0x10]\n\t"
-        "	add r5, r8\n\t"
-        "	movs r7, #0x64\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	muls r6, r7, r6\n\t"
-        "	ldr r1, _081637C0\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldr r7, _081637C4\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	movs r7, #0\n\t"
-        "	str r7, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r2, #0x1e\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov sl, r5\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	mov r8, r4\n\t"
-        "	mov r5, r8\n\t"
-        "_08163738:\n\t"
-        "	ldr r1, _081637C4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r4, r7, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r2, _081637C0\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl SetMonMoveAvoidReturn\n\t"
-        "	ldr r1, _081637C4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _08163766\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08163766:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _08163738\n\t"
-        "	movs r2, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r2, r4\n\t"
-        "	ldr r7, _081637C0\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r1, _081637C4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _081637C8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _081636F0\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081637B8: .4byte gSaveBlock2Ptr\n\t"
-        "_081637BC: .4byte gFrontierTempParty\n\t"
-        "_081637C0: .4byte gEnemyParty\n\t"
-        "_081637C4: .4byte gFacilityTrainerMons\n\t"
-        "_081637C8: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
+    if (CanPhraseFitInXRowsYCols(words, 3, 2, 20))
+    {
+        s32 i = 0;
+
+        ConvertEasyChatWordsToString(gStringVar4, words, 2, 3);
+        while (gStringVar4[i++] != CHAR_NEWLINE)
+            ;
+        while (gStringVar4[i] != CHAR_NEWLINE)
+            i++;
+
+        gStringVar4[i] = CHAR_PROMPT_SCROLL;
+    }
+    else
+    {
+        ConvertEasyChatWordsToString(gStringVar4, words, 3, 2);
+    }
 }
 
-__attribute__((naked)) void FrontierSpeechToString(const u16 *words)
+static void GetOpponentIntroSpeech(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #0x14\n\t"
-        "	bl CanPhraseFitInXRowsYCols\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163824\n\t"
-        "	ldr r5, _08163820\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	beq _08163802\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_081637F8:\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bne _081637F8\n\t"
-        "_08163802:\n\t"
-        "	ldr r2, _08163820\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	beq _08163818\n\t"
-        "_0816380E:\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bne _0816380E\n\t"
-        "_08163818:\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08163830\n\t"
-        "	.align 2, 0\n\t"
-        "_08163820: .4byte gStringVar4\n\t"
-        "_08163824:\n\t"
-        "	ldr r0, _08163838\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "_08163830:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163838: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 trainerId;
+    SetFacilityPtrsGetLevel();
+
+    if (gSpecialVar_0x8005)
+        trainerId = gTrainerBattleOpponent_B;
+    else
+        trainerId = gTrainerBattleOpponent_A;
+
+    if (trainerId == TRAINER_EREADER)
+        FrontierSpeechToString(gSaveBlock2Ptr->frontier.ereaderTrainer.greeting);
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+        FrontierSpeechToString(gFacilityTrainers[trainerId].speechBefore);
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+        FrontierSpeechToString(gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].greeting);
+    else
+        BufferApprenticeChallengeText(trainerId - TRAINER_RECORD_MIXING_APPRENTICE);
 }
 
-__attribute__((naked)) void sub_0816383C(void)
+static void HandleSpecialTrainerBattleEnd(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	ldr r0, _08163850\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163858\n\t"
-        "	ldr r0, _08163854\n\t"
-        "	b _0816385A\n\t"
-        "	.align 2, 0\n\t"
-        "_08163850: .4byte gSpecialVar_0x8005\n\t"
-        "_08163854: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08163858:\n\t"
-        "	ldr r0, _0816386C\n\t"
-        "_0816385A:\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _08163878\n\t"
-        "	ldr r0, _08163870\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08163874\n\t"
-        "	b _081638AE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816386C: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08163870: .4byte gSaveBlock2Ptr\n\t"
-        "_08163874: .4byte 0x00000BFC\n\t"
-        "_08163878:\n\t"
-        "	ldr r0, _08163894\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhi _0816389C\n\t"
-        "	ldr r2, _08163898\n\t"
-        "	movs r0, #0x34\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _081638D0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163894: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_08163898: .4byte gFacilityTrainers\n\t"
-        "_0816389C:\n\t"
-        "	ldr r0, _081638B8\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhi _081638C4\n\t"
-        "	ldr r1, _081638BC\n\t"
-        "	movs r0, #0xec\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081638C0\n\t"
-        "_081638AE:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _081638D0\n\t"
-        "	.align 2, 0\n\t"
-        "_081638B8: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_081638BC: .4byte gSaveBlock2Ptr\n\t"
-        "_081638C0: .4byte 0xFFFEF2B8\n\t"
-        "_081638C4:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x70\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl CopyFriendsApprenticeChallengeText\n\t"
-        "_081638D0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    RecordedBattle_SaveBattleOutcome();
+    switch (gBattleScripting.specialTrainerBattleType)
+    {
+    case SPECIAL_BATTLE_TOWER:
+    case SPECIAL_BATTLE_DOME:
+    case SPECIAL_BATTLE_PALACE:
+    case SPECIAL_BATTLE_ARENA:
+    case SPECIAL_BATTLE_FACTORY:
+    case SPECIAL_BATTLE_PIKE_SINGLE:
+    case SPECIAL_BATTLE_PIKE_DOUBLE:
+    case SPECIAL_BATTLE_PYRAMID:
+        if (gSaveBlock2Ptr->frontier.battlesCount < 0xFFFFFF)
+        {
+            gSaveBlock2Ptr->frontier.battlesCount++;
+            if (gSaveBlock2Ptr->frontier.battlesCount % 20 == 0)
+                UpdateGymLeaderRematch();
+        }
+        else
+        {
+            gSaveBlock2Ptr->frontier.battlesCount = 0xFFFFFF;
+        }
+        break;
+    case SPECIAL_BATTLE_SECRET_BASE:
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            u16 itemBefore = GetMonData(&gSaveBlock1Ptr->playerParty[i], MON_DATA_HELD_ITEM);
+            SetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM, &itemBefore);
+        }
+        break;
+    case SPECIAL_BATTLE_EREADER:
+        CopyEReaderTrainerFarewellMessage();
+        break;
+    }
+
+    SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
 }
 
-__attribute__((naked)) void HandleSpecialTrainerBattleEnd(void)
+static void Task_StartBattleAfterTransition(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	bl RecordedBattle_SaveBattleOutcome\n\t"
-        "	ldr r0, _081638F0\n\t"
-        "	adds r0, #0x26\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bhi _081639A0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081638F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081638F0: .4byte gBattleScripting\n\t"
-        "_081638F4: .4byte _081638F8\n\t"
-        "_081638F8:\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163960\n\t"
-        "	.4byte _0816399C\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _081639A0\n\t"
-        "	.4byte _08163924\n\t"
-        "	.4byte _08163924\n\t"
-        "_08163924:\n\t"
-        "	ldr r0, _08163948\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0816394C\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r0, _08163950\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhi _08163954\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __umodsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081639A0\n\t"
-        "	bl UpdateGymLeaderRematch\n\t"
-        "	b _081639A0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163948: .4byte gSaveBlock2Ptr\n\t"
-        "_0816394C: .4byte 0x00000EBC\n\t"
-        "_08163950: .4byte 0x00FFFFFE\n\t"
-        "_08163954:\n\t"
-        "	ldr r0, _0816395C\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _081639A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816395C: .4byte 0x00FFFFFF\n\t"
-        "_08163960:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _08163994\n\t"
-        "_08163964:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	movs r0, #0x8e\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08163998\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08163964\n\t"
-        "	b _081639A0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163994: .4byte gSaveBlock1Ptr\n\t"
-        "_08163998: .4byte gPlayerParty\n\t"
-        "_0816399C:\n\t"
-        "	bl CopyEReaderTrainerFarewellMessage\n\t"
-        "_081639A0:\n\t"
-        "	ldr r0, _081639B0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081639B0: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsBattleTransitionDone() == TRUE)
+    {
+        gMain.savedCallback = HandleSpecialTrainerBattleEnd;
+        SetMainCallback2(CB2_InitBattle);
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void Task_StartBattleAfterTransition(void)
+void DoSpecialTrainerBattle(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl IsBattleTransitionDone\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081639D8\n\t"
-        "	ldr r0, _081639E0\n\t"
-        "	ldr r1, _081639E4\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, _081639E8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_081639D8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081639E0: .4byte gMain\n\t"
-        "_081639E4: .4byte HandleSpecialTrainerBattleEnd + 1\n\t"
-        "_081639E8: .4byte CB2_InitBattle + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    gBattleScripting.specialTrainerBattleType = gSpecialVar_0x8004;
+    switch (gSpecialVar_0x8004)
+    {
+    case SPECIAL_BATTLE_TOWER:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_BATTLE_TOWER;
+        switch (VarGet(VAR_FRONTIER_BATTLE_MODE))
+        {
+        case FRONTIER_MODE_SINGLES:
+            FillFrontierTrainerParty(FRONTIER_PARTY_SIZE);
+            break;
+        case FRONTIER_MODE_DOUBLES:
+            FillFrontierTrainerParty(FRONTIER_DOUBLES_PARTY_SIZE);
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE;
+            break;
+        case FRONTIER_MODE_MULTIS:
+            FillFrontierTrainersParties(FRONTIER_MULTI_PARTY_SIZE);
+            gPartnerTrainerId = gSaveBlock2Ptr->frontier.trainerIds[17];
+            FillPartnerParty(gPartnerTrainerId);
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE | BATTLE_TYPE_INGAME_PARTNER | BATTLE_TYPE_MULTI | BATTLE_TYPE_TWO_OPPONENTS;
+            break;
+        case FRONTIER_MODE_LINK_MULTIS:
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE | BATTLE_TYPE_LINK | BATTLE_TYPE_MULTI | BATTLE_TYPE_TOWER_LINK_MULTI;
+            FillFrontierTrainersParties(FRONTIER_MULTI_PARTY_SIZE);
+            break;
+        }
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_TOWER));
+        break;
+    case SPECIAL_BATTLE_SECRET_BASE:
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            u16 itemBefore = GetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM);
+            SetMonData(&gSaveBlock1Ptr->playerParty[i], MON_DATA_HELD_ITEM, &itemBefore);
+        }
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_SECRET_BASE));
+        break;
+    case SPECIAL_BATTLE_EREADER:
+        ZeroEnemyPartyMons();
+        for (i = 0; i < (int)ARRAY_COUNT(gSaveBlock2Ptr->frontier.ereaderTrainer.party); i++)
+            CreateBattleTowerMon(&gEnemyParty[i], &gSaveBlock2Ptr->frontier.ereaderTrainer.party[i]);
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_EREADER_TRAINER;
+        gTrainerBattleOpponent_A = 0;
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_E_READER));
+        break;
+    case SPECIAL_BATTLE_DOME:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_DOME;
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE;
+        if (gTrainerBattleOpponent_A == TRAINER_FRONTIER_BRAIN)
+            FillFrontierTrainerParty(DOME_BATTLE_PARTY_SIZE);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        CreateTask_PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_DOME));
+        break;
+    case SPECIAL_BATTLE_PALACE:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_PALACE;
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE;
+        if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_TENT)
+            FillFrontierTrainerParty(FRONTIER_PARTY_SIZE);
+        else
+            FillTentTrainerParty(FRONTIER_PARTY_SIZE);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_PALACE));
+        break;
+    case SPECIAL_BATTLE_ARENA:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_ARENA;
+        if (gSaveBlock2Ptr->frontier.lvlMode != FRONTIER_LVL_TENT)
+            FillFrontierTrainerParty(FRONTIER_PARTY_SIZE);
+        else
+            FillTentTrainerParty(FRONTIER_PARTY_SIZE);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_ARENA));
+        break;
+    case SPECIAL_BATTLE_FACTORY:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_FACTORY;
+        if (VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_DOUBLES)
+            gBattleTypeFlags |= BATTLE_TYPE_DOUBLE;
+        FillFactoryTrainerParty();
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_FACTORY));
+        break;
+    case SPECIAL_BATTLE_PIKE_SINGLE:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_BATTLE_TOWER;
+        FillFrontierTrainerParty(FRONTIER_PARTY_SIZE);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_PIKE));
+        break;
+    case SPECIAL_BATTLE_PYRAMID:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_PYRAMID;
+        FillFrontierTrainerParty(FRONTIER_PARTY_SIZE);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_PYRAMID));
+        break;
+    case SPECIAL_BATTLE_PIKE_DOUBLE:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_BATTLE_TOWER | BATTLE_TYPE_DOUBLE | BATTLE_TYPE_TWO_OPPONENTS;
+        FillFrontierTrainersParties(1);
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_PIKE));
+        break;
+    case SPECIAL_BATTLE_STEVEN:
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_DOUBLE | BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_MULTI | BATTLE_TYPE_INGAME_PARTNER;
+        FillPartnerParty(TRAINER_STEVEN_PARTNER);
+        gApproachingTrainerId = 0;
+        BattleSetup_ConfigureTrainerBattle(MossdeepCity_SpaceCenter_2F_EventScript_MaxieTrainer + 1);
+        gApproachingTrainerId = 1;
+        BattleSetup_ConfigureTrainerBattle(MossdeepCity_SpaceCenter_2F_EventScript_TabithaTrainer + 1);
+        gPartnerTrainerId = TRAINER_STEVEN_PARTNER;
+        CreateTask(Task_StartBattleAfterTransition, 1);
+        PlayMapChosenOrBattleBGM(0);
+        BattleTransition_StartOnField(B_TRANSITION_MAGMA);
+        break;
+    }
 }
 
-__attribute__((naked)) void DoSpecialTrainerBattle()
+static void SaveCurrentWinStreak(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _08163A0C\n\t"
-        "	ldr r2, _08163A10\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r0, #0x26\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _08163A02\n\t"
-        "	b _08163D90\n\t"
-        "_08163A02:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08163A14\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163A0C: .4byte gBattleScripting\n\t"
-        "_08163A10: .4byte gSpecialVar_0x8004\n\t"
-        "_08163A14: .4byte _08163A18\n\t"
-        "_08163A18:\n\t"
-        "	.4byte _08163A44\n\t"
-        "	.4byte _08163AE8\n\t"
-        "	.4byte _08163B38\n\t"
-        "	.4byte _08163B98\n\t"
-        "	.4byte _08163BEC\n\t"
-        "	.4byte _08163C50\n\t"
-        "	.4byte _08163C9C\n\t"
-        "	.4byte _08163CDC\n\t"
-        "	.4byte _08163D54\n\t"
-        "	.4byte _08163D1C\n\t"
-        "	.4byte _08163CF0\n\t"
-        "_08163A44:\n\t"
-        "	ldr r5, _08163A64\n\t"
-        "	movs r0, #0x84\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r0, _08163A68\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _08163A7E\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _08163A6C\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08163A76\n\t"
-        "	b _08163ACE\n\t"
-        "	.align 2, 0\n\t"
-        "_08163A64: .4byte gBattleTypeFlags\n\t"
-        "_08163A68: .4byte 0x000040CE\n\t"
-        "_08163A6C:\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _08163A8C\n\t"
-        "	cmp r4, #3\n\t"
-        "	beq _08163AC0\n\t"
-        "	b _08163ACE\n\t"
-        "_08163A76:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	b _08163ACE\n\t"
-        "_08163A7E:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	orrs r0, r4\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _08163ACE\n\t"
-        "_08163A8C:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl FillFrontierTrainersParties\n\t"
-        "	ldr r1, _08163AB0\n\t"
-        "	ldr r0, _08163AB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08163AB8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl FillPartnerParty\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08163ABC\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _08163ACE\n\t"
-        "	.align 2, 0\n\t"
-        "_08163AB0: .4byte gPartnerTrainerId\n\t"
-        "_08163AB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08163AB8: .4byte 0x00000CD6\n\t"
-        "_08163ABC: .4byte 0x00408041\n\t"
-        "_08163AC0:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08163AE0\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r5]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl FillFrontierTrainersParties\n\t"
-        "_08163ACE:\n\t"
-        "	ldr r0, _08163AE4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163AE0: .4byte 0x00800043\n\t"
-        "_08163AE4: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163AE8:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _08163B2C\n\t"
-        "_08163AEC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08163B30\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x8e\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xc\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08163AEC\n\t"
-        "	ldr r0, _08163B34\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163B2C: .4byte gSaveBlock1Ptr\n\t"
-        "_08163B30: .4byte gPlayerParty\n\t"
-        "_08163B34: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163B38:\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _08163B80\n\t"
-        "_08163B40:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08163B84\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	muls r2, r1, r2\n\t"
-        "	movs r1, #0xc2\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl CreateBattleTowerMon\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _08163B40\n\t"
-        "	ldr r1, _08163B88\n\t"
-        "	ldr r0, _08163B8C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08163B90\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _08163B94\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163B80: .4byte gSaveBlock2Ptr\n\t"
-        "_08163B84: .4byte gEnemyParty\n\t"
-        "_08163B88: .4byte gBattleTypeFlags\n\t"
-        "_08163B8C: .4byte 0x00000808\n\t"
-        "_08163B90: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08163B94: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163B98:\n\t"
-        "	ldr r4, _08163BD4\n\t"
-        "	ldr r0, _08163BD8\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _08163BDC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08163BB2\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "_08163BB2:\n\t"
-        "	ldr r0, _08163BE0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _08163BE4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08163BC2\n\t"
-        "	movs r0, #2\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "_08163BC2:\n\t"
-        "	ldr r0, _08163BE8\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateTask_PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163BD4: .4byte gBattleTypeFlags\n\t"
-        "_08163BD8: .4byte 0x00010008\n\t"
-        "_08163BDC: .4byte 0x000040CE\n\t"
-        "_08163BE0: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08163BE4: .4byte 0x000003FE\n\t"
-        "_08163BE8: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163BEC:\n\t"
-        "	ldr r4, _08163C20\n\t"
-        "	ldr r0, _08163C24\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _08163C28\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08163C06\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "_08163C06:\n\t"
-        "	ldr r0, _08163C2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08163C30\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08163C34\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	b _08163C3A\n\t"
-        "	.align 2, 0\n\t"
-        "_08163C20: .4byte gBattleTypeFlags\n\t"
-        "_08163C24: .4byte 0x00020008\n\t"
-        "_08163C28: .4byte 0x000040CE\n\t"
-        "_08163C2C: .4byte gSaveBlock2Ptr\n\t"
-        "_08163C30: .4byte 0x00000CA9\n\t"
-        "_08163C34:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillTentTrainerParty\n\t"
-        "_08163C3A:\n\t"
-        "	ldr r0, _08163C4C\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163C4C: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163C50:\n\t"
-        "	ldr r1, _08163C70\n\t"
-        "	ldr r0, _08163C74\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _08163C78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08163C7C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08163C80\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	b _08163C86\n\t"
-        "	.align 2, 0\n\t"
-        "_08163C70: .4byte gBattleTypeFlags\n\t"
-        "_08163C74: .4byte 0x00040008\n\t"
-        "_08163C78: .4byte gSaveBlock2Ptr\n\t"
-        "_08163C7C: .4byte 0x00000CA9\n\t"
-        "_08163C80:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillTentTrainerParty\n\t"
-        "_08163C86:\n\t"
-        "	ldr r0, _08163C98\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #5\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163C98: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163C9C:\n\t"
-        "	ldr r4, _08163CCC\n\t"
-        "	ldr r0, _08163CD0\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _08163CD4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08163CB6\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r4]\n\t"
-        "_08163CB6:\n\t"
-        "	bl FillFactoryTrainerParty\n\t"
-        "	ldr r0, _08163CD8\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #6\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163CCC: .4byte gBattleTypeFlags\n\t"
-        "_08163CD0: .4byte 0x00080008\n\t"
-        "_08163CD4: .4byte 0x000040CE\n\t"
-        "_08163CD8: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163CDC:\n\t"
-        "	ldr r1, _08163CEC\n\t"
-        "	movs r0, #0x84\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	b _08163D28\n\t"
-        "	.align 2, 0\n\t"
-        "_08163CEC: .4byte gBattleTypeFlags\n\t"
-        "_08163CF0:\n\t"
-        "	ldr r1, _08163D10\n\t"
-        "	ldr r0, _08163D14\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl FillFrontierTrainerParty\n\t"
-        "	ldr r0, _08163D18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _08163D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08163D10: .4byte gBattleTypeFlags\n\t"
-        "_08163D14: .4byte 0x00200008\n\t"
-        "_08163D18: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163D1C:\n\t"
-        "	ldr r1, _08163D48\n\t"
-        "	ldr r0, _08163D4C\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FillFrontierTrainersParties\n\t"
-        "_08163D28:\n\t"
-        "	ldr r0, _08163D50\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #7\n\t"
-        "_08163D38:\n\t"
-        "	bl GetSpecialBattleTransition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl BattleTransition_StartOnField\n\t"
-        "	b _08163D90\n\t"
-        "	.align 2, 0\n\t"
-        "_08163D48: .4byte gBattleTypeFlags\n\t"
-        "_08163D4C: .4byte 0x00008109\n\t"
-        "_08163D50: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        "_08163D54:\n\t"
-        "	ldr r1, _08163D98\n\t"
-        "	ldr r0, _08163D9C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r5, _08163DA0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl FillPartnerParty\n\t"
-        "	ldr r4, _08163DA4\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r0, _08163DA8\n\t"
-        "	bl BattleSetup_ConfigureTrainerBattle\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r0, _08163DAC\n\t"
-        "	bl BattleSetup_ConfigureTrainerBattle\n\t"
-        "	ldr r0, _08163DB0\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r0, _08163DB4\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PlayMapChosenOrBattleBGM\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl BattleTransition_StartOnField\n\t"
-        "_08163D90:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163D98: .4byte gBattleTypeFlags\n\t"
-        "_08163D9C: .4byte 0x00408049\n\t"
-        "_08163DA0: .4byte 0x00000C03\n\t"
-        "_08163DA4: .4byte gApproachingTrainerId\n\t"
-        "_08163DA8: .4byte 0x0820DA82\n\t"
-        "_08163DAC: .4byte 0x0820DA91\n\t"
-        "_08163DB0: .4byte gPartnerTrainerId\n\t"
-        "_08163DB4: .4byte Task_StartBattleAfterTransition + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u16 winStreak = GetCurrentBattleTowerWinStreak(lvlMode, battleMode);
+
+    if (gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] < winStreak)
+        gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] = winStreak;
 }
 
-__attribute__((naked)) void SaveCurrentWinStreak(void)
+static void SaveBattleTowerRecord(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _08163E00\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _08163E04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	lsls r5, r5, #0x1e\n\t"
-        "	lsrs r5, r5, #0x1e\n\t"
-        "	ldr r0, _08163E08\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	movs r1, #0xce\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _08163DF8\n\t"
-        "	strh r2, [r1]\n\t"
-        "_08163DF8:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163E00: .4byte gSaveBlock2Ptr\n\t"
-        "_08163E04: .4byte 0x00000CA9\n\t"
-        "_08163E08: .4byte 0x000040CE\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 lvlMode, battleMode, class;
+    struct EmeraldBattleTowerRecord *playerRecord = &gSaveBlock2Ptr->frontier.towerPlayer;
+
+    ClearBattleTowerRecord(playerRecord);
+    lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    if (gSaveBlock2Ptr->playerGender != MALE)
+    {
+        class = gTowerFemaleFacilityClasses[(gSaveBlock2Ptr->playerTrainerId[0] +
+                                       gSaveBlock2Ptr->playerTrainerId[1] +
+                                       gSaveBlock2Ptr->playerTrainerId[2] +
+                                       gSaveBlock2Ptr->playerTrainerId[3]) % ARRAY_COUNT(gTowerFemaleFacilityClasses)];
+    }
+    else
+    {
+        class = gTowerMaleFacilityClasses[(gSaveBlock2Ptr->playerTrainerId[0] +
+                                     gSaveBlock2Ptr->playerTrainerId[1] +
+                                     gSaveBlock2Ptr->playerTrainerId[2] +
+                                     gSaveBlock2Ptr->playerTrainerId[3]) % ARRAY_COUNT(gTowerMaleFacilityClasses)];
+    }
+    playerRecord->lvlMode = lvlMode;
+    playerRecord->facilityClass = class;
+    CopyTrainerId(playerRecord->trainerId, gSaveBlock2Ptr->playerTrainerId);
+    StringCopy_PlayerName(playerRecord->name, gSaveBlock2Ptr->playerName);
+    playerRecord->winStreak = GetCurrentBattleTowerWinStreak(lvlMode, battleMode);
+
+    for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+    {
+        playerRecord->greeting[i] = gSaveBlock1Ptr->easyChatBattleStart[i];
+        playerRecord->speechWon[i] = gSaveBlock1Ptr->easyChatBattleWon[i];
+        playerRecord->speechLost[i] = gSaveBlock1Ptr->easyChatBattleLost[i];
+    }
+
+    for (i = 0; i < MAX_FRONTIER_PARTY_SIZE; i++)
+    {
+        if (gSaveBlock2Ptr->frontier.selectedPartyMons[i] != 0)
+            ConvertPokemonToBattleTowerPokemon(&gPlayerParty[gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1], &playerRecord->party[i]);
+    }
+
+    playerRecord->language = gGameLanguage;
+    CalcEmeraldBattleTowerChecksum(&gSaveBlock2Ptr->frontier.towerPlayer);
+    SaveCurrentWinStreak();
 }
 
-__attribute__((naked)) void sub_08163E0C(void)
+static void SaveTowerChallenge(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r4, _08163E54\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08163E58\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearBattleTowerRecord\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _08163E5C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r6, r0, #0x1e\n\t"
-        "	ldr r0, _08163E60\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163E68\n\t"
-        "	ldr r4, _08163E64\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xd]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x14\n\t"
-        "	b _08163E7A\n\t"
-        "	.align 2, 0\n\t"
-        "_08163E54: .4byte gSaveBlock2Ptr\n\t"
-        "_08163E58: .4byte 0x0000064C\n\t"
-        "_08163E5C: .4byte 0x00000CA9\n\t"
-        "_08163E60: .4byte 0x000040CE\n\t"
-        "_08163E64: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08163E68:\n\t"
-        "	ldr r4, _08163F44\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xd]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1e\n\t"
-        "_08163E7A:\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r6, [r5]\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r4, _08163F48\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	bl CopyTrainerId\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	mov ip, r2\n\t"
-        "	movs r7, #0x1c\n\t"
-        "	adds r7, r7, r5\n\t"
-        "	mov sb, r7\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	adds r6, #0x28\n\t"
-        "	movs r0, #0xe4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r8, r0\n\t"
-        "_08163EBE:\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r3, r1, r2\n\t"
-        "	ldr r0, _08163F4C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r7, _08163F50\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	adds r7, #0xc\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r3, r6, r2\n\t"
-        "	ldr r0, _08163F54\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #5\n\t"
-        "	ble _08163EBE\n\t"
-        "	movs r4, #0\n\t"
-        "_08163EF4:\n\t"
-        "	ldr r6, _08163F48\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r2, _08163F58\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163F1C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _08163F5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r1, #0x34\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	bl ConvertPokemonToBattleTowerPokemon\n\t"
-        "_08163F1C:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _08163EF4\n\t"
-        "	ldr r0, _08163F60\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r7, r8\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _08163F64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl CalcEmeraldBattleTowerChecksum\n\t"
-        "	bl SaveCurrentWinStreak\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163F44: .4byte gTowerMaleFacilityClasses\n\t"
-        "_08163F48: .4byte gSaveBlock2Ptr\n\t"
-        "_08163F4C: .4byte gSaveBlock1Ptr\n\t"
-        "_08163F50: .4byte 0x00002BBC\n\t"
-        "_08163F54: .4byte 0x00002BD4\n\t"
-        "_08163F58: .4byte 0x00000CAA\n\t"
-        "_08163F5C: .4byte gPlayerParty - 100\n\t"
-        "_08163F60: .4byte gGameLanguage\n\t"
-        "_08163F64: .4byte 0x0000064C\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    u16 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u16 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    s32 challengeNum = (signed)(gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] / FRONTIER_STAGES_PER_CHALLENGE);
 
-__attribute__((naked)) void SaveBattleTowerProgress(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08163FE8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08163FEC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	lsls r4, r4, #0x1e\n\t"
-        "	lsrs r4, r4, #0x1e\n\t"
-        "	ldr r0, _08163FF0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r5, [r5]\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	lsrs r0, r0, #0xe\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r2, #0xce\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _08163FF4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08163FB6\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _08163FB2\n\t"
-        "	ldr r1, _08163FF8\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08163FB6\n\t"
-        "_08163FB2:\n\t"
-        "	bl sub_08163E0C\n\t"
-        "_08163FB6:\n\t"
-        "	ldr r4, _08163FE8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08163FF4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _08163FFC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _08163FEC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_081A482C\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08163FE8: .4byte gSaveBlock2Ptr\n\t"
-        "_08163FEC: .4byte 0x00000CA9\n\t"
-        "_08163FF0: .4byte 0x000040CE\n\t"
-        "_08163FF4: .4byte gSpecialVar_0x8005\n\t"
-        "_08163FF8: .4byte 0x00000CB2\n\t"
-        "_08163FFC: .4byte 0x00000CA8\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSpecialVar_0x8005 == 0 && (challengeNum > 1 || gSaveBlock2Ptr->frontier.curChallengeBattleNum != 0))
+        SaveBattleTowerRecord();
+
+    gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
+    VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
+    gSaveBlock2Ptr->frontier.challengePaused = TRUE;
+    SaveGameFrontier();
 }
 
 static void BattleTowerNop1(void)
@@ -5171,1843 +2208,517 @@ static void BattleTowerNop2(void)
 
 }
 
-__attribute__((naked)) void sub_08164008(void)
+static void GetApprenticeMultiPartnerParty(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r4, _081640A0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081640A4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081640A8\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, #0xe0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r3, sp\n\t"
-        "_0816404A:\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r1, r7\n\t"
-        "	beq _08164058\n\t"
-        "	cmp r1, r4\n\t"
-        "	beq _08164058\n\t"
-        "	stm r3!, {r2}\n\t"
-        "	adds r6, #1\n\t"
-        "_08164058:\n\t"
-        "	adds r0, #0xc\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #2\n\t"
-        "	ble _0816404A\n\t"
-        "	bl Random\n\t"
-        "	ldr r4, _081640AC\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r0, [r4]\n\t"
-        "_08164078:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08164078\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081640A0: .4byte gPlayerParty\n\t"
-        "_081640A4: .4byte gSaveBlock2Ptr\n\t"
-        "_081640A8: .4byte 0xFFFFFE70\n\t"
-        "_081640AC: .4byte gFrontierTempParty\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, count;
+    u32 validSpecies[MULTI_PARTY_SIZE];
+    u16 species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+    u16 species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+
+    count = 0;
+    for (i = 0; i < MULTI_PARTY_SIZE; i++)
+    {
+        u16 apprenticeSpecies = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].party[i].species;
+        if (apprenticeSpecies != species1 && apprenticeSpecies != species2)
+        {
+            validSpecies[count] = i;
+            count++;
+        }
+    }
+
+    gFrontierTempParty[0] = validSpecies[Random() % count];
+    do
+    {
+        gFrontierTempParty[1] = validSpecies[Random() % count];
+    } while (gFrontierTempParty[0] == gFrontierTempParty[1]);
 }
 
-__attribute__((naked)) void sub_081640B0(void)
+static void GetRecordMixFriendMultiPartnerParty(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r6, _081641B0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081641B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r4, _081641B8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r8, r3\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	ldr r0, _081641BC\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldr r6, _081641C0\n\t"
-        "	mov sl, sp\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	mov sb, r1\n\t"
-        "_0816410E:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	mov r3, sb\n\t"
-        "	adds r5, r0, r3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164162\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164162\n\t"
-        "	movs r0, #0xef\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	bl GetFrontierEnemyMonLevel\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _08164162\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164162\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r3, #4\n\t"
-        "	mov sl, r3\n\t"
-        "	subs r3, #4\n\t"
-        "	stm r3!, {r7}\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "_08164162:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _0816410E\n\t"
-        "	bl Random\n\t"
-        "	ldr r4, _081641C4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "_08164180:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08164180\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081641B0: .4byte gSaveBlock2Ptr\n\t"
-        "_081641B4: .4byte 0x00000CA9\n\t"
-        "_081641B8: .4byte gPlayerParty\n\t"
-        "_081641BC: .4byte 0xFFFFFED4\n\t"
-        "_081641C0: .4byte 0x0000076C\n\t"
-        "_081641C4: .4byte gFrontierTempParty\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, count;
+    u32 validSpecies[3];
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u16 species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+    u16 species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+
+    count = 0;
+    for (i = 0; i < MAX_FRONTIER_PARTY_SIZE; i++)
+    {
+        if (gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[i].species != species1
+            && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[i].species != species2
+            && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[i].level <= GetFrontierEnemyMonLevel(lvlMode)
+            && gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[i].species != SPECIES_NONE)
+        {
+            validSpecies[count] = i;
+            count++;
+        }
+    }
+
+    gFrontierTempParty[2] = validSpecies[Random() % count];
+    do
+    {
+        gFrontierTempParty[3] = validSpecies[Random() % count];
+    } while (gFrontierTempParty[2] == gFrontierTempParty[3]);
 }
 
-__attribute__((naked)) void sub_081641C8(void)
+static void LoadMultiPartnerCandidatesData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x4c\n\t"
-        "	ldr r0, _08164530\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xc7\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r1, [sp, #0x24]\n\t"
-        "	ldr r5, _08164534\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _08164538\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r0, _0816453C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	lsrs r0, r0, #0xe\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r4, #0xce\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	ldr r4, _08164540\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "_08164240:\n\t"
-        "	lsls r6, r7, #1\n\t"
-        "_08164242:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0816245C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp sb, r7\n\t"
-        "	bge _08164290\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, _08164544\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r8\n\t"
-        "	beq _08164290\n\t"
-        "	ldr r0, _08164548\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r4, #0x34\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "_08164274:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164290\n\t"
-        "	adds r1, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	add sb, r0\n\t"
-        "	cmp sb, r7\n\t"
-        "	bge _08164290\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r8\n\t"
-        "	bne _08164274\n\t"
-        "_08164290:\n\t"
-        "	cmp sb, r7\n\t"
-        "	bne _08164242\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08164544\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r2, [r0]\n\t"
-        "	mov r7, sb\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #5\n\t"
-        "	ble _08164240\n\t"
-        "	movs r3, #8\n\t"
-        "	mov sl, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	str r0, [sp, #0x40]\n\t"
-        "_081642B4:\n\t"
-        "	ldr r1, _08164534\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	ldr r3, _08164544\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	bl GetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	strb r0, [r4, #0x19]\n\t"
-        "	movs r7, #0\n\t"
-        "_081642D0:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	str r0, [sp, #0x30]\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	str r1, [sp, #0x38]\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [sp, #0x34]\n\t"
-        "	mov r0, sl\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "_081642E8:\n\t"
-        "	mov r0, r8\n\t"
-        "	bl RandomizeFacilityTrainerMonSet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816431C\n\t"
-        "	ldr r3, _08164534\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r4, _08164544\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _0816454C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r1, r6, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081642E8\n\t"
-        "_0816431C:\n\t"
-        "	movs r5, #8\n\t"
-        "	cmp r5, sl\n\t"
-        "	bge _08164358\n\t"
-        "	ldr r2, _08164534\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _0816454C\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	lsls r1, r6, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r4, _08164550\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov ip, r0\n\t"
-        "_08164336:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, ip\n\t"
-        "	beq _08164358\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r4, [sp, #0x1c]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08164358\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08164358\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, sl\n\t"
-        "	blt _08164336\n\t"
-        "_08164358:\n\t"
-        "	cmp r5, sl\n\t"
-        "	bne _081642E8\n\t"
-        "	ldr r1, _08164534\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _08164544\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r4, [sp, #0x34]\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r7, [sp, #0x30]\n\t"
-        "	cmp r7, #1\n\t"
-        "	ble _081642D0\n\t"
-        "	ldr r0, [sp, #0x40]\n\t"
-        "	adds r0, #0x18\n\t"
-        "	str r0, [sp, #0x40]\n\t"
-        "	movs r1, #1\n\t"
-        "	add sb, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #5\n\t"
-        "	ble _081642B4\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sl, r3\n\t"
-        "	bl ValidateApprenticesChecksums\n\t"
-        "	movs r4, #0\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r0, _08164534\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r6, #0xdc\n\t"
-        "	mov r8, sp\n\t"
-        "_0816439C:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r4, r0, #0x19\n\t"
-        "	lsrs r0, r4, #0x1e\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164408\n\t"
-        "	ldr r1, _08164554\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	str r2, [sp, #0x44]\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x44]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _08164408\n\t"
-        "	lsrs r0, r4, #0x1e\n\t"
-        "	subs r0, #1\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08164408\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _08164534\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xe0\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	movs r7, #2\n\t"
-        "_081643D8:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r4, [sp, #0x1c]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081643E8\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _081643E8\n\t"
-        "	adds r5, #1\n\t"
-        "_081643E8:\n\t"
-        "	adds r1, #0xc\n\t"
-        "	subs r7, #1\n\t"
-        "	cmp r7, #0\n\t"
-        "	bge _081643D8\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _08164408\n\t"
-        "	movs r0, #0xc8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r4, #4\n\t"
-        "	mov r8, r4\n\t"
-        "	subs r4, #4\n\t"
-        "	stm r4!, {r0}\n\t"
-        "	movs r0, #1\n\t"
-        "	add sl, r0\n\t"
-        "_08164408:\n\t"
-        "	adds r2, #0x44\n\t"
-        "	adds r6, #0x44\n\t"
-        "	movs r1, #1\n\t"
-        "	add sb, r1\n\t"
-        "	mov r3, sb\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _0816439C\n\t"
-        "	mov r4, sl\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0816445A\n\t"
-        "	bl Random\n\t"
-        "	ldr r6, _08164534\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sl\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r5, #0xcc\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	adds r1, #0xa8\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #0xd8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_08164008\n\t"
-        "_0816445A:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	str r1, [sp, #0x3c]\n\t"
-        "_08164464:\n\t"
-        "	ldr r0, _08164534\n\t"
-        "	movs r2, #0xec\n\t"
-        "	mov r1, sb\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	movs r3, #0xe7\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r4, sb\n\t"
-        "	adds r4, #1\n\t"
-        "	str r4, [sp, #0x2c]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "_08164482:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	orrs r2, r0\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #0x39\n\t"
-        "	bls _08164482\n\t"
-        "	ldr r0, _08164534\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	movs r1, #0xec\n\t"
-        "	mov r6, sb\n\t"
-        "	muls r6, r1, r6\n\t"
-        "	adds r4, r5, r6\n\t"
-        "	ldr r1, _08164558\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	str r2, [sp, #0x44]\n\t"
-        "	str r3, [sp, #0x48]\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r2, [sp, #0x44]\n\t"
-        "	ldr r3, [sp, #0x48]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0816457E\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r4, [sp, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0816457E\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0816457E\n\t"
-        "	adds r1, #0xe8\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0816457E\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r2, _08164534\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r3, _0816455C\n\t"
-        "_081644E0:\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	movs r4, #0xec\n\t"
-        "	mov r0, sb\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08164564\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08164564\n\t"
-        "	movs r0, #0xef\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r2, r0\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r3, [sp, #0x48]\n\t"
-        "	bl GetFrontierEnemyMonLevel\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0x48]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _08164564\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	b _08164560\n\t"
-        "	.align 2, 0\n\t"
-        "_08164530: .4byte gSaveBlock1Ptr\n\t"
-        "_08164534: .4byte gSaveBlock2Ptr\n\t"
-        "_08164538: .4byte 0x00000CA9\n\t"
-        "_0816453C: .4byte 0x000040CE\n\t"
-        "_08164540: .4byte gPlayerParty\n\t"
-        "_08164544: .4byte 0x00000CB4\n\t"
-        "_08164548: .4byte gFacilityTrainers\n\t"
-        "_0816454C: .4byte gFacilityTrainerMons\n\t"
-        "_08164550: .4byte 0x00000CC4\n\t"
-        "_08164554: .4byte sApprenticeChallengeThreshold\n\t"
-        "_08164558: .4byte 0x0000073A\n\t"
-        "_0816455C: .4byte 0x0000076C\n\t"
-        "_08164560:\n\t"
-        "	beq _08164564\n\t"
-        "	adds r5, #1\n\t"
-        "_08164564:\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	ble _081644E0\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _0816457E\n\t"
-        "	movs r0, #0x96\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r3, [sp, #0x3c]\n\t"
-        "	stm r3!, {r0}\n\t"
-        "	str r3, [sp, #0x3c]\n\t"
-        "	movs r4, #1\n\t"
-        "	add sl, r4\n\t"
-        "_0816457E:\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _08164588\n\t"
-        "	b _08164464\n\t"
-        "_08164588:\n\t"
-        "	mov r1, sl\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081645C8\n\t"
-        "	bl Random\n\t"
-        "	ldr r6, _081645D8\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, sl\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r5, _081645DC\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	adds r1, #0xc0\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, _081645E0\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_081640B0\n\t"
-        "_081645C8:\n\t"
-        "	add sp, #0x4c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081645D8: .4byte gSaveBlock2Ptr\n\t"
-        "_081645DC: .4byte 0x00000CC2\n\t"
-        "_081645E0: .4byte 0x00000361\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j, k;
+    u32 spArray[5];
+    s32 r10;
+    u16 trainerId;
+    u16 monId;
+    u32 lvlMode, battleMode;
+    s32 challengeNum;
+    u32 species1, species2;
+    u32 UNUSED level;
+    struct ObjectEventTemplate *objEventTemplates;
+
+    objEventTemplates = gSaveBlock1Ptr->objectEventTemplates;
+    lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    challengeNum = gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] / FRONTIER_STAGES_PER_CHALLENGE;
+    species1 = GetMonData(&gPlayerParty[0], MON_DATA_SPECIES, NULL);
+    species2 = GetMonData(&gPlayerParty[1], MON_DATA_SPECIES, NULL);
+    level = SetFacilityPtrsGetLevel();
+
+    j = 0;
+    do
+    {
+        do
+        {
+            trainerId = GetRandomScaledFrontierTrainerId(challengeNum, 0);
+            for (i = 0; i < j; i++)
+            {
+                if (gSaveBlock2Ptr->frontier.trainerIds[i] == trainerId)
+                    break;
+                if (gFacilityTrainers[gSaveBlock2Ptr->frontier.trainerIds[i]].facilityClass == gFacilityTrainers[trainerId].facilityClass)
+                    break;
+            }
+        } while (i != j);
+        gSaveBlock2Ptr->frontier.trainerIds[j] = trainerId;
+        j++;
+    } while (j < 6);
+
+    r10 = 8;
+    for (i = 0; i < 6; i++)
+    {
+        trainerId = gSaveBlock2Ptr->frontier.trainerIds[i];
+        objEventTemplates[i + 1].graphicsId = GetBattleFacilityTrainerGfxId(trainerId);
+        for (j = 0; j < 2; j++)
+        {
+            while (1)
+            {
+                monId = GetRandomFrontierMonFromSet(trainerId);
+                if (j % 2 != 0 && gFacilityTrainerMons[gSaveBlock2Ptr->frontier.trainerIds[r10 - 1]].itemTableId == gFacilityTrainerMons[monId].itemTableId)
+                    continue;
+
+                for (k = 8; k < r10; k++)
+                {
+                    if (gFacilityTrainerMons[gSaveBlock2Ptr->frontier.trainerIds[k]].species == gFacilityTrainerMons[monId].species)
+                        break;
+                    if (species1 == gFacilityTrainerMons[monId].species)
+                        break;
+                    if (species2 == gFacilityTrainerMons[monId].species)
+                        break;
+                }
+                if (k == r10)
+                    break;
+            }
+
+            gSaveBlock2Ptr->frontier.trainerIds[r10] = monId;
+            r10++;
+        }
+    }
+
+    r10 = 0;
+    ValidateApprenticesChecksums();
+    for (i = 0; i < APPRENTICE_COUNT; i++)
+    {
+        if (gSaveBlock2Ptr->apprentices[i].lvlMode != 0
+            && sApprenticeChallengeThreshold[gSaveBlock2Ptr->apprentices[i].numQuestions] / FRONTIER_STAGES_PER_CHALLENGE <= challengeNum
+            && gSaveBlock2Ptr->apprentices[i].lvlMode - 1 == lvlMode)
+        {
+            k = 0;
+            for (j = 0; j < MULTI_PARTY_SIZE; j++)
+            {
+                if (species1 != gSaveBlock2Ptr->apprentices[i].party[j].species
+                    && species2 != gSaveBlock2Ptr->apprentices[i].party[j].species)
+                {
+                    k++;
+                }
+            }
+            if (k > 2)
+            {
+                spArray[r10] = i + TRAINER_RECORD_MIXING_APPRENTICE;
+                r10++;
+            }
+        }
+    }
+    if (r10 != 0)
+    {
+        gSaveBlock2Ptr->frontier.trainerIds[6] = spArray[Random() % r10];
+        objEventTemplates[7].graphicsId = GetBattleFacilityTrainerGfxId(gSaveBlock2Ptr->frontier.trainerIds[6]);
+        FlagClear(FLAG_HIDE_BATTLE_TOWER_MULTI_BATTLE_PARTNER_ALT_1);
+        GetApprenticeMultiPartnerParty(gSaveBlock2Ptr->frontier.trainerIds[6]);
+    }
+
+    r10 = 0;
+    for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        u32 *record = (u32 *)(&gSaveBlock2Ptr->frontier.towerRecords[i]);
+        u32 recordHasData = 0;
+        u32 checksum = 0;
+        for (j = 0; j < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; j++) // - 4, because of the last field being the checksum itself.
+        {
+            recordHasData |= record[j];
+            checksum += record[j];
+        }
+
+        if (gSaveBlock2Ptr->frontier.towerRecords[i].winStreak / FRONTIER_STAGES_PER_CHALLENGE <= challengeNum
+            && gSaveBlock2Ptr->frontier.towerRecords[i].lvlMode == lvlMode
+            && recordHasData
+            && gSaveBlock2Ptr->frontier.towerRecords[i].checksum == checksum)
+        {
+            k = 0;
+            for (j = 0; j < MAX_FRONTIER_PARTY_SIZE; j++)
+            {
+                if (species1 != gSaveBlock2Ptr->frontier.towerRecords[i].party[j].species
+                    && species2 != gSaveBlock2Ptr->frontier.towerRecords[i].party[j].species
+                    && gSaveBlock2Ptr->frontier.towerRecords[i].party[j].level <= GetFrontierEnemyMonLevel(lvlMode)
+                    && gSaveBlock2Ptr->frontier.towerRecords[i].party[j].species != SPECIES_NONE)
+                {
+                    k++;
+                }
+            }
+            if (k > 1)
+            {
+                spArray[r10] = i + TRAINER_RECORD_MIXING_FRIEND;
+                r10++;
+            }
+        }
+    }
+    if (r10 != 0)
+    {
+        gSaveBlock2Ptr->frontier.trainerIds[7] = spArray[Random() % r10];
+        objEventTemplates[8].graphicsId = GetBattleFacilityTrainerGfxId(gSaveBlock2Ptr->frontier.trainerIds[7]);
+        FlagClear(FLAG_HIDE_BATTLE_TOWER_MULTI_BATTLE_PARTNER_ALT_2);
+        GetRecordMixFriendMultiPartnerParty(gSaveBlock2Ptr->frontier.trainerIds[7]);
+    }
 }
 
-__attribute__((naked)) void sub_081645E4(void)
+static void GetPotentialPartnerMoveAndSpecies(u16 trainerId, u16 monId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _081646CC\n\t"
-        "	subs r0, #0xc9\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _0816461C\n\t"
-        "	ldr r0, _08164618\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r7, [r0, #2]\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	b _081646CC\n\t"
-        "	.align 2, 0\n\t"
-        "_08164618: .4byte gFacilityTrainerMons\n\t"
-        "_0816461C:\n\t"
-        "	ldr r0, _08164654\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _0816466C\n\t"
-        "	ldr r0, _08164658\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, _0816465C\n\t"
-        "	ldr r0, _08164660\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _08164664\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	movs r0, #0xec\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	movs r1, #0xee\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrh r7, [r0]\n\t"
-        "	ldr r2, _08164668\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldrh r6, [r3]\n\t"
-        "	b _081646CC\n\t"
-        "	.align 2, 0\n\t"
-        "_08164654: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08164658: .4byte gSaveBlock2Ptr\n\t"
-        "_0816465C: .4byte gFrontierTempParty\n\t"
-        "_08164660: .4byte gSpecialVar_0x8005\n\t"
-        "_08164664: .4byte 0xFFFFFED4\n\t"
-        "_08164668: .4byte 0x0000076C\n\t"
-        "_0816466C:\n\t"
-        "	ldr r4, _081646F4\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r1, _081646F8\n\t"
-        "	ldr r0, _081646FC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _08164700\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xe2\n\t"
-        "	ldrh r7, [r0]\n\t"
-        "	adds r3, #0xe0\n\t"
-        "	ldrh r6, [r3]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _08164704\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, sb\n\t"
-        "	mov ip, r4\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	movs r4, #0x8a\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "_081646AC:\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r3, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r1, r3, r5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #6\n\t"
-        "	ble _081646AC\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081646CC:\n\t"
-        "	ldr r0, _08164708\n\t"
-        "	lsls r1, r7, #3\n\t"
-        "	ldr r2, _0816470C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _08164710\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _08164714\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081646F4: .4byte gSaveBlock2Ptr\n\t"
-        "_081646F8: .4byte gFrontierTempParty\n\t"
-        "_081646FC: .4byte gSpecialVar_0x8005\n\t"
-        "_08164700: .4byte 0xFFFFFE70\n\t"
-        "_08164704: .4byte gStringVar3\n\t"
-        "_08164708: .4byte gStringVar1\n\t"
-        "_0816470C: .4byte gMoveNames\n\t"
-        "_08164710: .4byte gStringVar2\n\t"
-        "_08164714: .4byte gSpeciesNames\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 move = MOVE_NONE;
+    u16 species = 0;
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId != TRAINER_EREADER)
+    {
+        if (trainerId < FRONTIER_TRAINERS_COUNT)
+        {
+            move = gFacilityTrainerMons[monId].moves[0];
+            species = gFacilityTrainerMons[monId].species;
+        }
+        else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+        {
+            move = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[gFrontierTempParty[gSpecialVar_0x8005 + 1]].moves[0];
+            species = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].party[gFrontierTempParty[gSpecialVar_0x8005 + 1]].species;
+        }
+        else
+        {
+            s32 i;
+
+            move = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].party[gFrontierTempParty[gSpecialVar_0x8005 - 1]].moves[0];
+            species = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].party[gFrontierTempParty[gSpecialVar_0x8005 - 1]].species;
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                gStringVar3[i] = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].playerName[i];
+            gStringVar3[i] = EOS;
+        }
+    }
+
+    StringCopy(gStringVar1, gMoveNames[move]);
+    StringCopy(gStringVar2, gSpeciesNames[species]);
 }
 
-__attribute__((naked)) void sub_08164718(void)
+// For multi battles in the Battle Tower, the player may choose a partner by talking to them
+// These partners can be an NPC or a former/record-mixed Apprentice
+// When talked to, their response consists of:
+// PARTNER_MSGID_INTRO - A greeting
+// PARTNER_MSGID_MON1 - Naming one Pokémon on their team, and a move it has
+// PARTNER_MSGID_MON2_ASK - Naming a second Pokémon on their team, a move it has, and asking if they'd like to be their partner
+// PARTNER_MSGID_ACCEPT - If the player agrees to be their partner
+// PARTNER_MSGID_REJECT - If the player declines to be their partner
+static void ShowPartnerCandidateMessage(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	bl GetCurrentFacilityWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0816475C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r5, r0, #2\n\t"
-        "	ldr r0, _08164760\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	ldr r2, _08164764\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r7, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldr r4, _08164768\n\t"
-        "	lsls r6, r7, #0x10\n\t"
-        "	b _08164774\n\t"
-        "	.align 2, 0\n\t"
-        "_0816475C: .4byte gSpecialVar_LastTalked\n\t"
-        "_08164760: .4byte gSaveBlock2Ptr\n\t"
-        "_08164764: .4byte 0x00000CB4\n\t"
-        "_08164768: .4byte sPartnerTrainerTextTables\n\t"
-        "_0816476C:\n\t"
-        "	adds r4, #8\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "_08164774:\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r1, #0x31\n\t"
-        "	bhi _0816478A\n\t"
-        "	lsrs r0, r6, #0x10\n\t"
-        "	bl GetFrontierTrainerFacilityClass\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816476C\n\t"
-        "_0816478A:\n\t"
-        "	ldr r0, _081647A0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08164794\n\t"
-        "	b _081649A2\n\t"
-        "_08164794:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081647A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081647A0: .4byte gSpecialVar_0x8005\n\t"
-        "_081647A4: .4byte _081647A8\n\t"
-        "_081647A8:\n\t"
-        "	.4byte _081647BC\n\t"
-        "	.4byte _08164864\n\t"
-        "	.4byte _0816487C\n\t"
-        "	.4byte _0816489C\n\t"
-        "	.4byte _081649A2\n\t"
-        "_081647BC:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	bne _081647C6\n\t"
-        "	b _08164A34\n\t"
-        "_081647C6:\n\t"
-        "	subs r0, #0xc9\n\t"
-        "	cmp r7, r0\n\t"
-        "	ble _081647D2\n\t"
-        "	ldr r0, _081647DC\n\t"
-        "	cmp r7, r0\n\t"
-        "	bgt _081647E4\n\t"
-        "_081647D2:\n\t"
-        "	ldr r0, _081647E0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl GetFrontierTrainerName\n\t"
-        "	b _081649A2\n\t"
-        "	.align 2, 0\n\t"
-        "_081647DC: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_081647E0: .4byte gStringVar1\n\t"
-        "_081647E4:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r6, _08164850\n\t"
-        "	lsls r2, r7, #0x10\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldr r4, _08164854\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r5, _08164858\n\t"
-        "	mov ip, r5\n\t"
-        "	mov sb, sl\n\t"
-        "	mov r8, r6\n\t"
-        "	ldr r0, _0816485C\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	movs r5, #0x8a\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "_08164806:\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r3, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #6\n\t"
-        "	ble _08164806\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r3, _0816485C\n\t"
-        "	adds r2, r7, r3\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xde\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	mov r0, ip\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _08164860\n\t"
-        "	ldr r4, [sp, #4]\n\t"
-        "	lsrs r1, r4, #0x10\n\t"
-        "	bl GetFrontierTrainerName\n\t"
-        "	b _081649A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08164850: .4byte gSaveBlock2Ptr\n\t"
-        "_08164854: .4byte gStringVar1\n\t"
-        "_08164858: .4byte gStringVar2\n\t"
-        "_0816485C: .4byte 0xFFFFFE70\n\t"
-        "_08164860: .4byte gStringVar3\n\t"
-        "_08164864:\n\t"
-        "	ldr r0, _08164874\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r5, _08164878\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	b _08164888\n\t"
-        "	.align 2, 0\n\t"
-        "_08164874: .4byte gSaveBlock2Ptr\n\t"
-        "_08164878: .4byte 0x00000CC4\n\t"
-        "_0816487C:\n\t"
-        "	ldr r0, _08164894\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08164898\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08164888:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl sub_081645E4\n\t"
-        "	b _081649A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08164894: .4byte gSaveBlock2Ptr\n\t"
-        "_08164898: .4byte 0x00000CC6\n\t"
-        "_0816489C:\n\t"
-        "	ldr r0, _081648D0\n\t"
-        "	strh r7, [r0]\n\t"
-        "	ldr r0, _081648D4\n\t"
-        "	cmp r7, r0\n\t"
-        "	bgt _081648E8\n\t"
-        "	ldr r0, _081648D8\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r3, _081648DC\n\t"
-        "	adds r2, r4, r3\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	ldr r5, _081648E0\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r1, #9\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r1, _081648E4\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	b _08164926\n\t"
-        "	.align 2, 0\n\t"
-        "_081648D0: .4byte gPartnerTrainerId\n\t"
-        "_081648D4: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_081648D8: .4byte gSaveBlock2Ptr\n\t"
-        "_081648DC: .4byte 0x00000CB4\n\t"
-        "_081648E0: .4byte 0x00000CD8\n\t"
-        "_081648E4: .4byte 0x00000CDA\n\t"
-        "_081648E8:\n\t"
-        "	ldr r0, _08164900\n\t"
-        "	cmp r7, r0\n\t"
-        "	bgt _08164910\n\t"
-        "	ldr r0, _08164904\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _08164908\n\t"
-        "	ldrh r2, [r3, #4]\n\t"
-        "	ldr r4, _0816490C\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldrh r0, [r3, #6]\n\t"
-        "	b _08164920\n\t"
-        "	.align 2, 0\n\t"
-        "_08164900: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08164904: .4byte gSaveBlock2Ptr\n\t"
-        "_08164908: .4byte gFrontierTempParty\n\t"
-        "_0816490C: .4byte 0x00000CD8\n\t"
-        "_08164910:\n\t"
-        "	ldr r0, _081649B8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _081649BC\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	ldr r4, _081649C0\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldrh r0, [r3, #2]\n\t"
-        "_08164920:\n\t"
-        "	ldr r5, _081649C4\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08164926:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "_0816492E:\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	adds r2, r5, #1\n\t"
-        "	mov sb, r2\n\t"
-        "	lsrs r0, r5, #0x1f\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "_08164940:\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	lsrs r0, r3, #0x18\n\t"
-        "	mov r4, r8\n\t"
-        "	lsrs r1, r4, #0x18\n\t"
-        "	bl sub_0816245C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r0, _081649C8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164940\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r5\n\t"
-        "	bge _08164982\n\t"
-        "	ldr r1, _081649B8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r4, _081649CC\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164982\n\t"
-        "_0816496E:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r5\n\t"
-        "	bge _08164982\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0816496E\n\t"
-        "_08164982:\n\t"
-        "	cmp r2, r5\n\t"
-        "	bne _08164940\n\t"
-        "	ldr r5, _081649B8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _081649CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	add r0, sl\n\t"
-        "	strh r3, [r0]\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r6, _081649B8\n\t"
-        "	cmp r5, #0xd\n\t"
-        "	ble _0816492E\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _081649D0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r7, [r0]\n\t"
-        "_081649A2:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _08164A34\n\t"
-        "	subs r0, #0xc9\n\t"
-        "	cmp r7, r0\n\t"
-        "	bgt _081649D8\n\t"
-        "	ldr r0, _081649D4\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	b _081649E4\n\t"
-        "	.align 2, 0\n\t"
-        "_081649B8: .4byte gSaveBlock2Ptr\n\t"
-        "_081649BC: .4byte gFrontierTempParty\n\t"
-        "_081649C0: .4byte 0x00000CD8\n\t"
-        "_081649C4: .4byte 0x00000CDA\n\t"
-        "_081649C8: .4byte gPartnerTrainerId\n\t"
-        "_081649CC: .4byte 0x00000CB4\n\t"
-        "_081649D0: .4byte 0x00000CD6\n\t"
-        "_081649D4: .4byte sPartnerTrainerTextTables\n\t"
-        "_081649D8:\n\t"
-        "	ldr r0, _081649FC\n\t"
-        "	cmp r7, r0\n\t"
-        "	bgt _08164A08\n\t"
-        "	ldr r0, _08164A00\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "_081649E4:\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08164A04\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	b _08164A34\n\t"
-        "	.align 2, 0\n\t"
-        "_081649FC: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08164A00: .4byte sPartnerTrainerTextTables\n\t"
-        "_08164A04: .4byte gSpecialVar_0x8005\n\t"
-        "_08164A08:\n\t"
-        "	ldr r0, _08164A44\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r5, _08164A48\n\t"
-        "	adds r2, r7, r5\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	ldr r1, _08164A4C\n\t"
-        "	lsrs r0, r0, #0x19\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08164A50\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "_08164A34:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164A44: .4byte gSaveBlock2Ptr\n\t"
-        "_08164A48: .4byte 0xFFFFFE70\n\t"
-        "_08164A4C: .4byte sPartnerApprenticeTextTables\n\t"
-        "_08164A50: .4byte gSpecialVar_0x8005\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j, partnerId;
+    s32 monId;
+    s32 UNUSED level = SetFacilityPtrsGetLevel();
+    u16 winStreak = GetCurrentFacilityWinStreak();
+    s32 challengeNum = winStreak / FRONTIER_STAGES_PER_CHALLENGE;
+    s32 k = gSpecialVar_LastTalked - 2;
+    s32 trainerId = gSaveBlock2Ptr->frontier.trainerIds[k];
+
+    for (partnerId = 0; partnerId < ARRAY_COUNT(sPartnerTrainerTextTables); partnerId++)
+    {
+        if (sPartnerTrainerTextTables[partnerId].facilityClass == GetFrontierTrainerFacilityClass(trainerId))
+            break;
+    }
+
+    switch (gSpecialVar_0x8005)
+    {
+    case PARTNER_MSGID_INTRO:
+        if (trainerId == TRAINER_EREADER)
+            return;
+        if (trainerId < FRONTIER_TRAINERS_COUNT)
+        {
+            GetFrontierTrainerName(gStringVar1, trainerId);
+        }
+        else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+        {
+            GetFrontierTrainerName(gStringVar1, trainerId);
+        }
+        else
+        {
+            s32 i;
+            for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+                gStringVar1[i] = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].playerName[i];
+            gStringVar1[i] = EOS;
+            ConvertIntToDecimalStringN(gStringVar2, gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].number, STR_CONV_MODE_LEFT_ALIGN, 3);
+            GetFrontierTrainerName(gStringVar3, trainerId);
+        }
+        break;
+    case PARTNER_MSGID_MON1:
+        monId = gSaveBlock2Ptr->frontier.trainerIds[8 + k * 2];
+        GetPotentialPartnerMoveAndSpecies(trainerId, monId);
+        break;
+    case PARTNER_MSGID_MON2_ASK:
+        monId = gSaveBlock2Ptr->frontier.trainerIds[9 + k * 2];
+        GetPotentialPartnerMoveAndSpecies(trainerId, monId);
+        break;
+    case PARTNER_MSGID_ACCEPT:
+        gPartnerTrainerId = trainerId;
+        if (trainerId < FRONTIER_TRAINERS_COUNT)
+        {
+            gSaveBlock2Ptr->frontier.trainerIds[18] = gSaveBlock2Ptr->frontier.trainerIds[8 + k * 2];
+            gSaveBlock2Ptr->frontier.trainerIds[19] = gSaveBlock2Ptr->frontier.trainerIds[9 + k * 2];
+        }
+        else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+        {
+            gSaveBlock2Ptr->frontier.trainerIds[18] = gFrontierTempParty[2];
+            gSaveBlock2Ptr->frontier.trainerIds[19] = gFrontierTempParty[3];
+        }
+        else
+        {
+            gSaveBlock2Ptr->frontier.trainerIds[18] = gFrontierTempParty[0];
+            gSaveBlock2Ptr->frontier.trainerIds[19] = gFrontierTempParty[1];
+        }
+        for (k = 0; k < FRONTIER_STAGES_PER_CHALLENGE * 2; k++)
+        {
+            while (1)
+            {
+                i = GetRandomScaledFrontierTrainerId(challengeNum, k / 2);
+                if (gPartnerTrainerId == i)
+                    continue;
+
+                for (j = 0; j < k; j++)
+                {
+                    if (gSaveBlock2Ptr->frontier.trainerIds[j] == i)
+                        break;
+                }
+                if (j == k)
+                    break;
+            }
+            gSaveBlock2Ptr->frontier.trainerIds[k] = i;
+        }
+        gSaveBlock2Ptr->frontier.trainerIds[17] = trainerId;
+        break;
+    case PARTNER_MSGID_REJECT:
+        break;
+    }
+
+    if (trainerId == TRAINER_EREADER)
+        return;
+
+    // First check is redundant, only needs to make sure it's not an Apprentice
+    if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        ShowFieldMessage(sPartnerTrainerTextTables[partnerId].strings[gSpecialVar_0x8005]);
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        ShowFieldMessage(sPartnerTrainerTextTables[partnerId].strings[gSpecialVar_0x8005]);
+    }
+    // Trainer is a former/record-mixed Apprentice, do Apprentice message
+    else
+    {
+        u8 apprenticeId = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].id;
+        ShowFieldMessage(sPartnerApprenticeTextTables[apprenticeId][gSpecialVar_0x8005]);
+    }
 }
 
-__attribute__((naked)) void sub_08164A54(void)
+static void LoadLinkMultiOpponentsData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _08164A98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08164A9C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r7, r0, #0x1e\n\t"
-        "	ldr r0, _08164AA0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _08164AA4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r6, [r0]\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	ldr r0, _08164AA8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _08164A8C\n\t"
-        "	b _08164C96\n\t"
-        "_08164A8C:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08164AAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164A98: .4byte gSaveBlock2Ptr\n\t"
-        "_08164A9C: .4byte 0x00000CA9\n\t"
-        "_08164AA0: .4byte 0x000040CE\n\t"
-        "_08164AA4: .4byte 0x00000CB2\n\t"
-        "_08164AA8: .4byte gSpecialVar_Result\n\t"
-        "_08164AAC: .4byte _08164AB0\n\t"
-        "_08164AB0:\n\t"
-        "	.4byte _08164ACC\n\t"
-        "	.4byte _08164B1C\n\t"
-        "	.4byte _08164BC0\n\t"
-        "	.4byte _08164BF4\n\t"
-        "	.4byte _08164C78\n\t"
-        "	.4byte _08164C88\n\t"
-        "	.4byte _08164C96\n\t"
-        "_08164ACC:\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _08164AD2\n\t"
-        "	b _08164C90\n\t"
-        "_08164AD2:\n\t"
-        "	ldr r0, _08164B10\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _08164B14\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08164AF8\n\t"
-        "	b _08164C96\n\t"
-        "_08164AF8:\n\t"
-        "	bl BitmaskAllOtherLinkPlayers\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #4\n\t"
-        "	bl SendBlock\n\t"
-        "	ldr r1, _08164B18\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08164C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08164B10: .4byte gSaveBlock2Ptr\n\t"
-        "_08164B14: .4byte 0x00000CEC\n\t"
-        "_08164B18: .4byte gSpecialVar_Result\n\t"
-        "_08164B1C:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _08164B2A\n\t"
-        "	b _08164C96\n\t"
-        "_08164B2A:\n\t"
-        "	bl ResetBlockReceivedFlags\n\t"
-        "	ldr r1, _08164BB0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrh r3, [r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhi _08164B40\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "_08164B40:\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _08164BB4\n\t"
-        "	mov sb, r0\n\t"
-        "_08164B48:\n\t"
-        "	adds r1, r4, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	lsrs r0, r4, #0x1f\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	lsls r7, r0, #0x18\n\t"
-        "_08164B54:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsrs r1, r7, #0x18\n\t"
-        "	bl sub_0816245C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _08164B90\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, _08164BB8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164B90\n\t"
-        "	ldr r6, _08164BB4\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_08164B7C:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _08164B90\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08164B7C\n\t"
-        "_08164B90:\n\t"
-        "	cmp r4, r2\n\t"
-        "	bne _08164B54\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r2, _08164BB8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r3, [r0]\n\t"
-        "	mov r4, r8\n\t"
-        "	cmp r4, #0xd\n\t"
-        "	ble _08164B48\n\t"
-        "	ldr r1, _08164BBC\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08164C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08164BB0: .4byte gBlockRecvBuffer\n\t"
-        "_08164BB4: .4byte gSaveBlock2Ptr\n\t"
-        "_08164BB8: .4byte 0x00000CB4\n\t"
-        "_08164BBC: .4byte gSpecialVar_Result\n\t"
-        "_08164BC0:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164C96\n\t"
-        "	bl BitmaskAllOtherLinkPlayers\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08164BE8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, _08164BEC\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r2, #0x28\n\t"
-        "	bl SendBlock\n\t"
-        "	ldr r1, _08164BF0\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08164C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08164BE8: .4byte gSaveBlock2Ptr\n\t"
-        "_08164BEC: .4byte 0x00000CB4\n\t"
-        "_08164BF0: .4byte gSpecialVar_Result\n\t"
-        "_08164BF4:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _08164C96\n\t"
-        "	bl ResetBlockReceivedFlags\n\t"
-        "	ldr r4, _08164C58\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _08164C5C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08164C60\n\t"
-        "	movs r2, #0x28\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, _08164C64\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r4, _08164C68\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r0, _08164C6C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164C90\n\t"
-        "	ldr r0, _08164C70\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08164C90\n\t"
-        "	ldr r1, _08164C74\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08164C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08164C58: .4byte gSaveBlock2Ptr\n\t"
-        "_08164C5C: .4byte 0x00000CB4\n\t"
-        "_08164C60: .4byte gBlockRecvBuffer\n\t"
-        "_08164C64: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08164C68: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08164C6C: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_08164C70: .4byte gWirelessCommType\n\t"
-        "_08164C74: .4byte gSpecialVar_Result\n\t"
-        "_08164C78:\n\t"
-        "	bl SetCloseLinkCallback\n\t"
-        "	ldr r1, _08164C84\n\t"
-        "	movs r0, #5\n\t"
-        "	b _08164C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08164C84: .4byte gSpecialVar_Result\n\t"
-        "_08164C88:\n\t"
-        "	ldr r0, _08164CA4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08164C96\n\t"
-        "_08164C90:\n\t"
-        "	ldr r1, _08164CA8\n\t"
-        "	movs r0, #6\n\t"
-        "_08164C94:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08164C96:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164CA4: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_08164CA8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 challengeNum;
+    s32 i, j;
+    s32 trainerId = 0;
+    u32 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u32 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u32 battleNum = gSaveBlock2Ptr->frontier.curChallengeBattleNum;
+    GetMultiplayerId(); // Yet another pointless function call.
+
+    switch (gSpecialVar_Result)
+    {
+    case 0:
+        if (battleMode == FRONTIER_MODE_LINK_MULTIS)
+        {
+            challengeNum = gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode] / FRONTIER_STAGES_PER_CHALLENGE;
+            if (IsLinkTaskFinished())
+            {
+                SendBlock(BitmaskAllOtherLinkPlayers(), &challengeNum, sizeof(challengeNum));
+                gSpecialVar_Result = 1;
+            }
+        }
+        else
+        {
+            gSpecialVar_Result = 6;
+        }
+        break;
+    case 1:
+        if ((GetBlockReceivedStatus() & 3) == 3)
+        {
+            ResetBlockReceivedFlags();
+            if (gBlockRecvBuffer[0][0] > gBlockRecvBuffer[1][0])
+                challengeNum = gBlockRecvBuffer[0][0];
+            else
+                challengeNum = gBlockRecvBuffer[1][0];
+            for (i = 0; i < FRONTIER_STAGES_PER_CHALLENGE * 2; i++)
+            {
+                do
+                {
+                    trainerId = GetRandomScaledFrontierTrainerId(challengeNum, i / 2);
+                    for (j = 0; j < i; j++)
+                    {
+                        if (gSaveBlock2Ptr->frontier.trainerIds[j] == trainerId)
+                            break;
+                    }
+                } while (i != j);
+                if (i == j) // This condition is always true, because of the loop above.
+                    gSaveBlock2Ptr->frontier.trainerIds[i] = trainerId;
+            }
+            gSpecialVar_Result = 2;
+        }
+        break;
+    case 2:
+        if (IsLinkTaskFinished())
+        {
+            SendBlock(BitmaskAllOtherLinkPlayers(), &gSaveBlock2Ptr->frontier.trainerIds, sizeof(gSaveBlock2Ptr->frontier.trainerIds));
+            gSpecialVar_Result = 3;
+        }
+        break;
+    case 3:
+        if ((GetBlockReceivedStatus() & 3) == 3)
+        {
+            ResetBlockReceivedFlags();
+            memcpy(&gSaveBlock2Ptr->frontier.trainerIds, gBlockRecvBuffer, sizeof(gSaveBlock2Ptr->frontier.trainerIds));
+            gTrainerBattleOpponent_A = gSaveBlock2Ptr->frontier.trainerIds[battleNum * 2];
+            gTrainerBattleOpponent_B = gSaveBlock2Ptr->frontier.trainerIds[battleNum * 2 + 1];
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+            SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_B, 1);
+            if (gReceivedRemoteLinkPlayers && gWirelessCommType == 0)
+                gSpecialVar_Result = 4;
+            else
+                gSpecialVar_Result = 6;
+        }
+        break;
+    case 4:
+        SetCloseLinkCallback();
+        gSpecialVar_Result = 5;
+        break;
+    case 5:
+        if (gReceivedRemoteLinkPlayers == 0)
+        {
+            gSpecialVar_Result = 6;
+        }
+        break;
+    case 6:
+        return;
+    }
 }
 
-__attribute__((naked)) void sub_08164CAC(void)
+static void TowerTryCloseLink(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08164CC0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164CBA\n\t"
-        "	bl SetCloseLinkCallback\n\t"
-        "_08164CBA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164CC0: .4byte gWirelessCommType\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gWirelessCommType != 0)
+        SetCloseLinkCallback();
 }
 
-__attribute__((naked)) void sub_08164CC4(void)
+static void SetMultiPartnerGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08164CDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08164CE0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164CDC: .4byte gSaveBlock2Ptr\n\t"
-        "_08164CE0: .4byte 0x00000CD6\n\t"
-        ".syntax divided\n\t"
-    );
+    // 0xF below means use VAR_OBJ_GFX_ID_E
+    SetBattleFacilityTrainerGfxId(gSaveBlock2Ptr->frontier.trainerIds[17], 0xF);
 }
 
-__attribute__((naked)) void sub_08164CE4(void)
+static void SetTowerInterviewData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08164D70\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08164D6A\n\t"
-        "	ldr r5, _08164D74\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08164D78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, _08164D7C\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	bl GetFrontierTrainerName\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _08164D80\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	bl GetBattleTowerTrainerLanguage\n\t"
-        "	ldr r6, _08164D84\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	movs r4, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _08164D88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _08164D8C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _08164D90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _08164D94\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r4, #0xbe\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	ldr r3, _08164D98\n\t"
-        "	adds r6, r5, #0\n\t"
-        "_08164D4C:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #9\n\t"
-        "	ble _08164D4C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _08164D9C\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r2, _08164DA0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08164D6A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164D70: .4byte 0x000040CE\n\t"
-        "_08164D74: .4byte gSaveBlock2Ptr\n\t"
-        "_08164D78: .4byte 0x00000BD8\n\t"
-        "_08164D7C: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08164D80: .4byte 0x00000BEB\n\t"
-        "_08164D84: .4byte gBattlerPartyIndexes\n\t"
-        "_08164D88: .4byte gEnemyParty\n\t"
-        "_08164D8C: .4byte 0x00000BD6\n\t"
-        "_08164D90: .4byte gPlayerParty\n\t"
-        "_08164D94: .4byte 0x00000BD4\n\t"
-        "_08164D98: .4byte gBattleMons + 48\n\t"
-        "_08164D9C: .4byte gBattleOutcome\n\t"
-        "_08164DA0: .4byte 0x00000D06\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    if (VarGet(VAR_FRONTIER_BATTLE_MODE) != FRONTIER_MODE_SINGLES)
+        return;
+
+    GetFrontierTrainerName(gSaveBlock2Ptr->frontier.towerInterview.opponentName, gTrainerBattleOpponent_A);
+    GetBattleTowerTrainerLanguage(&gSaveBlock2Ptr->frontier.towerInterview.opponentLanguage, gTrainerBattleOpponent_A);
+    gSaveBlock2Ptr->frontier.towerInterview.opponentSpecies = GetMonData(&gEnemyParty[gBattlerPartyIndexes[1]], MON_DATA_SPECIES, NULL);
+    gSaveBlock2Ptr->frontier.towerInterview.playerSpecies = GetMonData(&gPlayerParty[gBattlerPartyIndexes[0]], MON_DATA_SPECIES, NULL);
+    for (i = 0; i < POKEMON_NAME_STORAGE_LENGTH; i++)
+        gSaveBlock2Ptr->frontier.towerInterview.opponentMonNickname[i] = gBattleMons[0].nickname[i];
+    gSaveBlock2Ptr->frontier.towerBattleOutcome = gBattleOutcome;
 }
 
-__attribute__((naked)) void ValidateBattleTowerRecordChecksums(void)
+static void ValidateBattleTowerRecordChecksums(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _08164E30\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _08164E34\n\t"
-        "	adds r1, r0, r4\n\t"
-        "_08164DB6:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x39\n\t"
-        "	bls _08164DB6\n\t"
-        "	ldr r5, _08164E30\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _08164E38\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164DD6\n\t"
-        "	ldr r3, _08164E34\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	bl ClearBattleTowerRecord\n\t"
-        "_08164DD6:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	movs r6, #0xec\n\t"
-        "	mov r8, r7\n\t"
-        "_08164DDE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r5, r4, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08164DF2:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x39\n\t"
-        "	bls _08164DF2\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r6, r1\n\t"
-        "	movs r4, #0x82\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08164E1E\n\t"
-        "	movs r3, #0xe7\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	bl ClearBattleTowerRecord\n\t"
-        "_08164E1E:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	cmp r4, #4\n\t"
-        "	ble _08164DDE\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164E30: .4byte gSaveBlock2Ptr\n\t"
-        "_08164E34: .4byte 0x0000064C\n\t"
-        "_08164E38: .4byte 0x00000734\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u32 *record = (u32 *)(&gSaveBlock2Ptr->frontier.towerPlayer);
+    u32 checksum = 0;
+
+    for (j = 0; j < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; j++) // - 4, because of the last field being the checksum itself.
+    {
+        checksum += record[j];
+    }
+    if (gSaveBlock2Ptr->frontier.towerPlayer.checksum != checksum)
+        ClearBattleTowerRecord(&gSaveBlock2Ptr->frontier.towerPlayer);
+
+    for (i = 0; i < BATTLE_TOWER_RECORD_COUNT; i++)
+    {
+        record = (u32 *)(&gSaveBlock2Ptr->frontier.towerRecords[i]);
+        checksum = 0;
+        for (j = 0; j < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; j++) // - 4, because of the last field being the checksum itself.
+        {
+            checksum += record[j];
+        }
+        if (gSaveBlock2Ptr->frontier.towerRecords[i].checksum != checksum)
+            ClearBattleTowerRecord(&gSaveBlock2Ptr->frontier.towerRecords[i]);
+    }
 }
 
-__attribute__((naked)) void CalcEmeraldBattleTowerChecksum(struct EmeraldBattleTowerRecord *record)
+void CalcEmeraldBattleTowerChecksum(struct EmeraldBattleTowerRecord *record)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0xe8\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08164E4A:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldm r4!, {r1}\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x39\n\t"
-        "	bls _08164E4A\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    record->checksum = 0;
+    for (i = 0; i < (sizeof(struct EmeraldBattleTowerRecord) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
+        record->checksum += ((u32 *)record)[i];
 }
 
-__attribute__((naked)) void CalcRubyBattleTowerChecksum(struct RSBattleTowerRecord *record)
+void CalcRubyBattleTowerChecksum(struct RSBattleTowerRecord *record)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0xa0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08164E6E:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldm r4!, {r1}\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x27\n\t"
-        "	bls _08164E6E\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+
+    record->checksum = 0;
+    for (i = 0; i < (sizeof(struct RSBattleTowerRecord) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
+        record->checksum += ((u32 *)record)[i];
 }
 
-void ClearBattleTowerRecord(struct EmeraldBattleTowerRecord *record)
+static void ClearBattleTowerRecord(struct EmeraldBattleTowerRecord *record)
 {
     u32 i;
 
@@ -7015,460 +2726,168 @@ void ClearBattleTowerRecord(struct EmeraldBattleTowerRecord *record)
         ((u32 *)record)[i] = 0;
 }
 
-
-__attribute__((naked)) u16 GetCurrentBattleTowerWinStreak(u8 lvlMode, u8 battleMode)
+u16 GetCurrentBattleTowerWinStreak(u8 lvlMode, u8 battleMode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	ldr r2, _08164EC0\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xce\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r1, _08164EC4\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _08164EBA\n\t"
-        "	adds r0, r1, #0\n\t"
-        "_08164EBA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08164EC0: .4byte gSaveBlock2Ptr\n\t"
-        "_08164EC4: .4byte 0x0000270F\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 winStreak = gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode];
+
+    if (winStreak > MAX_STREAK)
+        return MAX_STREAK;
+    else
+        return winStreak;
 }
 
-__attribute__((naked)) void AwardBattleTowerRibbons(void)
+struct RibbonCounter
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _08164FC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08164FC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08164FC8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r2, #0x44\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08164EF8\n\t"
-        "	movs r0, #0x45\n\t"
-        "	mov sb, r0\n\t"
-        "_08164EF8:\n\t"
-        "	ldr r5, _08164FCC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetCurrentBattleTowerWinStreak\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x37\n\t"
-        "	bls _08164F64\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, _08164FD0\n\t"
-        "	mov r8, r5\n\t"
-        "	mov r5, sp\n\t"
-        "_08164F14:\n\t"
-        "	ldr r0, _08164FC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	ldr r2, _08164FD4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	subs r1, #1\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r1, [r5]\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0x8e\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, sb\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08164F5C\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, sb\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl GetRibbonCount\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "_08164F5C:\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #2\n\t"
-        "	ble _08164F14\n\t"
-        "_08164F64:\n\t"
-        "	ldr r0, _08164FCC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08164FB2\n\t"
-        "	movs r0, #0x2a\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	mov r3, sp\n\t"
-        "	add r2, sp, #4\n\t"
-        "	movs r6, #1\n\t"
-        "_08164F78:\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _08164F88\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [r2]\n\t"
-        "_08164F88:\n\t"
-        "	adds r2, #4\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _08164F78\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08164FB2\n\t"
-        "	ldr r2, _08164FD0\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	movs r0, #0x8e\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	bl TryPutSpotTheCutiesOnAir\n\t"
-        "_08164FB2:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08164FC0: .4byte gSaveBlock2Ptr\n\t"
-        "_08164FC4: .4byte 0x00000CA9\n\t"
-        "_08164FC8: .4byte 0x000040CE\n\t"
-        "_08164FCC: .4byte gSpecialVar_Result\n\t"
-        "_08164FD0: .4byte gSaveBlock1Ptr\n\t"
-        "_08164FD4: .4byte 0x00000CAA\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 partyIndex;
+    u8 count;
+};
+
+static void AwardBattleTowerRibbons(void)
+{
+    s32 i;
+    u32 partyIndex;
+    struct RibbonCounter ribbons[FRONTIER_PARTY_SIZE];
+    u8 ribbonType = 0;
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
+    u8 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+
+    if (lvlMode != FRONTIER_LVL_50)
+        ribbonType = MON_DATA_VICTORY_RIBBON;
+    else
+        ribbonType = MON_DATA_WINNING_RIBBON;
+
+    gSpecialVar_Result = FALSE;
+
+    if (GetCurrentBattleTowerWinStreak(lvlMode, battleMode) > 55)
+    {
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+        {
+            partyIndex = gSaveBlock2Ptr->frontier.selectedPartyMons[i] - 1;
+            ribbons[i].partyIndex = partyIndex;
+            ribbons[i].count = 0;
+            if (!GetMonData(&gSaveBlock1Ptr->playerParty[partyIndex], ribbonType))
+            {
+                gSpecialVar_Result = TRUE;
+                SetMonData(&gSaveBlock1Ptr->playerParty[partyIndex], ribbonType, &gSpecialVar_Result);
+                ribbons[i].count = GetRibbonCount(&gSaveBlock1Ptr->playerParty[partyIndex]);
+            }
+        }
+    }
+
+    if (gSpecialVar_Result)
+    {
+        IncrementGameStat(GAME_STAT_RECEIVED_RIBBONS);
+        for (i = 1; i < FRONTIER_PARTY_SIZE; i++)
+        {
+            if (ribbons[i].count > ribbons[0].count)
+            {
+                struct RibbonCounter prevBest = ribbons[0];
+                ribbons[0] = ribbons[i];
+                ribbons[i] = prevBest;
+            }
+        }
+        if (ribbons[0].count > NUM_CUTIES_RIBBONS)
+        {
+            TryPutSpotTheCutiesOnAir(&gSaveBlock1Ptr->playerParty[ribbons[0].partyIndex], ribbonType);
+        }
+    }
+}// This is a leftover debugging function that is used to populate the E-Reader
+// trainer with the player's current data.
+static void UNUSED FillEReaderTrainerWithPlayerData(void)
+{
+    struct BattleTowerEReaderTrainer *ereaderTrainer = &gSaveBlock2Ptr->frontier.ereaderTrainer;
+    s32 i, j;
+
+    if (gSaveBlock2Ptr->playerGender != MALE)
+    {
+        ereaderTrainer->facilityClass = gTowerFemaleFacilityClasses[(gSaveBlock2Ptr->playerTrainerId[0] + gSaveBlock2Ptr->playerTrainerId[1]
+                                                        + gSaveBlock2Ptr->playerTrainerId[2] + gSaveBlock2Ptr->playerTrainerId[3]) % ARRAY_COUNT(gTowerFemaleFacilityClasses)];
+    }
+    else
+    {
+        ereaderTrainer->facilityClass = gTowerMaleFacilityClasses[(gSaveBlock2Ptr->playerTrainerId[0] + gSaveBlock2Ptr->playerTrainerId[1]
+                                                        + gSaveBlock2Ptr->playerTrainerId[2] + gSaveBlock2Ptr->playerTrainerId[3]) % ARRAY_COUNT(gTowerMaleFacilityClasses)];
+    }
+
+    CopyTrainerId(ereaderTrainer->trainerId, gSaveBlock2Ptr->playerTrainerId);
+    StringCopy_PlayerName(ereaderTrainer->name, gSaveBlock2Ptr->playerName);
+
+    ereaderTrainer->winStreak = 1;
+
+    j = 7;
+    for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+    {
+        ereaderTrainer->greeting[i] = gSaveBlock1Ptr->easyChatBattleStart[i];
+        ereaderTrainer->farewellPlayerLost[i] = j;
+        ereaderTrainer->farewellPlayerWon[i] = j + 6;
+        j++;
+    }
+
+    for (i = 0; i < (int)ARRAY_COUNT(ereaderTrainer->party); i++)
+        ConvertPokemonToBattleTowerPokemon(&gPlayerParty[i], &ereaderTrainer->party[i]);
+
+    SetEReaderTrainerChecksum(ereaderTrainer);
 }
 
-__attribute__((naked)) void FillEReaderTrainerWithPlayerData(void)
+u8 GetEreaderTrainerFrontSpriteId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r1, _08165004\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r0, _08165008\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165010\n\t"
-        "	ldr r4, _0816500C\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xd]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x14\n\t"
-        "	b _08165022\n\t"
-        "	.align 2, 0\n\t"
-        "_08165004: .4byte gSaveBlock2Ptr\n\t"
-        "_08165008: .4byte 0x00000BEC\n\t"
-        "_0816500C: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08165010:\n\t"
-        "	ldr r4, _081650B0\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r2, #0xd]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1e\n\t"
-        "_08165022:\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	bl CopyTrainerId\n\t"
-        "	adds r0, r7, #4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	bl StringCopy_PlayerName\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r7, #2]\n\t"
-        "	movs r6, #7\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _081650B4\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	adds r5, #0x10\n\t"
-        "	ldr r1, _081650B8\n\t"
-        "	mov ip, r1\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r3, #0x28\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	adds r2, #0x1c\n\t"
-        "_0816505C:\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, ip\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5]\n\t"
-        "	strh r6, [r2]\n\t"
-        "	adds r0, r6, #6\n\t"
-        "	strh r0, [r3]\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #5\n\t"
-        "	ble _0816505C\n\t"
-        "	movs r4, #0\n\t"
-        "_08165082:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _081650BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	adds r1, #0x34\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	bl ConvertPokemonToBattleTowerPokemon\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #2\n\t"
-        "	ble _08165082\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl SetEReaderTrainerChecksum\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081650B0: .4byte gTowerMaleFacilityClasses\n\t"
-        "_081650B4: .4byte gSaveBlock1Ptr\n\t"
-        "_081650B8: .4byte 0x00002BBC\n\t"
-        "_081650BC: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    return gFacilityClassToPicIndex[gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass];
 }
 
-__attribute__((naked)) u8 GetEreaderTrainerFrontSpriteId(void)
+u8 GetEreaderTrainerClassId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _081650D4\n\t"
-        "	ldr r0, _081650D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081650DC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081650D4: .4byte gFacilityClassToPicIndex\n\t"
-        "_081650D8: .4byte gSaveBlock2Ptr\n\t"
-        "_081650DC: .4byte 0x00000BED\n\t"
-        ".syntax divided\n\t"
-    );
+    return gFacilityClassToTrainerClass[gSaveBlock2Ptr->frontier.ereaderTrainer.facilityClass];
 }
 
-__attribute__((naked)) u8 GetEreaderTrainerClassId()
+void GetEreaderTrainerName(u8 *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _081650F4\n\t"
-        "	ldr r0, _081650F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081650FC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081650F4: .4byte gFacilityClassToTrainerClass\n\t"
-        "_081650F8: .4byte gSaveBlock2Ptr\n\t"
-        "_081650FC: .4byte 0x00000BED\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < 5; i++)
+        dst[i] = gSaveBlock2Ptr->frontier.ereaderTrainer.name[i];
+
+    dst[i] = EOS;
 }
 
-__attribute__((naked)) void GetEreaderTrainerName(u8 *dst)
+// Checks if the saved E-Reader trainer is valid.
+void ValidateEReaderTrainer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0816512C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xbf\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "_08165110:\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #4\n\t"
-        "	ble _08165110\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816512C: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u32 checksum;
+    struct BattleTowerEReaderTrainer *ereaderTrainer;
+
+    gSpecialVar_Result = FALSE;
+    ereaderTrainer = &gSaveBlock2Ptr->frontier.ereaderTrainer;
+
+    checksum = 0;
+    for (i = 0; i < (sizeof(struct BattleTowerEReaderTrainer) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
+        checksum |= ((u32 *)ereaderTrainer)[i];
+
+    if (checksum == 0)
+    {
+        gSpecialVar_Result = TRUE;
+        return;
+    }
+
+    checksum = 0;
+    for (i = 0; i < (sizeof(struct BattleTowerEReaderTrainer) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
+        checksum += ((u32 *)ereaderTrainer)[i];
+
+    if (gSaveBlock2Ptr->frontier.ereaderTrainer.checksum != checksum)
+    {
+        ClearEReaderTrainer(&gSaveBlock2Ptr->frontier.ereaderTrainer);
+        gSpecialVar_Result = TRUE;
+    }
 }
 
-__attribute__((naked)) void ValidateEReaderTrainer()
+static void SetEReaderTrainerChecksum(struct BattleTowerEReaderTrainer *ereaderTrainer)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _0816515C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r1, _08165160\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r3, _08165164\n\t"
-        "	adds r5, r0, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "_08165148:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x2d\n\t"
-        "	bls _08165148\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08165168\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _08165192\n\t"
-        "	.align 2, 0\n\t"
-        "_0816515C: .4byte gSpecialVar_Result\n\t"
-        "_08165160: .4byte gSaveBlock2Ptr\n\t"
-        "_08165164: .4byte 0x00000BEC\n\t"
-        "_08165168:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_0816516E:\n\t"
-        "	ldm r2!, {r0}\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x2d\n\t"
-        "	bls _0816516E\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _08165198\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08165192\n\t"
-        "	ldr r3, _0816519C\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	bl ClearEReaderTrainer\n\t"
-        "	ldr r1, _081651A0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08165192:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165198: .4byte 0x00000CA4\n\t"
-        "_0816519C: .4byte 0x00000BEC\n\t"
-        "_081651A0: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    s32 i;
 
-__attribute__((naked)) void SetEReaderTrainerChecksum(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0xb8\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_081651B2:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldm r4!, {r1}\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x2d\n\t"
-        "	bls _081651B2\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ereaderTrainer->checksum = 0;
+    for (i = 0; i < (sizeof(struct BattleTowerEReaderTrainer) - 4) / 4; i++) // - 4, because of the last field being the checksum itself.
+        ereaderTrainer->checksum += ((u32 *)ereaderTrainer)[i];
 }
-
 
 void ClearEReaderTrainer(struct BattleTowerEReaderTrainer *ereaderTrainer)
 {
@@ -7478,963 +2897,233 @@ void ClearEReaderTrainer(struct BattleTowerEReaderTrainer *ereaderTrainer)
         ((u32 *)ereaderTrainer)[i] = 0;
 }
 
-
-__attribute__((naked)) void CopyEReaderTrainerGreeting()
+void CopyEReaderTrainerGreeting(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081651F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081651F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081651F0: .4byte gSaveBlock2Ptr\n\t"
-        "_081651F4: .4byte 0x00000BFC\n\t"
-        ".syntax divided\n\t"
-    );
+    FrontierSpeechToString(gSaveBlock2Ptr->frontier.ereaderTrainer.greeting);
 }
 
-__attribute__((naked)) void CopyEReaderTrainerFarewellMessage(void)
+static void CopyEReaderTrainerFarewellMessage(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816520C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _08165214\n\t"
-        "	ldr r1, _08165210\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0816523C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816520C: .4byte gBattleOutcome\n\t"
-        "_08165210: .4byte gStringVar4\n\t"
-        "_08165214:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08165230\n\t"
-        "	ldr r0, _08165228\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816522C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _0816523C\n\t"
-        "	.align 2, 0\n\t"
-        "_08165228: .4byte gSaveBlock2Ptr\n\t"
-        "_0816522C: .4byte 0x00000C14\n\t"
-        "_08165230:\n\t"
-        "	ldr r0, _08165240\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08165244\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "_0816523C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165240: .4byte gSaveBlock2Ptr\n\t"
-        "_08165244: .4byte 0x00000C08\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gBattleOutcome == B_OUTCOME_DREW)
+        gStringVar4[0] = EOS;
+    else if (gBattleOutcome == B_OUTCOME_WON)
+        FrontierSpeechToString(gSaveBlock2Ptr->frontier.ereaderTrainer.farewellPlayerWon);
+    else
+        FrontierSpeechToString(gSaveBlock2Ptr->frontier.ereaderTrainer.farewellPlayerLost);
 }
 
-__attribute__((naked)) void TryHideBattleTowerReporter(void)
+void TryHideBattleTowerReporter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08165278\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816527C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816525C\n\t"
-        "	bl HideBattleTowerReporter\n\t"
-        "_0816525C:\n\t"
-        "	movs r0, #0x77\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08165274\n\t"
-        "	bl HideBattleTowerReporter\n\t"
-        "	movs r0, #0x77\n\t"
-        "	bl FlagClear\n\t"
-        "_08165274:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165278: .4byte gSaveBlock2Ptr\n\t"
-        "_0816527C: .4byte 0x00000CA8\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock2Ptr->frontier.challengeStatus == CHALLENGE_STATUS_SAVING)
+        HideBattleTowerReporter();
+    if (FlagGet(FLAG_CANCEL_BATTLE_ROOM_CHALLENGE) == TRUE)
+    {
+        HideBattleTowerReporter();
+        FlagClear(FLAG_CANCEL_BATTLE_ROOM_CHALLENGE);
+    }
 }
 
-__attribute__((naked)) void FillPartnerParty(void)
+#define STEVEN_OTID 61226
+
+static void FillPartnerParty(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x40\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	ldr r0, _081653AC\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _0816529C\n\t"
-        "	b _081653C8\n\t"
-        "_0816529C:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #0x18\n\t"
-        "	str r1, [sp, #0x30]\n\t"
-        "_081652A6:\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov sb, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r3, #1\n\t"
-        "	str r3, [sp, #0x38]\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _081653B0\n\t"
-        "	adds r5, r0, r4\n\t"
-        "_081652BC:\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #0x18]\n\t"
-        "	ldr r0, _081653B4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl IsShinyOtIdPersonality\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _081652BC\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	bl GetNatureFromPersonality\n\t"
-        "	ldrb r1, [r5, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081652BC\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r6, sl\n\t"
-        "	muls r6, r0, r6\n\t"
-        "	ldr r1, _081653B8\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	mov r5, sb\n\t"
-        "	add r5, sl\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	ldr r2, _081653B0\n\t"
-        "	adds r3, r5, r2\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	ldrb r2, [r3, #3]\n\t"
-        "	ldrb r3, [r3, #2]\n\t"
-        "	mov ip, r3\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r3, sl\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	ldr r4, _081653B4\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	mov r3, ip\n\t"
-        "	bl CreateMon\n\t"
-        "	str r7, [sp, #0x18]\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r0, _081653BC\n\t"
-        "	adds r5, r5, r0\n\t"
-        "_0816532C:\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r2, r5, r3\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r3, #5\n\t"
-        "	ble _0816532C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r7, _081653C0\n\t"
-        "	ldr r6, _081653B8\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "_0816535A:\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r3, [sp, #0x30]\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #3\n\t"
-        "	ble _0816535A\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _081653B8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	ldr r2, _081653C4\n\t"
-        "	bl SetMonData\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x31\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CalculateMonStats\n\t"
-        "	ldr r1, [sp, #0x38]\n\t"
-        "	mov sl, r1\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _081653AA\n\t"
-        "	b _081652A6\n\t"
-        "_081653AA:\n\t"
-        "	b _081656A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081653AC: .4byte 0x00000C03\n\t"
-        "_081653B0: .4byte sStevenMons\n\t"
-        "_081653B4: .4byte 0x0000EF2A\n\t"
-        "_081653B8: .4byte gPlayerParty + 300\n\t"
-        "_081653BC: .4byte sStevenMons + 5\n\t"
-        "_081653C0: .4byte sStevenMons + 0xC\n\t"
-        "_081653C4: .4byte 0x082E9CC0\n\t"
-        "_081653C8:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	bne _081653E0\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	ldr r1, _081653DC\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _081656A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081653DC: .4byte gGameLanguage\n\t"
-        "_081653E0:\n\t"
-        "	ldr r0, _08165548\n\t"
-        "	cmp r7, r0\n\t"
-        "	bls _081653E8\n\t"
-        "	b _08165564\n\t"
-        "_081653E8:\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl GetFrontierTrainerFixedIvs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #0x2c]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sl, r2\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0x18\n\t"
-        "	str r3, [sp, #0x30]\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	str r4, [sp, #0x34]\n\t"
-        "_08165422:\n\t"
-        "	ldr r0, _0816554C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #0x12\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, _08165550\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	str r1, [sp, #0x28]\n\t"
-        "	movs r4, #0x64\n\t"
-        "	mov r3, sl\n\t"
-        "	muls r3, r4, r3\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r0, _08165554\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r6, _08165558\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	lsls r5, r1, #4\n\t"
-        "	adds r4, r5, r4\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	lsls r2, r3, #0x18\n\t"
-        "	ldrb r3, [r4, #0xc]\n\t"
-        "	mov ip, r3\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldrb r4, [r4, #0xb]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r3, ip\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "	mov r4, r8\n\t"
-        "	mov r3, sb\n\t"
-        "_08165480:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	str r3, [sp, #0x3c]\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, [sp, #0x3c]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _081654B0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "_081654B0:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _08165480\n\t"
-        "	movs r1, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	ldr r0, _08165554\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldr r2, [sp, #0x34]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, _08165558\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _0816555C\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _08165560\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, r0, #4\n\t"
-        "_081654FA:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _081654FA\n\t"
-        "	movs r3, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r3, r4\n\t"
-        "	ldr r0, _08165554\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl IsFrontierTrainerFemale\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x31\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r4, [sp, #0x38]\n\t"
-        "	mov sl, r4\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _08165546\n\t"
-        "	b _08165422\n\t"
-        "_08165546:\n\t"
-        "	b _081656A6\n\t"
-        "	.align 2, 0\n\t"
-        "_08165548: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_0816554C: .4byte gSaveBlock2Ptr\n\t"
-        "_08165550: .4byte 0x00000CB4\n\t"
-        "_08165554: .4byte gPlayerParty + 300\n\t"
-        "_08165558: .4byte gFacilityTrainerMons\n\t"
-        "_0816555C: .4byte gBattleFrontierHeldItems\n\t"
-        "_08165560: .4byte gFacilityTrainers\n\t"
-        "_08165564:\n\t"
-        "	ldr r0, _08165624\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhi _0816563C\n\t"
-        "	ldr r1, _08165628\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sl, r2\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r3, #0x18\n\t"
-        "	str r3, [sp, #0x30]\n\t"
-        "	movs r0, #0xec\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r4, #0xe7\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r6, r0, r4\n\t"
-        "	ldr r5, _0816562C\n\t"
-        "_08165588:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r1, sl\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldr r1, _08165630\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r2, #0x12\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r4, _08165634\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	movs r2, #0x2c\n\t"
-        "	muls r2, r3, r2\n\t"
-        "	adds r2, #0x34\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CreateBattleTowerMon_HandleLevel\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x38]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08165638\n\t"
-        "	adds r3, r1, r0\n\t"
-        "_081655CC:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _081655CC\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08165630\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	movs r1, #0x96\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl IsFrontierTrainerFemale\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x31\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, [sp, #0x38]\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r2, #1\n\t"
-        "	ble _08165588\n\t"
-        "	b _081656A6\n\t"
-        "	.align 2, 0\n\t"
-        "_08165624: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08165628: .4byte 0xFFFFFED4\n\t"
-        "_0816562C: .4byte gSaveBlock2Ptr\n\t"
-        "_08165630: .4byte gPlayerParty + 300\n\t"
-        "_08165634: .4byte 0x00000CB4\n\t"
-        "_08165638: .4byte 0x0000073C\n\t"
-        "_0816563C:\n\t"
-        "	ldr r3, _081656B8\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	mov sl, r4\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #0x18\n\t"
-        "	str r0, [sp, #0x30]\n\t"
-        "	ldr r1, _081656BC\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r5, #0x24\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r6, #0xdc\n\t"
-        "_0816565E:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	mov r4, sl\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _081656C0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldr r3, _081656C4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CreateApprenticeMon\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl IsFrontierTrainerFemale\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x31\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r5, #2\n\t"
-        "	movs r2, #1\n\t"
-        "	add sl, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	cmp r3, #1\n\t"
-        "	ble _0816565E\n\t"
-        "_081656A6:\n\t"
-        "	add sp, #0x40\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081656B8: .4byte 0xFFFFFE70\n\t"
-        "_081656BC: .4byte gSaveBlock2Ptr\n\t"
-        "_081656C0: .4byte gPlayerParty + 300\n\t"
-        "_081656C4: .4byte 0x00000CB4\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u32 ivs, level;
+    u32 friendship;
+    u16 monId;
+    u32 otID;
+    u8 trainerName[PLAYER_NAME_LENGTH + 1];
+    SetFacilityPtrsGetLevel();
+
+    if (trainerId == TRAINER_STEVEN_PARTNER)
+    {
+        for (i = 0; i < MULTI_PARTY_SIZE; i++)
+        {
+            do
+            {
+                j = Random32();
+            } while (IsShinyOtIdPersonality(STEVEN_OTID, j) || sStevenMons[i].nature != GetNatureFromPersonality(j));
+            CreateMon(&gPlayerParty[MULTI_PARTY_SIZE + i],
+                      sStevenMons[i].species,
+                      sStevenMons[i].level,
+                      sStevenMons[i].fixedIV,
+                      TRUE,
+                      #ifdef BUGFIX
+                      j,
+                      #else
+                      i, // BUG: personality was stored in the 'j' variable. As a result, Steven's Pokémon do not have the intended natures.
+                      #endif
+                      OT_ID_PRESET, STEVEN_OTID);
+            for (j = 0; j < PARTY_SIZE; j++)
+                SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_HP_EV + j, &sStevenMons[i].evs[j]);
+            for (j = 0; j < MAX_MON_MOVES; j++)
+                SetMonMoveSlot(&gPlayerParty[MULTI_PARTY_SIZE + i], sStevenMons[i].moves[j], j);
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_NAME, gTrainers[TRAINER_STEVEN].trainerName);
+            j = MALE;
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_GENDER, &j);
+            CalculateMonStats(&gPlayerParty[MULTI_PARTY_SIZE + i]);
+        }
+    }
+    else if (trainerId == TRAINER_EREADER)
+    {
+        // Scrapped, lol.
+        trainerName[0] = gGameLanguage;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        level = SetFacilityPtrsGetLevel();
+        ivs = GetFrontierTrainerFixedIvs(trainerId);
+        otID = Random32();
+        for (i = 0; i < FRONTIER_MULTI_PARTY_SIZE; i++)
+        {
+            monId = gSaveBlock2Ptr->frontier.trainerIds[i + 18];
+            CreateMonWithEVSpreadNatureOTID(&gPlayerParty[MULTI_PARTY_SIZE + i],
+                                                 gFacilityTrainerMons[monId].species,
+                                                 level,
+                                                 gFacilityTrainerMons[monId].nature,
+                                                 ivs,
+                                                 gFacilityTrainerMons[monId].evSpread,
+                                                 otID);
+            friendship = MAX_FRIENDSHIP;
+            for (j = 0; j < MAX_MON_MOVES; j++)
+            {
+                SetMonMoveSlot(&gPlayerParty[MULTI_PARTY_SIZE + i], gFacilityTrainerMons[monId].moves[j], j);
+                if (gFacilityTrainerMons[monId].moves[j] == MOVE_FRUSTRATION)
+                    friendship = 0;
+            }
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_FRIENDSHIP, &friendship);
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+            for (j = 0; j < PLAYER_NAME_LENGTH + 1; j++)
+                trainerName[j] = gFacilityTrainers[trainerId].trainerName[j];
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_NAME, &trainerName);
+            j = IsFrontierTrainerFemale(trainerId);
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_GENDER, &j);
+        }
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        trainerId -= TRAINER_RECORD_MIXING_FRIEND;
+        for (i = 0; i < FRONTIER_MULTI_PARTY_SIZE; i++)
+        {
+            CreateBattleTowerMon_HandleLevel(&gPlayerParty[MULTI_PARTY_SIZE + i],
+                                             &gSaveBlock2Ptr->frontier.towerRecords[trainerId].party[gSaveBlock2Ptr->frontier.trainerIds[18 + i]], TRUE);
+            for (j = 0; j < PLAYER_NAME_LENGTH + 1; j++)
+                trainerName[j] = gSaveBlock2Ptr->frontier.towerRecords[trainerId].name[j];
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_NAME, trainerName);
+            j = IsFrontierTrainerFemale(trainerId + TRAINER_RECORD_MIXING_FRIEND);
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_GENDER, &j);
+        }
+    }
+    else
+    {
+        trainerId -= TRAINER_RECORD_MIXING_APPRENTICE;
+        for (i = 0; i < FRONTIER_MULTI_PARTY_SIZE; i++)
+        {
+            CreateApprenticeMon(&gPlayerParty[MULTI_PARTY_SIZE + i], &gSaveBlock2Ptr->apprentices[trainerId], gSaveBlock2Ptr->frontier.trainerIds[18 + i]);
+            j = IsFrontierTrainerFemale(trainerId + TRAINER_RECORD_MIXING_APPRENTICE);
+            SetMonData(&gPlayerParty[MULTI_PARTY_SIZE + i], MON_DATA_OT_GENDER, &j);
+        }
+    }
 }
 
-__attribute__((naked)) bool32 RubyBattleTowerRecordToEmerald(struct RSBattleTowerRecord *src, struct EmeraldBattleTowerRecord *dst)
+bool32 RubyBattleTowerRecordToEmerald(struct RSBattleTowerRecord *src, struct EmeraldBattleTowerRecord *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	adds r3, #0x58\n\t"
-        "_081656E0:\n\t"
-        "	ldrh r0, [r1, #0x1c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081656E8\n\t"
-        "	adds r2, #1\n\t"
-        "_081656E8:\n\t"
-        "	adds r1, #0x2c\n\t"
-        "	cmp r1, r3\n\t"
-        "	ble _081656E0\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _081656F6\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08165802\n\t"
-        "_081656F6:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _08165758\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrb r3, [r6, #1]\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r4, r5, #4\n\t"
-        "	adds r7, r6, #4\n\t"
-        "	movs r0, #0xc\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, #0x90\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	cmp r1, r3\n\t"
-        "	beq _08165746\n\t"
-        "	mov r1, ip\n\t"
-        "_08165738:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x51\n\t"
-        "	bgt _08165746\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08165738\n\t"
-        "_08165746:\n\t"
-        "	cmp r2, #0x52\n\t"
-        "	beq _0816575C\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _0816575E\n\t"
-        "	.align 2, 0\n\t"
-        "_08165758: .4byte sRubyFacilityClassToEmerald\n\t"
-        "_0816575C:\n\t"
-        "	movs r0, #0x2b\n\t"
-        "_0816575E:\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "_08165764:\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _08165764\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r4, sb\n\t"
-        "	mov r3, r8\n\t"
-        "_08165778:\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _08165778\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	movs r2, #5\n\t"
-        "_0816578C:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0816578C\n\t"
-        "	ldr r3, _08165814\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	movs r2, #5\n\t"
-        "_081657A0:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _081657A0\n\t"
-        "	ldr r3, _08165818\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	movs r2, #5\n\t"
-        "_081657B4:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _081657B4\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	movs r4, #0x58\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	mov r8, r4\n\t"
-        "_081657CC:\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x34\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	ldm r0!, {r4, r6, r7}\n\t"
-        "	stm r1!, {r4, r6, r7}\n\t"
-        "	ldm r0!, {r4, r6, r7}\n\t"
-        "	stm r1!, {r4, r6, r7}\n\t"
-        "	ldm r0!, {r4, r6, r7}\n\t"
-        "	stm r1!, {r4, r6, r7}\n\t"
-        "	ldm r0!, {r6, r7}\n\t"
-        "	stm r1!, {r6, r7}\n\t"
-        "	adds r2, #0x2c\n\t"
-        "	adds r3, #0x2c\n\t"
-        "	cmp r2, r8\n\t"
-        "	ble _081657CC\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r2, _0816581C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CalcEmeraldBattleTowerChecksum\n\t"
-        "	movs r0, #1\n\t"
-        "_08165802:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08165814: .4byte sRecordTrainerSpeechWon\n\t"
-        "_08165818: .4byte sRecordTrainerSpeechLost\n\t"
-        "_0816581C: .4byte 0x0500000B\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, validMons = 0;
+
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (src->party[i].species)
+            validMons++;
+    }
+
+    if (validMons != FRONTIER_PARTY_SIZE)
+    {
+        return FALSE;
+    }
+    else
+    {
+        dst->lvlMode = src->lvlMode;
+        dst->winStreak = src->winStreak;
+        // UB: Reading outside the array. sRubyFacilityClassToEmerald has less than FACILITY_CLASSES_COUNT entries.
+        #ifdef UBFIX
+        for (i = 0; i < ARRAY_COUNT(sRubyFacilityClassToEmerald); i++)
+        #else
+        for (i = 0; i < FACILITY_CLASSES_COUNT; i++)
+        #endif
+        {
+            if (sRubyFacilityClassToEmerald[i][0] == src->facilityClass)
+                break;
+        }
+        if (i != FACILITY_CLASSES_COUNT)
+            dst->facilityClass = sRubyFacilityClassToEmerald[i][1];
+        else
+            dst->facilityClass = FACILITY_CLASS_YOUNGSTER;
+
+        for (i = 0; i < PLAYER_NAME_LENGTH + 1; i++)
+            dst->name[i] = src->name[i];
+        for (i = 0; i < TRAINER_ID_LENGTH; i++)
+            dst->trainerId[i] = src->trainerId[i];
+        for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+            dst->greeting[i] = src->greeting[i];
+        for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+            dst->speechWon[i] = sRecordTrainerSpeechWon[i];
+        for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+            dst->speechLost[i] = sRecordTrainerSpeechLost[i];
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+            dst->party[i] = src->party[i];
+
+        CpuFill32(0, &dst->party[FRONTIER_PARTY_SIZE], sizeof(dst->party[FRONTIER_PARTY_SIZE]));
+        CalcEmeraldBattleTowerChecksum(dst);
+        return TRUE;
+    }
 }
 
-__attribute__((naked)) bool32 EmeraldBattleTowerRecordToRuby(struct EmeraldBattleTowerRecord *src, struct RSBattleTowerRecord *dst)
+bool32 EmeraldBattleTowerRecordToRuby(struct EmeraldBattleTowerRecord *src, struct RSBattleTowerRecord *dst)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x58\n\t"
-        "_08165838:\n\t"
-        "	ldrh r0, [r1, #0x34]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165840\n\t"
-        "	adds r2, #1\n\t"
-        "_08165840:\n\t"
-        "	adds r1, #0x2c\n\t"
-        "	cmp r1, r3\n\t"
-        "	ble _08165838\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _0816584E\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08165914\n\t"
-        "_0816584E:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strb r0, [r6]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081658A0\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	ldrb r3, [r4, #1]\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r5, r6, #4\n\t"
-        "	adds r7, r4, #4\n\t"
-        "	movs r0, #0xc\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r1, r3\n\t"
-        "	beq _08165892\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #1\n\t"
-        "_08165884:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x51\n\t"
-        "	bgt _08165892\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08165884\n\t"
-        "_08165892:\n\t"
-        "	cmp r2, #0x52\n\t"
-        "	beq _081658A4\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, ip\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _081658A6\n\t"
-        "	.align 2, 0\n\t"
-        "_081658A0: .4byte sRubyFacilityClassToEmerald\n\t"
-        "_081658A4:\n\t"
-        "	movs r0, #0x24\n\t"
-        "_081658A6:\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "_081658AC:\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _081658AC\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r3, r8\n\t"
-        "_081658C0:\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	ble _081658C0\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	movs r2, #5\n\t"
-        "_081658D4:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _081658D4\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	movs r4, #0x58\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	mov r8, r4\n\t"
-        "_081658EC:\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x34\n\t"
-        "	ldm r0!, {r4, r5, r7}\n\t"
-        "	stm r1!, {r4, r5, r7}\n\t"
-        "	ldm r0!, {r4, r5, r7}\n\t"
-        "	stm r1!, {r4, r5, r7}\n\t"
-        "	ldm r0!, {r4, r5, r7}\n\t"
-        "	stm r1!, {r4, r5, r7}\n\t"
-        "	ldm r0!, {r5, r7}\n\t"
-        "	stm r1!, {r5, r7}\n\t"
-        "	adds r2, #0x2c\n\t"
-        "	adds r3, #0x2c\n\t"
-        "	cmp r2, r8\n\t"
-        "	ble _081658EC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CalcRubyBattleTowerChecksum\n\t"
-        "	movs r0, #1\n\t"
-        "_08165914:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    s32 i, validMons = 0;
 
+    for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+    {
+        if (src->party[i].species)
+            validMons++;
+    }
+
+    if (validMons != FRONTIER_PARTY_SIZE)
+    {
+        return FALSE;
+    }
+    else
+    {
+        dst->lvlMode = src->lvlMode;
+        dst->winStreak = src->winStreak;
+        // UB: Reading outside the array. sRubyFacilityClassToEmerald has less than FACILITY_CLASSES_COUNT entries.
+        #ifdef UBFIX
+        for (i = 0; i < ARRAY_COUNT(sRubyFacilityClassToEmerald); i++)
+        #else
+        for (i = 0; i < FACILITY_CLASSES_COUNT; i++)
+        #endif
+        {
+            if (sRubyFacilityClassToEmerald[i][1] == src->facilityClass)
+                break;
+        }
+        if (i != FACILITY_CLASSES_COUNT)
+            dst->facilityClass = sRubyFacilityClassToEmerald[i][0];
+        else
+            dst->facilityClass = RS_FACILITY_CLASS_YOUNGSTER;
+
+        for (i = 0; i < PLAYER_NAME_LENGTH + 1; i++)
+            dst->name[i] = src->name[i];
+        for (i = 0; i < TRAINER_ID_LENGTH; i++)
+            dst->trainerId[i] = src->trainerId[i];
+        for (i = 0; i < EASY_CHAT_BATTLE_WORDS_COUNT; i++)
+            dst->greeting[i] = src->greeting[i];
+        for (i = 0; i < FRONTIER_PARTY_SIZE; i++)
+            dst->party[i] = src->party[i];
+
+        CalcRubyBattleTowerChecksum(dst);
+        return TRUE;
+    }
+}
 
 void CalcApprenticeChecksum(struct Apprentice *apprentice)
 {
@@ -8445,963 +3134,363 @@ void CalcApprenticeChecksum(struct Apprentice *apprentice)
         apprentice->checksum += ((u32 *)apprentice)[i];
 }
 
-
-__attribute__((naked)) void ClearApprentice(void)
+static void ClearApprentice(struct Apprentice *apprentice)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_0816594C:\n\t"
-        "	stm r2!, {r3}\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x10\n\t"
-        "	bls _0816594C\n\t"
-        "	bl ResetApprenticeStruct\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < sizeof(struct Apprentice) / sizeof(u32); i++)
+        ((u32 *)apprentice)[i] = 0;
+    ResetApprenticeStruct(apprentice);
 }
 
-__attribute__((naked)) void ValidateApprenticesChecksums(void)
+static void ValidateApprenticesChecksums(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _081659C0\n\t"
-        "	mov r8, r0\n\t"
-        "	mov sb, r8\n\t"
-        "_0816596C:\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	adds r2, r2, r1\n\t"
-        "_08165982:\n\t"
-        "	ldm r2!, {r0}\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0xf\n\t"
-        "	bls _08165982\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	movs r3, #0x8e\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _081659AC\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	bl ClearApprentice\n\t"
-        "_081659AC:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	cmp r5, #3\n\t"
-        "	ble _0816596C\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081659C0: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    for (i = 0; i < APPRENTICE_COUNT; i++)
+    {
+        u32 *data = (u32 *) &gSaveBlock2Ptr->apprentices[i];
+        u32 checksum = 0;
+        for (j = 0; j < offsetof(struct Apprentice, checksum) / sizeof(u32); j++)
+            checksum += data[j];
+        if (gSaveBlock2Ptr->apprentices[i].checksum != checksum)
+            ClearApprentice(&gSaveBlock2Ptr->apprentices[i]);
+    }
 }
 
-__attribute__((naked)) void GetBattleTowerTrainerLanguage(u8 *dst, u16 trainerId)
+void GetBattleTowerTrainerLanguage(u8 *dst, u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081659E0\n\t"
-        "	ldr r0, _081659DC\n\t"
-        "	b _08165A34\n\t"
-        "	.align 2, 0\n\t"
-        "_081659DC: .4byte gGameLanguage\n\t"
-        "_081659E0:\n\t"
-        "	ldr r0, _081659EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _081659F4\n\t"
-        "	ldr r0, _081659F0\n\t"
-        "	b _08165A34\n\t"
-        "	.align 2, 0\n\t"
-        "_081659EC: .4byte SPECIAL_DoContestHallWarp\n\t"
-        "_081659F0: .4byte gGameLanguage\n\t"
-        "_081659F4:\n\t"
-        "	ldr r0, _08165A10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhi _08165A20\n\t"
-        "	ldr r0, _08165A14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _08165A18\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	movs r1, #0xec\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08165A1C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _08165A34\n\t"
-        "	.align 2, 0\n\t"
-        "_08165A10: .4byte SPECIAL_SetContestLadyGivenPokeblock\n\t"
-        "_08165A14: .4byte gSaveBlock2Ptr\n\t"
-        "_08165A18: .4byte 0xFFFFFED4\n\t"
-        "_08165A1C: .4byte 0x0000081C\n\t"
-        "_08165A20:\n\t"
-        "	ldr r0, _08165A40\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _08165A44\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, _08165A48\n\t"
-        "	adds r0, r2, r1\n\t"
-        "_08165A34:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165A40: .4byte gSaveBlock2Ptr\n\t"
-        "_08165A44: .4byte 0xFFFFFE70\n\t"
-        "_08165A48: .4byte SPECIAL_WaitWeather\n\t"
-        ".syntax divided\n\t"
-    );
+    if (trainerId == TRAINER_EREADER)
+    {
+        *dst = gGameLanguage;
+    }
+    else if (trainerId < FRONTIER_TRAINERS_COUNT)
+    {
+        *dst = gGameLanguage;
+    }
+    else if (trainerId < TRAINER_RECORD_MIXING_APPRENTICE)
+    {
+        *dst = gSaveBlock2Ptr->frontier.towerRecords[trainerId - TRAINER_RECORD_MIXING_FRIEND].language;
+    }
+    else
+    {
+        *dst = gSaveBlock2Ptr->apprentices[trainerId - TRAINER_RECORD_MIXING_APPRENTICE].language;
+    }
 }
 
-__attribute__((naked)) u8 SetFacilityPtrsGetLevel()
+u8 SetFacilityPtrsGetLevel(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08165A78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08165A7C\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08165A90\n\t"
-        "	ldr r1, _08165A80\n\t"
-        "	ldr r0, _08165A84\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08165A88\n\t"
-        "	ldr r0, _08165A8C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	bl GetFrontierEnemyMonLevel\n\t"
-        "	b _08165A94\n\t"
-        "	.align 2, 0\n\t"
-        "_08165A78: .4byte gSaveBlock2Ptr\n\t"
-        "_08165A7C: .4byte 0x00000CA9\n\t"
-        "_08165A80: .4byte gFacilityTrainers\n\t"
-        "_08165A84: .4byte gBattleFrontierTrainers\n\t"
-        "_08165A88: .4byte gFacilityTrainerMons\n\t"
-        "_08165A8C: .4byte gBattleFrontierMons\n\t"
-        "_08165A90:\n\t"
-        "	bl SetTentPtrsGetLevel\n\t"
-        "_08165A94:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock2Ptr->frontier.lvlMode == FRONTIER_LVL_TENT)
+    {
+        return SetTentPtrsGetLevel();
+    }
+    else
+    {
+        gFacilityTrainers = gBattleFrontierTrainers;
+        gFacilityTrainerMons = gBattleFrontierMons;
+        return GetFrontierEnemyMonLevel(gSaveBlock2Ptr->frontier.lvlMode);
+    }
 }
 
-__attribute__((naked)) u8 GetFrontierEnemyMonLevel(u8 lvlMode)
+u8 GetFrontierEnemyMonLevel(u8 lvlMode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165AAA\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08165AAE\n\t"
-        "_08165AAA:\n\t"
-        "	movs r0, #0x32\n\t"
-        "	b _08165ABC\n\t"
-        "_08165AAE:\n\t"
-        "	bl GetHighestLevelInPlayerParty\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bhi _08165ABC\n\t"
-        "	movs r0, #0x3c\n\t"
-        "_08165ABC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 level;
+
+    switch (lvlMode)
+    {
+    default:
+    case FRONTIER_LVL_50:
+        level = FRONTIER_MAX_LEVEL_50;
+        break;
+    case FRONTIER_LVL_OPEN:
+        level = GetHighestLevelInPlayerParty();
+        if (level < FRONTIER_MIN_LEVEL_OPEN)
+            level = FRONTIER_MIN_LEVEL_OPEN;
+        break;
+    }
+
+    return level;
 }
 
-__attribute__((naked)) s32 GetHighestLevelInPlayerParty()
+s32 GetHighestLevelInPlayerParty(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_08165AC6:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _08165B10\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165B00\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x41\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	movs r1, #0xce\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08165B00\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, r6\n\t"
-        "	ble _08165B00\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_08165B00:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08165AC6\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08165B10: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 highestLevel = 0;
+    s32 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES, NULL)
+            && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != SPECIES_EGG)
+        {
+            s32 level = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL, NULL);
+            if (level > highestLevel)
+                highestLevel = level;
+        }
+    }
+
+    return highestLevel;
 }
 
-__attribute__((naked)) void GetFrontierTrainerFixedIvs(void)
+// Frontier Trainer parties are roughly scaled in difficulty with higher trainer IDs, so scale IVs as well
+// Duplicated in Battle Dome as GetDomeTrainerMonIvs
+static u8 GetFrontierTrainerFixedIvs(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	cmp r0, #0x63\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #6\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #9\n\t"
-        "	cmp r0, #0x8b\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #0xc\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #0xf\n\t"
-        "	cmp r0, #0xb3\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #0x12\n\t"
-        "	cmp r0, #0xc7\n\t"
-        "	bls _08165B46\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	cmp r0, #0xdb\n\t"
-        "	bhi _08165B46\n\t"
-        "	movs r1, #0x15\n\t"
-        "_08165B46:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 fixedIv;
+
+    if (trainerId <= FRONTIER_TRAINER_JILL)         // 0 - 99
+        fixedIv = 3;
+    else if (trainerId <= FRONTIER_TRAINER_CHLOE)   // 100 - 119
+        fixedIv = 6;
+    else if (trainerId <= FRONTIER_TRAINER_SOFIA)   // 120 - 139
+        fixedIv = 9;
+    else if (trainerId <= FRONTIER_TRAINER_JAZLYN)  // 140 - 159
+        fixedIv = 12;
+    else if (trainerId <= FRONTIER_TRAINER_ALISON)  // 160 - 179
+        fixedIv = 15;
+    else if (trainerId <= FRONTIER_TRAINER_LAMAR)   // 180 - 199
+        fixedIv = 18;
+    else if (trainerId <= FRONTIER_TRAINER_TESS)    // 200 - 219
+        fixedIv = 21;
+    else                                            // 220+ (- 299)
+        fixedIv = MAX_PER_STAT_IVS;
+
+    return fixedIv;
 }
 
-__attribute__((naked)) void sub_08165B4C(void)
+static u16 GetBattleTentTrainerId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08165B78\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08165B64\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08165B64\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08165B7C\n\t"
-        "_08165B64:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _08165B7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08165B78: .4byte 0x000040CF\n\t"
-        "_08165B7C:\n\t"
-        "	movs r0, #0\n\t"
-        "_08165B7E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 facility = VarGet(VAR_FRONTIER_FACILITY);
+
+    if (facility == FRONTIER_FACILITY_PALACE)       // Verdanturf Tent; uses Palace mechanics
+        return Random() % NUM_BATTLE_TENT_TRAINERS;
+    else if (facility == FRONTIER_FACILITY_ARENA)   // Fallarbor Tent; uses Arena mechanics
+        return Random() % NUM_BATTLE_TENT_TRAINERS;
+    else if (facility == FRONTIER_FACILITY_FACTORY) // Slateport Tent; uses Factory mechanics
+        return Random() % NUM_BATTLE_TENT_TRAINERS;
+    else if (facility == FRONTIER_FACILITY_TOWER)
+        return 0;
+    else
+        return 0;
 }
 
-__attribute__((naked)) void SetTentPtrsGetLevel(void)
+static u8 SetTentPtrsGetLevel(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08165BA0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08165BB4\n\t"
-        "	ldr r1, _08165BA4\n\t"
-        "	ldr r0, _08165BA8\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08165BAC\n\t"
-        "	ldr r0, _08165BB0\n\t"
-        "	b _08165BFE\n\t"
-        "	.align 2, 0\n\t"
-        "_08165BA0: .4byte 0x000040CF\n\t"
-        "_08165BA4: .4byte gFacilityTrainers\n\t"
-        "_08165BA8: .4byte gSlateportBattleTentTrainers\n\t"
-        "_08165BAC: .4byte gFacilityTrainerMons\n\t"
-        "_08165BB0: .4byte gSlateportBattleTentMons\n\t"
-        "_08165BB4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08165BD4\n\t"
-        "	ldr r1, _08165BC4\n\t"
-        "	ldr r0, _08165BC8\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08165BCC\n\t"
-        "	ldr r0, _08165BD0\n\t"
-        "	b _08165BFE\n\t"
-        "	.align 2, 0\n\t"
-        "_08165BC4: .4byte gFacilityTrainers\n\t"
-        "_08165BC8: .4byte gVerdanturfBattleTentTrainers\n\t"
-        "_08165BCC: .4byte gFacilityTrainerMons\n\t"
-        "_08165BD0: .4byte gVerdanturfBattleTentMons\n\t"
-        "_08165BD4:\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _08165BF4\n\t"
-        "	ldr r1, _08165BE4\n\t"
-        "	ldr r0, _08165BE8\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08165BEC\n\t"
-        "	ldr r0, _08165BF0\n\t"
-        "	b _08165BFE\n\t"
-        "	.align 2, 0\n\t"
-        "_08165BE4: .4byte gFacilityTrainers\n\t"
-        "_08165BE8: .4byte gFallarborBattleTentTrainers\n\t"
-        "_08165BEC: .4byte gFacilityTrainerMons\n\t"
-        "_08165BF0: .4byte gFallarborBattleTentMons\n\t"
-        "_08165BF4:\n\t"
-        "	ldr r1, _08165C14\n\t"
-        "	ldr r0, _08165C18\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08165C1C\n\t"
-        "	ldr r0, _08165C20\n\t"
-        "_08165BFE:\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl GetHighestLevelInPlayerParty\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	bhi _08165C0E\n\t"
-        "	movs r0, #0x1e\n\t"
-        "_08165C0E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08165C14: .4byte gFacilityTrainers\n\t"
-        "_08165C18: .4byte gBattleFrontierTrainers\n\t"
-        "_08165C1C: .4byte gFacilityTrainerMons\n\t"
-        "_08165C20: .4byte gBattleFrontierMons\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 level = TENT_MIN_LEVEL;
+    u32 facility = VarGet(VAR_FRONTIER_FACILITY);
+
+    if (facility == FRONTIER_FACILITY_FACTORY)
+    {
+        gFacilityTrainers = gSlateportBattleTentTrainers;
+        gFacilityTrainerMons = gSlateportBattleTentMons;
+    }
+    else if (facility == FRONTIER_FACILITY_PALACE)
+    {
+        gFacilityTrainers = gVerdanturfBattleTentTrainers;
+        gFacilityTrainerMons = gVerdanturfBattleTentMons;
+    }
+    else if (facility == FRONTIER_FACILITY_ARENA)
+    {
+        gFacilityTrainers = gFallarborBattleTentTrainers;
+        gFacilityTrainerMons = gFallarborBattleTentMons;
+    }
+    else
+    {
+        gFacilityTrainers = gBattleFrontierTrainers;
+        gFacilityTrainerMons = gBattleFrontierMons;
+    }
+
+    level = GetHighestLevelInPlayerParty();
+    if (level < TENT_MIN_LEVEL)
+        level = TENT_MIN_LEVEL;
+
+    return level;
 }
 
-__attribute__((naked)) void sub_08165C24(void)
+static void SetNextBattleTentOpponent(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08165CA0\n\t"
-        "_08165C28:\n\t"
-        "	bl sub_08165B4C\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _08165CA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bge _08165C64\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08165C64\n\t"
-        "	ldr r0, _08165CA0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	subs r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _08165CA8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08165C56:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, r2\n\t"
-        "	bge _08165C64\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08165C56\n\t"
-        "_08165C64:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08165CA4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _08165C28\n\t"
-        "	ldr r5, _08165CAC\n\t"
-        "	strh r4, [r5]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetBattleFacilityTrainerGfxId\n\t"
-        "	ldr r0, _08165CA0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _08165CA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _08165C98\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	ldr r2, _08165CA8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08165C98:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165CA0: .4byte gSaveBlock2Ptr\n\t"
-        "_08165CA4: .4byte 0x00000CB2\n\t"
-        "_08165CA8: .4byte 0x00000CB4\n\t"
-        "_08165CAC: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u16 trainerId;
+
+    do
+    {
+        trainerId = GetBattleTentTrainerId();
+        for (i = 0; i < gSaveBlock2Ptr->frontier.curChallengeBattleNum; i++)
+        {
+            if (gSaveBlock2Ptr->frontier.trainerIds[i] == trainerId)
+                break;
+        }
+    } while (i != gSaveBlock2Ptr->frontier.curChallengeBattleNum);
+
+    gTrainerBattleOpponent_A = trainerId;
+    SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A, 0);
+    if (gSaveBlock2Ptr->frontier.curChallengeBattleNum + 1 < TENT_STAGES_PER_CHALLENGE)
+       gSaveBlock2Ptr->frontier.trainerIds[gSaveBlock2Ptr->frontier.curChallengeBattleNum] = gTrainerBattleOpponent_A;
 }
 
-__attribute__((naked)) void FillTentTrainerParty_(void)
+static void FillTentTrainerParty_(u16 trainerId, u8 firstMonId, u8 monCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x38\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	bl SetTentPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	ldr r0, _08165CF0\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _08165CF4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0, #0x30]\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	b _08165D0A\n\t"
-        "	.align 2, 0\n\t"
-        "_08165CF0: .4byte gTrainerBattleOpponent_A\n\t"
-        "_08165CF4: .4byte gFacilityTrainers\n\t"
-        "_08165CF8:\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r6, [sp, #0x28]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "_08165D0A:\n\t"
-        "	ldr r0, _08165D2C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08165CF8\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #0x2c]\n\t"
-        "	b _08165E9E\n\t"
-        "	.align 2, 0\n\t"
-        "_08165D2C: .4byte 0x0000FFFF\n\t"
-        "_08165D30:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, [sp, #0x18]\n\t"
-        "	add r7, r8\n\t"
-        "	b _08165D50\n\t"
-        "_08165D4E:\n\t"
-        "	adds r6, #1\n\t"
-        "_08165D50:\n\t"
-        "	cmp r6, r7\n\t"
-        "	bge _08165D74\n\t"
-        "	movs r1, #0x64\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r2, _08165EB8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, _08165EBC\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08165D4E\n\t"
-        "_08165D74:\n\t"
-        "	cmp r6, r7\n\t"
-        "	beq _08165D7A\n\t"
-        "	b _08165E9E\n\t"
-        "_08165D7A:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bge _08165DC4\n\t"
-        "	ldr r0, _08165EC0\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r3, #0\n\t"
-        "_08165D86:\n\t"
-        "	ldr r1, _08165EB8\n\t"
-        "	adds r5, r3, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165DBC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, _08165EBC\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08165DC4\n\t"
-        "_08165DBC:\n\t"
-        "	adds r3, #0x64\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r7\n\t"
-        "	blt _08165D86\n\t"
-        "_08165DC4:\n\t"
-        "	cmp r6, r7\n\t"
-        "	bne _08165E9E\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08165DE6\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08165DE6\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "_08165DD8:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08165DE6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08165DD8\n\t"
-        "_08165DE6:\n\t"
-        "	cmp r6, r8\n\t"
-        "	bne _08165E9E\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	add r0, sp\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r6, #0x64\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldr r1, _08165EB8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r5, _08165EBC\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r2, r4, r2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldrb r2, [r2, #0xb]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	bl CreateMonWithEVSpreadNatureOTID\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov sb, r4\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x30]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r2, _08165EB8\n\t"
-        "	mov sl, r2\n\t"
-        "_08165E3A:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r2, r6, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	add r0, sl\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	bl SetMonMoveSlot\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xda\n\t"
-        "	bne _08165E6A\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "_08165E6A:\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _08165E3A\n\t"
-        "	movs r2, #0x64\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	muls r4, r2, r4\n\t"
-        "	ldr r6, _08165EB8\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, _08165EBC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r0, sb\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, _08165EC0\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, [sp, #0x30]\n\t"
-        "	mov r8, r0\n\t"
-        "_08165E9E:\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	cmp r8, r1\n\t"
-        "	beq _08165EA6\n\t"
-        "	b _08165D30\n\t"
-        "_08165EA6:\n\t"
-        "	add sp, #0x38\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165EB8: .4byte gEnemyParty\n\t"
-        "_08165EBC: .4byte gFacilityTrainerMons\n\t"
-        "_08165EC0: .4byte gBattleFrontierHeldItems\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u16 chosenMonIndices[MAX_FRONTIER_PARTY_SIZE];
+    u8 friendship;
+    u8 level = SetTentPtrsGetLevel();
+    u8 fixedIV = 0;
+    u8 bfMonCount;
+    const u16 *monSet = NULL;
+    u32 otID = 0;
+    u16 monId;
+
+    monSet = gFacilityTrainers[gTrainerBattleOpponent_A].monSet;
+
+    bfMonCount = 0;
+    monId = monSet[bfMonCount];
+    while (monId != 0xFFFF)
+    {
+        bfMonCount++;
+        monId = monSet[bfMonCount];
+        if (monId == 0xFFFF)
+            break;
+    }
+
+    i = 0;
+    otID = Random32();
+    while (i != monCount)
+    {
+        u16 monId = monSet[Random() % bfMonCount];
+
+        // Ensure this Pokémon species isn't a duplicate.
+        for (j = 0; j < i + firstMonId; j++)
+        {
+            if (GetMonData(&gEnemyParty[j], MON_DATA_SPECIES, NULL) == gFacilityTrainerMons[monId].species)
+                break;
+        }
+        if (j != i + firstMonId)
+            continue;
+
+        // Ensure this Pokemon's held item isn't a duplicate.
+        for (j = 0; j < i + firstMonId; j++)
+        {
+            if (GetMonData(&gEnemyParty[j], MON_DATA_HELD_ITEM, NULL) != ITEM_NONE
+             && GetMonData(&gEnemyParty[j], MON_DATA_HELD_ITEM, NULL) == gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId])
+                break;
+        }
+        if (j != i + firstMonId)
+            continue;
+
+        // Ensure this exact Pokémon index isn't a duplicate. This check doesn't seem necessary
+        // because the species and held items were already checked directly above.
+        for (j = 0; j < i; j++)
+        {
+            if (chosenMonIndices[j] == monId)
+                break;
+        }
+        if (j != i)
+            continue;
+
+        chosenMonIndices[i] = monId;
+
+        // Place the chosen Pokémon into the trainer's party.
+        CreateMonWithEVSpreadNatureOTID(&gEnemyParty[i + firstMonId],
+                                             gFacilityTrainerMons[monId].species,
+                                             level,
+                                             gFacilityTrainerMons[monId].nature,
+                                             fixedIV,
+                                             gFacilityTrainerMons[monId].evSpread,
+                                             otID);
+
+        friendship = MAX_FRIENDSHIP;
+        // Give the chosen Pokémon its specified moves.
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            SetMonMoveSlot(&gEnemyParty[i + firstMonId], gFacilityTrainerMons[monId].moves[j], j);
+            if (gFacilityTrainerMons[monId].moves[j] == MOVE_FRUSTRATION)
+                friendship = 0;  // Frustration is more powerful the lower the pokemon's friendship is.
+        }
+
+        SetMonData(&gEnemyParty[i + firstMonId], MON_DATA_FRIENDSHIP, &friendship);
+        SetMonData(&gEnemyParty[i + firstMonId], MON_DATA_HELD_ITEM, &gBattleFrontierHeldItems[gFacilityTrainerMons[monId].itemTableId]);
+
+        // The Pokémon was successfully added to the trainer's party, so it's safe to move on to
+        // the next party slot.
+        i++;
+    }
 }
 
-__attribute__((naked)) u8 FacilityClassToGraphicsId(u8 facilityClass)
+u8 FacilityClassToGraphicsId(u8 facilityClass)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08165EF0\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08165EE6\n\t"
-        "_08165ED4:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	bhi _08165EE6\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08165ED4\n\t"
-        "_08165EE6:\n\t"
-        "	cmp r1, #0x1e\n\t"
-        "	beq _08165EF8\n\t"
-        "	ldr r0, _08165EF4\n\t"
-        "	b _08165F22\n\t"
-        "	.align 2, 0\n\t"
-        "_08165EF0: .4byte gTowerMaleFacilityClasses\n\t"
-        "_08165EF4: .4byte gTowerMaleTrainerGfxIds\n\t"
-        "_08165EF8:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08165F1C\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _08165F14\n\t"
-        "_08165F02:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x13\n\t"
-        "	bhi _08165F14\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08165F02\n\t"
-        "_08165F14:\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	bne _08165F20\n\t"
-        "	movs r0, #7\n\t"
-        "	b _08165F26\n\t"
-        "	.align 2, 0\n\t"
-        "_08165F1C: .4byte gTowerFemaleFacilityClasses\n\t"
-        "_08165F20:\n\t"
-        "	ldr r0, _08165F2C\n\t"
-        "_08165F22:\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08165F26:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08165F2C: .4byte gTowerFemaleTrainerGfxIds\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 trainerObjectGfxId;
+    u8 i;
+
+    // Search male classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses); i++)
+    {
+        if (gTowerMaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerMaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerMaleTrainerGfxIds[i];
+        return trainerObjectGfxId;
+    }
+
+    // Search female classes.
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses); i++)
+    {
+        if (gTowerFemaleFacilityClasses[i] == facilityClass)
+            break;
+    }
+    if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
+    {
+        trainerObjectGfxId = gTowerFemaleTrainerGfxIds[i];
+        return trainerObjectGfxId;
+    }
+    else
+    {
+        return OBJ_EVENT_GFX_BOY_1;
+    }
 }
 
-__attribute__((naked)) bool32 ValidateBattleTowerRecord(u8 recordId)
+bool32 ValidateBattleTowerRecord(u8 recordId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _08165F7C\n\t"
-        "	movs r0, #0xec\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08165F4C:\n\t"
-        "	ldm r1!, {r0}\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x39\n\t"
-        "	bls _08165F4C\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08165F60\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08165F8C\n\t"
-        "_08165F60:\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	movs r3, #0x82\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _08165F80\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08165F8E\n\t"
-        "	.align 2, 0\n\t"
-        "_08165F7C: .4byte gSaveBlock2Ptr\n\t"
-        "_08165F80:\n\t"
-        "	movs r3, #0xe7\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	bl ClearBattleTowerRecord\n\t"
-        "_08165F8C:\n\t"
-        "	movs r0, #0\n\t"
-        "_08165F8E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 *record = (u32 *)(&gSaveBlock2Ptr->frontier.towerRecords[recordId]);
+    u32 checksum = 0;
+    u32 hasData = 0;
+    for (i = 0; i < offsetof(struct EmeraldBattleTowerRecord, checksum) / sizeof(u32); i++)
+    {
+        checksum += record[i];
+        hasData |= record[i];
+    }
+
+    if (checksum == 0 && hasData == 0)
+    {
+        return FALSE;
+    }
+    else if (gSaveBlock2Ptr->frontier.towerRecords[recordId].checksum != checksum)
+    {
+        ClearBattleTowerRecord(&gSaveBlock2Ptr->frontier.towerRecords[recordId]);
+        return FALSE;
+    }
+    else
+    {
+        return TRUE;
+    }
 }
 
-__attribute__((naked)) void TrySetLinkBattleTowerEnemyPartyLevel(void)
+void TrySetLinkBattleTowerEnemyPartyLevel(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _08165FFC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166000\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08165FF4\n\t"
-        "	bl SetFacilityPtrsGetLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _08166004\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r1, _08166008\n\t"
-        "	adds r6, r0, r1\n\t"
-        "_08165FB2:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0816600C\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08165FEE\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0, #0x13]\n\t"
-        "	movs r0, #0xca\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CalculateMonStats\n\t"
-        "_08165FEE:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08165FB2\n\t"
-        "_08165FF4:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08165FFC: .4byte gBattleTypeFlags\n\t"
-        "_08166000: .4byte gHeap + 0x2\n\t"
-        "_08166004: .4byte gSpeciesInfo\n\t"
-        "_08166008: .4byte gExperienceTables\n\t"
-        "_0816600C: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK))
+    {
+        s32 i;
+        u8 enemyLevel = SetFacilityPtrsGetLevel();
+
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            u32 species = GetMonData(&gEnemyParty[i], MON_DATA_SPECIES, NULL);
+            if (species)
+            {
+                SetMonData(&gEnemyParty[i], MON_DATA_EXP, &gExperienceTables[gSpeciesInfo[species].growthRate][enemyLevel]);
+                CalculateMonStats(&gEnemyParty[i]);
+            }
+        }
+    }
 }

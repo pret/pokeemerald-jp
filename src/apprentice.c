@@ -13,7 +13,7 @@ COMMON_DATA void (*gApprenticeFunc)(void) = NULL;
 
 #include "data/battle_frontier/apprentice.h"
 
-__attribute__((naked)) void CopyFriendsApprenticeChallengeText(void)
+__attribute__((naked)) void BufferApprenticeChallengeText(u8 saveApprenticeId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

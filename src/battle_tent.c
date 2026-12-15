@@ -58,9 +58,6 @@ static void GenerateInitialRentalMons(void);
 
 static u16 sRandMonId;
 
-// JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
-void sub_081A482C(void);
-
 void (*const sVerdanturfTentFuncs[])(void) =
 {
     [VERDANTURF_TENT_FUNC_INIT]               = InitVerdanturfTentChallenge,
@@ -151,7 +148,7 @@ static void SaveVerdanturfTentChallenge(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 static void SetRandomVerdanturfTentPrize(void)
@@ -204,7 +201,7 @@ static void SaveFallarborTentChallenge(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 static void SetRandomFallarborTentPrize(void)
@@ -262,7 +259,7 @@ static void SaveSlateportTentChallenge(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 static void SetRandomSlateportTentPrize(void)

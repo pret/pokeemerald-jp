@@ -4,6 +4,7 @@
 #include "constants/frontier_util.h"
 #include "battle_setup.h"
 #include "battle_tower.h"
+#include "frontier_util.h"
 #include "event_data.h"
 #include "pokemon.h"
 #include "constants/battle_ai.h"
@@ -26,11 +27,7 @@ static const u16 *const sMoveStyles[FACTORY_NUM_STYLES - 1];
 static const u8 sFixedIVTable[8][2];
 extern u16 gSpecialVar_0x8004;
 
-// JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
-void sub_081A482C(void);
-
 u8 GetMoveBattleStyle(u16 move);
-u16 sub_0816245C(u8 challengeNum, u8 battleNum);
 u16 GetMonSetId(u8 lvlMode, u8 challengeNum, bool8 useBetterRange);
 u8 GetNumPastRentalsRank(u8 battleMode, u8 lvlMode);
 u8 GetFactoryMonFixedIV(u8 challengeNum, bool8 isLastBattle);
@@ -402,7 +399,7 @@ void sub_081A5ED4(void)
     gSaveBlock2Ptr->frontier.challengeStatus = gSpecialVar_0x8005;
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
     gSaveBlock2Ptr->frontier.challengePaused = TRUE;
-    sub_081A482C();
+    SaveGameFrontier();
 }
 
 void sub_081A5F18(void) {}
@@ -440,7 +437,7 @@ void sub_081A5F48(void)
     gFacilityTrainers = gBattleFrontierTrainers;
     do
     {
-        trainerId = sub_0816245C(challengeNum, gSaveBlock2Ptr->frontier.curChallengeBattleNum);
+        trainerId = GetRandomScaledFrontierTrainerId(challengeNum, gSaveBlock2Ptr->frontier.curChallengeBattleNum);
         for (i = 0; i < gSaveBlock2Ptr->frontier.curChallengeBattleNum; i++)
         {
             if (gSaveBlock2Ptr->frontier.trainerIds[i] == trainerId)
