@@ -242,6 +242,7 @@ enum {
     GFXTAG_BUTTON_WINDOW,
 };
 
+
 // State values for sEasyChatScreen->inputState
 // Control which input handler to use in HandleEasyChatInput
 enum {
@@ -423,8 +424,7 @@ struct
     },
 };
 
-static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
-{
+static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] = {
     {
         .type = EASY_CHAT_TYPE_PROFILE,
         .numColumns = 2,
@@ -679,23 +679,26 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
     },
 };
 
-static const u16 sMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] =
-{
-    EC_WORD_MYSTERY, EC_WORD_EVENT, EC_WORD_ANTICIPATION, EC_WORD_EXCITING,
+static const u16 sMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] = {
+    EC_WORD_MYSTERY,
+    EC_WORD_EVENT,
+    EC_WORD_ANTICIPATION,
+    EC_WORD_EXCITING,
 };
 
-static const u16 sAlternateMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] =
-{
-    EC_WORD_FRIEND, EC_WORD_FULL, EC_WORD_MYSTERY, EC_WORD_LINK,
+static const u16 sAlternateMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] = {
+    EC_WORD_FRIEND,
+    EC_WORD_FULL,
+    EC_WORD_MYSTERY,
+    EC_WORD_LINK,
 };
 
-static const u16 sBerryMasterWifePhrases[][2] =
-{
-    [PHRASE_GREAT_BATTLE - 1]       = {EC_WORD_MUCH, EC_WORD_MATCH},
-    [PHRASE_CHALLENGE_CONTEST - 1]  = {EC_WORD_CHALLENGE, EC_WORD_CONTEST},
-    [PHRASE_OVERWHELMING_LATIAS - 1]= {EC_WORD_OVERWHELMING, EC_POKEMON(LATIAS)},
-    [PHRASE_COOL_LATIOS - 1]        = {EC_WORD_COOL, EC_POKEMON(LATIOS)},
-    [PHRASE_SUPER_HUSTLE - 1]       = {EC_WORD_OLD, EC_WORD_HASSLE},
+static const u16 sBerryMasterWifePhrases[][2] = {
+    [PHRASE_GREAT_BATTLE - 1]        = {EC_WORD_MUCH, EC_WORD_MATCH},
+    [PHRASE_CHALLENGE_CONTEST - 1]   = {EC_WORD_CHALLENGE, EC_WORD_CONTEST},
+    [PHRASE_OVERWHELMING_LATIAS - 1] = {EC_WORD_OVERWHELMING, EC_POKEMON(LATIAS)},
+    [PHRASE_COOL_LATIOS - 1]         = {EC_WORD_COOL, EC_POKEMON(LATIOS)},
+    [PHRASE_SUPER_HUSTLE - 1]        = {EC_WORD_OLD, EC_WORD_HASSLE},
 };
 
 static const u16 sTriangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/triangle_cursor.png", ".gbapal");
@@ -708,46 +711,28 @@ static const u32 sTriangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/triangle
 const u16 gEasyChatUnusedCursor_Pal[] = INCGFX_U16("graphics/easy_chat/unused_cursor.pal", ".gbapal");
 const u32 gEasyChatRectangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/rectangle_cursor.png", ".4bpp.lz");
 
-static const u32 sScrollIndicator_Gfx[] =
-    INCGFX_U32("graphics/easy_chat/scroll_indicator.png", ".4bpp");
-
-static const u32 sStartSelectButtons_Gfx[] =
-    INCGFX_U32("graphics/easy_chat/start_select_buttons.png", ".4bpp");
-
+static const u32 sScrollIndicator_Gfx[] = INCGFX_U32("graphics/easy_chat/scroll_indicator.png", ".4bpp");
+static const u32 sStartSelectButtons_Gfx[] = INCGFX_U32("graphics/easy_chat/start_select_buttons.png", ".4bpp");
 const u16 gEasyChatButtonWindow_Pal[] = INCGFX_U16("graphics/easy_chat/button_window.png", ".gbapal");
 const u32 gEasyChatMode_Gfx[] = INCGFX_U32("graphics/easy_chat/mode.png", ".4bpp.lz");
 const u32 gEasyChatButtonWindow_Gfx[] = INCGFX_U32("graphics/easy_chat/button_window.png", ".4bpp.lz");
 
-// In Ruby/Sapphire Easy Chat screens had a black background, and when the player
-// and interviewer were present on screen the interview frame was shown behind them.
-// In Emerald the filled background leaves this retained resource unused.
-static const u16 sRSInterviewFrame_Pal[] =
-    INCGFX_U16("graphics/easy_chat/interview_frame.png", ".gbapal");
-
-static const u32 sRSInterviewFrame_Gfx[] =
-    INCGFX_U32("graphics/easy_chat/interview_frame.png", ".4bpp.lz");
-
+// In Ruby/Sapphire Easy Chat screens had a black background, and when the player & interviewer were present
+// on screen the interview_frame gfx was shown behind them.
+// In Emerald all Easy Chat screens have a filled background, so these gfx go unused
+static const u16 sRSInterviewFrame_Pal[] = INCGFX_U16("graphics/easy_chat/interview_frame.png", ".gbapal");
+static const u32 sRSInterviewFrame_Gfx[] = INCGFX_U32("graphics/easy_chat/interview_frame.png", ".4bpp.lz");
 const u16 gEasyChatMode_Pal[] = INCGFX_U16("graphics/easy_chat/mode.png", ".gbapal");
 const u32 gEasyChatWindow_Gfx[] = INCGFX_U32("graphics/easy_chat/window.png", ".4bpp.lz");
 const u32 gEasyChatWindow_Tilemap[] = INCGFX_U32("graphics/easy_chat/window.bin", ".lz");
 
-static const u16 sTextInputFrameOrange_Pal[] =
-    INCGFX_U16("graphics/easy_chat/text_input_frame_orange.pal", ".gbapal");
+static const u16 sTextInputFrameOrange_Pal[] = INCGFX_U16("graphics/easy_chat/text_input_frame_orange.pal", ".gbapal");
+static const u16 sTextInputFrameGreen_Pal[] = INCGFX_U16("graphics/easy_chat/text_input_frame_green.pal", ".gbapal");
+static const u32 sTextInputFrame_Gfx[] = INCGFX_U32("graphics/easy_chat/text_input_frame.png", ".4bpp.lz");
+static const u16 sTitleText_Pal[] = INCGFX_U16("graphics/easy_chat/title_text.pal", ".gbapal");
+static const u16 sText_Pal[] = INCGFX_U16("graphics/easy_chat/text.pal", ".gbapal");
 
-static const u16 sTextInputFrameGreen_Pal[] =
-    INCGFX_U16("graphics/easy_chat/text_input_frame_green.pal", ".gbapal");
-
-static const u32 sTextInputFrame_Gfx[] =
-    INCGFX_U32("graphics/easy_chat/text_input_frame.png", ".4bpp.lz");
-
-static const u16 sTitleText_Pal[] =
-    INCGFX_U16("graphics/easy_chat/title_text.pal", ".gbapal");
-
-static const u16 sText_Pal[] =
-    INCGFX_U16("graphics/easy_chat/text.pal", ".gbapal");
-
-static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] =
-{
+static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] = {
     [FRAMEID_GENERAL_2x2] = {
         .left = 6,
         .top = 4,
@@ -813,8 +798,7 @@ static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] =
     },
 };
 
-static const struct BgTemplate sEasyChatBgTemplates[] =
-{
+static const struct BgTemplate sEasyChatBgTemplates[] = {
     {
         .bg = 0,
         .charBaseIndex = 0,
@@ -853,8 +837,7 @@ static const struct BgTemplate sEasyChatBgTemplates[] =
     },
 };
 
-static const struct WindowTemplate sEasyChatWindowTemplates[] =
-{
+static const struct WindowTemplate sEasyChatWindowTemplates[] = {
     [WIN_TITLE] = {
         .bg = 1,
         .tilemapLeft = 7,
@@ -885,8 +868,7 @@ static const struct WindowTemplate sEasyChatWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-static const struct WindowTemplate sEasyChatYesNoWindowTemplate =
-{
+static const struct WindowTemplate sEasyChatYesNoWindowTemplate = {
     .bg = 0,
     .tilemapLeft = 22,
     .tilemapTop = 9,
@@ -911,8 +893,7 @@ static const u8 *const sEasyChatKeyboardAlphabet[NUM_ALPHABET_ROWS] =
     gText_EasyChatKeyboard_Hiragana4,
 };
 
-static const struct SpriteSheet sSpriteSheets[] =
-{
+static const struct SpriteSheet sSpriteSheets[] = {
     {
         .data = sTriangleCursor_Gfx,
         .size = sizeof(sTriangleCursor_Gfx),
@@ -931,8 +912,7 @@ static const struct SpriteSheet sSpriteSheets[] =
     {0},
 };
 
-static const struct SpritePalette sSpritePalettes[] =
-{
+static const struct SpritePalette sSpritePalettes[] = {
     {
         .data = sTriangleCursor_Pal,
         .tag = PALTAG_TRIANGLE_CURSOR,
@@ -952,8 +932,7 @@ static const struct SpritePalette sSpritePalettes[] =
     {0},
 };
 
-static const struct CompressedSpriteSheet sCompressedSpriteSheets[] =
-{
+static const struct CompressedSpriteSheet sCompressedSpriteSheets[] = {
     {
         .data = sRSInterviewFrame_Gfx,
         .size = 0x800,
@@ -1284,10 +1263,10 @@ static const u8 *const sEasyChatGroupNamePointers[EC_NUM_GROUPS] = {
 
 const u8 gText_ThreeQuestionMarks[] = _("？？？");
 
-static const u16 sRestrictedWordSpecies[] =
-{
+static const u16 sRestrictedWordSpecies[] = {
     SPECIES_DEOXYS,
 };
+
 
 // In addition to the task defines below, these two elements
 // have their indexes used explicitly because they are 4-byte
@@ -4085,9 +4064,11 @@ static void PrintCurrentPhrase(void)
             str += 2;
             currentPhrase++;
         }
+
         *str = EOS;
         PrintEasyChatText(sScreenControl->windowId, FONT_NORMAL, sScreenControl->phrasePrintBuffer, 0, i * 16, TEXT_SKIP_DRAW, NULL);
     }
+
     CopyWindowToVram(sScreenControl->windowId, COPYWIN_FULL);
 }
 
