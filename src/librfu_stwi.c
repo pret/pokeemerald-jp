@@ -9,1750 +9,641 @@ s32 STWI_reset_ClockCounter(void);
 
 COMMON_DATA struct STWIStatus *gSTWIStatus = NULL;
 
-__attribute__((naked)) void STWI_init_all(struct RfuIntrStruct *interruptStruct, IntrFunc *interrupt, bool8 copyInterruptToRam)
+void STWI_init_all(struct RfuIntrStruct *interruptStruct, IntrFunc *interrupt, bool8 copyInterruptToRam)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08290FDC\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0xe8\n\t"
-        "	str r2, [r1]\n\t"
-        "	ldr r1, _08290FC8\n\t"
-        "	ldr r0, _08290FCC\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	ldr r0, _08290FD0\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	ldr r1, _08290FD4\n\t"
-        "	ldr r2, _08290FD8\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	b _08290FE6\n\t"
-        "	.align 2, 0\n\t"
-        "_08290FC8: .4byte 0x040000D4\n\t"
-        "_08290FCC: .4byte IntrSIO32\n\t"
-        "_08290FD0: .4byte 0x800004B0\n\t"
-        "_08290FD4: .4byte gSTWIStatus\n\t"
-        "_08290FD8: .4byte 0x00000A48\n\t"
-        "_08290FDC:\n\t"
-        "	ldr r0, _08291060\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08291064\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xe8\n\t"
-        "_08290FE6:\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	str r3, [r1, #0x28]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	str r0, [r1, #0x24]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r4, [r0]\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r4, [r0, #5]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r4, [r0, #7]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r4, [r0, #8]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r4, [r0, #9]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r4, [r0, #0xc]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	strb r4, [r0, #0x10]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r4, [r0, #0x12]\n\t"
-        "	strb r1, [r0, #0x15]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _08291068\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #0xc\n\t"
-        "	ldr r2, _0829106C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl STWI_init_Callback_M\n\t"
-        "	bl STWI_init_Callback_S\n\t"
-        "	ldr r3, _08291070\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	strh r4, [r3]\n\t"
-        "	ldr r4, _08291074\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	strh r2, [r3]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291060: .4byte IntrSIO32\n\t"
-        "_08291064: .4byte gSTWIStatus\n\t"
-        "_08291068: .4byte 0x04000134\n\t"
-        "_0829106C: .4byte 0x00005003\n\t"
-        "_08291070: .4byte 0x04000208\n\t"
-        "_08291074: .4byte 0x04000200\n\t"
-        ".syntax divided\n\t"
-    );
+    // If we're copying our interrupt into RAM, DMA it to block1 and use
+    // block2 for our STWIStatus, otherwise block1 holds the STWIStatus.
+    // interrupt usually is a pointer to gIntrTable[1]
+    if (copyInterruptToRam == TRUE)
+    {
+        *interrupt = (IntrFunc)interruptStruct->block1;
+        DmaCopy16(3, &IntrSIO32, interruptStruct->block1, sizeof(interruptStruct->block1));
+        gSTWIStatus = &interruptStruct->block2;
+    }
+    else
+    {
+        *interrupt = IntrSIO32;
+        gSTWIStatus = (struct STWIStatus *)interruptStruct->block1;
+    }
+    gSTWIStatus->rxPacket = interruptStruct->rxPacketAlloc;
+    gSTWIStatus->txPacket = interruptStruct->txPacketAlloc;
+    gSTWIStatus->msMode = AGB_CLK_MASTER;
+    gSTWIStatus->state = M_TxREQ;
+    gSTWIStatus->reqLength = 0;
+    gSTWIStatus->reqNext = 0;
+    gSTWIStatus->ackLength = 0;
+    gSTWIStatus->ackNext = 0;
+    gSTWIStatus->ackActiveCommand = 0;
+    gSTWIStatus->timerState = NOT_USED;
+    gSTWIStatus->timerActive = 0;
+    gSTWIStatus->error = 0;
+    gSTWIStatus->recoveryCount = 0;
+    gSTWIStatus->sending = 0;
+    REG_RCNT = R_SIO_MASTER_MODE | R_IF_ENABLE;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+    STWI_init_Callback_M();
+    STWI_init_Callback_S();
+    IntrEnable(INTR_FLAG_SERIAL);
 }
 
-__attribute__((naked)) void STWI_init_timer(IntrFunc *interrupt, u8 timerSelect)
+void STWI_init_timer(IntrFunc *interrupt, u8 timerSelect)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _082910A4\n\t"
-        "	str r2, [r0]\n\t"
-        "	ldr r5, _082910A8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0\n\t"
-        "	strb r1, [r0, #0xa]\n\t"
-        "	ldr r3, _082910AC\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	strh r4, [r3]\n\t"
-        "	ldr r4, _082910B0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	strh r2, [r3]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082910A4: .4byte STWI_intr_timer\n\t"
-        "_082910A8: .4byte gSTWIStatus\n\t"
-        "_082910AC: .4byte 0x04000208\n\t"
-        "_082910B0: .4byte 0x04000200\n\t"
-        ".syntax divided\n\t"
-    );
+    *interrupt = STWI_intr_timer;
+    gSTWIStatus->timerSelect = timerSelect;
+    IntrEnable(INTR_FLAG_TIMER0 << gSTWIStatus->timerSelect);
 }
 
-__attribute__((naked)) void AgbRFU_SoftReset(void)
+void AgbRFU_SoftReset(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0829114C\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r2, _08291150\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r1, _08291154\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _08291158\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	ldr r4, _0829115C\n\t"
-        "	adds r3, r0, r4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r0, #0x83\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bhi _082910F4\n\t"
-        "	ldr r0, _08291160\n\t"
-        "	adds r1, r0, #0\n\t"
-        "_082910EC:\n\t"
-        "	strh r1, [r5]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bls _082910EC\n\t"
-        "_082910F4:\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r1, _0829114C\n\t"
-        "	ldr r2, _08291150\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #0xc\n\t"
-        "	ldr r3, _08291164\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [r0]\n\t"
-        "	strb r2, [r0, #4]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #5]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #7]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #8]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #9]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r2, [r0, #0xc]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	strb r2, [r0, #0x10]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r2, [r1, #0x12]\n\t"
-        "	ldrb r0, [r1, #0x14]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r3, [r0, #0x15]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	strb r3, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829114C: .4byte 0x04000134\n\t"
-        "_08291150: .4byte 0x000080A0\n\t"
-        "_08291154: .4byte gSTWIStatus\n\t"
-        "_08291158: .4byte 0x04000100\n\t"
-        "_0829115C: .4byte 0x04000102\n\t"
-        "_08291160: .4byte 0x000080A2\n\t"
-        "_08291164: .4byte 0x00005003\n\t"
-        ".syntax divided\n\t"
-    );
+    vu16 *timerL;
+    vu16 *timerH;
+
+    // Reset the adapter by driving SD high for 0x12 ticks of the 1024-cycle timer.
+    REG_RCNT = R_DIRECT_MODE;
+    REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT;
+    timerL = &REG_TMCNT_L(gSTWIStatus->timerSelect);
+    timerH = &REG_TMCNT_H(gSTWIStatus->timerSelect);
+    *timerH = 0;
+    *timerL = 0;
+    *timerH = TIMER_ENABLE | TIMER_1024CLK;
+    while (*timerL <= 0x11)
+        REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT | R_SD;
+    *timerH = TIMER_1024CLK;
+    REG_RCNT = R_DIRECT_MODE | R_SO_OUT | R_SD_OUT;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+    gSTWIStatus->state = M_TxREQ;
+    gSTWIStatus->reqLength = 0;
+    gSTWIStatus->reqNext = 0;
+    gSTWIStatus->reqActiveCommand = 0;
+    gSTWIStatus->ackLength = 0;
+    gSTWIStatus->ackNext = 0;
+    gSTWIStatus->ackActiveCommand = 0;
+    gSTWIStatus->timerState = NOT_USED;
+    gSTWIStatus->timerActive = 0;
+    gSTWIStatus->error = 0;
+    gSTWIStatus->msMode = AGB_CLK_MASTER;
+    gSTWIStatus->recoveryCount = 0;
+    gSTWIStatus->sending = 0;
 }
 
-__attribute__((naked)) void STWI_set_MS_mode(u8 mode)
+void STWI_set_MS_mode(u8 mode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08291178\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r2, [r1, #0x14]\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08291178: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->msMode = mode;
 }
 
-__attribute__((naked)) u16 STWI_read_status(u8 index)
+u16 STWI_read_status(u8 index)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _082911A8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08291192\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829119C\n\t"
-        "	b _082911D0\n\t"
-        "_08291192:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _082911B4\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _082911C4\n\t"
-        "	b _082911D0\n\t"
-        "_0829119C:\n\t"
-        "	ldr r0, _082911A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #0x12]\n\t"
-        "	b _082911D2\n\t"
-        "	.align 2, 0\n\t"
-        "_082911A4: .4byte gSTWIStatus\n\t"
-        "_082911A8:\n\t"
-        "	ldr r0, _082911B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	b _082911D2\n\t"
-        "	.align 2, 0\n\t"
-        "_082911B0: .4byte gSTWIStatus\n\t"
-        "_082911B4:\n\t"
-        "	ldr r0, _082911C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _082911D2\n\t"
-        "	.align 2, 0\n\t"
-        "_082911C0: .4byte gSTWIStatus\n\t"
-        "_082911C4:\n\t"
-        "	ldr r0, _082911CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	b _082911D2\n\t"
-        "	.align 2, 0\n\t"
-        "_082911CC: .4byte gSTWIStatus\n\t"
-        "_082911D0:\n\t"
-        "	ldr r0, _082911D8\n\t"
-        "_082911D2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_082911D8: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (index)
+    {
+    case 0:
+        return gSTWIStatus->error;
+    case 1:
+        return gSTWIStatus->msMode;
+    case 2:
+        return gSTWIStatus->state;
+    case 3:
+        return gSTWIStatus->reqActiveCommand;
+    default:
+        return 0xFFFF;
+    }
 }
 
-__attribute__((naked)) void STWI_init_Callback_M(void)
+void STWI_init_Callback_M(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    STWI_set_Callback_M(NULL);
 }
 
-__attribute__((naked)) void STWI_init_Callback_S(void)
+void STWI_init_Callback_S(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl STWI_set_Callback_S\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    STWI_set_Callback_S(NULL);
 }
 
-__attribute__((naked)) void STWI_set_Callback_M(void (*callbackM)(u8, u16))
+void STWI_set_Callback_M(void (*callbackM)(u8, u16))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _082911FC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r0, [r1, #0x18]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_082911FC: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->callbackM = callbackM;
 }
 
-__attribute__((naked)) void STWI_set_Callback_S(void (*callbackS)(u16))
+void STWI_set_Callback_S(void (*callbackS)(u16))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08291208\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08291208: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->callbackS = callbackS;
 }
 
-__attribute__((naked)) void STWI_set_Callback_ID(void (*func)(void))
+void STWI_set_Callback_ID(void (*func)(void)) // name in SDK, but is actually setting a function pointer
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08291214\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r0, [r1, #0x20]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08291214: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->callbackID = func;
 }
 
-__attribute__((naked)) u16 STWI_poll_CommandEnd(void)
+u16 STWI_poll_CommandEnd(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0829123C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x2c\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08291232\n\t"
-        "	adds r1, r2, #0\n\t"
-        "_0829122C:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0829122C\n\t"
-        "_08291232:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrh r0, [r0, #0x12]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0829123C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    while (gSTWIStatus->sending == 1)
+        ;
+    return gSTWIStatus->error;
 }
 
-__attribute__((naked)) void STWI_send_ResetREQ(void)
+void STWI_send_ResetREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829125A\n\t"
-        "	ldr r0, _08291260\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829125A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291260: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_RESET_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_LinkStatusREQ(void)
+void STWI_send_LinkStatusREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x11\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829127E\n\t"
-        "	ldr r0, _08291284\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829127E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291284: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_LINK_STATUS_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_VersionStatusREQ(void)
+void STWI_send_VersionStatusREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082912A2\n\t"
-        "	ldr r0, _082912A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082912A2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082912A8: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_VERSION_STATUS_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SystemStatusREQ(void)
+void STWI_send_SystemStatusREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x13\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082912C6\n\t"
-        "	ldr r0, _082912CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082912C6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082912CC: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SYSTEM_STATUS_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SlotStatusREQ(void)
+void STWI_send_SlotStatusREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082912EA\n\t"
-        "	ldr r0, _082912F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082912EA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082912F0: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SLOT_STATUS_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_ConfigStatusREQ(void)
+void STWI_send_ConfigStatusREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829130E\n\t"
-        "	ldr r0, _08291314\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829130E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291314: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CONFIG_STATUS_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_GameConfigREQ(const u8 *serial_gname, const u8 *uname)
+void STWI_send_GameConfigREQ(const u8 *serial_gname, const u8 *uname)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08291364\n\t"
-        "	ldr r2, _0829136C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r2, #0xd\n\t"
-        "_08291342:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _08291342\n\t"
-        "	movs r2, #7\n\t"
-        "_08291352:\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _08291352\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291364:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829136C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *packetBytes;
+    s32 i;
+
+    if (STWI_init(ID_GAME_CONFIG_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 6;
+        packetBytes = (u8 *)gSTWIStatus->txPacket;
+        packetBytes += sizeof(u32);
+        *(u16 *)packetBytes = *(const u16 *)serial_gname;
+        packetBytes += sizeof(u16);
+        serial_gname += sizeof(u16);
+        for (i = 0; i < RFU_GAME_NAME_LENGTH + 1; i++)
+        {
+            *packetBytes = *serial_gname;
+            packetBytes++;
+            serial_gname++;
+        }
+        for (i = 0; i < RFU_USER_NAME_LENGTH; i++)
+        {
+            *packetBytes = *uname;
+            packetBytes++;
+            uname++;
+        }
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SystemConfigREQ(u16 availSlotFlag, u8 maxMFrame, u8 mcTimer)
+void STWI_send_SystemConfigREQ(u16 availSlotFlag, u8 maxMFrame, u8 mcTimer)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r4, r2, #0x18\n\t"
-        "	movs r0, #0x17\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082913A6\n\t"
-        "	ldr r2, _082913AC\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	adds r0, #4\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r6, [r0]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082913A6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082913AC: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SYSTEM_CONFIG_REQ) == 0)
+    {
+        u8 *packetBytes;
+
+        gSTWIStatus->reqLength = 1;
+        packetBytes = (u8 *)gSTWIStatus->txPacket;
+        packetBytes += sizeof(u32);
+        *packetBytes++ = mcTimer;
+        *packetBytes++ = maxMFrame;
+        *(u16 *)packetBytes = availSlotFlag;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SC_StartREQ(void)
+void STWI_send_SC_StartREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x19\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082913CA\n\t"
-        "	ldr r0, _082913D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082913CA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082913D0: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SC_START_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SC_PollingREQ(void)
+void STWI_send_SC_PollingREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082913EE\n\t"
-        "	ldr r0, _082913F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082913EE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082913F4: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SC_POLL_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SC_EndREQ(void)
+void STWI_send_SC_EndREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08291412\n\t"
-        "	ldr r0, _08291418\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291412:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291418: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SC_END_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SP_StartREQ(void)
+void STWI_send_SP_StartREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08291436\n\t"
-        "	ldr r0, _0829143C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291436:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829143C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SP_START_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SP_PollingREQ(void)
+void STWI_send_SP_PollingREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829145A\n\t"
-        "	ldr r0, _08291460\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829145A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291460: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SP_POLL_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_SP_EndREQ(void)
+void STWI_send_SP_EndREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829147E\n\t"
-        "	ldr r0, _08291484\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829147E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291484: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_SP_END_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CP_StartREQ(u16 pid)
+void STWI_send_CP_StartREQ(u16 pid)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082914AC\n\t"
-        "	ldr r2, _082914B4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	str r4, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082914AC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082914B4: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CP_START_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 1;
+        gSTWIStatus->txPacket[1] = pid;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CP_PollingREQ(void)
+void STWI_send_CP_PollingREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082914D2\n\t"
-        "	ldr r0, _082914D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082914D2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082914D8: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CP_POLL_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CP_EndREQ(void)
+void STWI_send_CP_EndREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x21\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082914F6\n\t"
-        "	ldr r0, _082914FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082914F6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082914FC: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CP_END_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DataTxREQ(const void *in, u8 size)
+void STWI_send_DataTxREQ(const void *in, u8 size)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r5, r4, #0x18\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829153E\n\t"
-        "	lsrs r2, r4, #0x1a\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08291520\n\t"
-        "	adds r2, #1\n\t"
-        "_08291520:\n\t"
-        "	ldr r1, _08291544\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #4]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	orrs r2, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829153E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291544: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DATA_TX_REQ) == 0)
+    {
+        u8 reqLength = (size / sizeof(u32));
+        if (size & (sizeof(u32) - 1))
+            reqLength += 1;
+        gSTWIStatus->reqLength = reqLength;
+        CpuCopy32(in, &gSTWIStatus->txPacket[1], gSTWIStatus->reqLength * sizeof(u32));
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DataTxAndChangeREQ(const void *in, u8 size)
+void STWI_send_DataTxAndChangeREQ(const void *in, u8 size)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r5, r4, #0x18\n\t"
-        "	movs r0, #0x25\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08291586\n\t"
-        "	lsrs r2, r4, #0x1a\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08291568\n\t"
-        "	adds r2, #1\n\t"
-        "_08291568:\n\t"
-        "	ldr r1, _0829158C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #4]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	orrs r2, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291586:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829158C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DATA_TX_AND_CHANGE_REQ) == 0)
+    {
+        u8 reqLength = (size / sizeof(u32));
+        if (size & (sizeof(u32) - 1))
+            reqLength += 1;
+        gSTWIStatus->reqLength = reqLength;
+        CpuCopy32(in, &gSTWIStatus->txPacket[1], gSTWIStatus->reqLength * sizeof(u32));
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DataRxREQ(void)
+void STWI_send_DataRxREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x26\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082915AA\n\t"
-        "	ldr r0, _082915B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082915AA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082915B0: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DATA_RX_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_MS_ChangeREQ(void)
+void STWI_send_MS_ChangeREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x27\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082915CE\n\t"
-        "	ldr r0, _082915D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082915CE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082915D4: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_MS_CHANGE_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DataReadyAndChangeREQ(u8 bmSlot)
+void STWI_send_DataReadyAndChangeREQ(u8 bmSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	movs r0, #0x28\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0829161E\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08291600\n\t"
-        "	ldr r0, _082915FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r3, [r0, #4]\n\t"
-        "	b _0829161A\n\t"
-        "	.align 2, 0\n\t"
-        "_082915FC: .4byte gSTWIStatus\n\t"
-        "_08291600:\n\t"
-        "	ldr r2, _08291624\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	adds r0, #4\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	strb r3, [r0, #1]\n\t"
-        "_0829161A:\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829161E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291624: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DATA_READY_AND_CHANGE_REQ) == 0)
+    {
+        if (bmSlot == 0)
+        {
+            gSTWIStatus->reqLength = 0;
+        }
+        else
+        {
+            u8 *packetBytes;
+
+            gSTWIStatus->reqLength = 1;
+            packetBytes = (u8 *)gSTWIStatus->txPacket;
+            packetBytes += sizeof(u32);
+            *packetBytes++ = bmSlot;
+            *packetBytes++ = 0;
+            *packetBytes++ = 0;
+            *packetBytes = 0;
+        }
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DisconnectedAndChangeREQ(u8 slotStatus, u8 changeFlags)
+void STWI_send_DisconnectedAndChangeREQ(u8 slotStatus, u8 changeFlags)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	movs r0, #0x29\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0829165E\n\t"
-        "	ldr r2, _08291664\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	adds r0, #4\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	strb r3, [r0, #1]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829165E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291664: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DISCONNECTED_AND_CHANGE_REQ) == 0)
+    {
+        u8 *packetBytes;
+
+        gSTWIStatus->reqLength = 1;
+        packetBytes = (u8 *)gSTWIStatus->txPacket;
+        packetBytes += sizeof(u32);
+        *packetBytes++ = slotStatus;
+        *packetBytes++ = changeFlags;
+        *packetBytes++ = 0;
+        *packetBytes = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_ResumeRetransmitAndChangeREQ(void)
+void STWI_send_ResumeRetransmitAndChangeREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x37\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08291682\n\t"
-        "	ldr r0, _08291688\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291682:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291688: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_RESUME_RETRANSMIT_AND_CHANGE_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_DisconnectREQ(u8 bmDisconnectSlot)
+void STWI_send_DisconnectREQ(u8 bmDisconnectSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0x30\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082916B0\n\t"
-        "	ldr r2, _082916B8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	str r4, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082916B0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082916B8: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_DISCONNECT_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 1;
+        gSTWIStatus->txPacket[1] = bmDisconnectSlot;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_TestModeREQ(u8 mode, u8 submode)
+void STWI_send_TestModeREQ(u8 mode, u8 submode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	movs r0, #0x31\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082916E8\n\t"
-        "	ldr r2, _082916F0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	lsls r0, r4, #8\n\t"
-        "	orrs r0, r5\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_082916E8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082916F0: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_TEST_MODE_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 1;
+        gSTWIStatus->txPacket[1] = mode | (submode << 8);
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CPR_StartREQ(u16 partnerId, u16 myId, u8 bmRecoverySlot)
+void STWI_send_CPR_StartREQ(u16 partnerId, u16 myId, u8 bmRecoverySlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	movs r0, #0x32\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08291726\n\t"
-        "	ldr r2, _0829172C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	orrs r0, r4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r1, [r1, #0x24]\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	str r6, [r1, #8]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291726:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829172C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 *packetData;
+    u32 ids;
+
+    if (STWI_init(ID_CPR_START_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 2;
+        ids = myId | (partnerId << 16);
+        packetData = &gSTWIStatus->txPacket[1];
+        packetData[0] = ids;
+        packetData[1] = bmRecoverySlot;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CPR_PollingREQ(void)
+void STWI_send_CPR_PollingREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x33\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829174A\n\t"
-        "	ldr r0, _08291750\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829174A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291750: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CPR_POLL_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_CPR_EndREQ(void)
+void STWI_send_CPR_EndREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x34\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829176E\n\t"
-        "	ldr r0, _08291774\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_0829176E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291774: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_CPR_END_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_send_StopModeREQ(void)
+void STWI_send_StopModeREQ(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x3d\n\t"
-        "	bl STWI_init\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08291792\n\t"
-        "	ldr r0, _08291798\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "_08291792:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08291798: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
+    if (STWI_init(ID_STOP_MODE_REQ) == 0)
+    {
+        gSTWIStatus->reqLength = 0;
+        STWI_start_Command();
+    }
 }
 
-__attribute__((naked)) void STWI_intr_timer(void)
+void STWI_intr_timer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _082917B4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r1, #0xc]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _082917C2\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _082917B8\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _082917D0\n\t"
-        "	b _082917F8\n\t"
-        "	.align 2, 0\n\t"
-        "_082917B4: .4byte gSTWIStatus\n\t"
-        "_082917B8:\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _082917DA\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _082917D0\n\t"
-        "	b _082917F8\n\t"
-        "_082917C2:\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	movs r0, #0x32\n\t"
-        "	bl STWI_set_timer\n\t"
-        "	b _082917F8\n\t"
-        "_082917D0:\n\t"
-        "	bl STWI_stop_timer\n\t"
-        "	bl STWI_restart_Command\n\t"
-        "	b _082917F8\n\t"
-        "_082917DA:\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	bl STWI_stop_timer\n\t"
-        "	bl STWI_reset_ClockCounter\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0x18]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _082917F8\n\t"
-        "	movs r0, #0xff\n\t"
-        "	movs r1, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "_082917F8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gSTWIStatus->timerState)
+    {
+    case WAIT80MS:
+        gSTWIStatus->timerActive = 1;
+        STWI_set_timer(50);
+        break;
+    case WAIT50MS:
+    case WAIT130MS:
+        STWI_stop_timer();
+        STWI_restart_Command();
+        break;
+    case WAIT100MS:
+        gSTWIStatus->timerActive = 1;
+        STWI_stop_timer();
+        STWI_reset_ClockCounter();
+        if (gSTWIStatus->callbackM != NULL)
+            gSTWIStatus->callbackM(ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ, 0);
+        break;
+    }
 }
 
-__attribute__((naked)) void STWI_set_timer(u8 count)
+void STWI_set_timer(u8 count)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	ldr r2, _08291830\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08291834\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r1, _08291838\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	cmp r3, #0x50\n\t"
-        "	beq _08291858\n\t"
-        "	cmp r3, #0x50\n\t"
-        "	bgt _0829183C\n\t"
-        "	cmp r3, #0x32\n\t"
-        "	beq _08291846\n\t"
-        "	b _08291884\n\t"
-        "	.align 2, 0\n\t"
-        "_08291830: .4byte gSTWIStatus\n\t"
-        "_08291834: .4byte 0x04000100\n\t"
-        "_08291838: .4byte 0x04000208\n\t"
-        "_0829183C:\n\t"
-        "	cmp r5, #0x64\n\t"
-        "	beq _08291868\n\t"
-        "	cmp r5, #0x82\n\t"
-        "	beq _08291878\n\t"
-        "	b _08291884\n\t"
-        "_08291846:\n\t"
-        "	ldr r1, _08291854\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08291882\n\t"
-        "	.align 2, 0\n\t"
-        "_08291854: .4byte 0x0000FCCB\n\t"
-        "_08291858:\n\t"
-        "	ldr r1, _08291864\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08291882\n\t"
-        "	.align 2, 0\n\t"
-        "_08291864: .4byte 0x0000FAE0\n\t"
-        "_08291868:\n\t"
-        "	ldr r1, _08291874\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08291882\n\t"
-        "	.align 2, 0\n\t"
-        "_08291874: .4byte 0x0000F996\n\t"
-        "_08291878:\n\t"
-        "	ldr r1, _082918A0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #4\n\t"
-        "_08291882:\n\t"
-        "	str r0, [r1, #0xc]\n\t"
-        "_08291884:\n\t"
-        "	movs r0, #0xc3\n\t"
-        "	strh r0, [r7]\n\t"
-        "	ldr r2, _082918A4\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r1, _082918A8\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082918A0: .4byte 0x0000F7AD\n\t"
-        "_082918A4: .4byte 0x04000202\n\t"
-        "_082918A8: .4byte 0x04000208\n\t"
-        ".syntax divided\n\t"
-    );
+    vu16 *timerL = &REG_TMCNT_L(gSTWIStatus->timerSelect);
+    vu16 *timerH = &REG_TMCNT_H(gSTWIStatus->timerSelect);
+    REG_IME = 0;
+    // Each reload value is 0x10000 minus the timeout in 1024-cycle ticks (61 us each).
+    switch (count)
+    {
+    case 50:
+        *timerL = 0xFCCB;
+        gSTWIStatus->timerState = WAIT50MS;
+        break;
+    case 80:
+        *timerL = 0xFAE0;
+        gSTWIStatus->timerState = WAIT80MS;
+        break;
+    case 100:
+        *timerL = 0xF996;
+        gSTWIStatus->timerState = WAIT100MS;
+        break;
+    case 130:
+        *timerL = 0xF7AD;
+        gSTWIStatus->timerState = WAIT130MS;
+        break;
+    }
+    *timerH = TIMER_ENABLE | TIMER_INTR_ENABLE | TIMER_1024CLK;
+    REG_IF = INTR_FLAG_TIMER0 << gSTWIStatus->timerSelect;
+    REG_IME = 1;
 }
 
-__attribute__((naked)) void STWI_stop_timer(void)
+void STWI_stop_timer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _082918CC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0, #0xc]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _082918D0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _082918D4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_082918CC: .4byte gSTWIStatus\n\t"
-        "_082918D0: .4byte 0x04000100\n\t"
-        "_082918D4: .4byte 0x04000102\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->timerState = NOT_USED;
+    REG_TMCNT_L(gSTWIStatus->timerSelect) = 0;
+    REG_TMCNT_H(gSTWIStatus->timerSelect) = 0;
 }
 
-__attribute__((naked)) u16 STWI_init(u8 request)
+/*
+ * Set up STWI to send REQ. Returns 1 if error (see below).
+ */
+u16 STWI_init(u8 request)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	ldr r0, _08291904\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829190C\n\t"
-        "	ldr r0, _08291908\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	ldr r2, [r1, #0x18]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08291956\n\t"
-        "	ldrh r1, [r1, #0x12]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "	b _08291956\n\t"
-        "	.align 2, 0\n\t"
-        "_08291904: .4byte 0x04000208\n\t"
-        "_08291908: .4byte gSTWIStatus\n\t"
-        "_0829190C:\n\t"
-        "	ldr r4, _08291938\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x2c\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0829193C\n\t"
-        "	ldrh r0, [r2, #0x12]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r2, #0x12]\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r1, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0x18]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08291956\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "	b _08291956\n\t"
-        "	.align 2, 0\n\t"
-        "_08291938: .4byte gSTWIStatus\n\t"
-        "_0829193C:\n\t"
-        "	ldrb r0, [r2, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829195A\n\t"
-        "	ldrh r0, [r2, #0x12]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r2, #0x12]\n\t"
-        "	ldr r3, [r2, #0x18]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08291956\n\t"
-        "	ldrh r1, [r2, #0x12]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r3\n\t"
-        "_08291956:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _082919A2\n\t"
-        "_0829195A:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r6, [r0, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r1, [r0]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r1, [r0, #0xc]\n\t"
-        "	ldrb r2, [r0, #0x10]\n\t"
-        "	strb r1, [r0, #0x10]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r2, [r0, #0x12]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	strb r2, [r0, #0x15]\n\t"
-        "	ldr r1, _082919A8\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #0xc\n\t"
-        "	ldr r2, _082919AC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "_082919A2:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_082919A8: .4byte 0x04000134\n\t"
-        "_082919AC: .4byte 0x00005003\n\t"
-        ".syntax divided\n\t"
-    );
+    if (REG_IME == 0)
+    {
+        // Can't start sending if IME is disabled.
+        gSTWIStatus->error = ERR_REQ_CMD_IME_DISABLE;
+        if (gSTWIStatus->callbackM != NULL)
+            gSTWIStatus->callbackM(request, gSTWIStatus->error);
+        return TRUE;
+    }
+    else if (gSTWIStatus->sending == 1)
+    {
+        // Already sending something. Cancel and error.
+        gSTWIStatus->error = ERR_REQ_CMD_SENDING;
+        gSTWIStatus->sending = 0;
+        if (gSTWIStatus->callbackM != NULL)
+            gSTWIStatus->callbackM(request, gSTWIStatus->error);
+        return TRUE;
+    }
+    else if (gSTWIStatus->msMode == AGB_CLK_SLAVE)
+    {
+        // Can't send if clock slave
+        gSTWIStatus->error = ERR_REQ_CMD_CLOCK_SLAVE;
+        if (gSTWIStatus->callbackM != NULL)
+            gSTWIStatus->callbackM(request, gSTWIStatus->error);
+        return TRUE;
+    }
+    else
+    {
+        // Good to go, start sending
+        gSTWIStatus->sending = 1;
+        gSTWIStatus->reqActiveCommand = request;
+        gSTWIStatus->state = M_TxREQ;
+        gSTWIStatus->reqLength = 0;
+        gSTWIStatus->reqNext = 0;
+        gSTWIStatus->ackLength = 0;
+        gSTWIStatus->ackNext = 0;
+        gSTWIStatus->ackActiveCommand = 0;
+        gSTWIStatus->timerState = NOT_USED;
+        gSTWIStatus->timerActive = 0;
+        gSTWIStatus->error = 0;
+        gSTWIStatus->recoveryCount = 0;
+        REG_RCNT = R_SIO_MASTER_MODE | R_IF_ENABLE;
+        REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+        return FALSE;
+    }
 }
 
-__attribute__((naked)) s32 STWI_start_Command(void)
+s32 STWI_start_Command(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08291A08\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, [r0, #0x24]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	ldr r2, _08291A0C\n\t"
-        "	orrs r0, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	ldr r2, _08291A10\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, [r1, #0x24]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r4, _08291A14\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	strh r2, [r4]\n\t"
-        "	ldr r2, _08291A18\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	strh r3, [r4]\n\t"
-        "	ldr r1, _08291A1C\n\t"
-        "	ldr r2, _08291A20\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08291A08: .4byte gSTWIStatus\n\t"
-        "_08291A0C: .4byte 0x99660000\n\t"
-        "_08291A10: .4byte 0x04000120\n\t"
-        "_08291A14: .4byte 0x04000208\n\t"
-        "_08291A18: .4byte 0x04000200\n\t"
-        "_08291A1C: .4byte 0x04000128\n\t"
-        "_08291A20: .4byte 0x00005083\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 imeTemp;
+
+    gSTWIStatus->txPacket[0] = 0x99660000 | (gSTWIStatus->reqLength << 8) | gSTWIStatus->reqActiveCommand;
+    REG_SIODATA32 = gSTWIStatus->txPacket[0];
+    gSTWIStatus->state = M_TxREQ;
+    gSTWIStatus->reqNext = 1;
+    imeTemp = REG_IME;
+    REG_IME = 0;
+    REG_IE |= (INTR_FLAG_TIMER0 << gSTWIStatus->timerSelect);
+    REG_IE |= INTR_FLAG_SERIAL;
+    REG_IME = imeTemp;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_MULTI_BUSY | SIO_IN_SCK_2M | SIO_SCK_IN;
+    return 0;
 }
 
-__attribute__((naked)) s32 STWI_restart_Command(void)
+s32 STWI_restart_Command(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08291A3C\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #0x15]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _08291A40\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2, #0x15]\n\t"
-        "	bl STWI_start_Command\n\t"
-        "	b _08291A9A\n\t"
-        "	.align 2, 0\n\t"
-        "_08291A3C: .4byte gSTWIStatus\n\t"
-        "_08291A40:\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	cmp r0, #0x27\n\t"
-        "	beq _08291A52\n\t"
-        "	cmp r0, #0x25\n\t"
-        "	beq _08291A52\n\t"
-        "	cmp r0, #0x35\n\t"
-        "	beq _08291A52\n\t"
-        "	cmp r0, #0x37\n\t"
-        "	bne _08291A74\n\t"
-        "_08291A52:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r2, [r1, #0x18]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08291A9A\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	ldrh r1, [r1, #0x12]\n\t"
-        "	bl _call_via_r2\n\t"
-        "	b _08291A9A\n\t"
-        "_08291A74:\n\t"
-        "	ldrh r0, [r2, #0x12]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2, #0x12]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, [r1, #0x18]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08291A94\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	ldrh r1, [r1, #0x12]\n\t"
-        "	bl _call_via_r2\n\t"
-        "_08291A94:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08291A9A:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSTWIStatus->recoveryCount < 2)
+    {
+        gSTWIStatus->recoveryCount++;
+        STWI_start_Command();
+    }
+    else
+    {
+        if (gSTWIStatus->reqActiveCommand == ID_MS_CHANGE_REQ || gSTWIStatus->reqActiveCommand == ID_DATA_TX_AND_CHANGE_REQ || gSTWIStatus->reqActiveCommand == ID_UNK35_REQ || gSTWIStatus->reqActiveCommand == ID_RESUME_RETRANSMIT_AND_CHANGE_REQ)
+        {
+            gSTWIStatus->error = ERR_REQ_CMD_CLOCK_DRIFT;
+            gSTWIStatus->sending = 0;
+            if (gSTWIStatus->callbackM != NULL)
+                gSTWIStatus->callbackM(gSTWIStatus->reqActiveCommand, gSTWIStatus->error);
+        }
+        else
+        {
+            gSTWIStatus->error = ERR_REQ_CMD_CLOCK_DRIFT;
+            gSTWIStatus->sending = 0;
+            if (gSTWIStatus->callbackM != NULL)
+                gSTWIStatus->callbackM(gSTWIStatus->reqActiveCommand, gSTWIStatus->error);
+            gSTWIStatus->state = M_COMPLETE;
+        }
+    }
+    return 0;
 }
 
-__attribute__((naked)) s32 STWI_reset_ClockCounter(void)
+s32 STWI_reset_ClockCounter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _08291AD0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r1, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r2, [r0, #5]\n\t"
-        "	ldr r1, _08291AD4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #8\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r2, _08291AD8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r2, #0x7f\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08291AD0: .4byte gSTWIStatus\n\t"
-        "_08291AD4: .4byte 0x04000120\n\t"
-        "_08291AD8: .4byte 0x00005003\n\t"
-        ".syntax divided\n\t"
-    );
+    gSTWIStatus->state = S_RxREQ_HEADER;
+    gSTWIStatus->reqLength = 0;
+    gSTWIStatus->reqNext = 0;
+    REG_SIODATA32 = (1 << 31);
+    REG_SIOCNT = 0;
+    REG_SIOCNT = SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN;
+    // 0x5003 + 0x7F = 0x5082, which swaps SIO_SCK_IN for SIO_SCK_OUT | SIO_START:
+    // start a transfer as the clock slave.
+    REG_SIOCNT = (SIO_INTR_ENABLE | SIO_32BIT_MODE | SIO_IN_SCK_2M | SIO_SCK_IN) + 0x7F;
+    return 0;
 }

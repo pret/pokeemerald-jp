@@ -130,6628 +130,2195 @@ static const char version_string[] = "RFU_V" xstr(LIBRFU_VERSION);
 
 static const char str_checkMbootLL[] = "RFU-MBOOT";
 
-__attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p, bool8 copyInterruptToRam)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov ip, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r2, r1, #0x10\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r7, r3, #0x18\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	lsls r0, r0, #0x14\n\t"
-        "	ands r0, r4\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x12\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0829245C\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08292464\n\t"
-        "_0829245C:\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08292468\n\t"
-        "_08292464:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08292540\n\t"
-        "_08292468:\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08292474\n\t"
-        "	ldr r3, _08292470\n\t"
-        "	b _08292476\n\t"
-        "	.align 2, 0\n\t"
-        "_08292470: .4byte 0x00000E64\n\t"
-        "_08292474:\n\t"
-        "	ldr r3, _08292480\n\t"
-        "_08292476:\n\t"
-        "	cmp r2, r3\n\t"
-        "	bhs _08292484\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08292540\n\t"
-        "	.align 2, 0\n\t"
-        "_08292480: .4byte 0x00000504\n\t"
-        "_08292484:\n\t"
-        "	ldr r0, _08292548\n\t"
-        "	str r4, [r0]\n\t"
-        "	ldr r1, _0829254C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xb4\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08292550\n\t"
-        "	adds r0, #0x28\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r2, _08292554\n\t"
-        "	movs r1, #0xde\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r1, _08292558\n\t"
-        "	movs r3, #0xdf\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r5, #1\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "_082924B0:\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	subs r1, r5, #1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x70\n\t"
-        "	str r0, [r3]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _082924B0\n\t"
-        "	ldr r0, _08292550\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0xdc\n\t"
-        "	ldr r4, _08292558\n\t"
-        "	ldr r0, [r4, #0xc]\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	str r0, [r1]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl STWI_init_all\n\t"
-        "	bl rfu_STC_clearAPIVariables\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _08292554\n\t"
-        "	movs r2, #0\n\t"
-        "_082924F4:\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r2, [r0, #0x68]\n\t"
-        "	str r2, [r0, #0x6c]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r2, [r0, #0x14]\n\t"
-        "	str r2, [r0, #0x18]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _082924F4\n\t"
-        "	ldr r4, _0829255C\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r4, r0\n\t"
-        "	ldr r1, _08292550\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #8\n\t"
-        "	movs r3, #0x2f\n\t"
-        "	ldr r5, _08292560\n\t"
-        "_08292524:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r2, #2\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, r5\n\t"
-        "	bne _08292524\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #9\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "_08292540:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08292548: .4byte gRfuLinkStatus\n\t"
-        "_0829254C: .4byte gRfuStatic\n\t"
-        "_08292550: .4byte gRfuFixed\n\t"
-        "_08292554: .4byte gRfuSlotStatusNI\n\t"
-        "_08292558: .4byte gRfuSlotStatusUNI\n\t"
-        "_0829255C: .4byte rfu_STC_fastCopy\n\t"
-        "_08292560: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_clearAPIVariables(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _082925D8\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	strh r6, [r1]\n\t"
-        "	ldr r5, _082925DC\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r2, _082925E0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r4, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r4, _082925E4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _082925E8\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r6, [r0, #6]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl rfu_clearAllSlot\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r6, [r0, #9]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "_082925B8:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, #0x12\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _082925B8\n\t"
-        "	ldr r0, _082925D8\n\t"
-        "	strh r7, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082925D8: .4byte 0x04000208\n\t"
-        "_082925DC: .4byte gRfuStatic\n\t"
-        "_082925E0: .4byte 0x01000014\n\t"
-        "_082925E4: .4byte gRfuLinkStatus\n\t"
-        "_082925E8: .4byte 0x0100005A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_PARENT_resumeRetransmitAndChange(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _082925FC\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_ResumeRetransmitAndChangeREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082925FC: .4byte rfu_STC_REQ_callback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_UNI_PARENT_getDRAC_ACK(u8 *ackFlag)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r5, _08292618\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0829261C\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	b _08292642\n\t"
-        "	.align 2, 0\n\t"
-        "_08292618: .4byte gRfuLinkStatus\n\t"
-        "_0829261C:\n\t"
-        "	bl rfu_getSTWIRecvBuffer\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x28\n\t"
-        "	beq _0829262C\n\t"
-        "	cmp r0, #0x36\n\t"
-        "	bne _08292640\n\t"
-        "_0829262C:\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292638\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	b _0829263A\n\t"
-        "_08292638:\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "_0829263A:\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08292642\n\t"
-        "_08292640:\n\t"
-        "	movs r0, #0x10\n\t"
-        "_08292642:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_setTimerInterrupt(u8 timerNo, IntrFunc *timerIntrTable_p)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl STWI_init_timer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 *rfu_getSTWIRecvBuffer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08292668\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08292668: .4byte gRfuFixed\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_setMSCCallback(void (*callback)(u16 REQ_commandID))
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl STWI_set_Callback_S\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_setREQCallback(void (*callback)(u16 REQ_commandID, u16 REQ_result))
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _08292690\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r1, [r0]\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl rfu_enableREQCallback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292690: .4byte gRfuFixed\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_enableREQCallback(bool8 enable)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082926AC\n\t"
-        "	ldr r0, _082926A8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	b _082926B6\n\t"
-        "	.align 2, 0\n\t"
-        "_082926A8: .4byte gRfuStatic\n\t"
-        "_082926AC:\n\t"
-        "	ldr r0, _082926BC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0xf7\n\t"
-        "	ands r0, r1\n\t"
-        "_082926B6:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082926BC: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_STC_REQ_callback(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	ldr r0, _082926F4\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	ldr r0, _082926F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r4, [r0, #0x1c]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082926EE\n\t"
-        "	ldr r0, _082926FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "_082926EE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082926F4: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_082926F8: .4byte gRfuStatic\n\t"
-        "_082926FC: .4byte gRfuFixed\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_defaultCallback(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r3, r1, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0829275C\n\t"
-        "	ldr r0, _08292764\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829272A\n\t"
-        "	ldr r0, _08292768\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "_0829272A:\n\t"
-        "	ldr r0, _0829276C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	orrs r5, r1\n\t"
-        "	movs r4, #0\n\t"
-        "_08292738:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	asrs r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829274A\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl rfu_STC_removeLinkData\n\t"
-        "_0829274A:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _08292738\n\t"
-        "	ldr r0, _0829276C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0829275C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292764: .4byte gRfuStatic\n\t"
-        "_08292768: .4byte gRfuFixed\n\t"
-        "_0829276C: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_waitREQComplete(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	ldr r0, _08292780\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #0x1c]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08292780: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_RFUStatus(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292794\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SystemStatusREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292794: .4byte rfu_STC_REQ_callback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_getRFUStatus(u8 *rfuState)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r5, _082927B0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x93\n\t"
-        "	beq _082927B4\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _082927CE\n\t"
-        "	.align 2, 0\n\t"
-        "_082927B0: .4byte gRfuFixed\n\t"
-        "_082927B4:\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082927C8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	b _082927CA\n\t"
-        "_082927C8:\n\t"
-        "	movs r0, #0xff\n\t"
-        "_082927CA:\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "_082927CE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-// RFU multiboot name and checksum use the fixed IWRAM handoff offsets.
-__attribute__((naked)) u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _082927DC\n\t"
-        "	ldr r3, _082927E0\n\t"
-        "	b _082927EE\n\t"
-        "	.align 2, 0\n\t"
-        "_082927DC: .4byte str_checkMbootLL\n\t"
-        "_082927E0: .4byte 0x03000000 + 0xF0\n\t"
-        "_082927E4:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08292844\n\t"
-        "_082927EE:\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _082927E4\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_082927FC:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x59\n\t"
-        "	bls _082927FC\n\t"
-        "	ldr r0, _08292838\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _08292844\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #0x12\n\t"
-        "	ldr r1, _0829283C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x5a\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _08292840\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08292846\n\t"
-        "	.align 2, 0\n\t"
-        "_08292838: .4byte 0x03000000 + 0xFA\n\t"
-        "_0829283C: .4byte gRfuLinkStatus\n\t"
-        "_08292840: .4byte gRfuStatic\n\t"
-        "_08292844:\n\t"
-        "	movs r0, #1\n\t"
-        "_08292846:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_stopMode(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0829286C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292874\n\t"
-        "	movs r0, #0x3d\n\t"
-        "	movs r1, #6\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	ldr r0, _08292870\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #0x12]\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	b _082928EA\n\t"
-        "	.align 2, 0\n\t"
-        "_0829286C: .4byte 0x04000208\n\t"
-        "_08292870: .4byte gSTWIStatus\n\t"
-        "_08292874:\n\t"
-        "	bl AgbRFU_SoftReset\n\t"
-        "	bl rfu_STC_clearAPIVariables\n\t"
-        "	movs r0, #8\n\t"
-        "	bl AgbRFU_checkID\n\t"
-        "	ldr r1, _082928C4\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _082928D8\n\t"
-        "	ldr r0, _082928C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _082928CC\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0x83\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _082928D0\n\t"
-        "	ldr r3, _082928D4\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _082928B2\n\t"
-        "_082928AA:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, r2\n\t"
-        "	bls _082928AA\n\t"
-        "_082928B2:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_StopModeREQ\n\t"
-        "	b _082928EA\n\t"
-        "	.align 2, 0\n\t"
-        "_082928C4: .4byte 0x00008001\n\t"
-        "_082928C8: .4byte gSTWIStatus\n\t"
-        "_082928CC: .4byte 0x04000100\n\t"
-        "_082928D0: .4byte 0x0105FFFF\n\t"
-        "_082928D4: .4byte rfu_CB_stopMode + 1\n\t"
-        "_082928D8:\n\t"
-        "	ldr r1, _082928F0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x3d\n\t"
-        "	movs r1, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_082928EA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082928F0: .4byte 0x04000128\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_stopMode(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0829290E\n\t"
-        "	ldr r1, _0829291C\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0829290E:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829291C: .4byte 0x04000128\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u32 rfu_REQBN_softReset_and_checkID(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292930\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292934\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _08292954\n\t"
-        "	.align 2, 0\n\t"
-        "_08292930: .4byte 0x04000208\n\t"
-        "_08292934:\n\t"
-        "	bl AgbRFU_SoftReset\n\t"
-        "	bl rfu_STC_clearAPIVariables\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	bl AgbRFU_checkID\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08292952\n\t"
-        "	ldr r1, _08292958\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08292952:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_08292954:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08292958: .4byte 0x04000128\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_reset(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0829296C\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_ResetREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829296C: .4byte rfu_CB_reset + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_reset(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08292984\n\t"
-        "	bl rfu_STC_clearAPIVariables\n\t"
-        "_08292984:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_configSystem(u16 availSlotFlag, u8 maxMFrame, u8 mcTimer)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	ldr r0, _082929CC\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r4, r0\n\t"
-        "	movs r0, #0x3c\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl STWI_send_SystemConfigREQ\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _082929D4\n\t"
-        "	ldr r0, _082929D0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x1a]\n\t"
-        "	b _082929EE\n\t"
-        "	.align 2, 0\n\t"
-        "_082929CC: .4byte rfu_STC_REQ_callback + 1\n\t"
-        "_082929D0: .4byte gRfuStatic\n\t"
-        "_082929D4:\n\t"
-        "	ldr r5, _082929F4\n\t"
-        "	ldrh r4, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0x96\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl Div\n\t"
-        "	ldr r1, _082929F8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strh r0, [r1, #0x1a]\n\t"
-        "	strh r4, [r5]\n\t"
-        "_082929EE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082929F4: .4byte 0x04000208\n\t"
-        "_082929F8: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_configGameData(u8 mbootFlag, u16 serialNo, const u8 *gname, const u8 *uname)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r2, r1, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0]\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08292A22\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r2, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	orrs r2, r1\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "_08292A22:\n\t"
-        "	movs r2, #2\n\t"
-        "	ldr r0, _08292A84\n\t"
-        "	mov ip, r0\n\t"
-        "_08292A28:\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	bls _08292A28\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "_08292A42:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r1, #1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #7\n\t"
-        "	bls _08292A42\n\t"
-        "	mov r1, sp\n\t"
-        "	mvns r0, r3\n\t"
-        "	strb r0, [r1, #0xf]\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08292A6E\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "_08292A6E:\n\t"
-        "	mov r0, ip\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl STWI_send_GameConfigREQ\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292A84: .4byte rfu_CB_configGameData + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_configGameData(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08292B12\n\t"
-        "	ldr r0, _08292ACC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	ldr r0, _08292AD0\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	ldrb r2, [r1, #4]\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	adds r5, #0x98\n\t"
-        "	strh r2, [r5]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	lsls r3, r0, #8\n\t"
-        "	orrs r3, r2\n\t"
-        "	strh r3, [r5]\n\t"
-        "	adds r4, r1, #6\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08292AD4\n\t"
-        "	eors r3, r1\n\t"
-        "	strh r3, [r5]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x97\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08292ADA\n\t"
-        "	.align 2, 0\n\t"
-        "_08292ACC: .4byte gSTWIStatus\n\t"
-        "_08292AD0: .4byte gRfuLinkStatus\n\t"
-        "_08292AD4:\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x97\n\t"
-        "	movs r0, #0\n\t"
-        "_08292ADA:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _08292B20\n\t"
-        "_08292AE0:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x9a\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xc\n\t"
-        "	bls _08292AE0\n\t"
-        "	adds r4, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _08292B20\n\t"
-        "_08292AFC:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xa9\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #7\n\t"
-        "	bls _08292AFC\n\t"
-        "_08292B12:\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292B20: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_startSearchChild(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r4, _08292B6C\n\t"
-        "	ldr r3, _08292B70\n\t"
-        "	movs r2, #0\n\t"
-        "_08292B2E:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _08292B2E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SystemStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08292B78\n\t"
-        "	ldr r0, _08292B74\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292B7E\n\t"
-        "	movs r0, #1\n\t"
-        "	bl rfu_STC_clearLinkStatus\n\t"
-        "	b _08292B7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08292B6C: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_08292B70: .4byte gRfuStatic\n\t"
-        "_08292B74: .4byte gRfuFixed\n\t"
-        "_08292B78:\n\t"
-        "	movs r0, #0x19\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_08292B7E:\n\t"
-        "	ldr r0, _08292B90\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SC_StartREQ\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292B90: .4byte rfu_CB_startSearchChild + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_startSearchChild(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08292BAC\n\t"
-        "	ldr r0, _08292BB8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "_08292BAC:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292BB8: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_clearLinkStatus(u8 parentChild)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl rfu_clearAllSlot\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08292BE4\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r4, _08292C18\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x14\n\t"
-        "	ldr r2, _08292C1C\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r5, [r0, #8]\n\t"
-        "_08292BE4:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, _08292C18\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "_08292BEC:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _08292BEC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #2]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #3]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292C18: .4byte gRfuLinkStatus\n\t"
-        "_08292C1C: .4byte 0x01000040\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_pollSearchChild(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292C30\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SC_PollingREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292C30: .4byte rfu_CB_pollAndEndSearchChild + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_endSearchChild(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292C44\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SC_EndREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292C44: .4byte rfu_CB_pollAndEndSearchChild + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_pollAndEndSearchChild(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r6, r1, #0x10\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _08292C5A\n\t"
-        "	bl rfu_STC_readChildList\n\t"
-        "_08292C5A:\n\t"
-        "	cmp r4, #0x1a\n\t"
-        "	bne _08292C9C\n\t"
-        "	ldr r5, _08292C90\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x94\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292CB8\n\t"
-        "	ldr r0, _08292C94\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SystemStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292CB8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _08292C98\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	adds r1, #0x94\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08292CB8\n\t"
-        "	.align 2, 0\n\t"
-        "_08292C90: .4byte gRfuLinkStatus\n\t"
-        "_08292C94: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_08292C98: .4byte gRfuFixed\n\t"
-        "_08292C9C:\n\t"
-        "	cmp r4, #0x1b\n\t"
-        "	bne _08292CB8\n\t"
-        "	ldr r0, _08292CC8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08292CB0\n\t"
-        "	adds r1, #0x94\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08292CB0:\n\t"
-        "	ldr r0, _08292CCC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "_08292CB8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292CC8: .4byte gRfuLinkStatus\n\t"
-        "_08292CCC: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_readChildList(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _08292D80\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r7, [r0, #1]\n\t"
-        "	adds r6, r0, #4\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08292D76\n\t"
-        "	ldr r0, _08292D84\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _08292D88\n\t"
-        "	mov ip, r1\n\t"
-        "_08292CEE:\n\t"
-        "	ldrb r4, [r6, #2]\n\t"
-        "	cmp r4, #3\n\t"
-        "	bhi _08292D6A\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	asrs r0, r4\n\t"
-        "	movs r5, #1\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292D6A\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	asrs r0, r4\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08292D6A\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x10\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	lsls r0, r4\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r3, r4, #5\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	strb r4, [r1, #0x16]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r5, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r1, #0x12\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08292D6A:\n\t"
-        "	subs r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r6, #4\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08292CEE\n\t"
-        "_08292D76:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292D80: .4byte gRfuFixed\n\t"
-        "_08292D84: .4byte gRfuStatic\n\t"
-        "_08292D88: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_startSearchParent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292D9C\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SP_StartREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292D9C: .4byte rfu_CB_startSearchParent + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_startSearchParent(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08292DB6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl rfu_STC_clearLinkStatus\n\t"
-        "_08292DB6:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_pollSearchParent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292DD4\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SP_PollingREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292DD4: .4byte rfu_CB_pollSearchParent\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08292DEC\n\t"
-        "	bl rfu_STC_readParentCandidateList\n\t"
-        "_08292DEC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_endSearchParent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292E0C\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SP_EndREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292E0C: .4byte rfu_STC_REQ_callback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_readParentCandidateList(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r5, _08292EB8\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #0x14\n\t"
-        "	ldr r2, _08292EBC\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _08292EC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r7, [r2, #1]\n\t"
-        "	adds r2, #4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r4, [r0, #8]\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08292F14\n\t"
-        "	mov ip, r5\n\t"
-        "	ldr r0, _08292EC4\n\t"
-        "	mov r8, r0\n\t"
-        "_08292E46:\n\t"
-        "	subs r0, r7, #7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r1, r2, #6\n\t"
-        "	adds r2, #0x13\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	mvns r0, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r2, #1\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r6, #1\n\t"
-        "_08292E60:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r2, #1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #7\n\t"
-        "	bls _08292E60\n\t"
-        "	cmp r4, r5\n\t"
-        "	bne _08292F08\n\t"
-        "	subs r2, #0x1c\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, #0x14\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r2, #2\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	adds r2, #2\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08292EC8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	b _08292ECA\n\t"
-        "	.align 2, 0\n\t"
-        "_08292EB8: .4byte gRfuLinkStatus\n\t"
-        "_08292EBC: .4byte 0x01000040\n\t"
-        "_08292EC0: .4byte gRfuFixed\n\t"
-        "_08292EC4: .4byte 0x00007FFF\n\t"
-        "_08292EC8:\n\t"
-        "	strb r3, [r4, #3]\n\t"
-        "_08292ECA:\n\t"
-        "	adds r2, #2\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x15\n\t"
-        "	adds r4, #6\n\t"
-        "_08292ED4:\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0xc\n\t"
-        "	bls _08292ED4\n\t"
-        "	adds r2, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "_08292EEC:\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #7\n\t"
-        "	bls _08292EEC\n\t"
-        "	mov r4, ip\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "_08292F08:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bhi _08292F14\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08292E46\n\t"
-        "_08292F14:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_startConnectParent(u16 pid)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r1, _08292F6C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08292F4C\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_08292F36:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bhi _08292F4C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08292F36\n\t"
-        "_08292F4C:\n\t"
-        "	cmp r2, #4\n\t"
-        "	bne _08292F54\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "_08292F54:\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08292F78\n\t"
-        "	ldr r0, _08292F70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r4, [r0, #0x1e]\n\t"
-        "	ldr r0, _08292F74\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl STWI_send_CP_StartREQ\n\t"
-        "	b _08292F80\n\t"
-        "	.align 2, 0\n\t"
-        "_08292F6C: .4byte gRfuLinkStatus\n\t"
-        "_08292F70: .4byte gRfuStatic\n\t"
-        "_08292F74: .4byte rfu_STC_REQ_callback + 1\n\t"
-        "_08292F78:\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_08292F80:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_pollConnectParent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08292F98\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_CP_PollingREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08292F98: .4byte rfu_CB_pollConnectParent + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_pollConnectParent(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x2c\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp, #0x28]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0829309E\n\t"
-        "	ldr r0, _08293058\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r5, [r0, #4]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	mov sl, r1\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829309E\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r1\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r4, _0829305C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829309E\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	bics r0, r2\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x94\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r3, _08293060\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	add r6, sp, #0x20\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "_0829301A:\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	lsls r4, r5, #5\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	ldrh r1, [r1, #0x1e]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08293072\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293068\n\t"
-        "	mov sb, sp\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x14\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r6]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, _08293064\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	b _0829307C\n\t"
-        "	.align 2, 0\n\t"
-        "_08293058: .4byte gRfuFixed\n\t"
-        "_0829305C: .4byte gRfuLinkStatus\n\t"
-        "_08293060: .4byte gRfuStatic\n\t"
-        "_08293064: .4byte 0x01000040\n\t"
-        "_08293068:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x14\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	mov sb, r2\n\t"
-        "	b _0829307C\n\t"
-        "_08293072:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _0829301A\n\t"
-        "_0829307C:\n\t"
-        "	cmp r5, #3\n\t"
-        "	bhi _0829309E\n\t"
-        "	ldr r4, _082930B8\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r5, r0, #5\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x14\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r1, [r0, #0x16]\n\t"
-        "_0829309E:\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	add sp, #0x2c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082930B8: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_getConnectParentStatus(u8 *status, u8 *connectSlotNo)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, _082930DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #0x60\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _082930E0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _082930EC\n\t"
-        "	.align 2, 0\n\t"
-        "_082930DC: .4byte gRfuFixed\n\t"
-        "_082930E0:\n\t"
-        "	adds r2, #6\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	movs r0, #0\n\t"
-        "_082930EC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_endConnectParent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0829311C\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_CP_EndREQ\n\t"
-        "	ldr r0, _08293120\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _08293118\n\t"
-        "	ldr r0, _08293124\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	ldrb r1, [r1, #6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08293118:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829311C: .4byte rfu_CB_pollConnectParent + 1\n\t"
-        "_08293120: .4byte gRfuFixed\n\t"
-        "_08293124: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_syncVBlank(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl rfu_NI_checkCommFailCounter\n\t"
-        "	ldr r0, _08293170\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08293200\n\t"
-        "	ldr r4, _08293174\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293146\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "_08293146:\n\t"
-        "	bl rfu_getMasterSlave\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293178\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08293186\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xb4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	b _08293182\n\t"
-        "	.align 2, 0\n\t"
-        "_08293170: .4byte gRfuLinkStatus\n\t"
-        "_08293174: .4byte gRfuStatic\n\t"
-        "_08293178:\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08293198\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_08293182:\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08293198\n\t"
-        "_08293186:\n\t"
-        "	ldr r3, _08293194\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0xfd\n\t"
-        "	ands r0, r1\n\t"
-        "	b _082931A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08293194: .4byte gRfuStatic\n\t"
-        "_08293198:\n\t"
-        "	ldr r3, _082931F4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "_082931A2:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293200\n\t"
-        "	ldrh r0, [r3, #0x20]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082931FC\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, _082931F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	orrs r5, r1\n\t"
-        "	movs r4, #0\n\t"
-        "_082931CA:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	asrs r0, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082931DC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl rfu_STC_removeLinkData\n\t"
-        "_082931DC:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _082931CA\n\t"
-        "	ldr r0, _082931F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08293202\n\t"
-        "	.align 2, 0\n\t"
-        "_082931F4: .4byte gRfuStatic\n\t"
-        "_082931F8: .4byte gRfuLinkStatus\n\t"
-        "_082931FC:\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r3, #0x20]\n\t"
-        "_08293200:\n\t"
-        "	movs r0, #0\n\t"
-        "_08293202:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossSlot, u8 *linkLossReason, u8 *parentBmLinkRecoverySlot)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	mov r2, r8\n\t"
-        "	strb r1, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r0, [r2, #0xc]\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r5, _082932A8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08293246\n\t"
-        "	b _082935D6\n\t"
-        "_08293246:\n\t"
-        "	ldr r0, _082932AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293252\n\t"
-        "	b _082935D6\n\t"
-        "_08293252:\n\t"
-        "	ldr r3, _082932B0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293268\n\t"
-        "	movs r0, #0xb4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "_08293268:\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293276\n\t"
-        "	strb r4, [r1, #6]\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "_08293276:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _082932B8\n\t"
-        "	ldr r0, _082932B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _082932A0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	strb r0, [r2]\n\t"
-        "_082932A0:\n\t"
-        "	movs r2, #2\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	b _08293310\n\t"
-        "	.align 2, 0\n\t"
-        "_082932A8: .4byte gRfuLinkStatus\n\t"
-        "_082932AC: .4byte gSTWIStatus\n\t"
-        "_082932B0: .4byte gRfuStatic\n\t"
-        "_082932B4: .4byte gRfuFixed\n\t"
-        "_082932B8:\n\t"
-        "	movs r0, #0x9b\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _08293308\n\t"
-        "	ldr r0, _08293364\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r6, [r0, #5]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	eors r6, r0\n\t"
-        "	ands r6, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r6, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "_082932DE:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	asrs r0, r5\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082932FE\n\t"
-        "	ldr r0, _08293368\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl rfu_STC_removeLinkData\n\t"
-        "_082932FE:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _082932DE\n\t"
-        "_08293308:\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293310\n\t"
-        "	b _082935D6\n\t"
-        "_08293310:\n\t"
-        "	ldr r4, _08293364\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r0, _0829336C\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_LinkStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293370\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r2, r0, #4\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _08293368\n\t"
-        "_08293344:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _08293344\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0829337C\n\t"
-        "	.align 2, 0\n\t"
-        "_08293364: .4byte gRfuFixed\n\t"
-        "_08293368: .4byte gRfuLinkStatus\n\t"
-        "_0829336C: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_08293370:\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	b _082935D8\n\t"
-        "_0829337C:\n\t"
-        "	ldr r1, _08293404\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082933A2\n\t"
-        "	subs r0, #4\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _08293408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bhi _082933A2\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "_082933A2:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r5\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _082933B6\n\t"
-        "	b _0829358A\n\t"
-        "_082933B6:\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08293498\n\t"
-        "	ldr r4, _08293408\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293498\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829348C\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0829340C\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _08293498\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	b _08293498\n\t"
-        "	.align 2, 0\n\t"
-        "_08293404: .4byte gRfuStatic\n\t"
-        "_08293408: .4byte gRfuLinkStatus\n\t"
-        "_0829340C:\n\t"
-        "	bl STWI_send_SystemStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293498\n\t"
-        "	ldr r0, _0829343C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293440\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	b _08293496\n\t"
-        "	.align 2, 0\n\t"
-        "_0829343C: .4byte gRfuFixed\n\t"
-        "_08293440:\n\t"
-        "	ldr r2, _08293488\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r2, #0x1a]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _08293498\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r2, [r2, #0xc]\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	bl STWI_send_DisconnectREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _08293498\n\t"
-        "	.align 2, 0\n\t"
-        "_08293488: .4byte gRfuStatic\n\t"
-        "_0829348C:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "_08293496:\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08293498:\n\t"
-        "	ldr r2, _082934F8\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r7, [r1]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _0829358A\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r4, r0, r5\n\t"
-        "	ldrb r3, [r4]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0829358A\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293506\n\t"
-        "	cmp r3, #0xa\n\t"
-        "	bls _08293500\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	bics r0, r6\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, _082934FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r3, [r0]\n\t"
-        "	b _0829358A\n\t"
-        "	.align 2, 0\n\t"
-        "_082934F8: .4byte gRfuLinkStatus\n\t"
-        "_082934FC: .4byte gRfuStatic\n\t"
-        "_08293500:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0829358A\n\t"
-        "_08293506:\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	orrs r0, r2\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829358A\n\t"
-        "	bl STWI_send_SlotStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	ldr r0, _08293550\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r2, #8\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0829358A\n\t"
-        "	ldrh r4, [r2]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _08293558\n\t"
-        "	ldr r0, _08293554\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, #0x12\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08293558\n\t"
-        "	lsls r7, r5\n\t"
-        "	mov r0, sb\n\t"
-        "	orrs r0, r7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	b _08293586\n\t"
-        "	.align 2, 0\n\t"
-        "_08293550: .4byte gRfuFixed\n\t"
-        "_08293554: .4byte gRfuStatic\n\t"
-        "_08293558:\n\t"
-        "	adds r2, #4\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0829358A\n\t"
-        "	ldrh r4, [r2]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _08293558\n\t"
-        "	ldr r0, _082935E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, #0x12\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08293558\n\t"
-        "	movs r0, #1\n\t"
-        "	lsls r0, r5\n\t"
-        "	mov r1, sb\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "_08293586:\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "_0829358A:\n\t"
-        "	ldr r0, _082935EC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ands r0, r1\n\t"
-        "	ands r6, r0\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _082935A4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl rfu_STC_removeLinkData\n\t"
-        "_082935A4:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bhi _082935B0\n\t"
-        "	b _0829337C\n\t"
-        "_082935B0:\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _082935C0\n\t"
-        "	mov r0, sb\n\t"
-        "	bl STWI_send_DisconnectREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "_082935C0:\n\t"
-        "	ldr r1, _082935F0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "_082935D6:\n\t"
-        "	movs r0, #0\n\t"
-        "_082935D8:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_082935E8: .4byte gRfuStatic\n\t"
-        "_082935EC: .4byte gRfuLinkStatus\n\t"
-        "_082935F0: .4byte gRfuFixed\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_removeLinkData(u8 bmConnectedPartnerId, u8 bmDisconnect)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov ip, r1\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r7\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _082936A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xe\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _082936A8\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	ands r0, r6\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293632\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293632\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "_08293632:\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	mvns r5, r6\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _082936AC\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829365A\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r3]\n\t"
-        "_0829365A:\n\t"
-        "	mov r0, ip\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293698\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r7, #5\n\t"
-        "	adds r0, #0x14\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _082936B0\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	ands r5, r0\n\t"
-        "	strb r5, [r1, #7]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strb r4, [r0]\n\t"
-        "_08293698:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082936A4: .4byte gRfuStatic\n\t"
-        "_082936A8: .4byte gRfuLinkStatus\n\t"
-        "_082936AC: .4byte 0x00FF00FF\n\t"
-        "_082936B0: .4byte 0x01000010\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_disconnect(u8 bmDisconnectSlot)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r2, _082936F8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293738\n\t"
-        "	ldr r0, _082936FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strb r4, [r1, #5]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _08293700\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293700\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293738\n\t"
-        "	movs r0, #0x30\n\t"
-        "	movs r1, #0\n\t"
-        "	bl rfu_CB_disconnect\n\t"
-        "	b _08293738\n\t"
-        "	.align 2, 0\n\t"
-        "_082936F8: .4byte gRfuLinkStatus\n\t"
-        "_082936FC: .4byte gRfuStatic\n\t"
-        "_08293700:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829372C\n\t"
-        "	ldr r0, _08293728\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SC_EndREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0829372C\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	b _08293738\n\t"
-        "	.align 2, 0\n\t"
-        "_08293728: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_0829372C:\n\t"
-        "	ldr r0, _08293740\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl STWI_send_DisconnectREQ\n\t"
-        "_08293738:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293740: .4byte rfu_CB_disconnect\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_disconnect(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bne _08293780\n\t"
-        "	ldr r0, _08293814\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293780\n\t"
-        "	ldr r0, _08293818\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SystemStatusREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293780\n\t"
-        "	ldr r0, _0829381C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293780\n\t"
-        "	movs r5, #0\n\t"
-        "_08293780:\n\t"
-        "	ldr r3, _08293820\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, _08293814\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	ldr r0, _0829381C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _082937CE\n\t"
-        "	movs r4, #0\n\t"
-        "_082937A8:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r4\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08293820\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082937C4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl rfu_STC_removeLinkData\n\t"
-        "_082937C4:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _082937A8\n\t"
-        "_082937CE:\n\t"
-        "	ldr r0, _08293814\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	orrs r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082937E0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r2]\n\t"
-        "_082937E0:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	ldr r0, _08293820\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829380E\n\t"
-        "	ldr r0, _08293818\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_SC_StartREQ\n\t"
-        "	bl STWI_poll_CommandEnd\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0829380E\n\t"
-        "	movs r0, #0x19\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_0829380E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293814: .4byte gRfuLinkStatus\n\t"
-        "_08293818: .4byte rfu_CB_defaultCallback\n\t"
-        "_0829381C: .4byte gRfuFixed\n\t"
-        "_08293820: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_CHILD_startConnectRecovery(u8 bmRecoverySlot)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _08293874\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r5, [r0, #5]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r5\n\t"
-        "	ldr r2, _08293878\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293852\n\t"
-        "	movs r1, #1\n\t"
-        "_0829383E:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bhi _08293852\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	asrs r0, r4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829383E\n\t"
-        "_08293852:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	ldr r0, _0829387C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #5\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	adds r1, #0x94\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl STWI_send_CPR_StartREQ\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293874: .4byte gRfuStatic\n\t"
-        "_08293878: .4byte rfu_STC_REQ_callback\n\t"
-        "_0829387C: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_CHILD_pollConnectRecovery(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08293890\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_CPR_PollingREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293890: .4byte rfu_CB_CHILD_pollConnectRecovery\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_CHILD_pollConnectRecovery(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08293918\n\t"
-        "	ldr r0, _0829392C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293918\n\t"
-        "	ldr r0, _08293930\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08293918\n\t"
-        "	ldr r1, _08293934\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r7, [r0]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	mov ip, r4\n\t"
-        "_082938CE:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r4\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	ands r0, r3\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293908\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	bics r0, r3\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, ip\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08293908:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _082938CE\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "_08293918:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829392C: .4byte gRfuFixed\n\t"
-        "_08293930: .4byte gRfuStatic\n\t"
-        "_08293934: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_CHILD_getConnectRecoveryStatus(u8 *status)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _08293958\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #0x4d\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _0829395C\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _08293962\n\t"
-        "	.align 2, 0\n\t"
-        "_08293958: .4byte gRfuFixed\n\t"
-        "_0829395C:\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "_08293962:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_CHILD_endConnectRecovery(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08293978\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_CPR_EndREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293978: .4byte rfu_CB_CHILD_pollConnectRecovery\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 size)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	subs r2, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _082939A0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08293992:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r1, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, r4\n\t"
-        "	bne _08293992\n\t"
-        "_082939A0:\n\t"
-        "	str r3, [r5]\n\t"
-        "	str r1, [r6]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_changeMasterSlave(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl STWI_read_status\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _082939CC\n\t"
-        "	ldr r0, _082939C8\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_MS_ChangeREQ\n\t"
-        "	b _082939D4\n\t"
-        "	.align 2, 0\n\t"
-        "_082939C8: .4byte rfu_STC_REQ_callback\n\t"
-        "_082939CC:\n\t"
-        "	movs r0, #0x27\n\t"
-        "	movs r1, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_082939D4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 rfu_getMasterSlave(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl STWI_read_status\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08293A06\n\t"
-        "	ldr r0, _08293A0C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293A06\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #0x27\n\t"
-        "	beq _08293A04\n\t"
-        "	cmp r0, #0x25\n\t"
-        "	beq _08293A04\n\t"
-        "	cmp r0, #0x37\n\t"
-        "	bne _08293A06\n\t"
-        "_08293A04:\n\t"
-        "	movs r2, #0\n\t"
-        "_08293A06:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08293A0C: .4byte gSTWIStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_clearAllSlot(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _08293A94\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #2\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_08293A2C:\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r7, [r0]\n\t"
-        "	ldr r0, _08293A98\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldr r2, _08293A9C\n\t"
-        "	bl CpuSet\n\t"
-        "	strh r7, [r6]\n\t"
-        "	ldr r0, _08293AA0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, _08293AA4\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r3, _08293AA8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x10\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _08293A2C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x57\n\t"
-        "	strb r0, [r2, #0xf]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r1, [r0, #6]\n\t"
-        "	ldr r0, _08293AAC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r1, [r0, #2]\n\t"
-        "	ldr r0, _08293A94\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293A94: .4byte 0x04000208\n\t"
-        "_08293A98: .4byte gRfuSlotStatusNI\n\t"
-        "_08293A9C: .4byte 0x01000034\n\t"
-        "_08293AA0: .4byte gRfuSlotStatusUNI\n\t"
-        "_08293AA4: .4byte 0x0100000A\n\t"
-        "_08293AA8: .4byte gRfuLinkStatus\n\t"
-        "_08293AAC: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_releaseFrame(u8 bm_slot_id, u8 send_recv, struct NIComm *NI_comm)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	ldr r0, _08293AE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293AF0\n\t"
-        "	ldr r6, _08293AEC\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08293ADC\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r1, #0xf]\n\t"
-        "	ldrh r4, [r4, #0x2e]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r1, #0xf]\n\t"
-        "_08293ADC:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r1, #0xf]\n\t"
-        "	adds r0, #3\n\t"
-        "	strb r0, [r1, #0xf]\n\t"
-        "	b _08293B10\n\t"
-        "	.align 2, 0\n\t"
-        "_08293AE8: .4byte gRfuStatic\n\t"
-        "_08293AEC: .4byte gRfuLinkStatus\n\t"
-        "_08293AF0:\n\t"
-        "	ldr r6, _08293B18\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08293B04\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrh r4, [r4, #0x2e]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08293B04:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08293B10:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08293B18: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_clearSlot(u8 connTypeFlag, u8 slotStatusIndex)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _08293B3C\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293CB4\n\t"
-        "_08293B3C:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293B4C\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293CB4\n\t"
-        "_08293B4C:\n\t"
-        "	ldr r1, _08293B90\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	mov r2, r8\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293C14\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, _08293B94\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov sb, r0\n\t"
-        "_08293B6A:\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08293B9C\n\t"
-        "	movs r0, #4\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293BBC\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	ldr r0, _08293B98\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	b _08293BBC\n\t"
-        "	.align 2, 0\n\t"
-        "_08293B90: .4byte 0x04000208\n\t"
-        "_08293B94: .4byte gRfuSlotStatusNI\n\t"
-        "_08293B98: .4byte gRfuLinkStatus\n\t"
-        "_08293B9C:\n\t"
-        "	movs r0, #8\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293BBC\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0x34\n\t"
-        "	ldr r0, _08293C50\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	lsls r1, r7\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "_08293BBC:\n\t"
-        "	adds r6, r3, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08293C0C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293BFC\n\t"
-        "	lsls r1, r3, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x2c\n\t"
-        "	movs r5, #1\n\t"
-        "	movs r3, #0\n\t"
-        "_08293BE6:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	asrs r0, r1\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293BF2\n\t"
-        "	strh r3, [r4, #2]\n\t"
-        "_08293BF2:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _08293BE6\n\t"
-        "_08293BFC:\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldr r2, _08293C54\n\t"
-        "	bl CpuSet\n\t"
-        "_08293C0C:\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #1\n\t"
-        "	bls _08293B6A\n\t"
-        "_08293C14:\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r4, r8\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293C8A\n\t"
-        "	ldr r1, _08293C58\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293C7C\n\t"
-        "	ldr r0, _08293C5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293C60\n\t"
-        "	ldr r2, _08293C50\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #0xf]\n\t"
-        "	adds r0, #3\n\t"
-        "	ldrb r4, [r3, #4]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r1, #0xf]\n\t"
-        "	b _08293C72\n\t"
-        "	.align 2, 0\n\t"
-        "_08293C50: .4byte gRfuLinkStatus\n\t"
-        "_08293C54: .4byte 0x0100001A\n\t"
-        "_08293C58: .4byte gRfuSlotStatusUNI\n\t"
-        "_08293C5C: .4byte gRfuStatic\n\t"
-        "_08293C60:\n\t"
-        "	ldr r2, _08293CC4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #2\n\t"
-        "	ldrb r4, [r3, #4]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08293C72:\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "_08293C7C:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r2, _08293CC8\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl CpuSet\n\t"
-        "_08293C8A:\n\t"
-        "	movs r0, #2\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293CAC\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _08293CCC\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0xc\n\t"
-        "	ldr r2, _08293CD0\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "_08293CAC:\n\t"
-        "	ldr r0, _08293CD4\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "_08293CB4:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08293CC4: .4byte gRfuLinkStatus\n\t"
-        "_08293CC8: .4byte 0x01000006\n\t"
-        "_08293CCC: .4byte gRfuSlotStatusUNI\n\t"
-        "_08293CD0: .4byte 0x01000004\n\t"
-        "_08293CD4: .4byte 0x04000208\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_setRecvBuffer(u8 connType, u8 slotNo, void *buffer, u32 buffSize)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _08293CF4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293D2C\n\t"
-        "_08293CF4:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293D10\n\t"
-        "	ldr r0, _08293D0C\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r5, [r0, #0x68]\n\t"
-        "	str r6, [r0, #0x6c]\n\t"
-        "	b _08293D2A\n\t"
-        "	.align 2, 0\n\t"
-        "_08293D0C: .4byte gRfuSlotStatusNI\n\t"
-        "_08293D10:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08293D1E\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293D2C\n\t"
-        "_08293D1E:\n\t"
-        "	ldr r0, _08293D34\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r5, [r0, #0x14]\n\t"
-        "	str r6, [r0, #0x18]\n\t"
-        "_08293D2A:\n\t"
-        "	movs r0, #0\n\t"
-        "_08293D2C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08293D34: .4byte gRfuSlotStatusUNI\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_NI_setSendData(u8 bmSendSlot, u8 subFrameSize, const void *src, u32 size)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl rfu_STC_setSendData_org\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_UNI_setSendData(u8 bmSendSlot, const void *src, u8 size)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _08293D80\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08293D84\n\t"
-        "	adds r0, r2, #3\n\t"
-        "	b _08293D86\n\t"
-        "	.align 2, 0\n\t"
-        "_08293D80: .4byte gRfuLinkStatus\n\t"
-        "_08293D84:\n\t"
-        "	adds r0, r2, #2\n\t"
-        "_08293D86:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl rfu_STC_setSendData_org\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_NI_CHILD_setSendGameName(u8 slotNo, u8 subFrameSize)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	lsls r1, r0\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _08293DD0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r3, #0x98\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	bl rfu_STC_setSendData_org\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08293DD0: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) u16 rfu_STC_setSendData_org(u8 ni_or_uni, u8 bmSendSlot, u8 subFrameSize, const u8 *src, u32 dataSize)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r0, _08293E00\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _08293E08\n\t"
-        "	ldr r0, _08293E04\n\t"
-        "	b _08293FBE\n\t"
-        "	.align 2, 0\n\t"
-        "_08293E00: .4byte gRfuLinkStatus\n\t"
-        "_08293E04: .4byte 0x00000301\n\t"
-        "_08293E08:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293E16\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293FBE\n\t"
-        "_08293E16:\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08293E2C\n\t"
-        "	ldr r0, _08293E28\n\t"
-        "	b _08293FBE\n\t"
-        "	.align 2, 0\n\t"
-        "_08293E28: .4byte 0x00000401\n\t"
-        "_08293E2C:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293E38\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	b _08293E3A\n\t"
-        "_08293E38:\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "_08293E3A:\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293E48\n\t"
-        "	ldr r0, _08293E44\n\t"
-        "	b _08293FBE\n\t"
-        "	.align 2, 0\n\t"
-        "_08293E44: .4byte 0x00000402\n\t"
-        "_08293E48:\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r3\n\t"
-        "	ldr r4, _08293E78\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293E6A\n\t"
-        "	movs r1, #1\n\t"
-        "_08293E56:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bhi _08293E6A\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	asrs r0, r2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293E56\n\t"
-        "_08293E6A:\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08293E7C\n\t"
-        "	adds r1, #0xf\n\t"
-        "	b _08293E86\n\t"
-        "	.align 2, 0\n\t"
-        "_08293E78: .4byte llsf_struct\n\t"
-        "_08293E7C:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08293E88\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_08293E86:\n\t"
-        "	mov sb, r1\n\t"
-        "_08293E88:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r8, r0\n\t"
-        "	bhi _08293EA0\n\t"
-        "	cmp r8, r4\n\t"
-        "	bhi _08293EA6\n\t"
-        "_08293EA0:\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08293FBE\n\t"
-        "_08293EA6:\n\t"
-        "	ldr r1, _08293EF4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r7, #0\n\t"
-        "	strh r7, [r1]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08293EC0\n\t"
-        "	cmp r6, #0x40\n\t"
-        "	bne _08293F7C\n\t"
-        "_08293EC0:\n\t"
-        "	ldr r1, _08293EF8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x18]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #0x2d\n\t"
-        "	mov r2, ip\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [r2, #0x14]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	strb r3, [r0]\n\t"
-        "	strb r3, [r2, #0x1a]\n\t"
-        "	mov r2, r8\n\t"
-        "	subs r0, r2, r4\n\t"
-        "	mov r2, ip\n\t"
-        "	strh r0, [r2, #0x2e]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08293EFC\n\t"
-        "	strb r7, [r1]\n\t"
-        "	b _08293F00\n\t"
-        "	.align 2, 0\n\t"
-        "_08293EF4: .4byte 0x04000208\n\t"
-        "_08293EF8: .4byte gRfuSlotStatusNI\n\t"
-        "_08293EFC:\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08293F00:\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	mov r1, ip\n\t"
-        "	str r0, [r1, #0x30]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	str r2, [r1, #0x28]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, ip\n\t"
-        "	strb r1, [r0, #0x1f]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r4, ip\n\t"
-        "	adds r4, #0x1b\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r2, #0x21\n\t"
-        "	movs r5, #1\n\t"
-        "_08293F20:\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strb r6, [r0]\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _08293F20\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r5, #1\n\t"
-        "	ldr r4, _08293F74\n\t"
-        "	movs r1, #0\n\t"
-        "_08293F3A:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	asrs r0, r2\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293F4C\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "_08293F4C:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _08293F3A\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r2, #4]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	mov r1, r8\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _08293F78\n\t"
-        "	mov r2, ip\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _08293FB4\n\t"
-        "	.align 2, 0\n\t"
-        "_08293F74: .4byte gRfuSlotStatusNI\n\t"
-        "_08293F78: .4byte 0x00008021\n\t"
-        "_08293F7C:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08293FB4\n\t"
-        "	ldr r1, _08293FD0\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strb r3, [r1, #3]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	mov r2, r8\n\t"
-        "	subs r0, r2, r4\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	mov r2, r8\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	mov r2, sb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _08293FD4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "_08293FB4:\n\t"
-        "	ldr r0, _08293FD8\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "_08293FBE:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08293FD0: .4byte gRfuSlotStatusUNI\n\t"
-        "_08293FD4: .4byte 0x00008024\n\t"
-        "_08293FD8: .4byte 0x04000208\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_changeSendTarget(u8 connType, u8 slotStatusIndex, u8 bmNewTgtSlot)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	cmp r7, #3\n\t"
-        "	bls _08294000\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08294134\n\t"
-        "_08294000:\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _082940A0\n\t"
-        "	ldr r0, _08294090\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	add r0, ip\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	ldr r1, _08294094\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _082940B6\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	eors r3, r0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r2, r6\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _082940EE\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0829402E\n\t"
-        "	b _08294132\n\t"
-        "_0829402E:\n\t"
-        "	ldr r1, _08294098\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r8, r0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	mvns r1, r3\n\t"
-        "	str r1, [sp]\n\t"
-        "	lsls r4, r6, #0x18\n\t"
-        "	mov sl, r4\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r1, #0\n\t"
-        "_08294046:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	asrs r0, r2\n\t"
-        "	mov r4, sb\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829405A\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, ip\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "_0829405A:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _08294046\n\t"
-        "	ldr r0, _0829409C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	ands r2, r0\n\t"
-        "	strb r2, [r1, #4]\n\t"
-        "	strb r6, [r5, #0x1a]\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294086\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "	movs r0, #0x27\n\t"
-        "	strh r0, [r5]\n\t"
-        "_08294086:\n\t"
-        "	ldr r0, _08294098\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _08294132\n\t"
-        "	.align 2, 0\n\t"
-        "_08294090: .4byte gRfuSlotStatusNI\n\t"
-        "_08294094: .4byte 0x00008020\n\t"
-        "_08294098: .4byte 0x04000208\n\t"
-        "_0829409C: .4byte gRfuLinkStatus\n\t"
-        "_082940A0:\n\t"
-        "	cmp r3, #0x10\n\t"
-        "	bne _0829412C\n\t"
-        "	ldr r3, _082940BC\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldr r0, _082940C0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _082940C8\n\t"
-        "_082940B6:\n\t"
-        "	ldr r0, _082940C4\n\t"
-        "	b _08294134\n\t"
-        "	.align 2, 0\n\t"
-        "_082940BC: .4byte gRfuSlotStatusUNI\n\t"
-        "_082940C0: .4byte 0x00008024\n\t"
-        "_082940C4: .4byte 0x00000403\n\t"
-        "_082940C8:\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "_082940CE:\n\t"
-        "	cmp r2, r7\n\t"
-        "	beq _082940DC\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	orrs r3, r0\n\t"
-        "_082940DC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _082940CE\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	ands r2, r3\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _082940F8\n\t"
-        "_082940EE:\n\t"
-        "	ldr r0, _082940F4\n\t"
-        "	b _08294134\n\t"
-        "	.align 2, 0\n\t"
-        "_082940F4: .4byte 0x00000404\n\t"
-        "_082940F8:\n\t"
-        "	ldr r3, _08294124\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	mov r8, r0\n\t"
-        "	strh r2, [r3]\n\t"
-        "	ldr r4, _08294128\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r5, r1, r5\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	strb r6, [r0, #3]\n\t"
-        "	mov r2, r8\n\t"
-        "	strh r2, [r3]\n\t"
-        "	b _08294132\n\t"
-        "	.align 2, 0\n\t"
-        "_08294124: .4byte 0x04000208\n\t"
-        "_08294128: .4byte gRfuLinkStatus\n\t"
-        "_0829412C:\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08294134\n\t"
-        "_08294132:\n\t"
-        "	movs r0, #0\n\t"
-        "_08294134:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_NI_stopReceivingData(u8 slotStatusIndex)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _08294154\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _082941AE\n\t"
-        "_08294154:\n\t"
-        "	ldr r1, _08294180\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	adds r5, #0x34\n\t"
-        "	ldr r1, _08294184\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r1, [r2, #0x34]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082941A8\n\t"
-        "	ldr r0, _08294188\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0829418C\n\t"
-        "	movs r0, #0x48\n\t"
-        "	b _0829418E\n\t"
-        "	.align 2, 0\n\t"
-        "_08294180: .4byte gRfuSlotStatusNI\n\t"
-        "_08294184: .4byte 0x04000208\n\t"
-        "_08294188: .4byte 0x00008043\n\t"
-        "_0829418C:\n\t"
-        "	movs r0, #0x47\n\t"
-        "_0829418E:\n\t"
-        "	strh r0, [r2, #0x34]\n\t"
-        "	ldr r0, _082941B4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	lsls r1, r3\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "_082941A8:\n\t"
-        "	ldr r0, _082941B8\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "_082941AE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_082941B4: .4byte gRfuLinkStatus\n\t"
-        "_082941B8: .4byte 0x04000208\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 rfu_UNI_changeAndReadySendData(u8 slotStatusIndex, const void *src, u8 size)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _082941D4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	b _08294248\n\t"
-        "_082941D4:\n\t"
-        "	ldr r1, _082941E8\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r0, _082941EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _082941F4\n\t"
-        "	ldr r0, _082941F0\n\t"
-        "	b _08294248\n\t"
-        "	.align 2, 0\n\t"
-        "_082941E8: .4byte gRfuSlotStatusUNI\n\t"
-        "_082941EC: .4byte 0x00008024\n\t"
-        "_082941F0: .4byte 0x00000403\n\t"
-        "_082941F4:\n\t"
-        "	ldr r0, _08294208\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0829420C\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r6, #0xf\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	ldrb r1, [r1, #0xf]\n\t"
-        "	b _0829421A\n\t"
-        "	.align 2, 0\n\t"
-        "_08294208: .4byte gRfuLinkStatus\n\t"
-        "_0829420C:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r6, r1, r0\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "_0829421A:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, r5\n\t"
-        "	blo _08294244\n\t"
-        "	ldr r2, _08294240\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	str r7, [r4, #8]\n\t"
-        "	subs r0, r3, r5\n\t"
-        "	strb r0, [r6]\n\t"
-        "	strh r5, [r4, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	strh r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08294248\n\t"
-        "	.align 2, 0\n\t"
-        "_08294240: .4byte 0x04000208\n\t"
-        "_08294244:\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "_08294248:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_UNI_readySendData(u8 slotStatusIndex)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _0829426E\n\t"
-        "	ldr r1, _08294274\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _08294278\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0829426E\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "_0829426E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294274: .4byte gRfuSlotStatusUNI\n\t"
-        "_08294278: .4byte 0x00008024\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_UNI_clearRecvNewDataFlag(u8 slotStatusIndex)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _08294292\n\t"
-        "	ldr r1, _08294298\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x12]\n\t"
-        "_08294292:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294298: .4byte gRfuSlotStatusUNI\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _082942E8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _082942B0\n\t"
-        "	b _082943D6\n\t"
-        "_082942B0:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08294340\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	orrs r3, r1\n\t"
-        "	ldrb r0, [r2, #6]\n\t"
-        "	orrs r3, r0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08294340\n\t"
-        "	ldr r0, _082942EC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _082942D8\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r3, [r0, #7]\n\t"
-        "_082942D8:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082942F0\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	b _082942F6\n\t"
-        "	.align 2, 0\n\t"
-        "_082942E8: .4byte gRfuLinkStatus\n\t"
-        "_082942EC: .4byte gRfuStatic\n\t"
-        "_082942F0:\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #7]\n\t"
-        "_082942F6:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294308\n\t"
-        "	ldrb r1, [r1, #7]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829439A\n\t"
-        "_08294308:\n\t"
-        "	ldr r4, _0829432C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [r1, #0x68]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [r1, #0x78]\n\t"
-        "	ldr r0, _08294330\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08294334\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x68\n\t"
-        "	movs r1, #1\n\t"
-        "	bl STWI_send_DataTxREQ\n\t"
-        "	b _082943D6\n\t"
-        "	.align 2, 0\n\t"
-        "_0829432C: .4byte gRfuFixed\n\t"
-        "_08294330: .4byte rfu_CB_sendData3\n\t"
-        "_08294334:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x68\n\t"
-        "	movs r1, #1\n\t"
-        "	bl STWI_send_DataTxAndChangeREQ\n\t"
-        "	b _082943D6\n\t"
-        "_08294340:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0829434C\n\t"
-        "	bl rfu_constructSendLLFrame\n\t"
-        "_0829434C:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829439A\n\t"
-        "	ldr r0, _08294378\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08294384\n\t"
-        "	ldr r0, _0829437C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x68\n\t"
-        "	ldr r1, _08294380\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #0x24]\n\t"
-        "	adds r1, #4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl STWI_send_DataTxAndChangeREQ\n\t"
-        "	b _082943D6\n\t"
-        "	.align 2, 0\n\t"
-        "_08294378: .4byte rfu_CB_sendData\n\t"
-        "_0829437C: .4byte gRfuFixed\n\t"
-        "_08294380: .4byte gRfuStatic\n\t"
-        "_08294384:\n\t"
-        "	ldr r0, _082943BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x68\n\t"
-        "	ldr r1, _082943C0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #0x24]\n\t"
-        "	adds r1, #4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl STWI_send_DataTxREQ\n\t"
-        "_0829439A:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _082943D6\n\t"
-        "	ldr r0, _082943C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _082943CC\n\t"
-        "	ldr r0, _082943C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x1c]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _082943D6\n\t"
-        "	movs r0, #0x27\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _082943D6\n\t"
-        "	.align 2, 0\n\t"
-        "_082943BC: .4byte gRfuFixed\n\t"
-        "_082943C0: .4byte gRfuStatic\n\t"
-        "_082943C4: .4byte gRfuLinkStatus\n\t"
-        "_082943C8: .4byte gSTWIStatus\n\t"
-        "_082943CC:\n\t"
-        "	ldr r0, _082943DC\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_MS_ChangeREQ\n\t"
-        "_082943D6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082943DC: .4byte rfu_CB_sendData2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_sendData(UNUSED u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _0829444A\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08294468\n\t"
-        "	mov r8, r0\n\t"
-        "_082943F4:\n\t"
-        "	ldr r0, _0829446C\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294406\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "_08294406:\n\t"
-        "	ldr r0, _08294470\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, r8\n\t"
-        "	bne _08294440\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "	ldr r5, _08294474\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r4, #0x1a]\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	cmp r3, #1\n\t"
-        "	bne _0829443C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r3, r6\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	orrs r3, r0\n\t"
-        "	strb r3, [r1, #7]\n\t"
-        "_0829443C:\n\t"
-        "	movs r0, #0x26\n\t"
-        "	strh r0, [r4]\n\t"
-        "_08294440:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _082943F4\n\t"
-        "_0829444A:\n\t"
-        "	ldr r0, _08294474\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0xe]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	movs r0, #0x24\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294468: .4byte 0x00008020\n\t"
-        "_0829446C: .4byte gRfuSlotStatusUNI\n\t"
-        "_08294470: .4byte gRfuSlotStatusNI\n\t"
-        "_08294474: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_sendData2(UNUSED u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_sendData3(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0829449E\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	b _082944AA\n\t"
-        "_0829449E:\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _082944AA\n\t"
-        "	movs r0, #0xff\n\t"
-        "	movs r1, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "_082944AA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_constructSendLLFrame(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _0829455C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _082944C8\n\t"
-        "	b _082945CC\n\t"
-        "_082944C8:\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	orrs r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082945CC\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _08294560\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x6c\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _08294564\n\t"
-        "	mov sl, r1\n\t"
-        "_082944F2:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _08294568\n\t"
-        "	lsls r7, r6, #2\n\t"
-        "	adds r4, r7, r0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294512\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl rfu_STC_NI_constructLLSF\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_08294512:\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrh r1, [r2, #0x34]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0829452E\n\t"
-        "	adds r2, #0x34\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl rfu_STC_NI_constructLLSF\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r5, r5, r0\n\t"
-        "_0829452E:\n\t"
-        "	ldr r0, _0829456C\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _08294548\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl rfu_STC_UNI_constructLLSF\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r5, r5, r0\n\t"
-        "_08294548:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0829457C\n\t"
-        "	ldr r0, _0829455C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08294570\n\t"
-        "	add r8, r5\n\t"
-        "	b _0829457C\n\t"
-        "	.align 2, 0\n\t"
-        "_0829455C: .4byte gRfuLinkStatus\n\t"
-        "_08294560: .4byte gRfuFixed\n\t"
-        "_08294564: .4byte 0x00008024\n\t"
-        "_08294568: .4byte gRfuSlotStatusNI\n\t"
-        "_0829456C: .4byte gRfuSlotStatusUNI\n\t"
-        "_08294570:\n\t"
-        "	adds r0, r7, r6\n\t"
-        "	adds r0, #8\n\t"
-        "	lsls r5, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	orrs r2, r5\n\t"
-        "	mov r8, r2\n\t"
-        "_0829457C:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _082944F2\n\t"
-        "	ldr r6, _082945DC\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082945C6\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r5, _082945E0\n\t"
-        "	ldr r1, _082945E4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082945AE\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r3, #3\n\t"
-        "_082945A0:\n\t"
-        "	strb r4, [r2]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082945A0\n\t"
-        "_082945AE:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [r0, #0x68]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082945C6\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	subs r0, #0x6c\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	mov r8, r0\n\t"
-        "_082945C6:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [r0, #0x24]\n\t"
-        "_082945CC:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082945DC: .4byte gRfuStatic\n\t"
-        "_082945E0: .4byte gRfuLinkStatus\n\t"
-        "_082945E4: .4byte gRfuFixed\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *NI_comm)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	mov ip, r1\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r2, _08294664\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldr r1, _08294668\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r0, _0829466C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08294652\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x20\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r5, r4, #4\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r2, [r4, #0x28]\n\t"
-        "	ldr r0, [r4, #0x30]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	cmp r0, r2\n\t"
-        "	blo _08294652\n\t"
-        "	movs r7, #0\n\t"
-        "_08294630:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08294640\n\t"
-        "	strb r7, [r6]\n\t"
-        "_08294640:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r2, [r4, #0x28]\n\t"
-        "	ldr r0, [r4, #0x30]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _08294630\n\t"
-        "_08294652:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294670\n\t"
-        "	movs r5, #0\n\t"
-        "	b _082946B4\n\t"
-        "	.align 2, 0\n\t"
-        "_08294664: .4byte gRfuLinkStatus\n\t"
-        "_08294668: .4byte llsf_struct\n\t"
-        "_0829466C: .4byte 0x00008022\n\t"
-        "_08294670:\n\t"
-        "	ldr r0, _0829469C\n\t"
-        "	cmp sb, r0\n\t"
-        "	bne _082946A4\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x20\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r7, [r4, #0x2e]\n\t"
-        "	ldr r5, [r1]\n\t"
-        "	adds r2, r5, r7\n\t"
-        "	ldr r1, [r4, #0x28]\n\t"
-        "	ldr r0, [r4, #0x30]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bls _082946A0\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	b _082946B8\n\t"
-        "	.align 2, 0\n\t"
-        "_0829469C: .4byte 0x00008022\n\t"
-        "_082946A0:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	b _082946B8\n\t"
-        "_082946A4:\n\t"
-        "	ldrh r2, [r4, #0x2e]\n\t"
-        "	ldr r0, [r4, #0x14]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blo _082946B0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	b _082946B4\n\t"
-        "_082946B0:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_082946B4:\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #0x20\n\t"
-        "_082946B8:\n\t"
-        "	movs r3, #0xf\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r3, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r1, [r1, #3]\n\t"
-        "	lsls r3, r1\n\t"
-        "	ldrb r0, [r4, #0x1f]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	lsls r0, r2\n\t"
-        "	orrs r3, r0\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	mov r7, r8\n\t"
-        "	ldrb r7, [r7, #5]\n\t"
-        "	lsls r0, r7\n\t"
-        "	orrs r3, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x21\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r1, [r1, #6]\n\t"
-        "	lsls r0, r1\n\t"
-        "	orrs r3, r0\n\t"
-        "	orrs r3, r5\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldr r2, _08294774\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08294700\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	lsls r0, r0, #0x12\n\t"
-        "	orrs r3, r0\n\t"
-        "	str r3, [sp]\n\t"
-        "_08294700:\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	mov r7, r8\n\t"
-        "	ldrb r7, [r7]\n\t"
-        "	cmp r3, r7\n\t"
-        "	bhs _0829472A\n\t"
-        "_0829470C:\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, #1\n\t"
-        "	mov r7, ip\n\t"
-        "	str r1, [r7]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	blo _0829470C\n\t"
-        "_0829472A:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0829474A\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _08294778\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	ldr r3, [r1, #4]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl _call_via_r3\n\t"
-        "_0829474A:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r0, _0829477C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08294764\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08294764\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r6]\n\t"
-        "_08294764:\n\t"
-        "	ldr r0, _08294774\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08294780\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	strb r1, [r2, #0xe]\n\t"
-        "	b _0829478E\n\t"
-        "	.align 2, 0\n\t"
-        "_08294774: .4byte gRfuLinkStatus\n\t"
-        "_08294778: .4byte gRfuFixed\n\t"
-        "_0829477C: .4byte 0x00008022\n\t"
-        "_08294780:\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "_0829478E:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) u16 rfu_STC_UNI_constructLLSF(u8 bm_slot_id, u8 **dest_p)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _082947D0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082947CC\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082947D4\n\t"
-        "_082947CC:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08294870\n\t"
-        "	.align 2, 0\n\t"
-        "_082947D0: .4byte gRfuSlotStatusUNI\n\t"
-        "_082947D4:\n\t"
-        "	ldr r0, _0829484C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldr r1, _08294850\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	lsls r1, r0\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _082947FE\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #0x12\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [sp]\n\t"
-        "_082947FE:\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r1, _08294854\n\t"
-        "	mov ip, r1\n\t"
-        "	add r7, sp, #4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _08294826\n\t"
-        "_0829480E:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, #1\n\t"
-        "	str r1, [r6]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	cmp r3, r1\n\t"
-        "	blo _0829480E\n\t"
-        "_08294826:\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, ip\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrh r2, [r4, #4]\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl _call_via_r3\n\t"
-        "	ldr r0, _0829484C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08294858\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _08294864\n\t"
-        "	.align 2, 0\n\t"
-        "_0829484C: .4byte gRfuLinkStatus\n\t"
-        "_08294850: .4byte llsf_struct\n\t"
-        "_08294854: .4byte gRfuFixed\n\t"
-        "_08294858:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "_08294864:\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	ldrb r5, [r5]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_08294870:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_recvData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _082948B0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _082948A8\n\t"
-        "	ldr r2, _082948B4\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldrb r1, [r4, #6]\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r3, #3]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	ldr r0, _082948B8\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	bl STWI_send_DataRxREQ\n\t"
-        "_082948A8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082948B0: .4byte gRfuLinkStatus\n\t"
-        "_082948B4: .4byte gRfuStatic\n\t"
-        "_082948B8: .4byte rfu_CB_recvData\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_CB_recvData(u8 reqCommand, u16 reqResult)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _08294980\n\t"
-        "	ldr r0, _082948F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294980\n\t"
-        "	ldr r0, _082948FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strb r7, [r0, #1]\n\t"
-        "	ldr r0, _08294900\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08294904\n\t"
-        "	bl rfu_STC_PARENT_analyzeRecvPacket\n\t"
-        "	b _08294908\n\t"
-        "	.align 2, 0\n\t"
-        "_082948F8: .4byte gRfuFixed\n\t"
-        "_082948FC: .4byte gRfuStatic\n\t"
-        "_08294900: .4byte gRfuLinkStatus\n\t"
-        "_08294904:\n\t"
-        "	bl rfu_STC_CHILD_analyzeRecvPacket\n\t"
-        "_08294908:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08294998\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r3, _0829499C\n\t"
-        "_08294910:\n\t"
-        "	ldr r0, _082949A0\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	cmp r0, r8\n\t"
-        "	bne _08294962\n\t"
-        "	ldr r0, _082949A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	asrs r0, r6\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294962\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x34\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x61\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08294946\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r2, r6\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r1, #7]\n\t"
-        "_08294946:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r5, #0x1a]\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	movs r0, #0x46\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "_08294962:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _08294910\n\t"
-        "	ldr r0, _082949A4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294980\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	orrs r7, r0\n\t"
-        "_08294980:\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl rfu_STC_REQ_callback\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294998: .4byte 0x00008043\n\t"
-        "_0829499C: .4byte gRfuLinkStatus\n\t"
-        "_082949A0: .4byte gRfuSlotStatusNI\n\t"
-        "_082949A4: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_PARENT_analyzeRecvPacket(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _08294A38\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsrs r3, r0, #8\n\t"
-        "	movs r5, #0\n\t"
-        "	mov ip, r1\n\t"
-        "	movs r7, #0x1f\n\t"
-        "	ldr r4, _08294A3C\n\t"
-        "	movs r6, #1\n\t"
-        "_082949C2:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsrs r3, r3, #5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082949DE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	lsls r1, r5\n\t"
-        "	ldrb r2, [r0, #1]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "_082949DE:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _082949C2\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r6, #8\n\t"
-        "	movs r5, #0\n\t"
-        "_082949F6:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294A28\n\t"
-        "	adds r4, r1, #0\n\t"
-        "_08294A04:\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl rfu_STC_analyzeLLSF\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, r6, r0\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294A28\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294A04\n\t"
-        "_08294A28:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _082949F6\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294A38: .4byte gRfuFixed\n\t"
-        "_08294A3C: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_CHILD_analyzeRecvPacket(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08294A90\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xdc\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	movs r4, #0x7f\n\t"
-        "	ands r4, r0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r5, #8\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08294A60\n\t"
-        "	ldr r0, _08294A94\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "_08294A60:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_08294A66:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08294A88\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl rfu_STC_analyzeLLSF\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	subs r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294A66\n\t"
-        "_08294A88:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294A90: .4byte gRfuFixed\n\t"
-        "_08294A94: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) u16 rfu_STC_analyzeLLSF(u8 slot_id, u8 *src, u16 last_frame)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r3, r2, #0x10\n\t"
-        "	ldr r2, _08294ACC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mvns r0, r0\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldr r1, _08294AD0\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _08294AD4\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _08294CC6\n\t"
-        "	.align 2, 0\n\t"
-        "_08294ACC: .4byte gRfuLinkStatus\n\t"
-        "_08294AD0: .4byte llsf_struct\n\t"
-        "_08294AD4:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrb r3, [r6, #1]\n\t"
-        "	ldrb r1, [r6, #7]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhs _08294AFC\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_08294AE8:\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	lsls r0, r1\n\t"
-        "	orrs r5, r0\n\t"
-        "	adds r7, #1\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r2\n\t"
-        "	blo _08294AE8\n\t"
-        "_08294AFC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	lsrs r0, r3\n\t"
-        "	mov r3, r8\n\t"
-        "	ands r0, r3\n\t"
-        "	ldr r1, _08294BD4\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r3, sl\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r3, r2\n\t"
-        "	orrs r3, r0\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrb r1, [r6, #2]\n\t"
-        "	lsrs r0, r1\n\t"
-        "	ldrb r1, [r6, #8]\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ldr r4, _08294BD8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ands r2, r3\n\t"
-        "	orrs r2, r0\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrb r3, [r6, #3]\n\t"
-        "	lsrs r0, r3\n\t"
-        "	ldrb r1, [r6, #9]\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r3, _08294BDC\n\t"
-        "	ands r3, r2\n\t"
-        "	orrs r3, r0\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrb r1, [r6, #4]\n\t"
-        "	lsrs r0, r1\n\t"
-        "	ldrb r1, [r6, #0xa]\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r2, _08294BE0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	str r1, [sp]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldrb r2, [r6, #5]\n\t"
-        "	lsrs r1, r2\n\t"
-        "	ldrb r0, [r6, #0xb]\n\t"
-        "	ands r1, r0\n\t"
-        "	mov sb, sp\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	mov r3, sl\n\t"
-        "	ands r2, r3\n\t"
-        "	orrs r2, r1\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrb r1, [r6, #6]\n\t"
-        "	lsrs r0, r1\n\t"
-        "	ldrb r1, [r6, #0xc]\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r4, r2\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldrh r0, [r6, #0xe]\n\t"
-        "	ands r5, r0\n\t"
-        "	lsls r1, r5, #0x10\n\t"
-        "	ldr r0, _08294BE4\n\t"
-        "	ands r0, r4\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r6, [r6]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294BA2\n\t"
-        "	b _08294CC4\n\t"
-        "_08294BA2:\n\t"
-        "	ldr r2, _08294BE8\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08294C60\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	mov r5, ip\n\t"
-        "	asrs r0, r5\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294BBA\n\t"
-        "	b _08294CC4\n\t"
-        "_08294BBA:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08294BEC\n\t"
-        "	mov r0, ip\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl rfu_STC_UNI_receive\n\t"
-        "	b _08294CC4\n\t"
-        "	.align 2, 0\n\t"
-        "_08294BD4: .4byte 0xFFFFFF00\n\t"
-        "_08294BD8: .4byte 0xFFFF00FF\n\t"
-        "_08294BDC: .4byte 0xFF00FFFF\n\t"
-        "_08294BE0: .4byte 0x00FFFFFF\n\t"
-        "_08294BE4: .4byte 0x0000FFFF\n\t"
-        "_08294BE8: .4byte gRfuLinkStatus\n\t"
-        "_08294BEC:\n\t"
-        "	mov r5, sb\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294C00\n\t"
-        "	mov r0, ip\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl rfu_STC_NI_receive_Receiver\n\t"
-        "	b _08294CC4\n\t"
-        "_08294C00:\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _08294C18\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0x1a]\n\t"
-        "	mov r5, ip\n\t"
-        "	asrs r0, r5\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294C1C\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	b _08294C42\n\t"
-        "	.align 2, 0\n\t"
-        "_08294C18: .4byte gRfuSlotStatusNI\n\t"
-        "_08294C1C:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bhi _08294CC4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x1a]\n\t"
-        "	mov r2, ip\n\t"
-        "	asrs r0, r2\n\t"
-        "	movs r2, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294C1C\n\t"
-        "	ldr r3, _08294C5C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	mov r5, ip\n\t"
-        "_08294C42:\n\t"
-        "	asrs r0, r5\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294C1C\n\t"
-        "	cmp r4, #3\n\t"
-        "	bhi _08294CC4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, ip\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl rfu_STC_NI_receive_Sender\n\t"
-        "	b _08294CC4\n\t"
-        "	.align 2, 0\n\t"
-        "_08294C5C: .4byte gRfuLinkStatus\n\t"
-        "_08294C60:\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ands r5, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08294CC4\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #1\n\t"
-        "_08294C72:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	asrs r0, r4\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294CBA\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08294C8E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl rfu_STC_UNI_receive\n\t"
-        "	b _08294CBA\n\t"
-        "_08294C8E:\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08294CA0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl rfu_STC_NI_receive_Receiver\n\t"
-        "	b _08294CBA\n\t"
-        "_08294CA0:\n\t"
-        "	ldr r0, _08294CD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	asrs r0, r4\n\t"
-        "	ands r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294CBA\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl rfu_STC_NI_receive_Sender\n\t"
-        "_08294CBA:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _08294C72\n\t"
-        "_08294CC4:\n\t"
-        "	mov r0, sl\n\t"
-        "_08294CC6:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08294CD8: .4byte gRfuLinkStatus\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_UNI_receive(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *src)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r2, _08294D10\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	adds r5, #0xc\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldrh r2, [r6, #6]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _08294D18\n\t"
-        "	movs r0, #0x49\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	ldr r0, _08294D14\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	b _08294D66\n\t"
-        "	.align 2, 0\n\t"
-        "_08294D10: .4byte gRfuSlotStatusUNI\n\t"
-        "_08294D14: .4byte 0x00000701\n\t"
-        "_08294D18:\n\t"
-        "	ldrb r0, [r5, #7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294D30\n\t"
-        "	ldrb r0, [r5, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294D3C\n\t"
-        "	ldr r0, _08294D2C\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	b _08294D66\n\t"
-        "	.align 2, 0\n\t"
-        "_08294D2C: .4byte 0x00000709\n\t"
-        "_08294D30:\n\t"
-        "	ldrb r0, [r5, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294D3C\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "_08294D3C:\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _08294D84\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldrh r0, [r6, #6]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r2, [r6, #6]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _08294D88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	add r1, sp, #4\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl _call_via_r3\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5, #6]\n\t"
-        "	strh r4, [r5]\n\t"
-        "_08294D66:\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294D7A\n\t"
-        "	ldr r0, _08294D8C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	lsls r0, r7\n\t"
-        "	ldrb r1, [r2, #4]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "_08294D7A:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294D84: .4byte 0x00008042\n\t"
-        "_08294D88: .4byte gRfuFixed\n\t"
-        "_08294D8C: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_NI_receive_Sender(u8 NI_slot, u8 bm_flag, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r1, _08294E5C\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r2, [r6, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldrb r2, [r6, #2]\n\t"
-        "	cmp r2, #2\n\t"
-        "	bne _08294DCC\n\t"
-        "	ldr r0, _08294E60\n\t"
-        "	cmp sb, r0\n\t"
-        "	beq _08294DE6\n\t"
-        "_08294DCC:\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _08294DD6\n\t"
-        "	ldr r0, _08294E64\n\t"
-        "	cmp sb, r0\n\t"
-        "	beq _08294DE6\n\t"
-        "_08294DD6:\n\t"
-        "	movs r3, #0x1b\n\t"
-        "	add r3, ip\n\t"
-        "	mov r8, r3\n\t"
-        "	cmp r2, #3\n\t"
-        "	bne _08294E0A\n\t"
-        "	ldr r0, _08294E68\n\t"
-        "	cmp sb, r0\n\t"
-        "	bne _08294E0A\n\t"
-        "_08294DE6:\n\t"
-        "	ldrb r1, [r6, #4]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x21\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r7, #0x1b\n\t"
-        "	add r7, ip\n\t"
-        "	mov r8, r7\n\t"
-        "	ldrb r2, [r6, #5]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08294E0A\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r1, r3\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08294E0A:\n\t"
-        "	ldrb r2, [r6, #4]\n\t"
-        "	mov r7, r8\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r3, ip\n\t"
-        "	ldrb r1, [r3, #0x1a]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08294F06\n\t"
-        "	adds r3, #0x21\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r0, [r6, #4]\n\t"
-        "	add r0, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	mov r7, ip\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	ldr r2, _08294E6C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _08294EF8\n\t"
-        "	ldr r0, _08294E64\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08294E70\n\t"
-        "	ldrb r1, [r6, #4]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r3, #0x1d\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrh r2, [r7, #0x2e]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _08294E86\n\t"
-        "	.align 2, 0\n\t"
-        "_08294E5C: .4byte gRfuSlotStatusNI\n\t"
-        "_08294E60: .4byte 0x00008022\n\t"
-        "_08294E64: .4byte 0x00008021\n\t"
-        "_08294E68: .4byte 0x00008023\n\t"
-        "_08294E6C: .4byte 0x00007FDF\n\t"
-        "_08294E70:\n\t"
-        "	ldrb r2, [r6, #4]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov r3, ip\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	mov r7, ip\n\t"
-        "	ldrh r1, [r7, #0x2e]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_08294E86:\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	str r0, [r1, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294E9A\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08294F06\n\t"
-        "_08294E9A:\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x20\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r0]\n\t"
-        "	mov r7, ip\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	ldr r0, _08294EDC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08294EE4\n\t"
-        "	movs r4, #0\n\t"
-        "_08294EAE:\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrh r0, [r2, #0x2e]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	muls r2, r4, r2\n\t"
-        "	mov r7, ip\n\t"
-        "	ldr r0, [r7, #0x28]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _08294EAE\n\t"
-        "	ldr r0, [r7, #0x30]\n\t"
-        "	str r0, [r7, #0x14]\n\t"
-        "	ldr r0, _08294EE0\n\t"
-        "	strh r0, [r7]\n\t"
-        "	b _08294F06\n\t"
-        "	.align 2, 0\n\t"
-        "_08294EDC: .4byte 0x00008021\n\t"
-        "_08294EE0: .4byte 0x00008022\n\t"
-        "_08294EE4:\n\t"
-        "	strb r2, [r5]\n\t"
-        "	mov r0, ip\n\t"
-        "	str r2, [r0, #0x14]\n\t"
-        "	ldr r0, _08294EF4\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08294F06\n\t"
-        "	.align 2, 0\n\t"
-        "_08294EF4: .4byte 0x00008023\n\t"
-        "_08294EF8:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _08294F68\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08294F06\n\t"
-        "	ldr r0, _08294F6C\n\t"
-        "	mov r2, ip\n\t"
-        "	strh r0, [r2]\n\t"
-        "_08294F06:\n\t"
-        "	mov r3, ip\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _08294F30\n\t"
-        "	ldrb r2, [r6, #4]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x21\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r7, [sp]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _08294F30\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r2, sl\n\t"
-        "	asrs r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08294F56\n\t"
-        "_08294F30:\n\t"
-        "	ldr r4, _08294F70\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r0, _08294F74\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	mov r7, sl\n\t"
-        "	lsls r0, r7\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	ldr r3, _08294F78\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	strh r2, [r4]\n\t"
-        "_08294F56:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08294F68: .4byte 0x80230000\n\t"
-        "_08294F6C: .4byte 0x00008020\n\t"
-        "_08294F70: .4byte 0x04000208\n\t"
-        "_08294F74: .4byte gRfuStatic\n\t"
-        "_08294F78: .4byte gRfuSlotStatusNI\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_NI_receive_Receiver(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r1, _08294FDC\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x34\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r6, #4]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x55\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _08294FEC\n\t"
-        "	ldr r0, _08294FE0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	ldrh r1, [r4, #0x34]\n\t"
-        "	ldr r0, _08294FE4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08295032\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	strb r7, [r0]\n\t"
-        "	strb r7, [r3]\n\t"
-        "	ldr r0, _08294FE8\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	b _08295032\n\t"
-        "	.align 2, 0\n\t"
-        "_08294FDC: .4byte gRfuSlotStatusNI\n\t"
-        "_08294FE0: .4byte gRfuStatic\n\t"
-        "_08294FE4: .4byte 0x00008042\n\t"
-        "_08294FE8: .4byte 0x00008043\n\t"
-        "_08294FEC:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08295018\n\t"
-        "	ldr r0, _08295010\n\t"
-        "	cmp sb, r0\n\t"
-        "	bne _08295004\n\t"
-        "	ldr r0, [r5, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08295004\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl rfu_STC_NI_initSlot_asRecvDataEntity\n\t"
-        "_08295004:\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	ldr r0, _08295014\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08295032\n\t"
-        "	b _08295036\n\t"
-        "	.align 2, 0\n\t"
-        "_08295010: .4byte 0x00008041\n\t"
-        "_08295014: .4byte 0x00008042\n\t"
-        "_08295018:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08295032\n\t"
-        "	ldr r7, _082950E4\n\t"
-        "	cmp sb, r7\n\t"
-        "	beq _08295036\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl rfu_STC_NI_initSlot_asRecvControllData\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _082950D2\n\t"
-        "	movs r7, #1\n\t"
-        "_08295032:\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _0829508C\n\t"
-        "_08295036:\n\t"
-        "	ldrb r2, [r6, #5]\n\t"
-        "	ldrb r3, [r6, #4]\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x21\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0829508C\n\t"
-        "	ldr r0, _082950E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrh r2, [r6, #6]\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl _call_via_r3\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	ldr r0, _082950EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0829507C\n\t"
-        "	ldrb r0, [r6, #4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r5, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r5, #0x2e]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0829507C:\n\t"
-        "	ldrh r1, [r6, #6]\n\t"
-        "	ldr r0, [r5, #0x14]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	str r0, [r5, #0x14]\n\t"
-        "	ldrb r0, [r6, #4]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r6, #5]\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0829508C:\n\t"
-        "	ldrh r0, [r5, #0x18]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082950D2\n\t"
-        "	ldrb r0, [r6, #4]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x20\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _082950B4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x21\n\t"
-        "	ldrb r2, [r6, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _082950B4\n\t"
-        "	ldrb r6, [r6, #5]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _082950D2\n\t"
-        "_082950B4:\n\t"
-        "	ldr r3, _082950F0\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r0, _082950F4\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	strh r1, [r5, #2]\n\t"
-        "	strh r2, [r3]\n\t"
-        "_082950D2:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082950E4: .4byte 0x00008041\n\t"
-        "_082950E8: .4byte gRfuFixed\n\t"
-        "_082950EC: .4byte 0x00008042\n\t"
-        "_082950F0: .4byte 0x04000208\n\t"
-        "_082950F4: .4byte gRfuStatic\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvControllData(u8 bm_slot_id, struct NIComm *NI_comm)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _08295114\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov ip, r0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08295118\n\t"
-        "	movs r5, #3\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0xf\n\t"
-        "	b _08295120\n\t"
-        "	.align 2, 0\n\t"
-        "_08295114: .4byte gRfuLinkStatus\n\t"
-        "_08295118:\n\t"
-        "	movs r5, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	adds r1, r3, r0\n\t"
-        "_08295120:\n\t"
-        "	movs r7, #1\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	lsls r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	ldrh r3, [r2]\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0829517E\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bhs _08295158\n\t"
-        "	movs r0, #0x49\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _08295150\n\t"
-        "	strh r0, [r2, #0x18]\n\t"
-        "	ldr r0, _08295154\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	b _0829517E\n\t"
-        "	.align 2, 0\n\t"
-        "_08295150: .4byte 0x00000702\n\t"
-        "_08295154: .4byte gRfuStatic\n\t"
-        "_08295158:\n\t"
-        "	strh r3, [r2, #0x18]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [r2, #0x14]\n\t"
-        "	strb r7, [r2, #0x1f]\n\t"
-        "	strh r3, [r2, #0x2e]\n\t"
-        "	strb r4, [r2, #0x1a]\n\t"
-        "	ldr r0, _08295184\n\t"
-        "	strh r0, [r2]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	orrs r4, r0\n\t"
-        "	strb r4, [r1, #5]\n\t"
-        "_0829517E:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08295184: .4byte 0x00008041\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvDataEntity(u8 bm_slot_id, struct NIComm *NI_comm)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x2d\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _082951AC\n\t"
-        "	ldr r0, _082951A8\n\t"
-        "	lsls r1, r5, #5\n\t"
-        "	adds r1, #0x14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #4\n\t"
-        "	b _08295202\n\t"
-        "	.align 2, 0\n\t"
-        "_082951A8: .4byte gRfuLinkStatus\n\t"
-        "_082951AC:\n\t"
-        "	ldr r1, _082951F0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [r4, #0x30]\n\t"
-        "	ldr r0, [r2, #0x6c]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _08295200\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	lsls r1, r5\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _082951F4\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r2, [r3, #4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3, #4]\n\t"
-        "	ldr r0, _082951F8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	bics r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	ldr r0, _082951FC\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	movs r0, #0x47\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl rfu_STC_releaseFrame\n\t"
-        "	b _08295234\n\t"
-        "	.align 2, 0\n\t"
-        "_082951F0: .4byte gRfuSlotStatusNI\n\t"
-        "_082951F4: .4byte gRfuStatic\n\t"
-        "_082951F8: .4byte gRfuLinkStatus\n\t"
-        "_082951FC: .4byte 0x00000701\n\t"
-        "_08295200:\n\t"
-        "	ldr r0, [r2, #0x68]\n\t"
-        "_08295202:\n\t"
-        "	str r0, [r4, #4]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #0x21\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r5, r4, #4\n\t"
-        "_0829520E:\n\t"
-        "	adds r0, r6, r3\n\t"
-        "	strb r7, [r0]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	muls r2, r3, r2\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _0829520E\n\t"
-        "	ldr r0, [r4, #0x30]\n\t"
-        "	str r0, [r4, #0x14]\n\t"
-        "	ldr r0, _0829523C\n\t"
-        "	strh r0, [r4]\n\t"
-        "_08295234:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0829523C: .4byte 0x00008042\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_NI_checkCommFailCounter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _082952CC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	orrs r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082952C6\n\t"
-        "	ldr r1, _082952D0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _082952D4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsrs r7, r0, #4\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r4, _082952D8\n\t"
-        "_0829526A:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r3\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08295292\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08295292\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "_08295292:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _082952B0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _082952B0\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #0x36]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x36]\n\t"
-        "_082952B0:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _0829526A\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #2]\n\t"
-        "	ldr r0, _082952D0\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r1, [r0]\n\t"
-        "_082952C6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082952CC: .4byte gRfuLinkStatus\n\t"
-        "_082952D0: .4byte 0x04000208\n\t"
-        "_082952D4: .4byte gRfuStatic\n\t"
-        "_082952D8: .4byte gRfuSlotStatusNI\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void rfu_REQ_noise(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _082952F0\n\t"
-        "	bl STWI_set_Callback_M\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl STWI_send_TestModeREQ\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082952F0: .4byte rfu_STC_REQ_callback\n\t"
-        ".syntax divided\n\t"
-    );
+u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p, bool8 copyInterruptToRam)
+{
+    u16 i;
+    u16 *src;
+    u16 *dst;
+    u16 size;
+
+    // Running the SIO interrupt from RAM requires the API buffer to be in IWRAM.
+    if ((((uintptr_t)APIBuffer & 0xF000000) == EWRAM_START && copyInterruptToRam) || ((uintptr_t)APIBuffer & 3))
+        return ERR_RFU_API_BUFF_ADR;
+    if (copyInterruptToRam)
+    {
+        size = STWI_INTR_CODE_SIZE;
+        size += RFU_API_BUFF_SIZE_ROM;
+    }
+    else
+    {
+        size = RFU_API_BUFF_SIZE_ROM;
+    }
+    if (buffByteSize < size)
+        return ERR_RFU_API_BUFF_SIZE;
+
+    // The API buffer holds these structures back to back.
+    gRfuLinkStatus = (struct RfuLinkStatus *)APIBuffer;
+    gRfuStatic = (struct RfuStatic *)&gRfuLinkStatus[1];
+    gRfuFixed = (struct RfuFixed *)&gRfuStatic[1];
+    gRfuSlotStatusNI[0] = (struct RfuSlotStatusNI *)&gRfuFixed[1];
+    gRfuSlotStatusUNI[0] = (struct RfuSlotStatusUNI *)&gRfuSlotStatusNI[0][RFU_CHILD_MAX];
+    for (i = 1; i < RFU_CHILD_MAX; i++)
+    {
+        gRfuSlotStatusNI[i] = &gRfuSlotStatusNI[i - 1][1];
+        gRfuSlotStatusUNI[i] = &gRfuSlotStatusUNI[i - 1][1];
+    }
+    // remaining space in API buffer is used for `struct RfuIntrStruct`.
+    gRfuFixed->STWIBuffer = (u32 *)&gRfuSlotStatusUNI[RFU_CHILD_MAX - 1][1];
+    STWI_init_all((struct RfuIntrStruct *)gRfuFixed->STWIBuffer, sioIntrTable_p, copyInterruptToRam);
+    rfu_STC_clearAPIVariables();
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        gRfuSlotStatusNI[i]->recvBuffer = NULL;
+        gRfuSlotStatusNI[i]->recvBufferSize = 0;
+        gRfuSlotStatusUNI[i]->recvBuffer = NULL;
+        gRfuSlotStatusUNI[i]->recvBufferSize = 0;
+    }
+
+    // Clear the Thumb bit to read the routine as halfwords.
+    src = (u16 *)((uintptr_t)&rfu_STC_fastCopy & ~1);
+    dst = gRfuFixed->fastCopyBuffer;
+#if LIBRFU_VERSION < 1026
+    // The next function marks the end of the copy in older library versions.
+    size = ((uintptr_t)rfu_REQ_changeMasterSlave - (uintptr_t)rfu_STC_fastCopy) / sizeof(u16);
+#else
+    size = ARRAY_COUNT(gRfuFixed->fastCopyBuffer);
+#endif
+    while (size--)
+        *dst++ = *src++;
+    gRfuFixed->fastCopyPtr = (void *)((u8 *)gRfuFixed->fastCopyBuffer + 1); // + 1 for Thumb
+    return 0;
+}
+
+static void rfu_STC_clearAPIVariables(void)
+{
+    u8 flags;
+    u8 i;
+    u16 imeBak;
+
+    imeBak = REG_IME;
+    REG_IME = 0;
+    flags = gRfuStatic->flags;
+    CpuFill16(0, gRfuStatic, sizeof(struct RfuStatic));
+    gRfuStatic->flags = flags & RFU_FLAG_REQ_CALLBACK;
+    CpuFill16(0, gRfuLinkStatus, sizeof(struct RfuLinkStatus));
+    gRfuLinkStatus->watchInterval = 4;
+    gRfuStatic->nowWatchInterval = 0;
+    gRfuLinkStatus->parentChild = MODE_NEUTRAL;
+    rfu_clearAllSlot();
+    gRfuStatic->SCStartFlag = 0;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+        gRfuStatic->cidBak[i] = 0;
+    REG_IME = imeBak;
+}
+
+void rfu_REQ_PARENT_resumeRetransmitAndChange(void)
+{
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    STWI_send_ResumeRetransmitAndChangeREQ();
+}
+
+u16 rfu_UNI_PARENT_getDRAC_ACK(u8 *ackFlag)
+{
+    u8 *buf;
+
+    *ackFlag = 0;
+    if (gRfuLinkStatus->parentChild != MODE_PARENT)
+        return ERR_MODE_NOT_PARENT;
+    buf = rfu_getSTWIRecvBuffer();
+    switch (*buf)
+    {
+    case 40:
+    case 54:
+        if (buf[1] == 0)
+            *ackFlag = gRfuLinkStatus->connSlotFlag;
+        else
+            *ackFlag = buf[4];
+        return 0;
+    default:
+        return ERR_REQ_CMD_ID;
+    }
+}
+
+void rfu_setTimerInterrupt(u8 timerNo, IntrFunc *timerIntrTable_p)
+{
+    STWI_init_timer(timerIntrTable_p, timerNo);
+}
+
+u8 *rfu_getSTWIRecvBuffer(void)
+{
+    return (u8 *)gRfuFixed->STWIBuffer;
+}
+
+void rfu_setMSCCallback(void (*callback)(u16 REQ_commandID))
+{
+    STWI_set_Callback_S(callback);
+}
+
+void rfu_setREQCallback(void (*callback)(u16 REQ_commandID, u16 REQ_result))
+{
+    bool8 enable;
+
+    gRfuFixed->reqCallback = callback;
+    enable = callback != NULL;
+    rfu_enableREQCallback(enable);
+}
+
+void rfu_enableREQCallback(bool8 enable)
+{
+    if (enable)
+        gRfuStatic->flags |= RFU_FLAG_REQ_CALLBACK;
+    else
+        gRfuStatic->flags &= ~RFU_FLAG_REQ_CALLBACK;
+}
+
+void rfu_STC_REQ_callback(u8 reqCommand, u16 reqResult)
+{
+    STWI_set_Callback_M(rfu_CB_defaultCallback);
+    gRfuStatic->reqResult = reqResult;
+    if (gRfuStatic->flags & RFU_FLAG_REQ_CALLBACK)
+        gRfuFixed->reqCallback(reqCommand, reqResult);
+}
+
+static void rfu_CB_defaultCallback(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    u8 bmSlotFlags;
+
+    if (reqCommand == ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ)
+    {
+        if (gRfuStatic->flags & RFU_FLAG_REQ_CALLBACK)
+            gRfuFixed->reqCallback(reqCommand, reqResult);
+        bmSlotFlags = gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+            if ((bmSlotFlags >> i) & 1)
+                rfu_STC_removeLinkData(i, 1);
+        gRfuLinkStatus->parentChild = MODE_NEUTRAL;
+    }
+}
+
+u16 rfu_waitREQComplete(void)
+{
+    STWI_poll_CommandEnd();
+    return gRfuStatic->reqResult;
+}
+
+void rfu_REQ_RFUStatus(void)
+{
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    STWI_send_SystemStatusREQ();
+}
+
+u16 rfu_getRFUStatus(u8 *rfuState)
+{
+    if (((u8 *)gRfuFixed->STWIBuffer)[0] != (STWI_ACK_FLAG | ID_SYSTEM_STATUS_REQ))
+        return ERR_REQ_CMD_ID;
+    if (STWI_poll_CommandEnd() == 0)
+        *rfuState = ((u8 *)gRfuFixed->STWIBuffer)[7];
+    else
+        *rfuState = 0xFF;
+    return 0;
+}
+
+/*
+ * RFU Multiboot images are loaded into IWRAM
+ * struct RfuMbootLL
+ * {
+ *   struct RfuLinkStatus status;
+ *   u8 filler_B4[0x3C];
+ *   char name[10];
+ *   u16 checksum;
+ * }
+ * Returns 1 if the packet to inherit is malformed.
+ */
+u16 rfu_MBOOT_CHILD_inheritanceLinkStatus(void)
+{
+    u8 *s1;
+    u8 *s2;
+    u8 i;
+    u16 checksum;
+    u16 *mb_buff_iwram_p;
+
+    // if (strcmp(str1, str2) != 0) return 1;
+    s1 = (u8 *)str_checkMbootLL;
+    s2 = (u8 *)(IWRAM_START + 0xF0);
+    while (*s1 != '\0')
+        if (*s1++ != *s2++)
+            return 1;
+    mb_buff_iwram_p = (u16 *)IWRAM_START;
+
+    // The size of struct RfuLinkStatus is 180
+    checksum = 0;
+    for (i = 0; i < 180/2; i++)
+        checksum += *mb_buff_iwram_p++;
+    if (checksum != *(u16 *)(IWRAM_START + 0xFA))
+        return 1;
+    CpuCopy16((u16 *)IWRAM_START, gRfuLinkStatus, sizeof(struct RfuLinkStatus));
+    gRfuStatic->flags |= RFU_FLAG_CHILD;
+    return 0;
+}
+
+void rfu_REQ_stopMode(void)
+{
+    vu32 *timerReg;
+
+    if (REG_IME == 0)
+    {
+        rfu_STC_REQ_callback(ID_STOP_MODE_REQ, 6);
+        gSTWIStatus->error = ERR_REQ_CMD_IME_DISABLE;
+    }
+    else
+    {
+        AgbRFU_SoftReset();
+        rfu_STC_clearAPIVariables();
+        if (AgbRFU_checkID(8) == RFU_ID)
+        {
+            timerReg = &REG_TMCNT(gSTWIStatus->timerSelect);
+            *timerReg = 0;
+            *timerReg = (TIMER_ENABLE | TIMER_1024CLK) << 16;
+            while ((*timerReg << 16) < (262 << 16)) // the counter is the low half
+                ;
+            *timerReg = 0;
+            STWI_set_Callback_M(rfu_CB_stopMode);
+            STWI_send_StopModeREQ();
+        }
+        else
+        {
+            REG_SIOCNT = SIO_MULTI_MODE;
+            rfu_STC_REQ_callback(ID_STOP_MODE_REQ, 0);
+        }
+    }
+}
+
+static void rfu_CB_stopMode(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        REG_SIOCNT = SIO_MULTI_MODE;
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+u32 rfu_REQBN_softReset_and_checkID(void)
+{
+    u32 id;
+
+    if (REG_IME == 0)
+        return ERR_ID_CHECK_IME_DISABLE;
+    AgbRFU_SoftReset();
+    rfu_STC_clearAPIVariables();
+    id = AgbRFU_checkID(30);
+    if (id == 0)
+        REG_SIOCNT = SIO_MULTI_MODE;
+    return id;
+}
+
+void rfu_REQ_reset(void)
+{
+    STWI_set_Callback_M(rfu_CB_reset);
+    STWI_send_ResetREQ();
+}
+
+static void rfu_CB_reset(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        rfu_STC_clearAPIVariables();
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+void rfu_REQ_configSystem(u16 availSlotFlag, u8 maxMFrame, u8 mcTimer)
+{
+    u16 imeBak;
+
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    STWI_send_SystemConfigREQ((availSlotFlag & AVAIL_SLOT1) | 0x3C, maxMFrame, mcTimer);
+    if (mcTimer == 0)
+    {
+        gRfuStatic->linkEmergencyLimit = 1;
+    }
+    else
+    {
+        imeBak = REG_IME;
+        REG_IME = 0;
+        gRfuStatic->linkEmergencyLimit = Div(600, mcTimer);
+        REG_IME = imeBak;
+    }
+}
+
+void rfu_REQ_configGameData(u8 mbootFlag, u16 serialNo, const u8 *gname, const u8 *uname)
+{
+    u8 i;
+    u8 packet[16];
+    u8 check_sum;
+    const u8 *unameBackup;
+    const u8 *gnameBackup;
+
+    gnameBackup = gname;
+    packet[0] = serialNo;
+    packet[1] = serialNo >> 8;
+    if (mbootFlag)
+        packet[1] = (serialNo >> 8) | 0x80;
+    for (i = 2; i < 2 + RFU_GAME_NAME_LENGTH; i++)
+        packet[i] = *gname++;
+    check_sum = 0;
+    unameBackup = uname;
+    for (i = 0; i < RFU_USER_NAME_LENGTH; i++)
+    {
+        check_sum += *unameBackup++;
+        check_sum += *gnameBackup++;
+    }
+    packet[15] = ~check_sum;
+    if (mbootFlag)
+        packet[14] = 0;
+    STWI_set_Callback_M(rfu_CB_configGameData);
+    STWI_send_GameConfigREQ(packet, uname);
+}
+
+static void rfu_CB_configGameData(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    u8 *buffer;
+
+    if (reqResult == 0)
+    {
+        buffer = (u8 *)&gSTWIStatus->txPacket[1];
+        gRfuLinkStatus->my.serialNo = *buffer++;
+        gRfuLinkStatus->my.serialNo |= *buffer++ << 8;
+        if (gRfuLinkStatus->my.serialNo & 0x8000)
+        {
+            gRfuLinkStatus->my.serialNo ^= 0x8000;
+            gRfuLinkStatus->my.mbootFlag = 1;
+        }
+        else
+        {
+            gRfuLinkStatus->my.mbootFlag = 0;
+        }
+        for (i = 0; i < RFU_GAME_NAME_LENGTH; i++)
+            gRfuLinkStatus->my.gname[i] = *buffer++;
+        buffer++;
+        for (i = 0; i < RFU_USER_NAME_LENGTH; i++)
+            gRfuLinkStatus->my.uname[i] = *buffer++;
+    }
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+void rfu_REQ_startSearchChild(void)
+{
+#if LIBRFU_VERSION >= 1026
+    u16 i;
+#endif
+    u16 result;
+
+#if LIBRFU_VERSION >= 1026
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+        gRfuStatic->lsFixedCount[i] = 0;
+#endif
+    STWI_set_Callback_M(rfu_CB_defaultCallback);
+    STWI_send_SystemStatusREQ();
+    result = STWI_poll_CommandEnd();
+    if (result == 0)
+    {
+        if (((u8 *)gRfuFixed->STWIBuffer)[7] == 0)
+            rfu_STC_clearLinkStatus(MODE_PARENT);
+    }
+    else
+    {
+        rfu_STC_REQ_callback(ID_SC_START_REQ, result);
+    }
+    STWI_set_Callback_M(rfu_CB_startSearchChild);
+    STWI_send_SC_StartREQ();
+}
+
+static void rfu_CB_startSearchChild(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        gRfuStatic->SCStartFlag = 1;
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+static void rfu_STC_clearLinkStatus(u8 parentChild)
+{
+    u8 i;
+
+    rfu_clearAllSlot();
+    if (parentChild != MODE_CHILD)
+    {
+        CpuFill16(0, gRfuLinkStatus->partner, sizeof(gRfuLinkStatus->partner));
+        gRfuLinkStatus->findParentCount = 0;
+    }
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+        gRfuLinkStatus->strength[i] = 0;
+    gRfuLinkStatus->connCount = 0;
+    gRfuLinkStatus->connSlotFlag = 0;
+    gRfuLinkStatus->linkLossSlotFlag = 0;
+    gRfuLinkStatus->getNameFlag = 0;
+}
+
+void rfu_REQ_pollSearchChild(void)
+{
+    STWI_set_Callback_M(rfu_CB_pollAndEndSearchChild);
+    STWI_send_SC_PollingREQ();
+}
+
+void rfu_REQ_endSearchChild(void)
+{
+    STWI_set_Callback_M(rfu_CB_pollAndEndSearchChild);
+    STWI_send_SC_EndREQ();
+}
+
+static void rfu_CB_pollAndEndSearchChild(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        rfu_STC_readChildList();
+    if (reqCommand == ID_SC_POLL_REQ)
+    {
+        if (gRfuLinkStatus->my.id == 0)
+        {
+            STWI_set_Callback_M(rfu_CB_defaultCallback);
+            STWI_send_SystemStatusREQ();
+            if (STWI_poll_CommandEnd() == 0)
+                gRfuLinkStatus->my.id = *(u16 *)&gRfuFixed->STWIBuffer[1];
+        }
+    }
+    else if (reqCommand == ID_SC_END_REQ)
+    {
+        if (gRfuLinkStatus->parentChild == MODE_NEUTRAL)
+            gRfuLinkStatus->my.id = 0;
+        gRfuStatic->SCStartFlag = 0;
+    }
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+static void rfu_STC_readChildList(void)
+{
+    u8 *data_p;
+    u8 numSlots;
+    u8 bm_slot_id;
+    u8 i;
+#if LIBRFU_VERSION < 1026
+    u32 stwiParam;
+    u8 true_slots[RFU_CHILD_MAX];
+#endif
+
+    numSlots = ((u8 *)gRfuFixed->STWIBuffer)[1];
+
+#if LIBRFU_VERSION < 1026
+    if (numSlots)
+    {
+        stwiParam = gRfuFixed->STWIBuffer[1];
+        STWI_set_Callback_M(rfu_CB_defaultCallback);
+        STWI_send_LinkStatusREQ();
+        if (STWI_poll_CommandEnd() == 0)
+        {
+            data_p = (u8 *)&gRfuFixed->STWIBuffer[1];
+            for (i = 0; i < RFU_CHILD_MAX; i++)
+                true_slots[i] = *data_p++;
+        }
+        gRfuFixed->STWIBuffer[1] = stwiParam;
+    }
+#endif
+    data_p = (u8 *)&gRfuFixed->STWIBuffer[1];
+    while (numSlots)
+    {
+        bm_slot_id = data_p[2];
+        if (bm_slot_id < RFU_CHILD_MAX && ((gRfuLinkStatus->connSlotFlag >> bm_slot_id) & 1) == 0 && ((gRfuLinkStatus->linkLossSlotFlag >> bm_slot_id) & 1) == 0)
+        {
+        #if LIBRFU_VERSION < 1026
+            if (true_slots[bm_slot_id])
+                gRfuStatic->lsFixedCount[bm_slot_id]++;
+            if (gRfuStatic->lsFixedCount[bm_slot_id] >= 4)
+            {
+                gRfuStatic->lsFixedCount[bm_slot_id] = 0;
+                gRfuLinkStatus->strength[bm_slot_id] = 255;
+                gRfuLinkStatus->connSlotFlag |= 1 << bm_slot_id;
+                gRfuLinkStatus->connCount++;
+                gRfuLinkStatus->partner[bm_slot_id].id = *(u16 *)data_p;
+                gRfuLinkStatus->partner[bm_slot_id].slot = bm_slot_id;
+                gRfuLinkStatus->parentChild = MODE_PARENT;
+                gRfuStatic->flags &= ~RFU_FLAG_CHILD;
+                gRfuStatic->cidBak[bm_slot_id] = gRfuLinkStatus->partner[bm_slot_id].id;
+            }
+        #else
+            gRfuStatic->lsFixedCount[bm_slot_id] = 0xF0;
+            gRfuLinkStatus->strength[bm_slot_id] = 16;
+            gRfuLinkStatus->connSlotFlag |= 1 << bm_slot_id;
+            gRfuLinkStatus->connCount++;
+            gRfuLinkStatus->partner[bm_slot_id].id = *(u16 *)data_p;
+            gRfuLinkStatus->partner[bm_slot_id].slot = bm_slot_id;
+            gRfuLinkStatus->parentChild = MODE_PARENT;
+            gRfuStatic->flags &= ~RFU_FLAG_CHILD;
+            gRfuStatic->cidBak[bm_slot_id] = gRfuLinkStatus->partner[bm_slot_id].id;
+        #endif
+        }
+        --numSlots;
+        data_p += 4;
+    }
+}
+
+void rfu_REQ_startSearchParent(void)
+{
+    STWI_set_Callback_M(rfu_CB_startSearchParent);
+    STWI_send_SP_StartREQ();
+}
+
+static void rfu_CB_startSearchParent(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        rfu_STC_clearLinkStatus(MODE_CHILD);
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+void rfu_REQ_pollSearchParent(void)
+{
+    STWI_set_Callback_M(rfu_CB_pollSearchParent);
+    STWI_send_SP_PollingREQ();
+}
+
+static void rfu_CB_pollSearchParent(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult == 0)
+        rfu_STC_readParentCandidateList();
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+void rfu_REQ_endSearchParent(void)
+{
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    STWI_send_SP_EndREQ();
+}
+
+static void rfu_STC_readParentCandidateList(void)
+{
+    u8 j;
+    u8 i;
+    u8 numSlots;
+    u8 my_check_sum;
+    u8 check_sum;
+    u8 *packet_p;
+    u8 *uname_p;
+    struct RfuTgtData *target;
+    u16 id;
+    u32 name;
+
+    CpuFill16(0, gRfuLinkStatus->partner, sizeof(gRfuLinkStatus->partner));
+    packet_p = (u8 *)gRfuFixed->STWIBuffer;
+    numSlots = packet_p[1];
+    packet_p += 4;
+    gRfuLinkStatus->findParentCount = 0;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        if (numSlots == 0)
+            break;
+        numSlots -= 7;
+        uname_p = packet_p + 6;
+        packet_p += 19;
+        check_sum = ~*packet_p++;
+        my_check_sum = 0;
+        for (j = 0; j < RFU_USER_NAME_LENGTH; j++)
+        {
+            my_check_sum += *packet_p++;
+            my_check_sum += *uname_p++;
+        }
+        if (my_check_sum == check_sum)
+        {
+            packet_p -= 28;
+            target = &gRfuLinkStatus->partner[gRfuLinkStatus->findParentCount];
+            target->id = *(u16 *)packet_p;
+            packet_p += 2;
+            target->slot = *packet_p;
+            packet_p += 2;
+            target->serialNo = *(u16 *)packet_p & 0x7FFF;
+            if (*(u16 *)packet_p & 0x8000)
+                target->mbootFlag = TRUE;
+            else
+                target->mbootFlag = FALSE;
+            packet_p += 2;
+            for (j = 0; j < RFU_GAME_NAME_LENGTH; j++)
+                target->gname[j] = *packet_p++;
+            packet_p++;
+            for (j = 0; j < RFU_USER_NAME_LENGTH; j++)
+                target->uname[j] = *packet_p++;
+            gRfuLinkStatus->findParentCount++;
+        }
+    }
+}
+
+void rfu_REQ_startConnectParent(u16 pid)
+{
+    u8 i;
+    u16 result = 0;
+
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+        if (gRfuLinkStatus->partner[i].id == pid)
+            break;
+    if (i == RFU_CHILD_MAX)
+        result = ERR_PID_NOT_FOUND;
+    if (result == 0)
+    {
+        gRfuStatic->tryPid = pid;
+        STWI_set_Callback_M(rfu_STC_REQ_callback);
+        STWI_send_CP_StartREQ(pid);
+    }
+    else
+    {
+        rfu_STC_REQ_callback(ID_CP_START_REQ, result);
+    }
+}
+
+void rfu_REQ_pollConnectParent(void)
+{
+    STWI_set_Callback_M(rfu_CB_pollConnectParent);
+    STWI_send_CP_PollingREQ();
+}
+
+static void rfu_CB_pollConnectParent(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    u8 bm_slot_flag;
+    u8 slot;
+    u8 status;
+    u8 *recv;
+    u16 cid;
+    struct RfuTgtData target_local;
+    struct RfuTgtData *target_p;
+
+    if (reqResult == 0)
+    {
+        recv = (u8 *)gRfuFixed->STWIBuffer;
+        cid = *(u16 *)&recv[4];
+        slot = recv[6];
+        status = recv[7];
+        if (status == 0)
+        {
+            bm_slot_flag = 1 << slot;
+            if ((bm_slot_flag & gRfuLinkStatus->connSlotFlag) == 0)
+            {
+                gRfuLinkStatus->connSlotFlag |= bm_slot_flag;
+                gRfuLinkStatus->linkLossSlotFlag &= ~bm_slot_flag;
+                gRfuLinkStatus->my.id = cid;
+                gRfuLinkStatus->connCount++;
+                gRfuLinkStatus->parentChild = MODE_CHILD;
+                gRfuStatic->flags |= RFU_FLAG_CHILD;
+                for (i = 0; i < RFU_CHILD_MAX; i++)
+                {
+                    if (gRfuLinkStatus->partner[i].id == gRfuStatic->tryPid)
+                    {
+                        if (gRfuLinkStatus->findParentCount)
+                        {
+                            target_p = &target_local;
+                            CpuCopy16(&gRfuLinkStatus->partner[i], &target_local, sizeof(struct RfuTgtData));
+                            CpuFill16(0, gRfuLinkStatus->partner, sizeof(gRfuLinkStatus->partner));
+                            gRfuLinkStatus->findParentCount = 0;
+                        }
+                        else
+                        {
+                            target_p = &gRfuLinkStatus->partner[i];
+                        }
+                        break;
+                    }
+                }
+                if (i < RFU_CHILD_MAX)
+                {
+                    CpuCopy16(target_p, &gRfuLinkStatus->partner[slot], sizeof(struct RfuTgtData));
+                    gRfuLinkStatus->partner[slot].slot = slot;
+                }
+            }
+        }
+    }
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+u16 rfu_getConnectParentStatus(u8 *status, u8 *connectSlotNo)
+{
+    u8 *packet_p;
+
+    *status = CP_STATUS_UNKNOWN;
+    packet_p = (u8 *)gRfuFixed->STWIBuffer;
+    if (packet_p[0] == (STWI_ACK_FLAG | ID_CP_POLL_REQ) || packet_p[0] == (STWI_ACK_FLAG | ID_CP_END_REQ))
+    {
+        packet_p += 6;
+        *connectSlotNo = packet_p[0];
+        *status = packet_p[1];
+        return 0;
+    }
+    return ERR_REQ_CMD_ID;
+}
+
+void rfu_REQ_endConnectParent(void)
+{
+    u8 *recv;
+
+    STWI_set_Callback_M(rfu_CB_pollConnectParent);
+    STWI_send_CP_EndREQ();
+    recv = (u8 *)gRfuFixed->STWIBuffer;
+    if (recv[6] < RFU_CHILD_MAX)
+        gRfuStatic->linkEmergencyFlag[recv[6]] = 0;
+}
+
+u16 rfu_syncVBlank(void)
+{
+    u8 i;
+    u8 masterSlave;
+    u8 bmSlotFlag;
+
+    rfu_NI_checkCommFailCounter();
+    if (gRfuLinkStatus->parentChild == MODE_NEUTRAL)
+        return 0;
+    if (gRfuStatic->nowWatchInterval)
+        --gRfuStatic->nowWatchInterval;
+    masterSlave = rfu_getMasterSlave();
+    if ((gRfuStatic->flags & RFU_FLAG_CLOCK_SLAVE) == 0 && masterSlave == AGB_CLK_SLAVE)
+    {
+        gRfuStatic->flags |= RFU_FLAG_WATCHDOG;
+        gRfuStatic->watchdogTimer = RFU_WATCHDOG_FRAMES;
+    }
+    else if ((gRfuStatic->flags & RFU_FLAG_CLOCK_SLAVE) && masterSlave != AGB_CLK_SLAVE)
+    {
+        gRfuStatic->flags &= ~RFU_FLAG_WATCHDOG;
+    }
+    if (masterSlave != AGB_CLK_SLAVE)
+        gRfuStatic->flags &= ~RFU_FLAG_CLOCK_SLAVE;
+    else
+        gRfuStatic->flags |= RFU_FLAG_CLOCK_SLAVE;
+    if ((gRfuStatic->flags & RFU_FLAG_WATCHDOG) == 0)
+        return 0;
+    if (gRfuStatic->watchdogTimer == 0)
+    {
+        gRfuStatic->flags &= ~RFU_FLAG_WATCHDOG;
+        bmSlotFlag = gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+            if ((bmSlotFlag >> i) & 1)
+                rfu_STC_removeLinkData(i, 1);
+        gRfuLinkStatus->parentChild = MODE_NEUTRAL;
+        return 1;
+    }
+    --gRfuStatic->watchdogTimer;
+    return 0;
+}
+
+u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossSlot, u8 *linkLossReason, u8 *parentBmLinkRecoverySlot)
+{
+    u8 i;
+    u8 *packet_p;
+    u8 mask;
+    u8 watchLinkState = 0;
+    u8 reqResult = 0;
+    u8 rfuState;
+    u8 x;
+    u8 disconnectSlots;
+    u8 slotIndex;
+    u16 childId;
+    u32 savedPacket[2];
+
+    *bmLinkLossSlot = 0;
+    *linkLossReason = REASON_DISCONNECTED;
+    *parentBmLinkRecoverySlot = 0;
+    if (gRfuLinkStatus->parentChild == MODE_NEUTRAL || gSTWIStatus->msMode == AGB_CLK_SLAVE)
+        return 0;
+    if (gRfuStatic->flags & RFU_FLAG_WATCHDOG)
+        gRfuStatic->watchdogTimer = RFU_WATCHDOG_FRAMES;
+    if (gRfuStatic->nowWatchInterval == 0)
+    {
+    #if LIBRFU_VERSION < 1026
+        gRfuStatic->nowWatchInterval = gRfuLinkStatus->watchInterval;
+    #else
+        gRfuStatic->nowWatchInterval = 4;
+    #endif
+        watchLinkState = 1;
+    }
+    if ((u8)reqCommandId == ID_DISCONNECTED_AND_CHANGE_REQ)
+    {
+        packet_p = (u8 *)&gRfuFixed->STWIBuffer[1];
+        *bmLinkLossSlot = *packet_p++;
+        *linkLossReason = *packet_p;
+        if (*linkLossReason == REASON_LINK_LOSS)
+            *bmLinkLossSlot = gRfuLinkStatus->connSlotFlag;
+        watchLinkState = 2;
+    }
+    else if (reqCommandId == ID_UNK36_REQ_WITH_ACK_FLAG)
+    {
+        mask = ((u8 *)gRfuFixed->STWIBuffer)[5];
+        *bmLinkLossSlot = (mask ^ gRfuLinkStatus->connSlotFlag) & gRfuLinkStatus->connSlotFlag;
+        *linkLossReason = REASON_LINK_LOSS;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            if ((*bmLinkLossSlot >> i) & 1)
+            {
+                gRfuLinkStatus->strength[i] = 0;
+                rfu_STC_removeLinkData(i, 0);
+            }
+        }
+    }
+    if (watchLinkState == 0)
+        return 0;
+    savedPacket[0] = gRfuFixed->STWIBuffer[0];
+    savedPacket[1] = gRfuFixed->STWIBuffer[1];
+    STWI_set_Callback_M(rfu_CB_defaultCallback);
+    STWI_send_LinkStatusREQ();
+    reqResult = STWI_poll_CommandEnd();
+    if (reqResult == 0)
+    {
+        packet_p = (u8 *)&gRfuFixed->STWIBuffer[1];
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+            gRfuLinkStatus->strength[i] = *packet_p++;
+    }
+    else
+    {
+        rfu_STC_REQ_callback(ID_LINK_STATUS_REQ, reqResult);
+        return reqResult;
+    }
+    disconnectSlots = 0;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+    #if LIBRFU_VERSION >= 1026
+        if (gRfuStatic->lsFixedCount[i])
+        {
+            gRfuStatic->lsFixedCount[i] -= 4;
+            if (gRfuLinkStatus->strength[i] <= 15)
+                gRfuLinkStatus->strength[i] = 16;
+        }
+    #endif
+        mask = 1 << i;
+        if (reqResult == 0)
+        {
+            if (watchLinkState == 1 && (gRfuLinkStatus->connSlotFlag & mask))
+            {
+                if (gRfuLinkStatus->strength[i] == 0)
+                {
+                    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+                    {
+                        gRfuStatic->linkEmergencyFlag[i]++;
+                        if (gRfuStatic->linkEmergencyFlag[i] > 3)
+                        {
+                            *bmLinkLossSlot |= mask;
+                            *linkLossReason = REASON_LINK_LOSS;
+                        }
+                    }
+                    else
+                    {
+                        STWI_send_SystemStatusREQ();
+                        if (STWI_poll_CommandEnd() == 0)
+                        {
+                            rfuState = ((u8 *)gRfuFixed->STWIBuffer)[7];
+                            if (rfuState == 0)
+                            {
+                                *bmLinkLossSlot |= mask;
+                                *linkLossReason = REASON_LINK_LOSS;
+                            }
+                            else
+                            {
+                                if (++gRfuStatic->linkEmergencyFlag[i] > gRfuStatic->linkEmergencyLimit)
+                                {
+                                    gRfuStatic->linkEmergencyFlag[i] = 0;
+                                    STWI_send_DisconnectREQ(gRfuLinkStatus->connSlotFlag);
+                                    STWI_poll_CommandEnd();
+                                    *bmLinkLossSlot |= mask;
+                                    *linkLossReason = REASON_LINK_LOSS;
+                                }
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    gRfuStatic->linkEmergencyFlag[i] = 0;
+                }
+            }
+            if (gRfuLinkStatus->parentChild == MODE_PARENT && gRfuLinkStatus->strength[i])
+            {
+                if (mask & gRfuLinkStatus->linkLossSlotFlag)
+                {
+                    if (gRfuLinkStatus->strength[i] > 10)
+                    {
+                        *parentBmLinkRecoverySlot |= mask;
+                        gRfuLinkStatus->connSlotFlag |= mask;
+                        gRfuLinkStatus->linkLossSlotFlag &= ~mask;
+                        gRfuLinkStatus->connCount++;
+                        gRfuStatic->linkEmergencyFlag[i] = 0;
+                    }
+                    else
+                        gRfuLinkStatus->strength[i] = 0;
+                }
+                else if (((gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag) & mask) == 0)
+                {
+                    STWI_send_SlotStatusREQ();
+                    STWI_poll_CommandEnd();
+                    packet_p = (u8 *)gRfuFixed->STWIBuffer;
+                    x = packet_p[1] - 1;
+                    packet_p += 8;
+                    while (x)
+                    {
+                        childId = *(u16 *)packet_p;
+                        slotIndex = packet_p[2];
+                        if (slotIndex == i && childId == gRfuStatic->cidBak[i])
+                        {
+                            disconnectSlots |= 1 << i;
+                            break;
+                        }
+                        packet_p += 4;
+                        x--;
+                    }
+                }
+            }
+        }
+        if (mask & (gRfuLinkStatus->connSlotFlag & *bmLinkLossSlot))
+            rfu_STC_removeLinkData(i, 0);
+    }
+    if (disconnectSlots)
+    {
+        STWI_send_DisconnectREQ(disconnectSlots);
+        STWI_poll_CommandEnd();
+    }
+    gRfuFixed->STWIBuffer[0] = savedPacket[0];
+    gRfuFixed->STWIBuffer[1] = savedPacket[1];
+    return 0;
+}
+
+static void rfu_STC_removeLinkData(u8 bmConnectedPartnerId, u8 bmDisconnect)
+{
+    u8 mask;
+
+    mask = 1 << bmConnectedPartnerId;
+#if LIBRFU_VERSION >= 1026
+    gRfuStatic->lsFixedCount[bmConnectedPartnerId] = 0;
+#endif
+    if ((gRfuLinkStatus->connSlotFlag & mask) && gRfuLinkStatus->connCount)
+        gRfuLinkStatus->connCount--;
+    gRfuLinkStatus->connSlotFlag &= ~mask;
+    gRfuLinkStatus->linkLossSlotFlag |= mask;
+    if (gRfuLinkStatus->parentChild == MODE_CHILD && gRfuLinkStatus->connSlotFlag == 0)
+        gRfuLinkStatus->parentChild = MODE_NEUTRAL;
+    if (bmDisconnect)
+    {
+        CpuFill16(0, &gRfuLinkStatus->partner[bmConnectedPartnerId], sizeof(struct RfuTgtData));
+        gRfuLinkStatus->linkLossSlotFlag &= ~mask;
+        gRfuLinkStatus->getNameFlag &= ~mask;
+        gRfuLinkStatus->strength[bmConnectedPartnerId] = 0;
+    }
+}
+
+void rfu_REQ_disconnect(u8 bmDisconnectSlot)
+{
+    u16 result;
+
+    if ((gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag) & bmDisconnectSlot)
+    {
+        gRfuStatic->recoveryBmSlot = bmDisconnectSlot;
+        if (gRfuLinkStatus->parentChild == MODE_NEUTRAL && gRfuStatic->flags & RFU_FLAG_CHILD)
+        {
+            if (gRfuLinkStatus->linkLossSlotFlag & bmDisconnectSlot)
+                rfu_CB_disconnect(ID_DISCONNECT_REQ, 0);
+        }
+        else
+        {
+            if (gRfuStatic->SCStartFlag)
+            {
+                STWI_set_Callback_M(rfu_CB_defaultCallback);
+                STWI_send_SC_EndREQ();
+                result = STWI_poll_CommandEnd();
+                if (result)
+                {
+                    rfu_STC_REQ_callback(ID_SC_END_REQ, result);
+                    return;
+                }
+            }
+            STWI_set_Callback_M(rfu_CB_disconnect);
+            STWI_send_DisconnectREQ(bmDisconnectSlot);
+        }
+    }
+}
+
+static void rfu_CB_disconnect(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    u8 mask;
+
+    if (reqResult == 3 && gRfuLinkStatus->parentChild == MODE_CHILD)
+    {
+        STWI_set_Callback_M(rfu_CB_defaultCallback);
+        STWI_send_SystemStatusREQ();
+        if (STWI_poll_CommandEnd() == 0 && ((u8 *)gRfuFixed->STWIBuffer)[7] == 0)
+            reqResult = 0;
+    }
+    gRfuStatic->recoveryBmSlot &= gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag;
+    ((u8 *)gRfuFixed->STWIBuffer)[8] = gRfuStatic->recoveryBmSlot;
+    if (reqResult == 0)
+    {
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            mask = 1 << i;
+            if (mask & gRfuStatic->recoveryBmSlot)
+                rfu_STC_removeLinkData(i, 1);
+        }
+    }
+    if ((gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag) == 0)
+        gRfuLinkStatus->parentChild = MODE_NEUTRAL;
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+    if (gRfuStatic->SCStartFlag)
+    {
+        STWI_set_Callback_M(rfu_CB_defaultCallback);
+        STWI_send_SC_StartREQ();
+        reqResult = STWI_poll_CommandEnd();
+        if (reqResult)
+            rfu_STC_REQ_callback(ID_SC_START_REQ, reqResult);
+    }
+}
+
+void rfu_REQ_CHILD_startConnectRecovery(u8 bmRecoverySlot)
+{
+    u8 i;
+
+    gRfuStatic->recoveryBmSlot = bmRecoverySlot;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+        if ((bmRecoverySlot >> i) & 1)
+            break;
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    // if i == 4, gRfuLinkStatus->partner[i].id becomes gRfuLinkStatus->my.id
+    STWI_send_CPR_StartREQ(gRfuLinkStatus->partner[i].id, gRfuLinkStatus->my.id, bmRecoverySlot);
+}
+
+void rfu_REQ_CHILD_pollConnectRecovery(void)
+{
+    STWI_set_Callback_M(rfu_CB_CHILD_pollConnectRecovery);
+    STWI_send_CPR_PollingREQ();
+}
+
+static void rfu_CB_CHILD_pollConnectRecovery(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    u8 mask;
+
+    if (reqResult == 0 && ((u8 *)gRfuFixed->STWIBuffer)[4] == 0 && gRfuStatic->recoveryBmSlot)
+    {
+        gRfuLinkStatus->parentChild = MODE_CHILD;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            mask = 1 << i;
+            if (gRfuLinkStatus->linkLossSlotFlag & (gRfuStatic->recoveryBmSlot & mask))
+            {
+                gRfuLinkStatus->connSlotFlag |= mask;
+                gRfuLinkStatus->linkLossSlotFlag &= ~mask;
+                gRfuLinkStatus->connCount++;
+                gRfuStatic->linkEmergencyFlag[i] = 0;
+            }
+        }
+        gRfuStatic->recoveryBmSlot = 0;
+    }
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+u16 rfu_CHILD_getConnectRecoveryStatus(u8 *status)
+{
+    u8 *recv;
+
+    *status = RC_STATUS_UNKNOWN;
+    recv = (u8 *)gRfuFixed->STWIBuffer;
+    if (recv[0] == (STWI_ACK_FLAG | ID_CPR_POLL_REQ) || recv[0] == (STWI_ACK_FLAG | ID_CPR_END_REQ))
+    {
+        *status = recv[4];
+        return 0;
+    }
+    return ERR_REQ_CMD_ID;
+}
+
+void rfu_REQ_CHILD_endConnectRecovery(void)
+{
+    STWI_set_Callback_M(rfu_CB_CHILD_pollConnectRecovery);
+    STWI_send_CPR_EndREQ();
+}
+
+static void rfu_STC_fastCopy(const u8 **src_p, u8 **dst_p, u32 size)
+{
+    const u8 *src;
+    u8 *dst;
+
+    src = *src_p;
+    dst = *dst_p;
+    while (size--)
+        *dst++ = *src++;
+    *src_p = src;
+    *dst_p = dst;
+}
+
+void rfu_REQ_changeMasterSlave(void)
+{
+    if (STWI_read_status(1) == AGB_CLK_MASTER)
+    {
+        STWI_set_Callback_M(rfu_STC_REQ_callback);
+        STWI_send_MS_ChangeREQ();
+    }
+    else
+    {
+        rfu_STC_REQ_callback(ID_MS_CHANGE_REQ, 0);
+    }
+}
+
+bool8 rfu_getMasterSlave(void)
+{
+    bool8 masterSlave;
+
+    masterSlave = STWI_read_status(1);
+
+    if (masterSlave == AGB_CLK_MASTER)
+    {
+        if (gSTWIStatus->sending)
+        {
+            if (gSTWIStatus->reqActiveCommand == ID_MS_CHANGE_REQ
+             || gSTWIStatus->reqActiveCommand == ID_DATA_TX_AND_CHANGE_REQ
+             || gSTWIStatus->reqActiveCommand == ID_RESUME_RETRANSMIT_AND_CHANGE_REQ)
+                masterSlave = AGB_CLK_SLAVE;
+        }
+    }
+    return masterSlave;
+}
+
+void rfu_clearAllSlot(void)
+{
+    u16 i;
+    u16 imeBak;
+
+    imeBak = REG_IME;
+    REG_IME = 0;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        CpuFill16(0, gRfuSlotStatusNI[i], 2 * sizeof(struct NIComm));
+        CpuFill16(0, gRfuSlotStatusUNI[i], sizeof(struct UNISend) + sizeof(struct UNIRecv));
+        gRfuLinkStatus->remainLLFrameSizeChild[i] = LLF_C_SIZE;
+    }
+    gRfuLinkStatus->remainLLFrameSizeParent = LLF_P_SIZE;
+    gRfuLinkStatus->sendSlotNIFlag = 0;
+    gRfuLinkStatus->recvSlotNIFlag = 0;
+    gRfuLinkStatus->sendSlotUNIFlag = 0;
+    gRfuStatic->recvRenewalFlag = 0;
+    REG_IME = imeBak;
+}
+
+static void rfu_STC_releaseFrame(u8 bm_slot_id, u8 send_recv, struct NIComm *NI_comm)
+{
+    if ((gRfuStatic->flags & RFU_FLAG_CHILD) == 0)
+    {
+        if (send_recv == 0)
+            gRfuLinkStatus->remainLLFrameSizeParent += NI_comm->payloadSize;
+        gRfuLinkStatus->remainLLFrameSizeParent += LLSF_P_HEADER_SIZE;
+    }
+    else
+    {
+        if (send_recv == 0)
+            gRfuLinkStatus->remainLLFrameSizeChild[bm_slot_id] += NI_comm->payloadSize;
+        gRfuLinkStatus->remainLLFrameSizeChild[bm_slot_id] += LLSF_C_HEADER_SIZE;
+    }
+}
+
+u16 rfu_clearSlot(u8 connTypeFlag, u8 slotStatusIndex)
+{
+    u16 i;
+    u16 x;
+    u16 imeBak;
+    struct NIComm *niComm;
+    struct UNISend *uniSend;
+
+    if (slotStatusIndex >= RFU_CHILD_MAX)
+        return ERR_SLOT_NO;
+    if ((connTypeFlag & (TYPE_UNI_SEND | TYPE_UNI_RECV | TYPE_NI_SEND | TYPE_NI_RECV)) == 0)
+        return ERR_COMM_TYPE;
+    imeBak = REG_IME;
+    REG_IME = 0;
+    if (connTypeFlag & (TYPE_NI_SEND | TYPE_NI_RECV))
+    {
+        for (x = 0; x < 2; x++)
+        {
+            niComm = NULL;
+            if (x == 0)
+            {
+                if (connTypeFlag & TYPE_NI_SEND)
+                {
+                    niComm = &gRfuSlotStatusNI[slotStatusIndex]->send;
+                    gRfuLinkStatus->sendSlotNIFlag &= ~niComm->bmSlotOrg;
+                }
+            }
+            else
+            {
+                if (connTypeFlag & TYPE_NI_RECV)
+                {
+                    niComm = &gRfuSlotStatusNI[slotStatusIndex]->recv;
+                    gRfuLinkStatus->recvSlotNIFlag &= ~(1 << slotStatusIndex);
+                }
+            }
+            if (niComm != NULL)
+            {
+                if (niComm->state & SLOT_BUSY_FLAG)
+                {
+                    rfu_STC_releaseFrame(slotStatusIndex, x, niComm);
+                    for (i = 0; i < RFU_CHILD_MAX; i++)
+                        if ((niComm->bmSlotOrg >> i) & 1)
+                            niComm->failCounter = 0;
+                }
+                CpuFill16(0, niComm, sizeof(struct NIComm));
+            }
+        }
+    }
+    if (connTypeFlag & TYPE_UNI_SEND)
+    {
+        uniSend = &gRfuSlotStatusUNI[slotStatusIndex]->send;
+        if (uniSend->state & SLOT_BUSY_FLAG)
+        {
+            if ((gRfuStatic->flags & RFU_FLAG_CHILD) == 0)
+                gRfuLinkStatus->remainLLFrameSizeParent += LLSF_P_HEADER_SIZE + uniSend->payloadSize;
+            else
+                gRfuLinkStatus->remainLLFrameSizeChild[slotStatusIndex] += LLSF_C_HEADER_SIZE + uniSend->payloadSize;
+            gRfuLinkStatus->sendSlotUNIFlag &= ~uniSend->bmSlot;
+        }
+        CpuFill16(0, uniSend, sizeof(struct UNISend));
+    }
+    if (connTypeFlag & TYPE_UNI_RECV)
+    {
+        CpuFill16(0, &gRfuSlotStatusUNI[slotStatusIndex]->recv, sizeof(struct UNIRecv));
+    }
+    REG_IME = imeBak;
+    return 0;
+}
+
+u16 rfu_setRecvBuffer(u8 connType, u8 slotNo, void *buffer, u32 buffSize)
+{
+    if (slotNo >= RFU_CHILD_MAX)
+        return ERR_SLOT_NO;
+    if (connType & TYPE_NI)
+    {
+        gRfuSlotStatusNI[slotNo]->recvBuffer = buffer;
+        gRfuSlotStatusNI[slotNo]->recvBufferSize = buffSize;
+        return 0;
+    }
+    else if (connType & TYPE_UNI)
+    {
+        gRfuSlotStatusUNI[slotNo]->recvBuffer = buffer;
+        gRfuSlotStatusUNI[slotNo]->recvBufferSize = buffSize;
+        return 0;
+    }
+
+    return ERR_COMM_TYPE;
+}
+
+u16 rfu_NI_setSendData(u8 bmSendSlot, u8 subFrameSize, const void *src, u32 size)
+{
+    return rfu_STC_setSendData_org(TYPE_NI, bmSendSlot, subFrameSize, src, size);
+}
+
+u16 rfu_UNI_setSendData(u8 bmSendSlot, const void *src, u8 size)
+{
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        size += LLSF_P_HEADER_SIZE;
+    else
+        size += LLSF_C_HEADER_SIZE;
+
+    return rfu_STC_setSendData_org(TYPE_UNI, bmSendSlot, size, src, 0);
+}
+
+u16 rfu_NI_CHILD_setSendGameName(u8 slotNo, u8 subFrameSize)
+{
+    return rfu_STC_setSendData_org(TYPE_NI_GAME_ID, 1 << slotNo, subFrameSize, (const u8 *)&gRfuLinkStatus->my.serialNo, RFU_GAME_ID_SIZE);
+}
+
+static u16 rfu_STC_setSendData_org(u8 ni_or_uni, u8 bmSendSlot, u8 subFrameSize, const u8 *src, u32 dataSize)
+{
+    u8 i;
+    u8 slotIndex;
+    u8 headerSize;
+#ifdef UBFIX
+    u8 *remainingFrameSize = NULL;
+#else
+    u8 *remainingFrameSize;
+#endif
+    u16 imeBak;
+    u16 result;
+    struct NIComm *niSend;
+    struct UNISend *uniSend;
+
+    if (gRfuLinkStatus->parentChild == MODE_NEUTRAL)
+        return ERR_MODE_NOT_CONNECTED;
+    if ((bmSendSlot & 0xF) == 0)
+        return ERR_SLOT_NO;
+    if (((gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag) & bmSendSlot) != bmSendSlot)
+        return ERR_SLOT_NOT_CONNECTED;
+    if (ni_or_uni & TYPE_UNI)
+    {
+        if (gRfuLinkStatus->sendSlotUNIFlag & bmSendSlot)
+            return ERR_SLOT_BUSY;
+    }
+    else
+    {
+        if (gRfuLinkStatus->sendSlotNIFlag & bmSendSlot)
+            return ERR_SLOT_BUSY;
+    }
+    for (slotIndex = 0; slotIndex < RFU_CHILD_MAX; slotIndex++)
+        if ((bmSendSlot >> slotIndex) & 1)
+            break;
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        remainingFrameSize = &gRfuLinkStatus->remainLLFrameSizeParent;
+    else if (gRfuLinkStatus->parentChild == MODE_CHILD)
+        remainingFrameSize = &gRfuLinkStatus->remainLLFrameSizeChild[slotIndex];
+    headerSize = llsf_struct[gRfuLinkStatus->parentChild].headerSize;
+#ifdef UBFIX
+    if ((remainingFrameSize && subFrameSize > *remainingFrameSize) || subFrameSize <= headerSize)
+#else
+    if (subFrameSize > *remainingFrameSize || subFrameSize <= headerSize)
+#endif
+        return ERR_SUBFRAME_SIZE;
+    imeBak = REG_IME;
+    REG_IME = 0;
+    if ((ni_or_uni & TYPE_NI) || ni_or_uni == TYPE_NI_GAME_ID)
+    {
+        niSend = &gRfuSlotStatusNI[slotIndex]->send;
+        niSend->errorCode = i = 0;
+        niSend->now_p[0] = &niSend->dataType;
+        niSend->remainSize = NI_CONTROL_SIZE;
+        niSend->bmSlot = niSend->bmSlotOrg = bmSendSlot;
+        niSend->payloadSize = subFrameSize - headerSize;
+        if (ni_or_uni & TYPE_NI)
+            niSend->dataType = NI_DATA_USER;
+        else
+            niSend->dataType = NI_DATA_GAME_ID;
+
+        niSend->dataSize = dataSize;
+        niSend->src = src;
+        niSend->ack = 0;
+        niSend->phase = 0;
+        for (i = 0; i < WINDOW_COUNT; i++)
+        {
+            niSend->recvAckFlag[i] = 0;
+            niSend->n[i] = 1;
+        }
+        for (slotIndex = 0; slotIndex < RFU_CHILD_MAX; slotIndex++)
+            if ((bmSendSlot >> slotIndex) & 1)
+                gRfuSlotStatusNI[slotIndex]->send.failCounter = 0;
+        gRfuLinkStatus->sendSlotNIFlag |= bmSendSlot;
+#ifdef UBFIX
+        if (remainingFrameSize)
+#endif
+            *remainingFrameSize -= subFrameSize;
+        niSend->state = SLOT_STATE_SEND_START;
+    }
+    else if (ni_or_uni & TYPE_UNI)
+    {
+        uniSend = &gRfuSlotStatusUNI[slotIndex]->send;
+        uniSend->bmSlot = bmSendSlot;
+        uniSend->src = src;
+        uniSend->payloadSize = subFrameSize - headerSize;
+#ifdef UBFIX
+        if (remainingFrameSize)
+#endif
+            *remainingFrameSize -= subFrameSize;
+        uniSend->state = SLOT_STATE_SEND_UNI;
+        gRfuLinkStatus->sendSlotUNIFlag |= bmSendSlot;
+    }
+    REG_IME = imeBak;
+    return 0;
+}
+
+u16 rfu_changeSendTarget(u8 connType, u8 slotStatusIndex, u8 bmNewTgtSlot)
+{
+    u8 changedSlots;
+    u8 i;
+    u8 sendingSlots;
+    u16 imeBak;
+    struct NIComm *sendp;
+
+    if (slotStatusIndex >= RFU_CHILD_MAX)
+        return ERR_SLOT_NO;
+    if (connType == TYPE_NI)
+    {
+        sendp = &gRfuSlotStatusNI[slotStatusIndex]->send;
+        if ((sendp->state & SLOT_BUSY_FLAG) && (sendp->state & SLOT_SEND_FLAG))
+        {
+            changedSlots = bmNewTgtSlot ^ sendp->bmSlot;
+            if ((changedSlots & bmNewTgtSlot) == 0)
+            {
+                if (changedSlots)
+                {
+                    imeBak = REG_IME;
+                    REG_IME = 0;
+                    for (i = 0; i < RFU_CHILD_MAX; i++)
+                    {
+                        if ((changedSlots >> i) & 1)
+                            gRfuSlotStatusNI[i]->send.failCounter = 0;
+                    }
+                    gRfuLinkStatus->sendSlotNIFlag &= ~changedSlots;
+                    sendp->bmSlot = bmNewTgtSlot;
+                    if (sendp->bmSlot == 0)
+                    {
+                        rfu_STC_releaseFrame(slotStatusIndex, 0, sendp);
+                        sendp->state = SLOT_STATE_SEND_FAILED;
+                    }
+                    REG_IME = imeBak;
+                }
+            }
+            else
+                return ERR_SLOT_TARGET;
+        }
+        else
+            return ERR_SLOT_NOT_SENDING;
+    }
+    else if (connType == TYPE_UNI)
+    {
+        if (gRfuSlotStatusUNI[slotStatusIndex]->send.state != SLOT_STATE_SEND_UNI)
+            return ERR_SLOT_NOT_SENDING;
+        sendingSlots = 0;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+            if (i != slotStatusIndex)
+                sendingSlots |= gRfuSlotStatusUNI[i]->send.bmSlot;
+        if (bmNewTgtSlot & sendingSlots)
+            return ERR_SLOT_TARGET;
+        imeBak = REG_IME;
+        REG_IME = 0;
+        gRfuLinkStatus->sendSlotUNIFlag &= ~gRfuSlotStatusUNI[slotStatusIndex]->send.bmSlot;
+        gRfuLinkStatus->sendSlotUNIFlag |= bmNewTgtSlot;
+        gRfuSlotStatusUNI[slotStatusIndex]->send.bmSlot = bmNewTgtSlot;
+        REG_IME = imeBak;
+    }
+    else
+        return ERR_COMM_TYPE;
+    return 0;
+}
+
+u16 rfu_NI_stopReceivingData(u8 slotStatusIndex)
+{
+    u16 imeBak;
+    struct NIComm *NI_comm;
+
+    if (slotStatusIndex >= RFU_CHILD_MAX)
+        return ERR_SLOT_NO;
+    NI_comm = &gRfuSlotStatusNI[slotStatusIndex]->recv;
+    imeBak = REG_IME;
+    REG_IME = 0;
+    if (NI_comm->state & SLOT_BUSY_FLAG)
+    {
+        if (NI_comm->state == SLOT_STATE_RECV_LAST)
+            NI_comm->state = SLOT_STATE_RECV_SUCCESS_AND_SENDSIDE_UNKNOWN;
+        else
+            NI_comm->state = SLOT_STATE_RECV_FAILED;
+        gRfuLinkStatus->recvSlotNIFlag &= ~(1 << slotStatusIndex);
+        rfu_STC_releaseFrame(slotStatusIndex, 1, NI_comm);
+    }
+    REG_IME = imeBak;
+    return 0;
+}
+
+u16 rfu_UNI_changeAndReadySendData(u8 slotStatusIndex, const void *src, u8 size)
+{
+    u8 *frameSize;
+    u8 remainFrame;
+    u16 imeBak;
+    struct UNISend *uniSend;
+
+    if (slotStatusIndex >= RFU_CHILD_MAX)
+        return ERR_SLOT_NO;
+    uniSend = &gRfuSlotStatusUNI[slotStatusIndex]->send;
+    if (uniSend->state != SLOT_STATE_SEND_UNI)
+        return ERR_SLOT_NOT_SENDING;
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+    {
+        frameSize = &gRfuLinkStatus->remainLLFrameSizeParent;
+        remainFrame = gRfuLinkStatus->remainLLFrameSizeParent + uniSend->payloadSize;
+    }
+    else
+    {
+        frameSize = &gRfuLinkStatus->remainLLFrameSizeChild[slotStatusIndex];
+        remainFrame = gRfuLinkStatus->remainLLFrameSizeChild[slotStatusIndex] + uniSend->payloadSize;
+    }
+    if (remainFrame < size)
+        return ERR_SUBFRAME_SIZE;
+    imeBak = REG_IME;
+    REG_IME = 0;
+    uniSend->src = src;
+    *frameSize = remainFrame - size;
+    uniSend->payloadSize = size;
+    uniSend->dataReadyFlag = 1;
+    REG_IME = imeBak;
+    return 0;
+}
+
+void rfu_UNI_readySendData(u8 slotStatusIndex)
+{
+    if (slotStatusIndex < RFU_CHILD_MAX)
+    {
+        if (gRfuSlotStatusUNI[slotStatusIndex]->send.state == SLOT_STATE_SEND_UNI)
+            gRfuSlotStatusUNI[slotStatusIndex]->send.dataReadyFlag = 1;
+    }
+}
+
+void rfu_UNI_clearRecvNewDataFlag(u8 slotStatusIndex)
+{
+    if (slotStatusIndex < RFU_CHILD_MAX)
+        gRfuSlotStatusUNI[slotStatusIndex]->recv.newDataFlag = 0;
+}
+
+void rfu_REQ_sendData(bool8 clockChangeFlag)
+{
+    if (gRfuLinkStatus->parentChild != MODE_NEUTRAL)
+    {
+        if (gRfuLinkStatus->parentChild == MODE_PARENT
+         && (gRfuLinkStatus->sendSlotNIFlag | gRfuLinkStatus->recvSlotNIFlag | gRfuLinkStatus->sendSlotUNIFlag) == 0)
+        {
+            if (gRfuStatic->commExistFlag)
+            {
+                gRfuStatic->emberCount = 16;
+                gRfuStatic->nullFrameCount = 0;
+            }
+            if (gRfuStatic->emberCount)
+                --gRfuStatic->emberCount;
+            else
+                gRfuStatic->nullFrameCount++;
+            if (gRfuStatic->emberCount
+             || (gRfuStatic->nullFrameCount & 0xF) == 0)
+            {
+                gRfuFixed->LLFBuffer[0] = 1;
+                gRfuFixed->LLFBuffer[4] = 0xFF;
+                STWI_set_Callback_M(rfu_CB_sendData3);
+                if (clockChangeFlag == 0)
+                    STWI_send_DataTxREQ(gRfuFixed->LLFBuffer, 1);
+                else
+                    STWI_send_DataTxAndChangeREQ(gRfuFixed->LLFBuffer, 1);
+                return;
+            }
+        }
+        else
+        {
+            if (gRfuLinkStatus->LLFReadyFlag == 0)
+                rfu_constructSendLLFrame();
+            if (gRfuLinkStatus->LLFReadyFlag)
+            {
+                STWI_set_Callback_M(rfu_CB_sendData);
+                if (clockChangeFlag)
+                {
+                    STWI_send_DataTxAndChangeREQ(gRfuFixed->LLFBuffer, gRfuStatic->totalPacketSize + 4);
+                    return;
+                }
+                STWI_send_DataTxREQ(gRfuFixed->LLFBuffer, gRfuStatic->totalPacketSize + 4);
+            }
+        }
+        if (clockChangeFlag)
+        {
+            if (gRfuLinkStatus->parentChild == MODE_PARENT)
+            {
+                if (gSTWIStatus->callbackS != NULL)
+                    gSTWIStatus->callbackS(ID_MS_CHANGE_REQ);
+            }
+            else
+            {
+                STWI_set_Callback_M(rfu_CB_sendData2);
+                STWI_send_MS_ChangeREQ();
+            }
+        }
+    }
+}
+
+static void rfu_CB_sendData(UNUSED u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    struct NIComm *NI_comm;
+
+    if (reqResult == 0)
+    {
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            if (gRfuSlotStatusUNI[i]->send.dataReadyFlag)
+                gRfuSlotStatusUNI[i]->send.dataReadyFlag = 0;
+            NI_comm = &gRfuSlotStatusNI[i]->send;
+            if (NI_comm->state == SLOT_STATE_SEND_NULL)
+            {
+                rfu_STC_releaseFrame(i, 0, NI_comm);
+                gRfuLinkStatus->sendSlotNIFlag &= ~NI_comm->bmSlot;
+                if (NI_comm->dataType == NI_DATA_GAME_ID)
+                    gRfuLinkStatus->getNameFlag |= 1 << i;
+                NI_comm->state = SLOT_STATE_SEND_SUCCESS;
+            }
+        }
+    }
+    gRfuLinkStatus->LLFReadyFlag = 0;
+    rfu_STC_REQ_callback(ID_DATA_TX_REQ, reqResult);
+}
+
+static void rfu_CB_sendData2(UNUSED u8 reqCommand, u16 reqResult)
+{
+    rfu_STC_REQ_callback(ID_DATA_TX_REQ, reqResult);
+}
+
+static void rfu_CB_sendData3(u8 reqCommand, u16 reqResult)
+{
+    if (reqResult)
+        rfu_STC_REQ_callback(ID_DATA_TX_REQ, reqResult);
+    else if (reqCommand == ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ)
+        rfu_STC_REQ_callback(ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ, 0);
+}
+
+void rfu_constructSendLLFrame(void)
+{
+    u8 slotIndex;
+    u8 *frame;
+    u32 packetSize;
+    u32 totalPacketSize;
+
+    if (gRfuLinkStatus->parentChild != MODE_NEUTRAL
+     && gRfuLinkStatus->sendSlotNIFlag | gRfuLinkStatus->recvSlotNIFlag | gRfuLinkStatus->sendSlotUNIFlag)
+    {
+        gRfuLinkStatus->LLFReadyFlag = 0;
+        totalPacketSize = 0;
+        frame = (u8 *)&gRfuFixed->LLFBuffer[1];
+        for (slotIndex = 0; slotIndex < RFU_CHILD_MAX; slotIndex++)
+        {
+            packetSize = 0;
+            if (gRfuSlotStatusNI[slotIndex]->send.state & SLOT_BUSY_FLAG)
+                packetSize = rfu_STC_NI_constructLLSF(slotIndex, &frame, &gRfuSlotStatusNI[slotIndex]->send);
+            if (gRfuSlotStatusNI[slotIndex]->recv.state & SLOT_BUSY_FLAG)
+                packetSize += rfu_STC_NI_constructLLSF(slotIndex, &frame, &gRfuSlotStatusNI[slotIndex]->recv);
+            if (gRfuSlotStatusUNI[slotIndex]->send.state == SLOT_STATE_SEND_UNI)
+                packetSize += rfu_STC_UNI_constructLLSF(slotIndex, &frame);
+            if (packetSize)
+            {
+                if (gRfuLinkStatus->parentChild == MODE_PARENT)
+                    totalPacketSize += packetSize;
+                else
+                    totalPacketSize |= packetSize << (5 * slotIndex + 8);
+            }
+        }
+        if (totalPacketSize)
+        {
+            while ((uintptr_t)frame & 3)
+                *frame++ = 0;
+            *gRfuFixed->LLFBuffer = totalPacketSize;
+            if (gRfuLinkStatus->parentChild == MODE_CHILD)
+                totalPacketSize = frame - (u8 *)&gRfuFixed->LLFBuffer[1];
+        }
+        gRfuStatic->totalPacketSize = totalPacketSize;
+    }
+}
+
+static u16 rfu_STC_NI_constructLLSF(u8 bm_slot_id, u8 **dest_pp, struct NIComm *NI_comm)
+{
+    const struct RfuSubframeFormat *fs;
+    const u8 *payload;
+    u32 header;
+    u8 *headerBytes;
+    u8 i;
+    u16 payloadSize;
+
+    fs = &llsf_struct[gRfuLinkStatus->parentChild];
+
+    if (NI_comm->state == SLOT_STATE_SENDING)
+    {
+        while (NI_comm->now_p[NI_comm->phase] >= NI_comm->src + NI_comm->dataSize)
+        {
+            NI_comm->phase++;
+            if (NI_comm->phase == WINDOW_COUNT)
+                NI_comm->phase = 0;
+        }
+    }
+    if (NI_comm->state & SLOT_RECV_FLAG)
+    {
+        payloadSize = 0;
+    }
+    else if (NI_comm->state == SLOT_STATE_SENDING)
+    {
+        if (NI_comm->now_p[NI_comm->phase] + NI_comm->payloadSize > NI_comm->src + NI_comm->dataSize)
+            payloadSize = NI_comm->src + NI_comm->dataSize - NI_comm->now_p[NI_comm->phase];
+        else
+            payloadSize = NI_comm->payloadSize;
+    }
+    else if (NI_comm->remainSize >= NI_comm->payloadSize)
+    {
+        payloadSize = NI_comm->payloadSize;
+    }
+    else
+    {
+        payloadSize = NI_comm->remainSize;
+    }
+    header = (NI_comm->state & 0xF) << fs->commandShift
+         | NI_comm->ack << fs->ackShift
+         | NI_comm->phase << fs->phaseShift
+         | NI_comm->n[NI_comm->phase] << fs->nShift
+         | payloadSize;
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        header |= NI_comm->bmSlot << 18;
+    headerBytes = (u8 *)&header;
+    for (i = 0; i < fs->headerSize; i++)
+        *(*dest_pp)++ = *headerBytes++;
+    if (payloadSize)
+    {
+        payload = NI_comm->now_p[NI_comm->phase];
+        gRfuFixed->fastCopyPtr(&payload, dest_pp, payloadSize);
+    }
+    if (NI_comm->state == SLOT_STATE_SENDING)
+    {
+        NI_comm->phase++;
+        if (NI_comm->phase == WINDOW_COUNT)
+            NI_comm->phase = 0;
+    }
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        gRfuLinkStatus->LLFReadyFlag = 1;
+    else
+        gRfuLinkStatus->LLFReadyFlag |= 1 << bm_slot_id;
+    return payloadSize + fs->headerSize;
+}
+
+static u16 rfu_STC_UNI_constructLLSF(u8 bm_slot_id, u8 **dest_p)
+{
+    const struct RfuSubframeFormat *fs;
+    struct UNISend *uniSend;
+    u8 *headerBytes;
+    u8 i;
+    u32 header;
+    const u8 *payload;
+
+    uniSend = &gRfuSlotStatusUNI[bm_slot_id]->send;
+
+    if (uniSend->dataReadyFlag == 0 || uniSend->bmSlot == 0)
+        return 0;
+    fs = &llsf_struct[gRfuLinkStatus->parentChild];
+    header = (uniSend->state & 0xF) << fs->commandShift
+         | uniSend->payloadSize;
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        header |= uniSend->bmSlot << 18;
+    headerBytes = (u8 *)&header;
+    for (i = 0; i < fs->headerSize; i++)
+        *(*dest_p)++ = *headerBytes++;
+    payload = uniSend->src;
+    gRfuFixed->fastCopyPtr(&payload, dest_p, uniSend->payloadSize);
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        gRfuLinkStatus->LLFReadyFlag = 16;
+    else
+        gRfuLinkStatus->LLFReadyFlag |= 16 << bm_slot_id;
+    return fs->headerSize + uniSend->payloadSize;
+}
+
+void rfu_REQ_recvData(void)
+{
+    if (gRfuLinkStatus->parentChild != MODE_NEUTRAL)
+    {
+        gRfuStatic->commExistFlag = gRfuLinkStatus->sendSlotNIFlag | gRfuLinkStatus->recvSlotNIFlag | gRfuLinkStatus->sendSlotUNIFlag;
+        gRfuStatic->recvErrorFlag = 0;
+        STWI_set_Callback_M(rfu_CB_recvData);
+        STWI_send_DataRxREQ();
+    }
+}
+
+static void rfu_CB_recvData(u8 reqCommand, u16 reqResult)
+{
+    u8 i;
+    struct NIComm *NI_comm;
+
+    if (reqResult == 0 && ((u8 *)gRfuFixed->STWIBuffer)[1])
+    {
+        gRfuStatic->NIEndRecvFlag = 0;
+        if (gRfuLinkStatus->parentChild == MODE_PARENT)
+            rfu_STC_PARENT_analyzeRecvPacket();
+        else
+            rfu_STC_CHILD_analyzeRecvPacket();
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            if (gRfuSlotStatusNI[i]->recv.state == SLOT_STATE_RECV_LAST && ((gRfuStatic->NIEndRecvFlag >> i) & 1) == 0)
+            {
+                NI_comm = &gRfuSlotStatusNI[i]->recv;
+                if (NI_comm->dataType == NI_DATA_GAME_ID)
+                    gRfuLinkStatus->getNameFlag |= 1 << i;
+                rfu_STC_releaseFrame(i, 1, NI_comm);
+                gRfuLinkStatus->recvSlotNIFlag &= ~NI_comm->bmSlot;
+                NI_comm->state = SLOT_STATE_RECV_SUCCESS;
+            }
+        }
+        if (gRfuStatic->recvErrorFlag)
+            reqResult = gRfuStatic->recvErrorFlag | ERR_DATA_RECV;
+    }
+    rfu_STC_REQ_callback(reqCommand, reqResult);
+}
+
+static void rfu_STC_PARENT_analyzeRecvPacket(void)
+{
+    u8 i;
+    u8 slotLengths[RFU_CHILD_MAX];
+    u8 *recv;
+    u8 subframeSize;
+    u32 packedLengths;
+
+    packedLengths = gRfuFixed->STWIBuffer[1] >> 8;
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        slotLengths[i] = packedLengths & 0x1F;
+        packedLengths >>= 5;
+        if (slotLengths[i] == 0)
+            gRfuStatic->NIEndRecvFlag |= 1 << i;
+    }
+    recv = (u8 *)&gRfuFixed->STWIBuffer[2];
+    for (i = 0; i < RFU_CHILD_MAX; i++)
+    {
+        while (slotLengths[i])
+        {
+            subframeSize = rfu_STC_analyzeLLSF(i, recv, slotLengths[i]);
+            recv += subframeSize;
+            slotLengths[i] -= subframeSize;
+            if (slotLengths[i] & 0x80)
+                break;
+        }
+    }
+}
+
+static void rfu_STC_CHILD_analyzeRecvPacket(void)
+{
+    u8 *recv;
+    u16 packetSize;
+    u16 subframeSize;
+
+    packetSize = *(u16 *)&gRfuFixed->STWIBuffer[1] & 0x7F;
+    recv = (u8 *)&gRfuFixed->STWIBuffer[2];
+    if (packetSize == 0)
+        gRfuStatic->NIEndRecvFlag = 15;
+    while (packetSize)
+    {
+        subframeSize = rfu_STC_analyzeLLSF(0, recv, packetSize);
+        recv += subframeSize;
+        packetSize -= subframeSize;
+        if (packetSize & 0x8000)
+            break;
+    }
+}
+
+static u16 rfu_STC_analyzeLLSF(u8 slot_id, u8 *src, u16 last_frame)
+{
+    const struct RfuSubframeFormat *fs;
+    struct RfuSubframeHeader subframeHeader;
+    u8 enabledSlots;
+    u8 i;
+    u16 subframeSize;
+    u32 header;
+
+    // Decode the header using the sender's format.
+    fs = &llsf_struct[~gRfuLinkStatus->parentChild & 1];
+    if (last_frame < fs->headerSize)
+        return last_frame;
+    header = 0;
+    for (i = 0; i < fs->headerSize; i++)
+        header |= *src++ << 8 * i;
+    subframeHeader.lver = (header >> fs->lverShift) & fs->lverMask;
+    subframeHeader.connSlotFlag = (header >> fs->connSlotFlagShift) & fs->connSlotFlagMask;
+    subframeHeader.command = (header >> fs->commandShift) & fs->commandMask;
+    subframeHeader.ack = (header >> fs->ackShift) & fs->ackMask;
+    subframeHeader.phase = (header >> fs->phaseShift) & fs->phaseMask;
+    subframeHeader.n = (header >> fs->nShift) & fs->nMask;
+    subframeHeader.length = fs->lengthMask & header;
+    subframeSize = subframeHeader.length + fs->headerSize;
+    if (subframeHeader.lver == 0)
+    {
+        if (gRfuLinkStatus->parentChild == MODE_PARENT)
+        {
+            if ((gRfuLinkStatus->connSlotFlag >> slot_id) & 1)
+            {
+                if (subframeHeader.command == LCOM_UNI)
+                {
+                    rfu_STC_UNI_receive(slot_id, &subframeHeader, src);
+                }
+                else if (subframeHeader.ack == 0)
+                {
+                    rfu_STC_NI_receive_Receiver(slot_id, &subframeHeader, src);
+                }
+                else
+                {
+                    for (i = 0; i < RFU_CHILD_MAX; i++)
+                        if (((gRfuSlotStatusNI[i]->send.bmSlot >> slot_id) & 1)
+                         && ((gRfuLinkStatus->sendSlotNIFlag >> slot_id) & 1))
+                            break;
+                    if (i < RFU_CHILD_MAX)
+                        rfu_STC_NI_receive_Sender(i, slot_id, &subframeHeader, src);
+                }
+            }
+        }
+        else
+        {
+            enabledSlots = gRfuLinkStatus->connSlotFlag & subframeHeader.connSlotFlag;
+            if (enabledSlots)
+            {
+                for (i = 0; i < RFU_CHILD_MAX; i++)
+                {
+                    if ((enabledSlots >> i) & 1)
+                    {
+                        if (subframeHeader.command == LCOM_UNI)
+                            rfu_STC_UNI_receive(i, &subframeHeader, src);
+                        else if (subframeHeader.ack == 0)
+                            rfu_STC_NI_receive_Receiver(i, &subframeHeader, src);
+                        else if ((gRfuLinkStatus->sendSlotNIFlag >> i) & 1)
+                            rfu_STC_NI_receive_Sender(i, i, &subframeHeader, src);
+                    }
+                }
+            }
+        }
+    }
+    return subframeSize;
+}
+
+static void rfu_STC_UNI_receive(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *src)
+{
+    struct UNIRecv *uniRecv;
+    u8 *buffer;
+    u16 length;
+
+    uniRecv = &gRfuSlotStatusUNI[bm_slot_id]->recv;
+    uniRecv->errorCode = 0;
+    if (gRfuSlotStatusUNI[bm_slot_id]->recvBufferSize < subframeHeader->length)
+    {
+        uniRecv->state = SLOT_STATE_RECV_IGNORE;
+        uniRecv->errorCode = ERR_RECV_BUFF_OVER;
+    }
+    else if (uniRecv->dataBlockFlag && uniRecv->newDataFlag)
+    {
+        uniRecv->errorCode = ERR_RECV_UNK;
+    }
+    else
+    {
+        if (uniRecv->newDataFlag)
+            uniRecv->errorCode = ERR_RECV_DATA_OVERWRITED;
+        uniRecv->state = SLOT_STATE_RECEIVING;
+        uniRecv->dataSize = subframeHeader->length;
+        length = subframeHeader->length;
+        buffer = gRfuSlotStatusUNI[bm_slot_id]->recvBuffer;
+        gRfuFixed->fastCopyPtr(&src, &buffer, length);
+        uniRecv->newDataFlag = 1;
+        uniRecv->state = SLOT_STATE_READY;
+    }
+    if (uniRecv->errorCode)
+        gRfuStatic->recvErrorFlag |= 16 << bm_slot_id;
+}
+
+static void rfu_STC_NI_receive_Sender(u8 NI_slot, u8 bm_flag, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
+{
+    struct NIComm *NI_comm = &gRfuSlotStatusNI[NI_slot]->send;
+    u16 state = NI_comm->state;
+    u16 imeBak;
+    u8 n = NI_comm->n[subframeHeader->phase];
+    u8 i;
+
+    if ((subframeHeader->command == LCOM_NI && state == SLOT_STATE_SENDING)
+     || (subframeHeader->command == LCOM_NI_START && state == SLOT_STATE_SEND_START)
+     || (subframeHeader->command == LCOM_NI_END && state == SLOT_STATE_SEND_LAST))
+    {
+        if (NI_comm->n[subframeHeader->phase] == subframeHeader->n)
+            NI_comm->recvAckFlag[subframeHeader->phase] |= 1 << bm_flag;
+    }
+    if ((NI_comm->recvAckFlag[subframeHeader->phase] & NI_comm->bmSlot) == NI_comm->bmSlot)
+    {
+        NI_comm->n[subframeHeader->phase] = (NI_comm->n[subframeHeader->phase] + 1) & 3;
+        NI_comm->recvAckFlag[subframeHeader->phase] = 0;
+        if (NI_comm->state == SLOT_STATE_SEND_START || NI_comm->state == SLOT_STATE_SENDING)
+        {
+            if (NI_comm->state == SLOT_STATE_SEND_START)
+                NI_comm->now_p[subframeHeader->phase] += NI_comm->payloadSize;
+            else
+                NI_comm->now_p[subframeHeader->phase] += NI_comm->payloadSize * WINDOW_COUNT;
+            NI_comm->remainSize -= NI_comm->payloadSize;
+
+            // remainSize is u32; bit 31 is set after underflow from -= payloadSize.
+            if (NI_comm->remainSize == 0 || (NI_comm->remainSize & 0x80000000))
+            {
+                NI_comm->phase = 0;
+                if (NI_comm->state == SLOT_STATE_SEND_START)
+                {
+                    for (i = 0; i < WINDOW_COUNT; i++)
+                    {
+                        NI_comm->n[i] = 1;
+                        NI_comm->now_p[i] = (u8 *)NI_comm->src + NI_comm->payloadSize * i;
+                    }
+                    NI_comm->remainSize = NI_comm->dataSize;
+                    NI_comm->state = SLOT_STATE_SENDING;
+                }
+                else
+                {
+                    NI_comm->n[0] = 0;
+                    NI_comm->remainSize = 0;
+                    NI_comm->state = SLOT_STATE_SEND_LAST;
+                }
+            }
+        }
+        else if (NI_comm->state == SLOT_STATE_SEND_LAST)
+        {
+            NI_comm->state = SLOT_STATE_SEND_NULL;
+        }
+    }
+    if (NI_comm->state != state
+     || NI_comm->n[subframeHeader->phase] != n
+     || (NI_comm->recvAckFlag[subframeHeader->phase] >> bm_flag) & 1)
+    {
+        imeBak = REG_IME;
+        REG_IME = 0;
+        gRfuStatic->recvRenewalFlag |= 16 << bm_flag;
+        gRfuSlotStatusNI[bm_flag]->send.failCounter = 0;
+        REG_IME = imeBak;
+    }
+}
+
+static void rfu_STC_NI_receive_Receiver(u8 bm_slot_id, const struct RfuSubframeHeader *subframeHeader, const u8 *data_p)
+{
+    struct NIComm *recvSlot;
+    u16 state;
+    u16 imeBak;
+    u8 n;
+    bool8 checkSequence;
+
+    checkSequence = FALSE;
+    recvSlot = &gRfuSlotStatusNI[bm_slot_id]->recv;
+    state = recvSlot->state;
+    n = recvSlot->n[subframeHeader->phase];
+
+    if (subframeHeader->command == LCOM_NI_END)
+    {
+        gRfuStatic->NIEndRecvFlag |= 1 << bm_slot_id;
+        if (recvSlot->state == SLOT_STATE_RECEIVING)
+        {
+            recvSlot->phase = 0;
+            recvSlot->n[0] = 0;
+            recvSlot->state = SLOT_STATE_RECV_LAST;
+        }
+    }
+    else if (subframeHeader->command == LCOM_NI)
+    {
+        if (state == SLOT_STATE_RECV_START && recvSlot->remainSize == 0)
+            rfu_STC_NI_initSlot_asRecvDataEntity(bm_slot_id, recvSlot);
+        if (recvSlot->state == SLOT_STATE_RECEIVING)
+            checkSequence = TRUE;
+    }
+    else if (subframeHeader->command == LCOM_NI_START)
+    {
+        if (state == SLOT_STATE_RECV_START)
+        {
+            checkSequence = TRUE;
+        }
+        else
+        {
+            rfu_STC_NI_initSlot_asRecvControllData(bm_slot_id, recvSlot);
+            if (recvSlot->state != SLOT_STATE_RECV_START)
+                return;
+            checkSequence = TRUE;
+        }
+    }
+    if (checkSequence)
+    {
+        if (subframeHeader->n == ((recvSlot->n[subframeHeader->phase] + 1) & 3))
+        {
+            gRfuFixed->fastCopyPtr(&data_p, &recvSlot->now_p[subframeHeader->phase], subframeHeader->length);
+            if (recvSlot->state == SLOT_STATE_RECEIVING)
+                recvSlot->now_p[subframeHeader->phase] += (WINDOW_COUNT - 1) * recvSlot->payloadSize;
+            recvSlot->remainSize -= subframeHeader->length;
+            recvSlot->n[subframeHeader->phase] = subframeHeader->n;
+        }
+    }
+    if (recvSlot->errorCode == 0)
+    {
+        recvSlot->phase = subframeHeader->phase;
+        if (recvSlot->state != state || recvSlot->n[subframeHeader->phase] != n || recvSlot->n[subframeHeader->phase] == subframeHeader->n)
+        {
+            imeBak = REG_IME;
+            REG_IME = 0;
+            gRfuStatic->recvRenewalFlag |= 1 << bm_slot_id;
+            recvSlot->failCounter = 0;
+            REG_IME = imeBak;
+        }
+    }
+}
+
+static void rfu_STC_NI_initSlot_asRecvControllData(u8 bm_slot_id, struct NIComm *NI_comm)
+{
+    u8 headerSize;
+    u8 *remainingFrameSize;
+    u8 mask;
+
+    if (gRfuLinkStatus->parentChild == MODE_PARENT)
+    {
+        headerSize = LLSF_P_HEADER_SIZE;
+        remainingFrameSize = &gRfuLinkStatus->remainLLFrameSizeParent;
+    }
+    else
+    {
+        headerSize = LLSF_C_HEADER_SIZE;
+        remainingFrameSize = &gRfuLinkStatus->remainLLFrameSizeChild[bm_slot_id];
+    }
+    mask = 1 << bm_slot_id;
+    if (NI_comm->state == SLOT_STATE_READY)
+    {
+        if (*remainingFrameSize < headerSize)
+        {
+            NI_comm->state = SLOT_STATE_RECV_IGNORE;
+            NI_comm->errorCode = ERR_RECV_REPLY_SUBFRAME_SIZE;
+            gRfuStatic->recvErrorFlag |= mask;
+        }
+        else
+        {
+            NI_comm->errorCode = 0;
+            *remainingFrameSize -= headerSize;
+            NI_comm->now_p[0] = &NI_comm->dataType;
+            NI_comm->remainSize = NI_CONTROL_SIZE;
+            NI_comm->ack = 1;
+            NI_comm->payloadSize = 0;
+            NI_comm->bmSlot = mask;
+            NI_comm->state = SLOT_STATE_RECV_START;
+            gRfuLinkStatus->recvSlotNIFlag |= mask;
+        }
+    }
+}
+
+static void rfu_STC_NI_initSlot_asRecvDataEntity(u8 bm_slot_id, struct NIComm *NI_comm)
+{
+    u8 i;
+    u8 mask;
+
+    if (NI_comm->dataType == NI_DATA_GAME_ID)
+    {
+        NI_comm->now_p[0] = (u8 *)&gRfuLinkStatus->partner[bm_slot_id].serialNo;
+    }
+    else
+    {
+        if (NI_comm->dataSize > gRfuSlotStatusNI[bm_slot_id]->recvBufferSize)
+        {
+            mask = 1 << bm_slot_id;
+            gRfuStatic->recvErrorFlag |= mask;
+            gRfuLinkStatus->recvSlotNIFlag &= ~mask;
+            NI_comm->errorCode = ERR_RECV_BUFF_OVER;
+            NI_comm->state = SLOT_STATE_RECV_FAILED;
+            rfu_STC_releaseFrame(bm_slot_id, 1, NI_comm);
+            return;
+        }
+        NI_comm->now_p[0] = gRfuSlotStatusNI[bm_slot_id]->recvBuffer;
+    }
+    for (i = 0; i < WINDOW_COUNT; i++)
+    {
+        NI_comm->n[i] = 0;
+        NI_comm->now_p[i] = &NI_comm->now_p[0][NI_comm->payloadSize * i];
+    }
+    NI_comm->remainSize = NI_comm->dataSize;
+    NI_comm->state = SLOT_STATE_RECEIVING;
+}
+
+void rfu_NI_checkCommFailCounter(void)
+{
+    u8 i;
+    u8 mask;
+    u8 recvRenewalReplyFlags;
+    u16 imeBak;
+
+    if (gRfuLinkStatus->sendSlotNIFlag | gRfuLinkStatus->recvSlotNIFlag)
+    {
+        imeBak = REG_IME;
+        REG_IME = 0;
+        recvRenewalReplyFlags = gRfuStatic->recvRenewalFlag >> 4;
+        for (i = 0; i < RFU_CHILD_MAX; i++)
+        {
+            mask = 1 << i;
+            if (gRfuLinkStatus->sendSlotNIFlag & mask
+             && (gRfuStatic->recvRenewalFlag & mask) == 0)
+                gRfuSlotStatusNI[i]->send.failCounter++;
+            if (gRfuLinkStatus->recvSlotNIFlag & mask
+             && (recvRenewalReplyFlags & mask) == 0)
+                gRfuSlotStatusNI[i]->recv.failCounter++;
+        }
+        gRfuStatic->recvRenewalFlag = 0;
+        REG_IME = imeBak;
+    }
+}
+
+void rfu_REQ_noise(void)
+{
+    STWI_set_Callback_M(rfu_STC_REQ_callback);
+    STWI_send_TestModeREQ(1, 0);
 }
