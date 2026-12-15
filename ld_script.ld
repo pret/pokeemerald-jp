@@ -450,9 +450,11 @@ SECTIONS {
         src/io_reg.o(.rodata);
         src/string_util.o(.rodata);
         src/link.o(.rodata);
+        src/link.o(.rodata.str1.4);
         src/AgbRfu_LinkManager.o(.rodata);
         src/link_rfu_3.o(.rodata);
         src/link_rfu_2.o(.rodata);
+        src/link_rfu_2.o(.rodata.str1.4);
         src/union_room.o(.rodata);
         src/mystery_gift_menu.o(.rodata);
         src/union_room_player_avatar.o(.rodata);
