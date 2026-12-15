@@ -25,6 +25,7 @@ static void SavePalaceChallenge(void);
 static void SetRandomPalacePrize(void);
 static void GivePalacePrize(void);
 
+// Const rom data.
 static void (*const sBattlePalaceFunctions[])(void) =
 {
     [BATTLE_PALACE_FUNC_INIT]               = InitPalaceChallenge,
@@ -46,7 +47,7 @@ static const u16 sBattlePalaceEarlyPrizes[] =
     ITEM_IRON,
     ITEM_CALCIUM,
     ITEM_CARBOS,
-    ITEM_ZINC,
+    ITEM_ZINC
 };
 
 static const u16 sBattlePalaceLatePrizes[] =
@@ -59,7 +60,7 @@ static const u16 sBattlePalaceLatePrizes[] =
     ITEM_KINGS_ROCK,
     ITEM_FOCUS_BAND,
     ITEM_SCOPE_LENS,
-    ITEM_CHOICE_BAND,
+    ITEM_CHOICE_BAND
 };
 
 static const u32 sWinStreakFlags[][2] =
@@ -70,10 +71,11 @@ static const u32 sWinStreakFlags[][2] =
 
 static const u32 sWinStreakMasks[][2] =
 {
-    {~STREAK_PALACE_SINGLES_50, ~STREAK_PALACE_SINGLES_OPEN},
-    {~STREAK_PALACE_DOUBLES_50, ~STREAK_PALACE_DOUBLES_OPEN},
+    {~(STREAK_PALACE_SINGLES_50), ~(STREAK_PALACE_SINGLES_OPEN)},
+    {~(STREAK_PALACE_DOUBLES_50), ~(STREAK_PALACE_DOUBLES_OPEN)},
 };
 
+// code
 void CallBattlePalaceFunction(void)
 {
     sBattlePalaceFunctions[gSpecialVar_0x8004]();
@@ -170,6 +172,7 @@ static void IncrementPalaceStreak(void)
     {
         gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode]++;
 
+        // Whatever GF planned to do here, they messed up big time.
         if (gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][(lvlMode > gSaveBlock2Ptr->frontier.palaceRecordWinStreaks[battleMode][lvlMode]) ? 1 : 0])
             gSaveBlock2Ptr->frontier.palaceRecordWinStreaks[battleMode][lvlMode] = gSaveBlock2Ptr->frontier.palaceWinStreaks[battleMode][lvlMode];
     }

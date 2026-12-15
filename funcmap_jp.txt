@@ -13240,16 +13240,15 @@ src/battle_dome.c
 08195524 GetDomeBrainTrainerClass GetDomeBrainTrainerClass
 08195538 CopyDomeBrainTrainerName CopyDomeBrainTrainerName
 src/battle_palace.c
-08195560 battle_palace.s CallBattlePalaceFunction
-08195574 battle_palace.s sub_08195574
+08195560 CallBattlePalaceFunction CallBattlePalaceFunction
 08195580 InitPalaceChallenge InitPalaceChallenge
 08195638 GetPalaceData GetPalaceData
 081956e4 SetPalaceData SetPalaceData
 081957b0 GetPalaceCommentId GetPalaceCommentId
-08195820 sub_08195820_jp SetPalaceOpponent
-08195850 battle_palace.s BufferOpponentIntroSpeech
+08195820 SetPalaceOpponent SetPalaceOpponent
+08195850 BufferOpponentIntroSpeech BufferOpponentIntroSpeech
 0819587c IncrementPalaceStreak IncrementPalaceStreak
-081958e4 sub_081958E4_jp SavePalaceChallenge
+081958e4 SavePalaceChallenge SavePalaceChallenge
 08195928 SetRandomPalacePrize SetRandomPalacePrize
 081959b8 GivePalacePrize GivePalacePrize
 src/match_call.c
