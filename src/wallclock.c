@@ -71,22 +71,18 @@ enum {
     WIN_BUTTON_LABEL,
 };
 
-// Keep the JP wall-clock assets and tables in the final module hierarchy while
-// preserving the original ROM order. The start/view tilemaps and button
-// geometry are JP-specific; the assets are regenerated from tracked readable
-// sources.
-
-const u16 gWallClockMale_Pal[] ALIGNED(4) = INCGFX_U16("graphics/wallclock/male.pal", ".gbapal");
-const u16 gWallClockFemale_Pal[] ALIGNED(4) = INCGFX_U16("graphics/wallclock/female.pal", ".gbapal");
-const u32 gWallClockStart_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/wallclock/clock_start.bin", ".lz");
-const u32 gWallClockView_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/wallclock/clock_view.bin", ".lz");
-const u32 gWallClock_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/wallclock/clock.png", ".4bpp.lz");
+// JP stores the clock art and button labels with the hand graphics.
+const u16 gWallClockMale_Pal[] = INCGFX_U16("graphics/wallclock/male.pal", ".gbapal");
+const u16 gWallClockFemale_Pal[] = INCGFX_U16("graphics/wallclock/female.pal", ".gbapal");
+const u32 gWallClockStart_Tilemap[] = INCGFX_U32("graphics/wallclock/clock_start.bin", ".lz");
+const u32 gWallClockView_Tilemap[] = INCGFX_U32("graphics/wallclock/clock_view.bin", ".lz");
+const u32 gWallClock_Gfx[] = INCGFX_U32("graphics/wallclock/clock.png", ".4bpp.lz");
 
 static const u32 sHand_Gfx[] = INCGFX_U32("graphics/wallclock/hand.png", ".4bpp.lz");
 
 const u8 gText_IsThisTheCorrectTime[] = _("この　じかんで　よろしいですか？");
-const u8 gText_Cancel4[] = _("けってい");
-const u8 gText_Confirm3[] = _("もどる　");
+const u8 gText_Confirm3[] = _("けってい");
+const u8 gText_Cancel4[] = _("もどる　");
 
 static const u16 sTextPrompt_Pal[] = INCGFX_U16("graphics/wallclock/text_prompt.pal", ".gbapal"); // for "Cancel" or "Confirm"
 
@@ -124,7 +120,7 @@ static const struct WindowTemplate sWindowTemplate_ConfirmYesNo =
     .baseBlock = 568
 };
 
-static const struct BgTemplate sWallclockBgTemplates[] =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -670,7 +666,7 @@ static void LoadWallClockGraphics(void)
     LoadPalette(GetOverworldTextboxPalettePtr(), BG_PLTT_ID(14), PLTT_SIZE_4BPP);
     LoadPalette(sTextPrompt_Pal, BG_PLTT_ID(12), PLTT_SIZEOF(4));
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sWallclockBgTemplates, ARRAY_COUNT(sWallclockBgTemplates));
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
     InitWindows(sWindowTemplates);
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 0x24C, BG_PLTT_ID(13));
@@ -736,7 +732,7 @@ void CB2_StartWallClock(void)
 
     WallClockInit();
 
-    AddTextPrinterParameterized(WIN_BUTTON_LABEL, FONT_NORMAL, gText_Cancel4, 0, 2, 0, NULL);
+    AddTextPrinterParameterized(WIN_BUTTON_LABEL, FONT_NORMAL, gText_Confirm3, 0, 2, 0, NULL);
     PutWindowTilemap(WIN_BUTTON_LABEL);
     ScheduleBgCopyTilemapToVram(2);
 }
@@ -784,7 +780,7 @@ void CB2_ViewWallClock(void)
 
     WallClockInit();
 
-    AddTextPrinterParameterized(WIN_BUTTON_LABEL, FONT_NORMAL, gText_Confirm3, 0, 2, 0, NULL);
+    AddTextPrinterParameterized(WIN_BUTTON_LABEL, FONT_NORMAL, gText_Cancel4, 0, 2, 0, NULL);
     PutWindowTilemap(WIN_BUTTON_LABEL);
     ScheduleBgCopyTilemapToVram(2);
 }
@@ -916,18 +912,16 @@ static void Task_ViewClock_Exit(u8 taskId)
         SetMainCallback2(gMain.savedCallback);
 }
 
-// JP keeps this helper as a public function (US defines it static and
-// inlines it into CalcNewMinHandAngle).
-u8 CalcMinHandDelta(u16 angle)
+static u8 CalcMinHandDelta(u16 speed)
 {
-    if (angle > 0x3C)
+    if (speed > 60)
         return 6;
-    else if (angle > 0x1E)
+    if (speed > 30)
         return 3;
-    else if (angle > 0xA)
+    if (speed > 10)
         return 2;
-    else
-        return 1;
+
+    return 1;
 }
 
 static u16 CalcNewMinHandAngle(u16 angle, u8 direction, u8 speed)
