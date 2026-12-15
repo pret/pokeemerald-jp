@@ -18,6 +18,7 @@ static u8 GetRandomMewDirectionCandidate(u8);
 static bool8 CanMewMoveToCoords(s16, s16);
 
 static EWRAM_DATA u8 sGrassSpriteId = 0;
+
 static s16 sPlayerToMewDeltaX;
 static s16 sPlayerToMewDeltaY;
 static u8 sMewDirectionCandidates[4];
@@ -25,13 +26,12 @@ static u8 sMewDirectionCandidates[4];
 extern const struct SpritePalette gSpritePalette_GeneralFieldEffect1;
 extern const struct SpriteTemplate *const gFieldEffectObjectTemplatePointers[];
 
-
 static const s16 sFarawayIslandRockCoords[4][2] =
 {
-    {21, 16},
-    {25, 16},
-    {16, 17},
-    {20, 20},
+    {14 + MAP_OFFSET,  9 + MAP_OFFSET},
+    {18 + MAP_OFFSET,  9 + MAP_OFFSET},
+    { 9 + MAP_OFFSET, 10 + MAP_OFFSET},
+    {13 + MAP_OFFSET, 13 + MAP_OFFSET},
 };
 
 static u8 GetMewObjectEventId(void)
@@ -46,7 +46,7 @@ static u8 GetMewObjectEventId(void)
 u8 GetMewMoveDirection(void)
 {
     u8 i;
-    int mewSafeFromTrap;
+    bool32 mewSafeFromTrap;
     struct ObjectEvent *mew = &gObjectEvents[GetMewObjectEventId()];
 
     sPlayerToMewDeltaX = gObjectEvents[gPlayerAvatar.objectEventId].previousCoords.x - mew->currentCoords.x;

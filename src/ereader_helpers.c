@@ -11,8 +11,10 @@
 #include "util.h"
 #include "trainer_hill.h"
 
+#include "constants/easy_chat.h"
+#include "constants/pokemon.h"
+#include "constants/species.h"
 #include "constants/trainers.h"
-
 #include "constants/moves.h"
 #include "constants/items.h"
 #include "constants/trainer_hill.h"
@@ -54,10 +56,6 @@ static u16 sSavedIe;
 static u16 sSavedTm3Cnt;
 static u16 sSavedSioCnt;
 static u16 sSavedRCnt;
-
-#include "constants/easy_chat.h"
-#include "constants/pokemon.h"
-#include "constants/species.h"
 
 STATIC_ASSERT(sizeof(struct TrainerHillTrainer) == 324, EReaderTrainerJpSize);
 STATIC_ASSERT(sizeof(struct BattleTowerPokemon) == 44, EReaderPokemonJpSize);
@@ -405,7 +403,6 @@ static bool32 ValidateTrainerChecksum(struct EReaderTrainerHillTrainer *hillTrai
     return TRUE;
 }
 
-// JP 0x081D2F4C
 bool8 ValidateTrainerHillData(struct EReaderTrainerHillSet *hillSet)
 {
     u32 i;
@@ -431,7 +428,6 @@ bool8 ValidateTrainerHillData(struct EReaderTrainerHillSet *hillSet)
     return TRUE;
 }
 
-// JP 0x081D2F9C
 static bool32 ValidateTrainerHillChecksum(struct EReaderTrainerHillSet *hillSet)
 {
     u32 checksum;
@@ -497,7 +493,6 @@ bool32 TryWriteTrainerHill(struct EReaderTrainerHillSet *hillSet)
     return result;
 }
 
-// JP 0x081D3158
 static bool32 TryReadTrainerHill_Internal(struct EReaderTrainerHillSet *dest, u8 *buffer)
 {
     if (TryReadSpecialSaveSector(SECTOR_ID_TRAINER_HILL, buffer) != SAVE_STATUS_OK)
