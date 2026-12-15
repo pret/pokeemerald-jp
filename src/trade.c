@@ -2317,46 +2317,40 @@ static __attribute__((naked)) void DrawSelectedMonScreen(u8 whichParty)
 }
 static u8 GetMonNicknameWidth(u8 *str, u8 whichParty, u8 partyIdx)
 {
-    u8 nickname[POKEMON_NAME_STORAGE_LENGTH + 1];
-    register u32 monAddr asm("r4");
     u8 gender;
-    register u32 level asm("r9");
-    register struct TradeMenu **tradeMenuPtr asm("sl");
-    register struct TradeMenu **tradeMenuPtr2 asm("r1");
+    u8 monLevel;
+    u8 nickname[POKEMON_NAME_STORAGE_LENGTH + 1];
 
     if (whichParty == TRADE_PLAYER)
     {
-        monAddr = partyIdx;
-        monAddr *= sizeof(struct Pokemon);
-        monAddr += (u32)gPlayerParty;
+        GetMonData(&gPlayerParty[partyIdx], MON_DATA_NICKNAME, nickname);
+        StringCopy_Nickname(str, nickname);
+        gender = GetMonGender(&gPlayerParty[partyIdx]);
+        monLevel = GetMonData(&gPlayerParty[partyIdx], MON_DATA_LEVEL);
     }
     else
     {
-        monAddr = partyIdx;
-        monAddr *= sizeof(struct Pokemon);
-        monAddr += (u32)gEnemyParty;
+        GetMonData(&gEnemyParty[partyIdx], MON_DATA_NICKNAME, nickname);
+        StringCopy_Nickname(str, nickname);
+        gender = GetMonGender(&gEnemyParty[partyIdx]);
+        monLevel = GetMonData(&gEnemyParty[partyIdx], MON_DATA_LEVEL);
     }
 
-    GetMonData((struct Pokemon *)monAddr, MON_DATA_NICKNAME, nickname);
-    StringCopy_Nickname(str, nickname);
-    gender = GetMonGender((struct Pokemon *)monAddr);
-    level = (u8)GetMonData((struct Pokemon *)monAddr, MON_DATA_LEVEL);
-    tradeMenuPtr = &sTradeMenu;
-
-    if (!(*tradeMenuPtr)->isEgg[whichParty][partyIdx % PARTY_SIZE])
+    if (!sTradeMenu->isEgg[whichParty][partyIdx % PARTY_SIZE])
         AppendGenderSymbol(str, gender);
     StringAppend(str, sText_Slash);
-    tradeMenuPtr2 = tradeMenuPtr;
-    if (!(*tradeMenuPtr2)->isEgg[whichParty][partyIdx % PARTY_SIZE])
+
+    if (!sTradeMenu->isEgg[whichParty][partyIdx % PARTY_SIZE])
     {
         StringAppend(str, sText_Lv);
-        ConvertIntToDecimalStringN(nickname, level, 0, 3);
+        ConvertIntToDecimalStringN(nickname, monLevel, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringAppend(str, nickname);
     }
     else
     {
         StringAppend(str, sText_ThreeDashes);
     }
+
     return StringLength(str);
 }
 
@@ -2654,32 +2648,16 @@ static bool8 LoadUISpriteGfx(void)
 static void DrawBottomRowText(const u8 *str, u8 *dest, u8 width)
 {
     u8 buffer[32];
-    register s32 i asm("r2");
-    register u32 character asm("r1");
-    register u8 *bufferPos asm("r0");
+    int i;
 
-    StringFill(buffer, 0, width);
-    i = 0;
-    if (i < width)
+    StringFill(buffer, CHAR_SPACE, width);
+    for (i = 0; i < width; i++)
     {
-        character = *str;
-        asm("mov %0, %1" : "=r"(bufferPos) : "r"(character));
-        if ((u32)bufferPos == EOS)
-            goto draw;
-        bufferPos = buffer;
-copy:
-        *bufferPos = character;
-        i++;
-        if (i >= width)
-            goto draw;
-        character = str[i];
-        asm("mov %0, %1" : "=r"(bufferPos) : "r"(character));
-        if ((u32)bufferPos == EOS)
-            goto draw;
-        bufferPos = &buffer[i];
-        goto copy;
+        if (str[i] != EOS)
+            buffer[i] = str[i];
+        else
+            break;
     }
-draw:
     DrawTextWindowAndBufferTiles(buffer, dest, 0, 0, gDecompressionBuffer);
 }
 
