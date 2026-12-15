@@ -1,7 +1,9 @@
-#include "global.h"
+#include "gba/types.h"
+#include "gba/multiboot.h"
 #include "gba/syscall.h"
 
-#ifdef NONMATCHING
+// Optional C approximations, selected per member like libagbsyscall.s.
+#ifdef L_ArcTan2
 u16 ArcTan2(s16 x, s16 y)
 {
     // Integer approximation of atan2 in 0..0xFFFF (full circle).
@@ -18,7 +20,9 @@ u16 ArcTan2(s16 x, s16 y)
         angle += 65536;
     return (u16)angle;
 }
+#endif
 
+#ifdef L_BgAffineSet
 void BgAffineSet(struct BgAffineSrcData *src, struct BgAffineDstData *dest, s32 count)
 {
     s32 i;
@@ -34,7 +38,9 @@ void BgAffineSet(struct BgAffineSrcData *src, struct BgAffineDstData *dest, s32 
         dest[i].dy = (s16)(cy - sy);
     }
 }
+#endif
 
+#ifdef L_CpuFastSet
 void CpuFastSet(const void *src, void *dest, u32 control)
 {
     u32 count = control & 0x1FFFFF;
@@ -52,7 +58,9 @@ void CpuFastSet(const void *src, void *dest, u32 control)
             *d32++ = *s32++;
     }
 }
+#endif
 
+#ifdef L_CpuSet
 void CpuSet(const void *src, void *dest, u32 control)
 {
     u32 count = control & 0x1FFFFF;
@@ -70,12 +78,16 @@ void CpuSet(const void *src, void *dest, u32 control)
             *d16++ = *s16++;
     }
 }
+#endif
 
+#ifdef L_Div
 s32 Div(s32 num, s32 denom)
 {
     return num / denom;
 }
+#endif
 
+#ifdef L_LZ77UnCompVram
 void LZ77UnCompVram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -112,7 +124,9 @@ void LZ77UnCompVram(const u32 *src, void *dest)
         }
     }
 }
+#endif
 
+#ifdef L_LZ77UnCompWram
 void LZ77UnCompWram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -148,13 +162,17 @@ void LZ77UnCompWram(const u32 *src, void *dest)
         }
     }
 }
+#endif
 
+#ifdef L_MultiBoot
 int MultiBoot(struct MultiBootParam *mp)
 {
     (void)mp;
     return 0;
 }
+#endif
 
+#ifdef L_ObjAffineSet
 void ObjAffineSet(struct ObjAffineSrcData *src, void *dest, s32 count, s32 offset)
 {
     s32 i;
@@ -167,7 +185,9 @@ void ObjAffineSet(struct ObjAffineSrcData *src, void *dest, s32 count, s32 offse
         d += (offset / 2);
     }
 }
+#endif
 
+#ifdef L_RLUnCompVram
 void RLUnCompVram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -199,7 +219,9 @@ void RLUnCompVram(const u32 *src, void *dest)
         }
     }
 }
+#endif
 
+#ifdef L_RLUnCompWram
 void RLUnCompWram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -229,20 +251,27 @@ void RLUnCompWram(const u32 *src, void *dest)
         }
     }
 }
+#endif
 
+#ifdef L_RegisterRamReset
 void RegisterRamReset(u32 resetFlags)
 {
     register u32 r0 asm("r0") = resetFlags;
     __asm__ volatile("svc #1" :: "r"(r0));
 }
+#endif
 
+#ifdef L_SoftReset
 void SoftReset(u32 resetFlags)
 {
     (void)resetFlags;
     __asm__("svc #0");
-    __builtin_unreachable();
+    for (;;)
+        ;
 }
+#endif
 
+#ifdef L_Sqrt
 u16 Sqrt(u32 num)
 {
     u32 res = 0;
@@ -264,7 +293,9 @@ u16 Sqrt(u32 num)
     }
     return res;
 }
+#endif
 
+#ifdef L_VBlankIntrWait
 void VBlankIntrWait(void)
 {
     __asm__ volatile("movs r2, #0\n\tsvc #5");

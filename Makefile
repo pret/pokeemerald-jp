@@ -213,6 +213,22 @@ SYSCALL_LIB := libagbsyscall/libagbsyscall.a
 LIBPATH := -L ../../tools/agbcc/lib
 LIB := $(LIBPATH) -lgcc -lc -L../../libagbsyscall -lagbsyscall
 
+# Build optional BIOS substitutes separately so the SDK archive stays intact.
+ifneq ($(filter NONMATCHING,$(shell $(CPP) $(CPPFLAGS) -dM include/config.h)),)
+C_SYSCALLS := ArcTan2 BgAffineSet CpuFastSet CpuSet Div LZ77UnCompVram LZ77UnCompWram \
+              MultiBoot ObjAffineSet RLUnCompVram RLUnCompWram RegisterRamReset SoftReset Sqrt VBlankIntrWait
+C_SYSCALL_OBJS := $(addprefix $(OBJ_DIR)/libagbsyscall/,$(addsuffix .o,$(C_SYSCALLS)))
+C_SYSCALL_LIB := $(OBJ_DIR)/libagbsyscall.a
+LIB := ./libagbsyscall.a $(LIB)
+
+$(C_SYSCALL_OBJS): CPPFLAGS += -DL_$(basename $(notdir $@))
+$(C_SYSCALL_OBJS): libagbsyscall/libagbsyscall.c Makefile include/gba/types.h include/gba/multiboot.h include/gba/syscall.h $(AGBCC) $(AS) $(PREPROC) | tools
+	$(compile_c)
+
+$(C_SYSCALL_LIB): $(C_SYSCALL_OBJS)
+	$(AR) rcs $@ $^
+endif
+
 libagbsyscall:
 	@$(MAKE) -C libagbsyscall TOOLCHAIN=$(TOOLCHAIN) MODERN=$(MODERN)
 
@@ -225,7 +241,7 @@ LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_
 
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
-$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a tools/agbcc/lib/libc.a $(SYSCALL_LIB) $(GBAFIX) $(LD)
+$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a tools/agbcc/lib/libc.a $(SYSCALL_LIB) $(C_SYSCALL_LIB) $(GBAFIX) $(LD)
 	cd $(OBJ_DIR) && ../../$(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB)
 	$(GBAFIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(REVISION) --silent
 

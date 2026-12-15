@@ -16034,7 +16034,7 @@ libagbsyscall.a:LZ77UnCompVram.o
 libagbsyscall.a:LZ77UnCompWram.o
 082959c8 LZ77UnCompWram LZ77UnCompWram
 libagbsyscall.a:MultiBoot.o
-082959cc libagbsyscall.s MultiBoot
+082959cc MultiBoot MultiBoot
 libagbsyscall.a:ObjAffineSet.o
 082959d4 ObjAffineSet ObjAffineSet
 libagbsyscall.a:RLUnCompVram.o
@@ -16048,7 +16048,7 @@ libagbsyscall.a:SoftReset.o
 libagbsyscall.a:Sqrt.o
 082959fc Sqrt Sqrt
 libagbsyscall.a:VBlankIntrWait.o
-08295a00 libagbsyscall.s VBlankIntrWait
+08295a00 VBlankIntrWait VBlankIntrWait
 libgcc.a:_call_via_rX.o
 08295a08 _call_via_r0 _call_via_r0
 08295a0c _call_via_r1 _call_via_r1
