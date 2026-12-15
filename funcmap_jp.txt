@@ -13686,8 +13686,7 @@ src/frontier_util.c
 081a4d2c GetFronterBrainSymbol GetFronterBrainSymbol
 081a4d98 CopyFrontierBrainText CopyFrontierBrainText
 src/battle_arena.c
-081a4e28 battle_arena.s CallBattleArenaFunction
-081a4e3c battle_arena.s sub_081A4E3C_jp
+081a4e28 CallBattleArenaFunction CallBattleArenaFunction
 081a4e48 BattleArena_ShowJudgmentWindow BattleArena_ShowJudgmentWindow
 081a5148 ShowJudgmentSprite ShowJudgmentSprite
 081a5288 SpriteCB_JudgmentIcon SpriteCB_JudgmentIcon
@@ -13699,12 +13698,12 @@ src/battle_arena.c
 081a54a4 InitArenaChallenge InitArenaChallenge
 081a5554 GetArenaData GetArenaData
 081a55ec SetArenaData SetArenaData
-081a56b4 sub_081A56B4_jp SaveArenaChallenge
+081a56b4 SaveArenaChallenge SaveArenaChallenge
 081a56f8 SetArenaPrize SetArenaPrize
 081a5778 GiveArenaPrize GiveArenaPrize
-081a57d0 battle_arena.s BufferArenaOpponentName
-081a57e8 battle_arena.s DrawArenaRefereeTextBox
-081a5ad8 RemoveArenaRefereeTextBox EraseArenaRefereeTextBox
+081a57d0 BufferArenaOpponentName BufferArenaOpponentName
+081a57e8 DrawArenaRefereeTextBox DrawArenaRefereeTextBox
+081a5ad8 EraseArenaRefereeTextBox EraseArenaRefereeTextBox
 src/battle_factory.c
 081a5c0c battle_factory.s CallBattleFactoryFunction
 081a5c20 battle_factory.s nullsub_75
