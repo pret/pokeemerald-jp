@@ -13,7 +13,7 @@ __gfx_load_address = 0x8c00000;
 
 SECTIONS {
 
-    ewram 0x2000000 (NOLOAD) :
+    ewram 0x2000000 : AT(0x8e00000)
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
@@ -1258,11 +1258,6 @@ SECTIONS {
     ALIGN(4)
     {
         src/graphics.o(.rodata);
-    } > ROM =0
-
-    unused_lib 0x8e00000 :
-    {
-        src/unused_lib.o(.rodata);
     } > ROM =0
 
     unused_tail 0x8f00000 :

@@ -14,8 +14,8 @@
 #include "trig.h"
 #include "gpu_regs.h"
 
-EWRAM_DATA static u8 sCurrentAbnormalWeather = 0;
-EWRAM_DATA static u16 sUnusedWeatherRelated = 0;
+EWRAM_DATA static u8 sCurrentAbnormalWeather = WEATHER_DOWNPOUR;
+EWRAM_DATA static u16 sUnusedWeatherRelated = 600;
 
 const u16 gCloudsWeatherPalette[] = INCGFX_U16("graphics/weather/cloud.png", ".gbapal");
 const u16 gSandstormWeatherPalette[] = INCGFX_U16("graphics/weather/sandstorm.png", ".gbapal");
