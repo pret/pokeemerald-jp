@@ -49,4 +49,3 @@
 	.include "librfu_stwi.o"
 	.include "librfu_rfu.o"
 	.include "librfu_sio32id.o"
-	.include "libc/reent/sbrkr.o"

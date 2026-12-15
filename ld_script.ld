@@ -22,6 +22,7 @@ SECTIONS {
         src/m4a.o(.bss.code);
         INCLUDE "sym_common.ld"
         src/*.o(COMMON);
+        *libc.a:sbrkr.o(COMMON);
     } > IWRAM
 
     . = 0x8000000;
@@ -384,37 +385,38 @@ SECTIONS {
         *libc.a:memset.o(.text);
         *libc.a:strcmp.o(.text);
         *libc.a:strcpy.o(.text);
-        src/libc/stdio/vsprintf.o(.text);
-        src/libc/stdio/vfprintf.o(.text);
-        src/libc/stdio/wsetup.o(.text);
-        src/libc/stdlib/dtoa.o(.text);
-        src/libc/stdio/fflush.o(.text);
-        src/libc/stdio/findfp.o(.text);
-        src/libc/stdlib/freer.o(.text);
-        src/libc/stdio/fvwrite.o(.text);
-        src/libc/stdio/fwalk.o(.text);
-        src/libc/locale/locale.o(.text);
-        src/libc/stdio/makebuf.o(.text);
-        src/libc/stdlib/mallocr.o(.text);
-        src/libc/stdlib/mbtowc_r.o(.text);
+        *libc.a:impure.o(.text);
+        *libc.a:vsprintf.o(.text);
+        *libc.a:vfprintf.o(.text);
+        *libc.a:wsetup.o(.text);
+        *libc.a:dtoa.o(.text);
+        *libc.a:fflush.o(.text);
+        *libc.a:findfp.o(.text);
+        *libc.a:freer.o(.text);
+        *libc.a:fvwrite.o(.text);
+        *libc.a:fwalk.o(.text);
+        *libc.a:locale.o(.text);
+        *libc.a:makebuf.o(.text);
+        *libc.a:mallocr.o(.text);
+        *libc.a:mbtowc_r.o(.text);
         *libc.a:memchr.o(.text);
         *libc.a:memmove.o(.text);
         *libc.a:mlock.o(.text);
-        src/libc/mprec.o(.text);
-        src/libc/math/s_isinf.o(.text);
-        src/libc/math/s_isnan.o(.text);
-        src/libc/reent/sbrkr.o(.text);
-        src/libc/stdio/stdio.o(.text);
+        *libc.a:mprec.o(.text);
+        *libc.a:s_isinf.o(.text);
+        *libc.a:s_isnan.o(.text);
+        *libc.a:sbrkr.o(.text);
+        *libc.a:stdio.o(.text);
         *libc.a:strlen.o(.text);
         src/libc/arm/syscalls.o(.text);
-        src/libc/reent/writer.o(.text);
-        src/libc/stdlib/callocr.o(.text);
-        src/libc/reent/closer.o(.text);
-        src/libc/errno/errno.o(.text);
-        src/libc/reent/fstatr.o(.text);
-        src/libc/arm/libcfunc.o(.text);
-        src/libc/reent/lseekr.o(.text);
-        src/libc/reent/readr.o(.text);
+        *libc.a:writer.o(.text);
+        *libc.a:callocr.o(.text);
+        *libc.a:closer.o(.text);
+        *libc.a:errno.o(.text);
+        *libc.a:fstatr.o(.text);
+        *libc.a:libcfunc.o(.text);
+        *libc.a:lseekr.o(.text);
+        *libc.a:readr.o(.text);
     } > ROM =0
 
     .rodata :
@@ -1168,12 +1170,42 @@ SECTIONS {
         src/libisagbprn.o(.rodata);
         *libgcc.a:_divdi3.o(.rodata);
         *libgcc.a:_udivdi3.o(.rodata);
-        src/libc/reent/impure.o(.rodata);
-        src/libc/stdio/vfprintf.o(.rodata);
-        src/libc/stdlib/dtoa.o(.rodata);
-        src/libc/locale/locale.o(.rodata);
-        src/libc/mprec.o(.rodata);
+        *libc.a:memcpy.o(.rodata);
+        *libc.a:memset.o(.rodata);
+        *libc.a:strcmp.o(.rodata);
+        *libc.a:strcpy.o(.rodata);
+        *libc.a:impure.o(.rodata);
+        *libc.a:vsprintf.o(.rodata);
+        *libc.a:vfprintf.o(.rodata);
+        *libc.a:wsetup.o(.rodata);
+        *libc.a:dtoa.o(.rodata);
+        *libc.a:fflush.o(.rodata);
+        *libc.a:findfp.o(.rodata);
+        *libc.a:freer.o(.rodata);
+        *libc.a:fvwrite.o(.rodata);
+        *libc.a:fwalk.o(.rodata);
+        *libc.a:locale.o(.rodata);
+        *libc.a:makebuf.o(.rodata);
+        *libc.a:mallocr.o(.rodata);
+        *libc.a:mbtowc_r.o(.rodata);
+        *libc.a:memchr.o(.rodata);
+        *libc.a:memmove.o(.rodata);
+        *libc.a:mlock.o(.rodata);
+        *libc.a:mprec.o(.rodata);
+        *libc.a:s_isinf.o(.rodata);
+        *libc.a:s_isnan.o(.rodata);
+        *libc.a:sbrkr.o(.rodata);
+        *libc.a:stdio.o(.rodata);
+        *libc.a:strlen.o(.rodata);
         src/libc/arm/syscalls.o(.rodata);
+        *libc.a:writer.o(.rodata);
+        *libc.a:callocr.o(.rodata);
+        *libc.a:closer.o(.rodata);
+        *libc.a:errno.o(.rodata);
+        *libc.a:fstatr.o(.rodata);
+        *libc.a:libcfunc.o(.rodata);
+        *libc.a:lseekr.o(.rodata);
+        *libc.a:readr.o(.rodata);
     } > ROM =0
 
     multiboot_data :
@@ -1205,9 +1237,9 @@ SECTIONS {
     /* Store the initialized newlib data once, with its original EWRAM addresses. */
     .data ADDR(ewram) + SIZEOF(ewram) : AT(LOADADDR(unused_data) + SIZEOF(unused_data))
     {
-        src/libc/reent/impure.o(.data);
-        src/libc/locale/locale.o(.data);
-        src/libc/stdlib/mallocr.o(.data);
+        *libc.a:impure.o(.data);
+        *libc.a:locale.o(.data);
+        *libc.a:mallocr.o(.data);
     } > EWRAM
 
     rom_tail 0x8f00000 :

@@ -338,7 +338,6 @@ $(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c Makefile $(SCANINC) | tools
 $(C_BUILDDIR)/libc/%.o: CC1 := $(OLD_AGBCC)
 $(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
 $(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc-src/libc/include -I tools/agbcc-src/ginclude -nostdinc -undef -iquote include
-$(C_BUILDDIR)/libc/mprec.o $(C_BUILDDIR)/libc/mprec.d: CPPFLAGS += -I tools/agbcc-src/libc/stdlib -D__IEEE_LITTLE_ENDIAN
 
 $(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools
 	@mkdir -p $(dir $@)

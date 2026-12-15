@@ -16068,15 +16068,15 @@ libgcc.a:_call_via_rX.o
 libgcc.a:_divdi3.o
 08295a44 __divdi3 __divdi3
 libgcc.a:_divsi3.o
-08295e78 libgcc.s __divsi3
+08295e78 __divsi3 __divsi3
 libgcc.a:_dvmd_tls.o
-08295f0c libgcc.s __div0
+08295f0c __div0 __div0
 libgcc.a:_fixunsdfsi.o
 08295f10 __fixunsdfsi __fixunsdfsi
 libgcc.a:_fixunssfsi.o
 08295f54 __fixunssfsi __fixunssfsi
 libgcc.a:_modsi3.o
-08295f88 libgcc.s __modsi3
+08295f88 __modsi3 __modsi3
 libgcc.a:_muldi3.o
 08296058 __muldi3 __muldi3
 libgcc.a:_udivdi3.o
@@ -16087,27 +16087,29 @@ libgcc.a:_umodsi3.o
 08296518 __umodsi3 __umodsi3
 libgcc.a:dp-bit.o
 082965d8 __pack_d __pack_d
-08296720 libgcc.s __unpack_d
+08296720 __unpack_d __unpack_d
+082967f8 _fpadd_parts _fpadd_parts
 08296a64 __adddf3 __adddf3
 08296a94 __subdf3 __subdf3
 08296acc __muldf3 __muldf3
 08296d74 __divdf3 __divdf3
-08296efc libgcc.s __fpcmp_parts_d
-08296ffc libgcc.s __cmpdf2
-08297028 libgcc.s __eqdf2
-08297074 libgcc.s __nedf2
-082970c0 libgcc.s __gtdf2
-0829710c libgcc.s __gedf2
-08297158 libgcc.s __ltdf2
-082971a4 libgcc.s __ledf2
+08296efc __fpcmp_parts_d __fpcmp_parts_d
+08296ffc __cmpdf2 __cmpdf2
+08297028 __eqdf2 __eqdf2
+08297074 __nedf2 __nedf2
+082970c0 __gtdf2 __gtdf2
+0829710c __gedf2 __gedf2
+08297158 __ltdf2 __ltdf2
+082971a4 __ledf2 __ledf2
 082971f0 __floatsidf __floatsidf
-0829726c libgcc.s __fixdfsi
+0829726c __fixdfsi __fixdfsi
 082972e0 __negdf2 __negdf2
 08297308 __make_dp __make_dp
 08297330 __truncdfsf2 __truncdfsf2
 libgcc.a:fp-bit.o
 08297374 __pack_f __pack_f
-0829742c libgcc.s __unpack_f
+0829742c __unpack_f __unpack_f
+082974a8 _fpadd_parts _fpadd_parts
 08297624 __addsf3 __addsf3
 08297650 __subsf3 __subsf3
 08297684 __mulsf3 __mulsf3
@@ -16126,142 +16128,138 @@ libgcc.a:fp-bit.o
 08297c7c __make_fp __make_fp
 08297c94 __extendsfdf2 __extendsfdf2
 libgcc.a:_lshrdi3.o
-08297cc0 libgcc.s __lshrdi3
+08297cc0 __lshrdi3 __lshrdi3
 libgcc.a:_negdi2.o
-08297cf4 libgcc.s __negdi2
+08297cf4 __negdi2 __negdi2
 libc.a:memcpy.o
-08297d0c libgcc.s memcpy
+08297d0c memcpy memcpy
 libc.a:memset.o
-08297d6c libgcc.s memset
-libc.a:memcpy.o
-08297D0C libc.s memcpy
-libc.a:memset.o
-08297D6C libc.s memset
+08297d6c memset memset
 libc.a:strcmp.o
-08297dc0 libc.s strcmp
+08297dc0 strcmp strcmp
 libc.a:strcpy.o
-08297e1c libc.s strcpy
-src/libc/stdio/vsprintf.c
-08297e68 libc.s vsprintf
-src/libc/stdio/vfprintf.c
-08297e9c __sprint
-08297ebc __sbprintf
-08297f30 libc.s vfprintf
-08297f44 libc.s _vfprintf_r
-08298ea4 cvt
-08298f98 exponent
-src/libc/stdio/wsetup.c
-08299008 libc.s __swsetup
-src/libc/stdlib/dtoa.c
-082990b4 quorem
-08299210 libc.s _dtoa_r
-src/libc/stdio/fflush.c
-08299f08 libc.s fflush
-src/libc/stdio/findfp.c
-08299f9c std
-08299fd4 libc.s __sfmoreglue
-0829a004 libc.s __sfp
-0829a078 libc.s _cleanup_r
-0829a088 libc.s _cleanup
-0829a098 libc.s __sinit
-src/libc/stdlib/freer.c
-0829a0f8 libc.s _free_r
-0829a2b8 libc.s _malloc_trim_r
-src/libc/stdio/fvwrite.c
-0829a378 libc.s __sfvwrite
-src/libc/stdio/fwalk.c
-0829a5a4 libc.s _fwalk
-src/libc/locale/locale.c
-0829a5e4 libc.s _setlocale_r
-0829a620 libc.s _localeconv_r
-0829a628 libc.s setlocale
-0829a640 libc.s localeconv
-src/libc/stdio/makebuf.c
-0829a650 libc.s __smakebuf
-src/libc/stdlib/mallocr.c
-0829a72c malloc_extend_top
-0829a888 libc.s _malloc_r
-src/libc/stdlib/mbtowc_r.c
-0829ac48 libc.s _mbtowc_r
+08297e1c strcpy strcpy
+libc.a:vsprintf.o
+08297e68 vsprintf vsprintf
+libc.a:vfprintf.o
+08297e9c __sprint __sprint
+08297ebc __sbprintf __sbprintf
+08297f30 vfprintf vfprintf
+08297f44 _vfprintf_r _vfprintf_r
+08298ea4 cvt cvt
+08298f98 exponent exponent
+libc.a:wsetup.o
+08299008 __swsetup __swsetup
+libc.a:dtoa.o
+082990b4 quorem quorem
+08299210 _dtoa_r _dtoa_r
+libc.a:fflush.o
+08299f08 fflush fflush
+libc.a:findfp.o
+08299f9c std std
+08299fd4 __sfmoreglue __sfmoreglue
+0829a004 __sfp __sfp
+0829a078 _cleanup_r _cleanup_r
+0829a088 _cleanup _cleanup
+0829a098 __sinit __sinit
+libc.a:freer.o
+0829a0f8 _free_r _free_r
+0829a2b8 _malloc_trim_r _malloc_trim_r
+libc.a:fvwrite.o
+0829a378 __sfvwrite __sfvwrite
+libc.a:fwalk.o
+0829a5a4 _fwalk _fwalk
+libc.a:locale.o
+0829a5e4 _setlocale_r _setlocale_r
+0829a620 _localeconv_r _localeconv_r
+0829a628 setlocale setlocale
+0829a640 localeconv localeconv
+libc.a:makebuf.o
+0829a650 __smakebuf __smakebuf
+libc.a:mallocr.o
+0829a72c malloc_extend_top malloc_extend_top
+0829a888 _malloc_r _malloc_r
+libc.a:mbtowc_r.o
+0829ac48 _mbtowc_r _mbtowc_r
 libc.a:memchr.o
-0829ac74 libc.s memchr
+0829ac74 memchr memchr
 libc.a:memmove.o
-0829acf4 libc.s memmove
+0829acf4 memmove memmove
 libc.a:mlock.o
-0829ad7c libc.s __malloc_lock
-0829ad80 libc.s __malloc_unlock
-src/libc/mprec.c
-0829ad84 libc.s _Balloc
-0829addc libc.s _Bfree
-0829adf4 libc.s _multadd
-0829ae8c libc.s _s2b
-0829af10 libc.s _hi0bits
-0829af68 libc.s _lo0bits
-0829afec libc.s _i2b
-0829b000 libc.s _multiply
-0829b16c libc.s _pow5mult
-0829b204 libc.s _lshift
-0829b2a4 libc.s __mcmp
-0829b2e4 libc.s __mdiff
-0829b3d4 libc.s _ulp
-0829b420 libc.s _b2d
-0829b4dc libc.s _d2b
-0829b5c4 libc.s _ratio
-0829b614 libc.s _mprec_log10
-src/libc/math/s_isinf.c
-0829b654 libc.s isinf
-src/libc/math/s_isnan.c
-0829b678 libc.s isnan
-src/libc/reent/sbrkr.c
-0829b698 libc.s _sbrk_r
-src/libc/stdio/stdio.c
-0829b6c4 libc.s __sread
-0829b6f8 libc.s __swrite
-0829b738 libc.s __sseek
-0829b778 libc.s __sclose
+0829ad7c __malloc_lock __malloc_lock
+0829ad80 __malloc_unlock __malloc_unlock
+libc.a:mprec.o
+0829ad84 _Balloc _Balloc
+0829addc _Bfree _Bfree
+0829adf4 _multadd _multadd
+0829ae8c _s2b _s2b
+0829af10 _hi0bits _hi0bits
+0829af68 _lo0bits _lo0bits
+0829afec _i2b _i2b
+0829b000 _multiply _multiply
+0829b16c _pow5mult _pow5mult
+0829b204 _lshift _lshift
+0829b2a4 __mcmp __mcmp
+0829b2e4 __mdiff __mdiff
+0829b3d4 _ulp _ulp
+0829b420 _b2d _b2d
+0829b4dc _d2b _d2b
+0829b5c4 _ratio _ratio
+0829b614 _mprec_log10 _mprec_log10
+libc.a:s_isinf.o
+0829b654 isinf isinf
+libc.a:s_isnan.o
+0829b678 isnan isnan
+libc.a:sbrkr.o
+0829b698 _sbrk_r _sbrk_r
+libc.a:stdio.o
+0829b6c4 __sread __sread
+0829b6f8 __swrite __swrite
+0829b738 __sseek __sseek
+0829b778 __sclose __sclose
 libc.a:strlen.o
-0829b788 libc.s strlen
+0829b788 strlen strlen
 src/libc/arm/syscalls.c
-0829b7cc findslot
-0829b7ec remap_handle
-0829b838 libc.s initialise_monitor_handles
-0829b8a8 get_errno
-0829b8bc error
-0829b8d0 wrap
-0829b8e8 libc.s _swiread
-0829b90c libc.s _read
-0829b954 libc.s _swilseek
-0829b9d8 libc.s _lseek
-0829b9e4 libc.s _swiwrite
-0829ba08 libc.s _write
-0829ba54 libc.s _swiopen
-0829baf4 libc.s _open
-0829bb08 libc.s _swiclose
-0829bb3c libc.s _close
-0829bb48 libc.s _exit
-0829bb68 libc.s _kill
-0829bb88 libc.s _getpid
-0829bb8c libc.s _sbrk
-0829bbc8 libc.s _fstat
-0829bbd4 libc.s _unlink
-0829bbdc libc.s _raise
-0829bbe0 libc.s _gettimeofday
-0829bc0c libc.s _times
-src/libc/reent/writer.c
-0829bc30 libc.s _write_r
-src/libc/stdlib/callocr.c
-0829bc60 libc.s _calloc_r
-src/libc/reent/closer.c
-0829bcb8 libc.s _close_r
-src/libc/errno/errno.c
-0829bce4 libc.s __errno
-src/libc/reent/fstatr.c
-0829bcf0 libc.s _fstat_r
-src/libc/arm/libcfunc.c
-0829bd1c libc.s abort
-0829bd3c libc.s isatty
-0829bd40 libc.s alarm
-src/libc/reent/lseekr.c
-0829bd44 libc.s _lseek_r
-src/libc/reent/readr.c
-0829bd74 libc.s _read_r
+0829b7cc findslot findslot
+0829b7ec remap_handle remap_handle
+0829b838 initialise_monitor_handles initialise_monitor_handles
+0829b8a8 get_errno get_errno
+0829b8bc error error
+0829b8d0 wrap wrap
+0829b8e8 _swiread _swiread
+0829b90c _read _read
+0829b954 _swilseek _swilseek
+0829b9d8 _lseek _lseek
+0829b9e4 _swiwrite _swiwrite
+0829ba08 _write _write
+0829ba54 _swiopen _swiopen
+0829baf4 _open _open
+0829bb08 _swiclose _swiclose
+0829bb3c _close _close
+0829bb48 _exit _exit
+0829bb68 _kill _kill
+0829bb88 _getpid _getpid
+0829bb8c _sbrk _sbrk
+0829bbc8 _fstat _fstat
+0829bbd4 _unlink _unlink
+0829bbdc _raise _raise
+0829bbe0 _gettimeofday _gettimeofday
+0829bc0c _times _times
+libc.a:writer.o
+0829bc30 _write_r _write_r
+libc.a:callocr.o
+0829bc60 _calloc_r _calloc_r
+libc.a:closer.o
+0829bcb8 _close_r _close_r
+libc.a:errno.o
+0829bce4 __errno __errno
+libc.a:fstatr.o
+0829bcf0 _fstat_r _fstat_r
+libc.a:libcfunc.o
+0829bd1c abort abort
+0829bd3c isatty isatty
+0829bd40 alarm alarm
+libc.a:lseekr.o
+0829bd44 _lseek_r _lseek_r
+libc.a:readr.o
+0829bd74 _read_r _read_r
