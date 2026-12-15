@@ -379,7 +379,7 @@ static const u8 sBitTable[] = {
     1 << 6,
     1 << 7
 };
-
+// Additional A presses are counted depending on the number of players
 static const u8 sSyncPressBonus[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 5 };
 
 ALIGNED(4)
@@ -404,15 +404,15 @@ static const u8 sVibrationData[MAX_RFU_PLAYERS][4] =
 
 static const u8 *const sMessages[] =
 {
-    gText_ReadyPickBerry,               // MSG_PICK_BERRY
-    gText_WaitForAllChooseBerry,        // MSG_WAIT_PICK
-    gText_EndedWithXUnitsPowder,        // MSG_POWDER
-    gText_RecordingGameResults,         // MSG_SAVING
-    gText_PlayBerryCrushAgain,          // MSG_PLAY_AGAIN
-    gText_YouHaveNoBerries,             // MSG_NO_BERRIES
-    gText_MemberDroppedOut,             // MSG_DROPPED
-    gText_TimesUpNoGoodPowder,          // MSG_TIMES_UP
-    gText_CommunicationStandby2,        // MSG_COMM_STANDBY
+    [MSG_PICK_BERRY]   = gText_ReadyPickBerry,
+    [MSG_WAIT_PICK]    = gText_WaitForAllChooseBerry,
+    [MSG_POWDER]       = gText_EndedWithXUnitsPowder,
+    [MSG_SAVING]       = gText_RecordingGameResults,
+    [MSG_PLAY_AGAIN]   = gText_PlayBerryCrushAgain,
+    [MSG_NO_BERRIES]   = gText_YouHaveNoBerries,
+    [MSG_DROPPED]      = gText_MemberDroppedOut,
+    [MSG_TIMES_UP]     = gText_TimesUpNoGoodPowder,
+    [MSG_COMM_STANDBY] = gText_CommunicationStandby2,
 };
 
 static const struct BgTemplate sBgTemplates[4] =
@@ -558,6 +558,8 @@ static const struct WindowTemplate sWindowTemplates_Results[] =
     DUMMY_WIN_TEMPLATE,
 };
 
+// The height of the results window depending on the number of players
+// 2 players, 3 players, 4 players, or 5 players
 static const u8 sResultsWindowHeights[][MAX_RFU_PLAYERS - 1] =
 {
     {6, 8, 9, 11},    // "Presses" and "Neatness/Cooperative/Power" pages
@@ -878,7 +880,7 @@ static const struct DigitObjUtilTemplate sDigitObjTemplates[] =
         .xDelta = 8,
         .x = 156,
         .y = 0,
-        .spriteSheet = (const struct SpriteSheet *)&sSpriteSheets[3],
+        .spriteSheet = (void *) &sSpriteSheets[3],
         .spritePal = &sSpritePals[2],
     },
     { // Seconds
@@ -890,7 +892,7 @@ static const struct DigitObjUtilTemplate sDigitObjTemplates[] =
         .xDelta = 8,
         .x = 180,
         .y = 0,
-        .spriteSheet = (const struct SpriteSheet *)&sSpriteSheets[3],
+        .spriteSheet = (void *) &sSpriteSheets[3],
         .spritePal = &sSpritePals[2],
     },
     { // 1/60ths of a second
@@ -902,19 +904,20 @@ static const struct DigitObjUtilTemplate sDigitObjTemplates[] =
         .xDelta = 8,
         .x = 204,
         .y = 0,
-        .spriteSheet = (const struct SpriteSheet *)&sSpriteSheets[3],
+        .spriteSheet = (void *) &sSpriteSheets[3],
         .spritePal = &sSpritePals[2],
-    },
+    }
 };
 
 static const u8 *const sResultsTexts[] =
 {
-    gText_SpaceTimes2,
-    gText_XDotY,
-    gText_Var1Berry,
-    gText_NeatnessRankings,
-    gText_CoopRankings,
-    gText_PressingPowerRankings,
+    [RESULTS_PAGE_PRESSES]  = gText_SpaceTimes2, // "かい"
+    [RESULTS_PAGE_RANDOM]   = gText_XDotY,       // "##,##", for Neatness, Cooperation, or Power value
+    [RESULTS_PAGE_CRUSHING] = gText_Var1Berry,
+
+    [RESULTS_PAGE_NEATNESS + NUM_RESULTS_PAGES]    = gText_NeatnessRankings,
+    [RESULTS_PAGE_COOPERATIVE + NUM_RESULTS_PAGES] = gText_CoopRankings,
+    [RESULTS_PAGE_POWER + NUM_RESULTS_PAGES]       = gText_PressingPowerRankings,
 };
 
 static u32 (*const sBerryCrushCommands[])(struct BerryCrushGame *game, u8 *data) =
@@ -987,6 +990,13 @@ static u32 QuitBerryCrush(MainCallback exitCallback)
     return 0;
 }
 
+#define ERROR_EXIT(exitCallback)                    \
+    {                                               \
+        SetMainCallback2(exitCallback);             \
+        gRfu.errorParam0 = 0;                       \
+        gRfu.errorParam1 = 0;                       \
+        gRfu.errorState = RFU_ERROR_STATE_OCCURRED; \
+    }
 void StartBerryCrush(MainCallback exitCallback)
 {
     u8 playerCount = 0;
@@ -994,10 +1004,8 @@ void StartBerryCrush(MainCallback exitCallback)
 
     if (!gReceivedRemoteLinkPlayers || gWirelessCommType == 0)
     {
-        SetMainCallback2(exitCallback);
-        gRfu.errorParam0 = 0;
-        gRfu.errorParam1 = 0;
-        gRfu.errorState = RFU_ERROR_STATE_OCCURRED;
+        // Link disconnected
+        ERROR_EXIT(exitCallback);
         return;
     }
 
@@ -1005,20 +1013,16 @@ void StartBerryCrush(MainCallback exitCallback)
     multiplayerId = GetMultiplayerId();
     if (playerCount < 2 || multiplayerId >= playerCount)
     {
-        SetMainCallback2(exitCallback);
-        gRfu.errorParam0 = 0;
-        gRfu.errorParam1 = 0;
-        gRfu.errorState = RFU_ERROR_STATE_OCCURRED;
+        // Too few players, or invalid id
+        ERROR_EXIT(exitCallback);
         return;
     }
 
     sGame = AllocZeroed(sizeof(*sGame));
     if (!sGame)
     {
-        SetMainCallback2(exitCallback);
-        gRfu.errorParam0 = 0;
-        gRfu.errorParam1 = 0;
-        gRfu.errorState = RFU_ERROR_STATE_OCCURRED;
+        // Alloc failed
+        ERROR_EXIT(exitCallback);
         return;
     }
 
@@ -1026,11 +1030,11 @@ void StartBerryCrush(MainCallback exitCallback)
     sGame->localId = multiplayerId;
     sGame->playerCount = playerCount;
     SetNamesAndTextSpeed(sGame);
-    sGame->gameState = 1;
-    sGame->nextCmd = 1;
-    sGame->afterPalFadeCmd = 6;
+    sGame->gameState = STATE_INIT;
+    sGame->nextCmd = CMD_FADE;
+    sGame->afterPalFadeCmd = CMD_READY_BEGIN;
     SetPaletteFadeArgs(sGame->commandArgs, TRUE, PALETTES_ALL, 0, 16, 0, RGB_BLACK);
-    RunOrScheduleCommand(4, 1, sGame->commandArgs);
+    RunOrScheduleCommand(CMD_SHOW_GAME, 1, sGame->commandArgs);
     SetMainCallback2(MainCB);
     sGame->taskId = CreateTask(MainTask, 8);
     gTextFlags.autoScroll = FALSE;

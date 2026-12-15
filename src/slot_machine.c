@@ -7977,7 +7977,7 @@ static const struct SpritePalette sSlotMachineSpritePalettes[] =
 
 const u32 gSlotMachineDigitalDisplay_Gfx[] = INCGFX_U32("graphics/slot_machine/digital_display.png", ".4bpp.lz");
 
-static const u32 sReelTimeGfx[] = INCGFX_U32("graphics/slot_machine/reel_time_gfx.4bpp", ".lz");
+static const u32 sReelTimeGfx[] = INCGFX_U32("graphics/slot_machine/reel_time_gfx.4bpp", ".lz"); // reel_time_machine and reel_time_pikachu
 
 const u32 gSlotMachineMenu_Gfx[] = INCGFX_U32("graphics/slot_machine/menu.png", ".4bpp.lz");
 
@@ -7990,17 +7990,7 @@ const u16 gSlotMachineInfoBox_Tilemap[] = INCBIN_U16("graphics/slot_machine/info
 static const u16 sEmptyTilemap[] = {0};
 
 const u8 gText_QuitTheGame[] = _("ゲームを　やめますか？");
-const u8 gText_YouveGot9999Coins[] = _(
-    "コインが　9999まい\n"
-    "たまって　います");
-const u8 gText_YouveRunOutOfCoins[] = _(
-    "コインが　ありません\n"
-    "ゲームを　しゅうりょうします");
+const u8 gText_YouveGot9999Coins[] = _("コインが　9999まい\nたまって　います");
+const u8 gText_YouveRunOutOfCoins[] = _("コインが　ありません\nゲームを　しゅうりょうします");
 const u8 gText_YouDontHaveThreeCoins[] = _("コインが　3まい　ありません！");
-const u8 gText_ReelTimeHelp[] = __(
-    "BDタイム\n"
-    "じっくり　ねらえば　どんな　マークも\n"
-    "とめられる　チャンスゲームだ！\n"
-    "ちゅうせん　された　かいすうだけ\n"
-    "BDタイムが　つづくぞ！\n"
-    "ビッグボーナスがでると　しゅうりょう$　");
+const u8 gText_ReelTimeHelp[] = __("BDタイム\nじっくり　ねらえば　どんな　マークも\nとめられる　チャンスゲームだ！\nちゅうせん　された　かいすうだけ\nBDタイムが　つづくぞ！\nビッグボーナスがでると　しゅうりょう$　");

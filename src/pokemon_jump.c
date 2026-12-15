@@ -804,15 +804,15 @@ static void RecvLinkData_Leader(void)
 
 static bool32 (*const sPokeJumpLeaderFuncs[])(void) =
 {
-    GameIntro_Leader,
-    WaitRound_Leader,
-    GameRound_Leader,
-    GameOver_Leader,
-    AskPlayAgain_Leader,
-    ResetGame_Leader,
-    ExitGame,
-    GivePrize_Leader,
-    SavePokeJump,
+    [FUNC_GAME_INTRO]     = GameIntro_Leader,
+    [FUNC_WAIT_ROUND]     = WaitRound_Leader,
+    [FUNC_GAME_ROUND]     = GameRound_Leader,
+    [FUNC_GAME_OVER]      = GameOver_Leader,
+    [FUNC_ASK_PLAY_AGAIN] = AskPlayAgain_Leader,
+    [FUNC_RESET_GAME]     = ResetGame_Leader,
+    [FUNC_EXIT]           = ExitGame,
+    [FUNC_GIVE_PRIZE]     = GivePrize_Leader,
+    [FUNC_SAVE]           = SavePokeJump,
 };
 
 static void Task_PokemonJump_Leader(u8 taskId)
@@ -903,15 +903,15 @@ static void RecvLinkData_Member(void)
 
 static bool32 (*const sPokeJumpMemberFuncs[])(void) =
 {
-    GameIntro_Member,
-    WaitRound_Member,
-    GameRound_Member,
-    GameOver_Member,
-    AskPlayAgain_Member,
-    ResetGame_Member,
-    ExitGame,
-    GivePrize_Member,
-    SavePokeJump,
+    [FUNC_GAME_INTRO]     = GameIntro_Member,
+    [FUNC_WAIT_ROUND]     = WaitRound_Member,
+    [FUNC_GAME_ROUND]     = GameRound_Member,
+    [FUNC_GAME_OVER]      = GameOver_Member,
+    [FUNC_ASK_PLAY_AGAIN] = AskPlayAgain_Member,
+    [FUNC_RESET_GAME]     = ResetGame_Member,
+    [FUNC_EXIT]           = ExitGame,
+    [FUNC_GIVE_PRIZE]     = GivePrize_Member,
+    [FUNC_SAVE]           = SavePokeJump,
 };
 
 static void Task_PokemonJump_Member(u8 taskId)
@@ -3126,8 +3126,6 @@ struct
     {GFXFUNC_MSG_COMM_STANDBY,     Msg_CommunicationStandby},
 };
 
-static const u8 sScoreSuffixTextColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
-
 static void SetUpPokeJumpGfxFuncById(int id)
 {
     int i;
@@ -3634,9 +3632,8 @@ static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos)
 
 static void PrintScoreSuffixes(void)
 {
-    u8 color[3];
+    u8 color[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
-    memcpy(color, sScoreSuffixTextColors, 3);
     PutWindowTilemap(WIN_POINTS);
     PutWindowTilemap(WIN_TIMES);
     FillWindowPixelBuffer(WIN_POINTS, 0);
@@ -4359,8 +4356,6 @@ static void PrintRecordsText(u16 windowId)
 }
 #endif
 
-// JP truncates at the NUL byte (decimal strings are NUL-padded), while US
-// truncates at CHAR_SPACE.
 static void TruncateToFirstWordOnly(u8 *str)
 {
     for (;*str != EOS; str++)

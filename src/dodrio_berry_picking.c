@@ -608,7 +608,7 @@ static const u8 sPrizeBerryIds[][10] =
     },
 };
 
-static void (*const sLeaderFuncs[12])(void) =
+static void (*const sLeaderFuncs[])(void) =
 {
     [FUNC_INTRO]            = DoGameIntro,
     [FUNC_INIT_COUNTDOWN]   = InitCountdown,
@@ -621,10 +621,10 @@ static void (*const sLeaderFuncs[12])(void) =
     [FUNC_END_LINK]         = EndLink,
     [FUNC_EXIT]             = ExitGame,
     [FUNC_RESET_GAME]       = ResetGame,
-    [FUNC_WAIT_END_GAME]    = WaitEndGame_Leader,
+    [FUNC_WAIT_END_GAME]  = WaitEndGame_Leader
 };
 
-static void (*const sMemberFuncs[12])(void) =
+static void (*const sMemberFuncs[])(void) =
 {
     [FUNC_INTRO]            = DoGameIntro,
     [FUNC_INIT_COUNTDOWN]   = InitCountdown,
@@ -637,7 +637,7 @@ static void (*const sMemberFuncs[12])(void) =
     [FUNC_END_LINK]         = EndLink,
     [FUNC_EXIT]             = ExitGame,
     [FUNC_RESET_GAME]       = ResetGame,
-    [FUNC_WAIT_END_GAME]    = WaitEndGame_Member,
+    [FUNC_WAIT_END_GAME]  = WaitEndGame_Member
 };
 
 void StartDodrioBerryPicking(u16 partyId, MainCallback exitCallback)
@@ -2878,39 +2878,43 @@ ALIGNED(4)
 static const u8 sRecordTextYCoords[NUM_RECORD_TYPES][2] = {{26}, {42}, {58}};
 static const u8 sRecordNumYCoords[NUM_RECORD_TYPES][2] = {{26}, {42}, {72}};
 
+#define tState data[0]
+#define tWindowId data[1]
 static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
-    switch (data[0])
+    switch (tState)
     {
     case 0:
-        data[1] = AddWindow(&sWindowTemplates_Records);
-        PrintRecordsText(data[1]);
-        CopyWindowToVram(data[1], 3);
-        data[0]++;
+        tWindowId = AddWindow(&sWindowTemplates_Records);
+        PrintRecordsText(tWindowId);
+        CopyWindowToVram(tWindowId, COPYWIN_FULL);
+        tState++;
         break;
     case 1:
         if (!IsDma3ManagerBusyWithBgCopy())
-            data[0]++;
+            tState++;
         break;
     case 2:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON))
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
         {
-            rbox_fill_rectangle(data[1]);
-            CopyWindowToVram(data[1], 1);
-            data[0]++;
+            rbox_fill_rectangle(tWindowId);
+            CopyWindowToVram(tWindowId, COPYWIN_MAP);
+            tState++;
         }
         break;
     case 3:
         if (!IsDma3ManagerBusyWithBgCopy())
         {
-            RemoveWindow(data[1]);
+            RemoveWindow(tWindowId);
             DestroyTask(taskId);
             ScriptContext_Enable();
         }
         break;
     }
 }
+#undef tState
+#undef tWindowId
 
 static void PrintRecordsText(u8 windowId)
 {
@@ -2921,7 +2925,7 @@ static void PrintRecordsText(u8 windowId)
     recordNums[1] = gSaveBlock2Ptr->berryPick.bestScore;
     recordNums[2] = gSaveBlock2Ptr->berryPick.berriesPickedInRow;
 
-    LoadUserWindowBorderGfx_(windowId, 0x21D, 0xD0);
+    LoadUserWindowBorderGfx_(windowId, 0x21D, BG_PLTT_ID(13));
     DrawTextBorderOuter(windowId, 0x21D, 13);
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_BerryPickingRecords, 0, 2, TEXT_SKIP_DRAW, NULL);
@@ -3709,38 +3713,11 @@ static const union AnimCmd *const sAnims_Cloud[] =
     sAnim_Cloud
 };
 
-static const struct SpritePalette sDodrioNormalSpritePalette =
-{
-    .data = sDodrioNormal_Pal,
-    .tag = 0,
-};
-static const struct SpritePalette sDodrioShinySpritePalette =
-{
-    .data = sDodrioShiny_Pal,
-    .tag = 1,
-};
-static const struct SpritePalette sStatusPalette =
-{
-    .data = sStatus_Pal,
-    .tag = 2,
-};
-
-static const struct SpriteTemplate sStatusSpriteTemplate =
-{
-    .tileTag = 1,
-    .paletteTag = 2,
-    .oam = &sOamData_16x16_Priority0,
-    .anims = sAnims_StatusBar,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_Status,
-};
-
 static void LoadDodrioGfx(void)
 {
     void *ptr = AllocZeroed(0x3000);
-    struct SpritePalette normal = sDodrioNormalSpritePalette;
-    struct SpritePalette shiny = sDodrioShinySpritePalette;
+    struct SpritePalette normal = {sDodrioNormal_Pal, PALTAG_DODRIO_NORMAL};
+    struct SpritePalette shiny = {sDodrioShiny_Pal, PALTAG_DODRIO_SHINY};
 
     LZ77UnCompWram(sDodrio_Gfx, ptr);
     if (ptr)
@@ -3771,9 +3748,14 @@ static void CreateDodrioSprite(struct DodrioGame_MonInfo *monInfo, u8 playerId, 
     SetDodrioInvisibility(TRUE, id);
 }
 
+#define sState   data[0]
+#define sTimer   data[1]
+#define sUnused1 data[2]
+#define sUnused2 data[3]
+#define sUnused3 data[4]
 static void SpriteCB_Dodrio(struct Sprite *sprite)
 {
-    switch (sprite->data[0])
+    switch (sprite->sState)
     {
     case 0:
         break;
@@ -3789,29 +3771,29 @@ static void SpriteCB_Dodrio(struct Sprite *sprite)
 static void StartDodrioMissedAnim(u8 unused)
 {
     struct Sprite *sprite = &gSprites[*sDodrioSpriteIds[GetMultiplayerId()]];
-    sprite->data[0] = 1;
-    sprite->data[1] = 0;
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = 0;
+    sprite->sState = 1;
+    sprite->sTimer = 0;
+    sprite->sUnused1 = 0;
+    sprite->sUnused2 = 0;
+    sprite->sUnused3 = 0;
 }
 
 static void StartDodrioIntroAnim(u8 unused)
 {
     struct Sprite *sprite = &gSprites[*sDodrioSpriteIds[GetMultiplayerId()]];
-    sprite->data[0] = 2;
-    sprite->data[1] = 0;
-    sprite->data[2] = 0;
-    sprite->data[3] = 0;
-    sprite->data[4] = 0;
+    sprite->sState = 2;
+    sprite->sTimer = 0;
+    sprite->sUnused1 = 0;
+    sprite->sUnused2 = 0;
+    sprite->sUnused3 = 0;
 }
 
 static u32 DoDodrioMissedAnim(struct Sprite *sprite)
 {
     s8 x;
-    u8 state = (++sprite->data[1] / 2) % 4;
+    u8 state = (++sprite->sTimer / 2) % 4;
 
-    if (sprite->data[1] >= 3)
+    if (sprite->sTimer >= 3)
     {
         switch (state)
         {
@@ -3825,9 +3807,9 @@ static u32 DoDodrioMissedAnim(struct Sprite *sprite)
         }
 
         sprite->x += x;
-        if (++sprite->data[1] >= 40)
+        if (++sprite->sTimer >= 40)
         {
-            sprite->data[0] = 0;
+            sprite->sState = 0;
             sprite->x = GetDodrioXPos(0, GetNumPlayers());
         }
     }
@@ -3840,21 +3822,26 @@ static u32 DoDodrioMissedAnim(struct Sprite *sprite)
 
 static u32 DoDodrioIntroAnim(struct Sprite *sprite)
 {
-    u8 pickState = (++sprite->data[1] / FRAMES_PER_STATE) % NUM_INTRO_PICK_STATES;
+    u8 pickState = (++sprite->sTimer / FRAMES_PER_STATE) % NUM_INTRO_PICK_STATES;
 
     // Play a sound effect at the start of each head extension
-    if (sprite->data[1] % FRAMES_PER_STATE == 0 && pickState != PICK_NONE)
+    if (sprite->sTimer % FRAMES_PER_STATE == 0 && pickState != PICK_NONE)
         PlaySE(SE_M_CHARM);
 
-    if (sprite->data[1] >= FRAMES_PER_STATE * NUM_INTRO_PICK_STATES * 2)
+    if (sprite->sTimer >= FRAMES_PER_STATE * NUM_INTRO_PICK_STATES * 2)
     {
         // End animation
-        sprite->data[0] = 0;
+        sprite->sState = 0;
         pickState = PICK_NONE;
     }
     SetDodrioAnim(GetMultiplayerId(), pickState);
     return 0;
 }
+#undef sState
+#undef sTimer
+#undef sUnused1
+#undef sUnused2
+#undef sUnused3
 
 #undef FRAMES_PER_STATE
 #undef NUM_INTRO_PICK_STATES
@@ -3908,13 +3895,23 @@ static void CreateStatusBarSprites(void)
 {
     u8 i;
     void *ptr = AllocZeroed(0x180);
-    struct SpritePalette pal = sStatusPalette;
+    struct SpritePalette pal = {sStatus_Pal, PALTAG_STATUS};
 
     LZ77UnCompWram(sStatus_Gfx, ptr);
+    // This check should be one line up.
     if (ptr)
     {
         struct SpriteSheet sheet = {ptr, 0x180, GFXTAG_STATUS};
-        struct SpriteTemplate template = sStatusSpriteTemplate;
+        struct SpriteTemplate template =
+        {
+            .tileTag = GFXTAG_STATUS,
+            .paletteTag = PALTAG_STATUS,
+            .oam = &sOamData_16x16_Priority0,
+            .anims = sAnims_StatusBar,
+            .images = NULL,
+            .affineAnims = gDummySpriteAffineAnimTable,
+            .callback = SpriteCB_Status,
+        };
 
         sStatusBar = AllocZeroed(sizeof(*sStatusBar));
         LoadSpriteSheet(&sheet);
@@ -4029,16 +4026,10 @@ static const u8 sUnusedSounds[] = {
     SE_RG_CARD_OPEN
 };
 
-static const struct SpritePalette sBerryPalette =
-{
-    .data = sBerries_Pal,
-    .tag = 3,
-};
-
 static void LoadBerryGfx(void)
 {
     void *ptr = AllocZeroed(0x480);
-    struct SpritePalette pal = sBerryPalette;
+    struct SpritePalette pal = {sBerries_Pal, PALTAG_BERRIES};
 
     LZ77UnCompWram(sBerries_Gfx, ptr);
     if (ptr)
@@ -4052,35 +4043,31 @@ static void LoadBerryGfx(void)
 
 static const s16 sBerryIconXCoords[] = {88, 128, 168, 208};
 
-static const struct SpriteTemplate sBerrySpriteTemplate =
+static void CreateBerrySprites(void)
 {
-    .tileTag = 2,
-    .paletteTag = 3,
+    u8 i;
+    s16 x;
+
+    struct SpriteTemplate berry =
+    {
+        .tileTag = GFXTAG_BERRIES,
+        .paletteTag = PALTAG_BERRIES,
     .oam = &sOamData_Berry,
     .anims = sAnims_Berry,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
-
-static const struct SpriteTemplate sBerryIconSpriteTemplate =
+    struct SpriteTemplate berryIcon =
 {
-    .tileTag = 2,
-    .paletteTag = 3,
+        .tileTag = GFXTAG_BERRIES,
+        .paletteTag = PALTAG_BERRIES,
     .oam = &sOamData_16x16_Priority0,
     .anims = sAnims_Berry,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
-
-static void CreateBerrySprites(void)
-{
-    u8 i;
-    s16 x;
-
-    struct SpriteTemplate berry = sBerrySpriteTemplate;
-    struct SpriteTemplate berryIcon = sBerryIconSpriteTemplate;
 
     // Create berry sprites that fall during gameplay
     for (i = 0; i < NUM_BERRY_COLUMNS; i++)
@@ -4178,34 +4165,26 @@ static const s16 sCloudStartCoords[NUM_CLOUDS][2] =
     { 30, 74}
 };
 
-static const struct SpritePalette sCloudPalette =
+static void CreateCloudSprites(void)
 {
-    .data = sCloud_Pal,
-    .tag = 6,
-};
+    u8 i;
+    void *ptr = AllocZeroed(0x400);
+    struct SpritePalette pal = {sCloud_Pal, PALTAG_CLOUD};
 
-static const struct SpriteTemplate sCloudSpriteTemplate =
+    LZ77UnCompWram(sCloud_Gfx, ptr);
+    if (ptr)
 {
-    .tileTag = 5,
-    .paletteTag = 6,
+        struct SpriteSheet sheet = {ptr, 0x400, GFXTAG_CLOUD};
+        struct SpriteTemplate template =
+        {
+            .tileTag = GFXTAG_CLOUD,
+            .paletteTag = PALTAG_CLOUD,
     .oam = &sOamData_Cloud,
     .anims = sAnims_Cloud,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Cloud,
 };
-
-static void CreateCloudSprites(void)
-{
-    u8 i;
-    void *ptr = AllocZeroed(0x400);
-    struct SpritePalette pal = sCloudPalette;
-
-    LZ77UnCompWram(sCloud_Gfx, ptr);
-    if (ptr)
-    {
-        struct SpriteSheet sheet = {ptr, 0x400, GFXTAG_CLOUD};
-        struct SpriteTemplate template = sCloudSpriteTemplate;
 
         LoadSpriteSheet(&sheet);
         LoadSpritePalette(&pal);
@@ -4531,7 +4510,7 @@ static void ShowNames(void)
         {
             colorsId = COLORID_GRAY;
             playerId = GetPlayerIdByPos(i);
-            left = (56 - GetStringWidth(0, GetPlayerName(playerId), -1)) / 2u; // JP uses font id 0 here
+            left = (56 - GetStringWidth(FONT_SMALL, GetPlayerName(playerId), -1)) / 2u; // JP uses font id 0 here
             window.tilemapLeft = coords->left;
             window.tilemapTop = coords->top;
             sGfx->windowIds[i] = AddWindow(&window);
@@ -4540,7 +4519,7 @@ static void ShowNames(void)
             if (playerId == GetMultiplayerId())
                 colorsId = COLORID_BLUE;
             name = GetPlayerName(playerId);
-            AddTextPrinterParameterized3(sGfx->windowIds[i], 0, (u8)left, 1, sTextColorTable[colorsId], -1, name); // JP uses font id 0 here
+            AddTextPrinterParameterized3(sGfx->windowIds[i], FONT_SMALL, (u8)left, 1, sTextColorTable[colorsId], -1, name); // JP uses font id 0 here
             CopyWindowToVram(sGfx->windowIds[i], COPYWIN_GFX);
             window.baseBlock += 0xE;
             DrawMessageWindow(&window);
@@ -4627,15 +4606,15 @@ static void PrintRankedScores(u8 numPlayers_)
         u8 y;
         const u16 *yp;
 
-        AddTextPrinterParameterized(sGfx->windowIds[1], 0, sRankingTexts[scoreResults[playerId].ranking], 8, (y = *(const u8 *)(yp = &sRankingYCoords[0], yp + i)), TEXT_SKIP_DRAW, NULL); // JP reads the low byte of the u16 table
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, sRankingTexts[scoreResults[playerId].ranking], 8, (y = *(const u8 *)(yp = &sRankingYCoords[0], yp + i)), TEXT_SKIP_DRAW, NULL); // JP reads the low byte of the u16 table
         if (playerId == GetMultiplayerId())
             colorsId = COLORID_BLUE;
         name = GetPlayerName(playerId);
-        AddTextPrinterParameterized3(sGfx->windowIds[1], 0, 28, y, sTextColorTable[colorsId], -1, name); // JP uses font id 0
+        AddTextPrinterParameterized3(sGfx->windowIds[1], FONT_SMALL, 28, y, sTextColorTable[colorsId], -1, name); // JP uses font id 0
         ConvertIntToDecimalStringN(numString, points, STR_CONV_MODE_LEFT_ALIGN, 7);
-        numWidth = GetStringWidth(0, numString, -1); // JP uses font id 0
-        AddTextPrinterParameterized(sGfx->windowIds[1], 0, numString, (u8)(145 - numWidth), y, TEXT_SKIP_DRAW, NULL); // JP fixed x
-        AddTextPrinterParameterized(sGfx->windowIds[1], 0, gText_SpacePoints, 155, y, TEXT_SKIP_DRAW, NULL); // JP fixed x
+        numWidth = GetStringWidth(FONT_SMALL, numString, -1); // JP uses font id 0
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, numString, (u8)(145 - numWidth), y, TEXT_SKIP_DRAW, NULL); // JP fixed x
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, gText_SpacePoints, 155, y, TEXT_SKIP_DRAW, NULL); // JP fixed x
     }
 }
 

@@ -273,10 +273,7 @@ static const u8 sUnusedText_2[] = _("▶");
 static const u8 sUnusedText_Space[] = _("　");
 static const u8 sUnusedText_Terminating[] = _("しゅうりょうまちです　　　");
 static const u8 sUnusedText_LinkPartnerNotFound[] = _("あいてがみつからないようです\nもういちどやりなおしてください\p");
-static const u8 sText_BerryBlenderStart[] = _(
-    "きのみブレンダーを　きどうします\p"
-    "バッグから　きのみブレンダーに　いれる\n"
-    "きのみを　えらんでください\p");
+static const u8 sText_BerryBlenderStart[] = _("きのみブレンダーを　きどうします\pバッグから　きのみブレンダーに　いれる\nきのみを　えらんでください\p");
 static const u8 sText_Cool[] = _("カッコイ");
 static const u8 sText_Cute[] = _("カワイイ");
 static const u8 sText_Beautiful[] = _("ウツクシ");
@@ -308,19 +305,11 @@ static const u8 sBlenderOpponentsNames[][6] =
 static const u8 sText_PressAToStart[] = _("Aボタンで　スタートします");
 static const u8 sText_PleaseWaitAWhile[] = _("しょうしょうおまちください");
 static const u8 sText_CommunicationStandby[] = _("つうしんたいきちゅうです");
-static const u8 sText_WouldLikeToBlendAnotherBerry[] = _(
-    "もういちど　きのみを　まぜますか？\n"
-    "　　　　");
-static const u8 sText_RunOutOfBerriesForBlending[] = _(
-    "きのみブレンダーに　いれる　きのみが\n"
-    "ないので　これいじょう　できません\p");
+static const u8 sText_WouldLikeToBlendAnotherBerry[] = _("もういちど　きのみを　まぜますか？\n　　　　");
+static const u8 sText_RunOutOfBerriesForBlending[] = _("きのみブレンダーに　いれる　きのみが\nないので　これいじょう　できません\p");
 static const u8 sText_YourPokeblockCaseIsFull[] = _("ポロックケースが　いっぱいの　ようです\p");
-static const u8 sText_HasNoBerriesToPut[] = _(
-    "は　きのみブレンダーに\n"
-    "いれる　きのみがないようです");
-static const u8 sText_ApostropheSPokeblockCaseIsFull[] = _(
-    "は　ポロックケースが\n"
-    "いっぱいの　ようです\p");
+static const u8 sText_HasNoBerriesToPut[] = _("は　きのみブレンダーに\nいれる　きのみがないようです");
+static const u8 sText_ApostropheSPokeblockCaseIsFull[] = _("は　ポロックケースが\nいっぱいの　ようです\p");
 static const u8 sText_BlendingResults[] = _("まぜたけっか");
 static const u8 sText_BerryUsed[] = _("いれた　たね");
 static const u8 sText_SpaceBerry[] = _("のみ");
@@ -370,69 +359,61 @@ static const struct BgTemplate sBgTemplates[3] =
 
 static const struct WindowTemplate sWindowTemplates[] =
 {
-    {
+    { // Player 1
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 6,
         .width = 7,
         .height = 2,
         .paletteNum = 14,
-        .baseBlock = 40,
+        .baseBlock = 0x28,
     },
-    {
+    { // Player 2
         .bg = 0,
         .tilemapLeft = 22,
         .tilemapTop = 6,
         .width = 7,
         .height = 2,
         .paletteNum = 14,
-        .baseBlock = 54,
+        .baseBlock = 0x36,
     },
-    {
+    { // Player 3
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 12,
         .width = 7,
         .height = 2,
         .paletteNum = 14,
-        .baseBlock = 68,
+        .baseBlock = 0x44,
     },
-    {
+    { // Player 4
         .bg = 0,
         .tilemapLeft = 22,
         .tilemapTop = 12,
         .width = 7,
         .height = 2,
         .paletteNum = 14,
-        .baseBlock = 82,
+        .baseBlock = 0x52,
     },
-    {
+    [WIN_MSG] = {
         .bg = 0,
         .tilemapLeft = 4,
         .tilemapTop = 15,
         .width = 22,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 96,
+        .baseBlock = 0x60,
     },
-    {
+    [WIN_RESULTS] = {
         .bg = 0,
         .tilemapLeft = 5,
         .tilemapTop = 3,
         .width = 21,
         .height = 14,
         .paletteNum = 14,
-        .baseBlock = 96,
+        .baseBlock = 0x60,
     },
-    {
-        .bg = 255,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = 0,
-        .height = 0,
-        .paletteNum = 0,
-        .baseBlock = 0,
-    },
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sYesNoWindowTemplate_ContinuePlaying =
@@ -443,7 +424,7 @@ static const struct WindowTemplate sYesNoWindowTemplate_ContinuePlaying =
         .width = 5,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 184,
+    .baseBlock = 0xB8
     };
 
 static const s8 sPlayerArrowQuadrant[BLENDER_MAX_PLAYERS][2] =
@@ -469,6 +450,17 @@ static const u8 sPlayerIdMap[BLENDER_MAX_PLAYERS - 1][BLENDER_MAX_PLAYERS] =
     {        0, 1, 2,         3}  // 4 Players
 };
 
+// Blender arrow positions:
+//
+//           0x0000 (limit 0x10000)
+//            .  .
+//         .        .
+// 0x4000 .          . 0xC000
+//        .          .
+//         .        .
+//            .  .
+//           0x8000
+//
 static const u16 sArrowStartPos[] = {
     0,
     MAX_ARROW_POS / 4 * 3, // 0xC000
@@ -482,9 +474,9 @@ static const u8 sArrowHitRangeStart[BLENDER_MAX_PLAYERS] = {32, 224, 96, 160};
 
 static const TaskFunc sLocalOpponentTasks[] =
 {
-    (TaskFunc)Task_HandleOpponent1,
-    (TaskFunc)Task_HandleOpponent2,
-    (TaskFunc)Task_HandleOpponent3,
+    Task_HandleOpponent1,
+    Task_HandleOpponent2,
+    Task_HandleOpponent3
 };
 
 static const struct OamData sOam_PlayerArrow =
@@ -627,7 +619,7 @@ static const struct SpriteTemplate sSpriteTemplate_PlayerArrow =
     .anims = sAnims_PlayerArrow,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (void (*)(struct Sprite *))SpriteCB_PlayerArrow
+    .callback = SpriteCB_PlayerArrow
 };
 
 static const struct OamData sOam_ScoreSymbols =
@@ -696,7 +688,7 @@ static const struct SpriteTemplate sSpriteTemplate_ScoreSymbols =
     .anims = sAnims_ScoreSymbols,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (void (*)(struct Sprite *))SpriteCB_ScoreSymbol
+    .callback = SpriteCB_ScoreSymbol
 };
 
 static const struct OamData sOam_Particles =
@@ -841,7 +833,7 @@ static const struct SpriteTemplate sSpriteTemplate_CountdownNumbers =
     .anims = sAnims_CountdownNumbers,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (void (*)(struct Sprite *))SpriteCB_CountdownNumber
+    .callback = SpriteCB_CountdownNumber
 };
 
 static const struct OamData sOam_Start =
@@ -885,9 +877,11 @@ static const struct SpriteTemplate sSpriteTemplate_Start =
     .anims = sAnims_Start,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (void (*)(struct Sprite *))SpriteCB_Start
+    .callback = SpriteCB_Start
 };
 
+// Data for throwing the berries in at the start
+// x, y, bounce speed, x speed, y speed
 static const s16 sBerrySpriteData[][5] =
 {
     {-10,  20,  10,   2,   1},
@@ -896,6 +890,9 @@ static const s16 sBerrySpriteData[][5] =
     {250, 140,  10,  -2,  -1},
 };
 
+// There are only 5 different berries the NPCs will ever use
+// Each of these sets represents 3 berries chosen to be used by the NPCs
+// If the player's berry is one of the 5 possible berries, a set is chosen that excludes it
 static const u8 sOpponentBerrySets[NUM_NPC_BERRIES * 2][3] =
 {
     // These sets are used if the player chose one of the 5 NPC berries
@@ -913,6 +910,8 @@ static const u8 sOpponentBerrySets[NUM_NPC_BERRIES * 2][3] =
     {ITEM_TO_BERRY(ITEM_ASPEAR_BERRY) - 1, ITEM_TO_BERRY(ITEM_CHESTO_BERRY) - 1, ITEM_TO_BERRY(ITEM_PECHA_BERRY) - 1},   // player chose Sitrus, Iapapa, ...
 };
 
+// Berry master's berries follow the same rules as above, but instead of explicitly listing
+// the alternate sets if the player chooses one of these berries, it implicitly uses these berries - 5, i.e. Tamato - Nomel
 static const u8 sBerryMasterBerries[] = {
     ITEM_TO_BERRY(ITEM_SPELON_BERRY) - 1,
     ITEM_TO_BERRY(ITEM_PAMTRE_BERRY) - 1,
@@ -921,10 +920,11 @@ static const u8 sBerryMasterBerries[] = {
     ITEM_TO_BERRY(ITEM_BELUE_BERRY) - 1
 };
 
+// "0 players" is link
 static const u8 sNumPlayersToSpeedDivisor[] = {1, 1, 2, 3, 4};
 
-static const u8 sBlackPokeblockFlavorFlags[] =
-{
+// Black pokeblocks will use one of these random combinations of flavors
+static const u8 sBlackPokeblockFlavorFlags[] = {
     (1 << FLAVOR_SOUR) | (1 << FLAVOR_BITTER) | (1 << FLAVOR_SWEET),
     (1 << FLAVOR_SOUR) | (1 << FLAVOR_SWEET) | (1 << FLAVOR_DRY),
     (1 << FLAVOR_SOUR) | (1 << FLAVOR_DRY) | (1 << FLAVOR_SPICY),
@@ -940,24 +940,11 @@ static const u8 sBlackPokeblockFlavorFlags[] =
 // JP-only bytes after the ten masks; the modulo-10 reader does not consume them.
 static const u8 sBlackPokeblockFlavorExtraData[] = {11, 10, 3, 15, 8, 255};
 
-const u8 gText_SavingDontTurnOff2[] = _(
-    "ポケモンレポートに　かきこんでいます　　　　\n"
-    "でんげんを　きらないで　ください　　　　　　");
+const u8 gText_SavingDontTurnOff2[] = _("ポケモンレポートに　かきこんでいます　　　　\nでんげんを　きらないで　ください　　　　　　");
 
-static const u8 sText_GoodTvReady[] = _(
-    "\n"
-    "いいTVができました　");
-static const u8 sText_BadTvReady[] = _(
-    "\n"
-    "ダメTVができました　");
-
-static const u8 sText_Flavors[][5] = {
-    _("からい"),
-    _("しぶい"),
-    _("あまい"),
-    _("にがい"),
-    _("すっぱい"),
-};
+static const u8 sJPText_GoodTvReady[] = _("\nいいTVができました　"); // Unused
+static const u8 sJPText_BadTvReady[] = _("\nダメTVができました　"); // Unused
+static const u8 sJPText_Flavors[][5] = {_("からい"), _("しぶい"), _("あまい"), _("にがい"), _("すっぱい")}; // Unused
 
 static const u8 sResultsStartRow[] = {6, 6, 6, 6, 5};
 static const u8 sResultsRowSpacing[] = {3, 3, 3, 2, 2};
@@ -972,7 +959,7 @@ static const struct WindowTemplate sBlenderRecordWindowTemplate = {
     .width = 16,
     .height = 12,
     .paletteNum = 15,
-    .baseBlock = 8,
+    .baseBlock = 8
 };
 
 static void UpdateHitPitch(void)
