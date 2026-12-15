@@ -6,7 +6,16 @@
 #include "graphics.h"
 #include "scanline_effect.h"
 
-static EWRAM_DATA struct RayquazaScene *sRayScene = NULL;
+enum
+{
+    RAY_ANIM_DUO_FIGHT_PRE,
+    RAY_ANIM_DUO_FIGHT,
+    RAY_ANIM_TAKES_FLIGHT,
+    RAY_ANIM_DESCENDS,
+    RAY_ANIM_CHARGES,
+    RAY_ANIM_CHASES_AWAY,
+    RAY_ANIM_END
+};
 
 #define TAG_DUOFIGHT_GROUDON             30505
 #define TAG_DUOFIGHT_GROUDON_SHOULDER    30506
@@ -17,34 +26,104 @@ static EWRAM_DATA struct RayquazaScene *sRayScene = NULL;
 #define TAG_FLIGHT_SMOKE                 30555
 #define TAG_DESCENDS_RAYQUAZA            30556
 #define TAG_DESCENDS_RAYQUAZA_TAIL       30557
-#define TAG_CHASE_GROUDON                 30565
-#define TAG_CHASE_GROUDON_TAIL            30566
-#define TAG_CHASE_KYOGRE                  30568
-#define TAG_CHASE_RAYQUAZA                30569
-#define TAG_CHASE_RAYQUAZA_TAIL           30570
-#define TAG_CHASE_SPLASH                  30571
+#define TAG_CHASE_GROUDON                30565
+#define TAG_CHASE_GROUDON_TAIL           30566
+#define TAG_CHASE_KYOGRE                 30568
+#define TAG_CHASE_RAYQUAZA               30569
+#define TAG_CHASE_RAYQUAZA_TAIL          30570
+#define TAG_CHASE_SPLASH                 30571
 
 #define MAX_SMOKE 10
 
+typedef u8 ALIGNED(4) TilemapBuffer[BG_SCREEN_SIZE];
 
-void Task_DuoFightAnim(void);
-void Task_RayTakesFlightAnim(void);
-void Task_RayDescendsAnim(void);
-void Task_RayChargesAnim(void);
-void Task_RayChasesAwayAnim(void);
-void Task_EndAfterFadeScreen(void);
-void SpriteCB_TakesFlight_Smoke(struct Sprite *sprite);
-void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite);
-
-static void (*const sTasksForAnimations[])(void) =
+struct RayquazaScene
 {
-    Task_DuoFightAnim,
-    Task_DuoFightAnim,
-    Task_RayTakesFlightAnim,
-    Task_RayDescendsAnim,
-    Task_RayChargesAnim,
-    Task_RayChasesAwayAnim,
-    Task_EndAfterFadeScreen,
+    MainCallback exitCallback;
+    TilemapBuffer tilemapBuffers[4];
+    u16 unk; // never read
+    u8 animId;
+    bool8 endEarly;
+    s16 revealedLightLine;
+    s16 revealedLightTimer;
+    u8 unused[12];
+};
+
+static EWRAM_DATA struct RayquazaScene *sRayScene = NULL;
+
+static void CB2_InitRayquazaScene(void);
+static void CB2_RayquazaScene(void);
+static void Task_EndAfterFadeScreen(u8);
+
+// RAY_ANIM_DUO_FIGHT_PRE / RAY_ANIM_DUO_FIGHT
+static void Task_DuoFightAnim(u8);
+static void Task_HandleDuoFight(u8);
+static void Task_DuoFightEnd(u8);
+static void DuoFightEnd(u8, s8);
+static void Task_DuoFight_AnimateClouds(u8);
+static void DuoFight_PanOffScene(u8);
+static void DuoFight_AnimateRain(void);
+static void DuoFight_Lightning1(void);
+static void DuoFight_Lightning2(void);
+static void DuoFight_LightningLong(void);
+static u8 DuoFightPre_CreateGroudonSprites(void);
+static u8 DuoFightPre_CreateKyogreSprites(void);
+static u8 DuoFight_CreateGroudonSprites(void);
+static u8 DuoFight_CreateKyogreSprites(void);
+static void SpriteCB_DuoFightPre_Groudon(struct Sprite *);
+static void SpriteCB_DuoFightPre_Kyogre(struct Sprite *);
+static void SpriteCB_DuoFight_Groudon(struct Sprite *);
+static void SpriteCB_DuoFight_Kyogre(struct Sprite *);
+static void DuoFight_SlideGroudonDown(struct Sprite *);
+static void DuoFight_SlideKyogreDown(struct Sprite *);
+
+// RAY_ANIM_TAKES_FLIGHT
+static void Task_RayTakesFlightAnim(u8);
+static void Task_HandleRayTakesFlight(u8);
+static void Task_RayTakesFlightEnd(u8);
+static void Task_TakesFlight_CreateSmoke(u8);
+static void SpriteCB_TakesFlight_Smoke(struct Sprite *);
+
+// RAY_ANIM_DESCENDS
+static void Task_RayDescendsAnim(u8);
+static void Task_HandleRayDescends(u8);
+static void Task_RayDescendsEnd(u8);
+static u8 CreateDescendsRayquazaSprite(void);
+static void SpriteCB_Descends_Rayquaza(struct Sprite *);
+
+// RAY_ANIM_CHARGES
+static void Task_RayChargesAnim(u8);
+static void Task_HandleRayCharges(u8);
+static void Task_RayChargesEnd(u8);
+static void Task_RayCharges_ShakeRayquaza(u8);
+static void Task_RayCharges_FlyOffscreen(u8);
+static void RayCharges_AnimateBg(void);
+
+// RAY_ANIM_CHASES_AWAY
+static void Task_RayChasesAwayAnim(u8);
+static void Task_HandleRayChasesAway(u8);
+static void Task_RayChasesAwayEnd(u8);
+static void Task_ChasesAway_AnimateBg(u8);
+static void ChasesAway_KyogreStartLeave(u8);
+static void ChasesAway_GroudonStartLeave(u8);
+static void ChasesAway_CreateTrioSprites(u8);
+static void Task_ChasesAway_AnimateRing(u8);
+static void SpriteCB_ChasesAway_GroudonLeave(struct Sprite *);
+static void SpriteCB_ChasesAway_KyogreLeave(struct Sprite *);
+static void SpriteCB_ChasesAway_RayquazaFloat(struct Sprite *);
+static void SpriteCB_ChasesAway_Rayquaza(struct Sprite *);
+static void SpriteCB_ChasesAway_DuoRingPush(struct Sprite *);
+static void ChasesAway_SetRayquazaAnim(struct Sprite *, u8, s16, s16);
+
+static const TaskFunc sTasksForAnimations[] =
+{
+    [RAY_ANIM_DUO_FIGHT_PRE] = Task_DuoFightAnim,
+    [RAY_ANIM_DUO_FIGHT]     = Task_DuoFightAnim,
+    [RAY_ANIM_TAKES_FLIGHT]  = Task_RayTakesFlightAnim,
+    [RAY_ANIM_DESCENDS]      = Task_RayDescendsAnim,
+    [RAY_ANIM_CHARGES]       = Task_RayChargesAnim,
+    [RAY_ANIM_CHASES_AWAY]   = Task_RayChasesAwayAnim,
+    [RAY_ANIM_END]           = Task_EndAfterFadeScreen,
 };
 
 #define RAYQUAZA_SCENE_OAM(name, dimensions) \
@@ -905,7 +984,7 @@ __attribute__((naked)) void DoRayquazaScene(u8 animId, bool8 endEarly, MainCallb
     );
 }
 
-__attribute__((naked)) void CB2_InitRayquazaScene(void)
+static __attribute__((naked)) void CB2_InitRayquazaScene(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -945,7 +1024,7 @@ __attribute__((naked)) void CB2_InitRayquazaScene(void)
     );
 }
 
-__attribute__((naked)) void CB2_RayquazaScene(void)
+static __attribute__((naked)) void CB2_RayquazaScene(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -962,7 +1041,7 @@ __attribute__((naked)) void CB2_RayquazaScene(void)
     );
 }
 
-__attribute__((naked)) void VBlankCB_RayquazaScene(void)
+static __attribute__((naked)) void VBlankCB_RayquazaScene(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -977,7 +1056,7 @@ __attribute__((naked)) void VBlankCB_RayquazaScene(void)
     );
 }
 
-__attribute__((naked)) void Task_EndAfterFadeScreen(void)
+static __attribute__((naked)) void Task_EndAfterFadeScreen(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1011,7 +1090,7 @@ __attribute__((naked)) void Task_EndAfterFadeScreen(void)
     );
 }
 
-__attribute__((naked)) void Task_SetNextAnim(void)
+static __attribute__((naked)) void Task_SetNextAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1083,7 +1162,7 @@ __attribute__((naked)) void Task_SetNextAnim(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6204(void)
+static __attribute__((naked)) void SetWindowsHideVertBorders(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1115,7 +1194,7 @@ __attribute__((naked)) void sub_081D6204(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6240(void)
+static __attribute__((naked)) void ResetWindowDimensions(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1133,7 +1212,7 @@ __attribute__((naked)) void sub_081D6240(void)
     );
 }
 
-__attribute__((naked)) void Task_HandleDuoFightPre(void)
+static __attribute__((naked)) void Task_HandleDuoFightPre(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1146,7 +1225,7 @@ __attribute__((naked)) void Task_HandleDuoFightPre(void)
         "	lsls r0, r0, #3\n\t"
         "	ldr r1, _081D6288\n\t"
         "	adds r5, r0, r1\n\t"
-        "	bl sub_081D6E48\n\t"
+        "	bl DuoFight_AnimateRain\n\t"
         "	ldr r0, _081D628C\n\t"
         "	ldrb r1, [r0, #7]\n\t"
         "	movs r0, #0x80\n\t"
@@ -1157,7 +1236,7 @@ __attribute__((naked)) void Task_HandleDuoFightPre(void)
         "	ldrsh r1, [r5, r0]\n\t"
         "	cmp r1, #0x40\n\t"
         "	bne _081D6290\n\t"
-        "	bl sub_081D6D74\n\t"
+        "	bl DuoFight_Lightning1\n\t"
         "	b _081D62B4\n\t"
         "	.align 2, 0\n\t"
         "_081D6288: .4byte gTasks + 0x8\n\t"
@@ -1165,7 +1244,7 @@ __attribute__((naked)) void Task_HandleDuoFightPre(void)
         "_081D6290:\n\t"
         "	cmp r1, #0x90\n\t"
         "	bne _081D629A\n\t"
-        "	bl sub_081D6DBC\n\t"
+        "	bl DuoFight_Lightning2\n\t"
         "	b _081D62B4\n\t"
         "_081D629A:\n\t"
         "	cmp r1, #0x94\n\t"
@@ -1179,7 +1258,7 @@ __attribute__((naked)) void Task_HandleDuoFightPre(void)
         "	bl DuoFightEnd\n\t"
         "	b _081D62BA\n\t"
         "_081D62B0:\n\t"
-        "	bl sub_081D6E04\n\t"
+        "	bl DuoFight_LightningLong\n\t"
         "_081D62B4:\n\t"
         "	ldrh r0, [r5]\n\t"
         "	adds r0, #1\n\t"
@@ -1192,7 +1271,7 @@ __attribute__((naked)) void Task_HandleDuoFightPre(void)
     );
 }
 
-__attribute__((naked)) void sub_081D62C0(void)
+static __attribute__((naked)) u8 DuoFightPre_CreateGroudonSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1261,14 +1340,14 @@ __attribute__((naked)) void sub_081D62C0(void)
         "	.align 2, 0\n\t"
         "_081D6348: .4byte sSpriteTemplate_DuoFightPre_Groudon\n\t"
         "_081D634C: .4byte gSprites\n\t"
-        "_081D6350: .4byte sub_081D635C + 1\n\t"
+        "_081D6350: .4byte SpriteCB_DuoFightPre_Groudon + 1\n\t"
         "_081D6354: .4byte sSpriteTemplate_DuoFightPre_GroudonShoulder\n\t"
         "_081D6358: .4byte sSpriteTemplate_DuoFightPre_GroudonClaw\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D635C(void)
+static __attribute__((naked)) void SpriteCB_DuoFightPre_Groudon(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1454,7 +1533,7 @@ __attribute__((naked)) void sub_081D635C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D64B8(void)
+static __attribute__((naked)) u8 DuoFightPre_CreateKyogreSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1642,14 +1721,14 @@ __attribute__((naked)) void sub_081D64B8(void)
         "	.align 2, 0\n\t"
         "_081D6648: .4byte sSpriteTemplate_DuoFightPre_Kyogre\n\t"
         "_081D664C: .4byte gSprites\n\t"
-        "_081D6650: .4byte sub_081D665C + 1\n\t"
+        "_081D6650: .4byte SpriteCB_DuoFightPre_Kyogre + 1\n\t"
         "_081D6654: .4byte sSpriteTemplate_DuoFightPre_KyogrePectoralFin\n\t"
         "_081D6658: .4byte sSpriteTemplate_DuoFightPre_KyogreDorsalFin\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D665C(void)
+static __attribute__((naked)) void SpriteCB_DuoFightPre_Kyogre(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2009,7 +2088,7 @@ __attribute__((naked)) void sub_081D665C(void)
     );
 }
 
-__attribute__((naked)) void VBlankCB_DuoFight(void)
+static __attribute__((naked)) void VBlankCB_DuoFight(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2023,7 +2102,7 @@ __attribute__((naked)) void VBlankCB_DuoFight(void)
     );
 }
 
-__attribute__((naked)) void sub_081D691C(void)
+static __attribute__((naked)) void InitDuoFightSceneBgs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2082,7 +2161,7 @@ __attribute__((naked)) void sub_081D691C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D69A8(void)
+static __attribute__((naked)) void LoadDuoFightSceneGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2160,7 +2239,7 @@ __attribute__((naked)) void sub_081D69A8(void)
     );
 }
 
-__attribute__((naked)) void Task_DuoFightAnim(void)
+static __attribute__((naked)) void Task_DuoFightAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2174,8 +2253,8 @@ __attribute__((naked)) void Task_DuoFightAnim(void)
         "	ldr r7, _081D6AE8\n\t"
         "	adds r5, r6, r7\n\t"
         "	bl ScanlineEffect_Clear\n\t"
-        "	bl sub_081D691C\n\t"
-        "	bl sub_081D69A8\n\t"
+        "	bl InitDuoFightSceneBgs\n\t"
+        "	bl LoadDuoFightSceneGfx\n\t"
         "	movs r4, #0\n\t"
         "	str r4, [sp, #4]\n\t"
         "	ldr r1, _081D6AEC\n\t"
@@ -2201,11 +2280,11 @@ __attribute__((naked)) void Task_DuoFightAnim(void)
         "	ldrb r0, [r0]\n\t"
         "	cmp r0, #0\n\t"
         "	bne _081D6B08\n\t"
-        "	bl sub_081D62C0\n\t"
+        "	bl DuoFightPre_CreateGroudonSprites\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	strh r0, [r5, #4]\n\t"
-        "	bl sub_081D64B8\n\t"
+        "	bl DuoFightPre_CreateKyogreSprites\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	strh r0, [r5, #6]\n\t"
@@ -2220,16 +2299,16 @@ __attribute__((naked)) void Task_DuoFightAnim(void)
         "_081D6AEC: .4byte gScanlineEffectRegBuffers\n\t"
         "_081D6AF0: .4byte 0x010003C0\n\t"
         "_081D6AF4: .4byte sScanlineParams_DuoFight_Clouds\n\t"
-        "_081D6AF8: .4byte sub_081D6B64 + 1\n\t"
+        "_081D6AF8: .4byte Task_DuoFight_AnimateClouds + 1\n\t"
         "_081D6AFC: .4byte sRayScene\n\t"
         "_081D6B00: .4byte 0x00002006\n\t"
         "_081D6B04: .4byte Task_HandleDuoFightPre + 1\n\t"
         "_081D6B08:\n\t"
-        "	bl sub_081D6FA0\n\t"
+        "	bl DuoFight_CreateGroudonSprites\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	strh r0, [r5, #4]\n\t"
-        "	bl sub_081D71F8\n\t"
+        "	bl DuoFight_CreateKyogreSprites\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	strh r0, [r5, #6]\n\t"
@@ -2268,7 +2347,7 @@ __attribute__((naked)) void Task_DuoFightAnim(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6B64(void)
+static __attribute__((naked)) void Task_DuoFight_AnimateClouds(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2443,7 +2522,7 @@ __attribute__((naked)) void sub_081D6B64(void)
     );
 }
 
-__attribute__((naked)) void Task_HandleDuoFight(void)
+static __attribute__((naked)) void Task_HandleDuoFight(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2455,7 +2534,7 @@ __attribute__((naked)) void Task_HandleDuoFight(void)
         "	lsls r0, r0, #3\n\t"
         "	ldr r7, _081D6CE0\n\t"
         "	adds r4, r0, r7\n\t"
-        "	bl sub_081D6E48\n\t"
+        "	bl DuoFight_AnimateRain\n\t"
         "	ldr r0, _081D6CE4\n\t"
         "	ldrb r1, [r0, #7]\n\t"
         "	movs r0, #0x80\n\t"
@@ -2471,7 +2550,7 @@ __attribute__((naked)) void Task_HandleDuoFight(void)
         "	cmp r1, #0x70\n\t"
         "	bne _081D6CE8\n\t"
         "_081D6CD8:\n\t"
-        "	bl sub_081D6D74\n\t"
+        "	bl DuoFight_Lightning1\n\t"
         "	b _081D6D64\n\t"
         "	.align 2, 0\n\t"
         "_081D6CE0: .4byte gTasks + 0x8\n\t"
@@ -2479,12 +2558,12 @@ __attribute__((naked)) void Task_HandleDuoFight(void)
         "_081D6CE8:\n\t"
         "	cmp r1, #0xd8\n\t"
         "	bne _081D6CF2\n\t"
-        "	bl sub_081D6DBC\n\t"
+        "	bl DuoFight_Lightning2\n\t"
         "	b _081D6D64\n\t"
         "_081D6CF2:\n\t"
         "	cmp r1, #0xdc\n\t"
         "	bne _081D6CFC\n\t"
-        "	bl sub_081D6E04\n\t"
+        "	bl DuoFight_LightningLong\n\t"
         "	b _081D6D64\n\t"
         "_081D6CFC:\n\t"
         "	movs r0, #0xbe\n\t"
@@ -2546,12 +2625,12 @@ __attribute__((naked)) void Task_HandleDuoFight(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D6D70: .4byte sub_081D6E68 + 1\n\t"
+        "_081D6D70: .4byte DuoFight_PanOffScene + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D6D74(void)
+static __attribute__((naked)) void DuoFight_Lightning1(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2590,7 +2669,7 @@ __attribute__((naked)) void sub_081D6D74(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6DBC(void)
+static __attribute__((naked)) void DuoFight_Lightning2(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2629,7 +2708,7 @@ __attribute__((naked)) void sub_081D6DBC(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6E04(void)
+static __attribute__((naked)) void DuoFight_LightningLong(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2666,7 +2745,7 @@ __attribute__((naked)) void sub_081D6E04(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6E48(void)
+static __attribute__((naked)) void DuoFight_AnimateRain(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2688,7 +2767,7 @@ __attribute__((naked)) void sub_081D6E48(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6E68(void)
+static __attribute__((naked)) void DuoFight_PanOffScene(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2707,14 +2786,14 @@ __attribute__((naked)) void sub_081D6E68(void)
         "	lsls r0, r0, #2\n\t"
         "	ldr r4, _081D6EEC\n\t"
         "	adds r0, r0, r4\n\t"
-        "	bl sub_081D719C\n\t"
+        "	bl DuoFight_SlideGroudonDown\n\t"
         "	movs r0, #6\n\t"
         "	ldrsh r1, [r5, r0]\n\t"
         "	lsls r0, r1, #4\n\t"
         "	adds r0, r0, r1\n\t"
         "	lsls r0, r0, #2\n\t"
         "	adds r0, r0, r4\n\t"
-        "	bl sub_081D7650\n\t"
+        "	bl DuoFight_SlideKyogreDown\n\t"
         "	movs r0, #1\n\t"
         "	bl GetBgY\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -2760,7 +2839,7 @@ __attribute__((naked)) void sub_081D6E68(void)
     );
 }
 
-__attribute__((naked)) void DuoFightEnd(void)
+static __attribute__((naked)) void DuoFightEnd(u8 taskId, s8 palDelay)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2802,7 +2881,7 @@ __attribute__((naked)) void DuoFightEnd(void)
     );
 }
 
-__attribute__((naked)) void Task_DuoFightEnd(void)
+static __attribute__((naked)) void Task_DuoFightEnd(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2814,7 +2893,7 @@ __attribute__((naked)) void Task_DuoFightEnd(void)
         "	lsls r6, r1, #3\n\t"
         "	ldr r7, _081D6F94\n\t"
         "	adds r5, r6, r7\n\t"
-        "	bl sub_081D6E48\n\t"
+        "	bl DuoFight_AnimateRain\n\t"
         "	ldr r0, _081D6F98\n\t"
         "	ldrb r1, [r0, #7]\n\t"
         "	movs r0, #0x80\n\t"
@@ -2852,7 +2931,7 @@ __attribute__((naked)) void Task_DuoFightEnd(void)
     );
 }
 
-__attribute__((naked)) void sub_081D6FA0(void)
+static __attribute__((naked)) u8 DuoFight_CreateGroudonSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2921,14 +3000,14 @@ __attribute__((naked)) void sub_081D6FA0(void)
         "	.align 2, 0\n\t"
         "_081D7028: .4byte sSpriteTemplate_DuoFight_Groudon\n\t"
         "_081D702C: .4byte gSprites\n\t"
-        "_081D7030: .4byte sub_081D703C + 1\n\t"
+        "_081D7030: .4byte SpriteCB_DuoFight_Groudon + 1\n\t"
         "_081D7034: .4byte sSpriteTemplate_DuoFight_GroudonShoulder\n\t"
         "_081D7038: .4byte sSpriteTemplate_DuoFight_GroudonClaw\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D703C(void)
+static __attribute__((naked)) void SpriteCB_DuoFight_Groudon(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3116,7 +3195,7 @@ __attribute__((naked)) void sub_081D703C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D719C(void)
+static __attribute__((naked)) void DuoFight_SlideGroudonDown(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3170,7 +3249,7 @@ __attribute__((naked)) void sub_081D719C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D71F8(void)
+static __attribute__((naked)) u8 DuoFight_CreateKyogreSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3358,14 +3437,14 @@ __attribute__((naked)) void sub_081D71F8(void)
         "	.align 2, 0\n\t"
         "_081D7388: .4byte sSpriteTemplate_DuoFight_Kyogre\n\t"
         "_081D738C: .4byte gSprites\n\t"
-        "_081D7390: .4byte sub_081D739C + 1\n\t"
+        "_081D7390: .4byte SpriteCB_DuoFight_Kyogre + 1\n\t"
         "_081D7394: .4byte sSpriteTemplate_DuoFight_KyogrePectoralFin\n\t"
         "_081D7398: .4byte sSpriteTemplate_DuoFight_KyogreDorsalFin\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D739C(void)
+static __attribute__((naked)) void SpriteCB_DuoFight_Kyogre(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3727,7 +3806,7 @@ __attribute__((naked)) void sub_081D739C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D7650(void)
+static __attribute__((naked)) void DuoFight_SlideKyogreDown(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3862,7 +3941,7 @@ __attribute__((naked)) void sub_081D7650(void)
     );
 }
 
-__attribute__((naked)) void sub_081D774C(void)
+static __attribute__((naked)) void InitTakesFlightSceneBgs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3921,7 +4000,7 @@ __attribute__((naked)) void sub_081D774C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D77D8(void)
+static __attribute__((naked)) void LoadTakesFlightSceneGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3996,7 +4075,7 @@ __attribute__((naked)) void sub_081D77D8(void)
     );
 }
 
-__attribute__((naked)) void Task_RayTakesFlightAnim(void)
+static __attribute__((naked)) void Task_RayTakesFlightAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4011,8 +4090,8 @@ __attribute__((naked)) void Task_RayTakesFlightAnim(void)
         "	movs r0, #0xe8\n\t"
         "	lsls r0, r0, #1\n\t"
         "	bl PlayNewMapMusic\n\t"
-        "	bl sub_081D774C\n\t"
-        "	bl sub_081D77D8\n\t"
+        "	bl InitTakesFlightSceneBgs\n\t"
+        "	bl LoadTakesFlightSceneGfx\n\t"
         "	movs r1, #0x94\n\t"
         "	lsls r1, r1, #2\n\t"
         "	movs r0, #0x50\n\t"
@@ -4044,13 +4123,13 @@ __attribute__((naked)) void Task_RayTakesFlightAnim(void)
         "_081D78E8: .4byte gTasks + 0x8\n\t"
         "_081D78EC: .4byte 0x00000808\n\t"
         "_081D78F0: .4byte VBlankCB_RayquazaScene + 1\n\t"
-        "_081D78F4: .4byte sub_081D7AE0 + 1\n\t"
+        "_081D78F4: .4byte Task_TakesFlight_CreateSmoke + 1\n\t"
         "_081D78F8: .4byte Task_HandleRayTakesFlight + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void Task_HandleRayTakesFlight(void)
+static __attribute__((naked)) void Task_HandleRayTakesFlight(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4236,7 +4315,7 @@ __attribute__((naked)) void Task_HandleRayTakesFlight(void)
         "	bl BeginNormalPaletteFade\n\t"
         "	b _081D7A96\n\t"
         "	.align 2, 0\n\t"
-        "_081D7A5C: .4byte SPECIAL_Script_ClearHeldMovement\n\t"
+        "_081D7A5C: .4byte 295\n\t"
         "_081D7A60:\n\t"
         "	ldrh r0, [r4, #4]\n\t"
         "	adds r0, #0x10\n\t"
@@ -4273,7 +4352,7 @@ __attribute__((naked)) void Task_HandleRayTakesFlight(void)
     );
 }
 
-__attribute__((naked)) void Task_RayTakesFlightEnd(void)
+static __attribute__((naked)) void Task_RayTakesFlightEnd(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4309,7 +4388,7 @@ __attribute__((naked)) void Task_RayTakesFlightEnd(void)
     );
 }
 
-__attribute__((naked)) void sub_081D7AE0(void)
+static __attribute__((naked)) void Task_TakesFlight_CreateSmoke(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4407,7 +4486,7 @@ __attribute__((naked)) void sub_081D7AE0(void)
     );
 }
 
-__attribute__((naked)) void SpriteCB_TakesFlight_Smoke(struct Sprite *sprite)
+static __attribute__((naked)) void SpriteCB_TakesFlight_Smoke(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4456,7 +4535,7 @@ __attribute__((naked)) void SpriteCB_TakesFlight_Smoke(struct Sprite *sprite)
     );
 }
 
-__attribute__((naked)) void sub_081D7BEC(void)
+static __attribute__((naked)) void InitDescendsSceneBgs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4525,7 +4604,7 @@ __attribute__((naked)) void sub_081D7BEC(void)
     );
 }
 
-__attribute__((naked)) void sub_081D7C94(void)
+static __attribute__((naked)) void LoadDescendsSceneGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4626,7 +4705,7 @@ __attribute__((naked)) void sub_081D7C94(void)
     );
 }
 
-__attribute__((naked)) void sub_081D7D88(void)
+static __attribute__((naked)) void HBlankCB_RayDescends(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4712,7 +4791,7 @@ __attribute__((naked)) void sub_081D7D88(void)
     );
 }
 
-__attribute__((naked)) void Task_RayDescendsAnim(void)
+static __attribute__((naked)) void Task_RayDescendsAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4726,8 +4805,8 @@ __attribute__((naked)) void Task_RayDescendsAnim(void)
         "	lsls r4, r4, #3\n\t"
         "	ldr r6, _081D7E9C\n\t"
         "	adds r5, r4, r6\n\t"
-        "	bl sub_081D7BEC\n\t"
-        "	bl sub_081D7C94\n\t"
+        "	bl InitDescendsSceneBgs\n\t"
+        "	bl LoadDescendsSceneGfx\n\t"
         "	ldr r1, _081D7EA0\n\t"
         "	movs r0, #0x50\n\t"
         "	bl SetGpuRegBits\n\t"
@@ -4780,7 +4859,7 @@ __attribute__((naked)) void Task_RayDescendsAnim(void)
     );
 }
 
-__attribute__((naked)) void Task_HandleRayDescends(void)
+static __attribute__((naked)) void Task_HandleRayDescends(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4852,7 +4931,7 @@ __attribute__((naked)) void Task_HandleRayDescends(void)
         "	b _081D7FB0\n\t"
         "	.align 2, 0\n\t"
         "_081D7F48: .4byte gPaletteFade\n\t"
-        "_081D7F4C: .4byte sub_081D7D88 + 1\n\t"
+        "_081D7F4C: .4byte HBlankCB_RayDescends + 1\n\t"
         "_081D7F50:\n\t"
         "	adds r0, r2, #1\n\t"
         "	strh r0, [r5, #2]\n\t"
@@ -4868,7 +4947,7 @@ __attribute__((naked)) void Task_HandleRayDescends(void)
         "	ldrh r0, [r5]\n\t"
         "	adds r0, #1\n\t"
         "	strh r0, [r5]\n\t"
-        "	bl sub_081D8008\n\t"
+        "	bl CreateDescendsRayquazaSprite\n\t"
         "	b _081D7FB0\n\t"
         "_081D7F70:\n\t"
         "	adds r0, r1, #1\n\t"
@@ -4917,7 +4996,7 @@ __attribute__((naked)) void Task_HandleRayDescends(void)
     );
 }
 
-__attribute__((naked)) void Task_RayDescendsEnd(void)
+static __attribute__((naked)) void Task_RayDescendsEnd(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4955,7 +5034,7 @@ __attribute__((naked)) void Task_RayDescendsEnd(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8008(void)
+static __attribute__((naked)) u8 CreateDescendsRayquazaSprite(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5016,12 +5095,12 @@ __attribute__((naked)) void sub_081D8008(void)
         "_081D8078: .4byte sSpriteTemplate_Descends_Rayquaza\n\t"
         "_081D807C: .4byte gSprites + 0x2e\n\t"
         "_081D8080: .4byte sSpriteTemplate_Descends_RayquazaTail\n\t"
-        "_081D8084: .4byte sub_081D8088 + 1\n\t"
+        "_081D8084: .4byte SpriteCB_Descends_Rayquaza + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D8088(void)
+static __attribute__((naked)) void SpriteCB_Descends_Rayquaza(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5147,7 +5226,7 @@ __attribute__((naked)) void sub_081D8088(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8164(void)
+static __attribute__((naked)) void InitChargesSceneBgs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5216,7 +5295,7 @@ __attribute__((naked)) void sub_081D8164(void)
     );
 }
 
-__attribute__((naked)) void sub_081D820C(void)
+static __attribute__((naked)) void LoadChargesSceneGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5292,7 +5371,7 @@ __attribute__((naked)) void sub_081D820C(void)
     );
 }
 
-__attribute__((naked)) void Task_RayChargesAnim(void)
+static __attribute__((naked)) void Task_RayChargesAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5304,9 +5383,9 @@ __attribute__((naked)) void Task_RayChargesAnim(void)
         "	lsls r4, r4, #3\n\t"
         "	ldr r5, _081D830C\n\t"
         "	adds r6, r4, r5\n\t"
-        "	bl sub_081D8164\n\t"
-        "	bl sub_081D820C\n\t"
-        "	bl sub_081D6204\n\t"
+        "	bl InitChargesSceneBgs\n\t"
+        "	bl LoadChargesSceneGfx\n\t"
+        "	bl SetWindowsHideVertBorders\n\t"
         "	movs r0, #1\n\t"
         "	rsbs r0, r0, #0\n\t"
         "	movs r1, #0x10\n\t"
@@ -5333,13 +5412,13 @@ __attribute__((naked)) void Task_RayChargesAnim(void)
         "	.align 2, 0\n\t"
         "_081D830C: .4byte gTasks + 0x8\n\t"
         "_081D8310: .4byte VBlankCB_RayquazaScene + 1\n\t"
-        "_081D8314: .4byte sub_081D8414 + 1\n\t"
+        "_081D8314: .4byte Task_RayCharges_ShakeRayquaza + 1\n\t"
         "_081D8318: .4byte Task_HandleRayCharges + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void Task_HandleRayCharges(void)
+static __attribute__((naked)) void Task_HandleRayCharges(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5352,7 +5431,7 @@ __attribute__((naked)) void Task_HandleRayCharges(void)
         "	lsls r0, r0, #3\n\t"
         "	ldr r1, _081D836C\n\t"
         "	adds r4, r0, r1\n\t"
-        "	bl sub_081D84F0\n\t"
+        "	bl RayCharges_AnimateBg\n\t"
         "	ldrh r1, [r4, #6]\n\t"
         "	movs r0, #7\n\t"
         "	ands r0, r1\n\t"
@@ -5426,7 +5505,7 @@ __attribute__((naked)) void Task_HandleRayCharges(void)
         "	b _081D8400\n\t"
         "	.align 2, 0\n\t"
         "_081D83C0: .4byte gTasks\n\t"
-        "_081D83C4: .4byte sub_081D8468 + 1\n\t"
+        "_081D83C4: .4byte Task_RayCharges_FlyOffscreen + 1\n\t"
         "_081D83C8:\n\t"
         "	ldrh r1, [r4, #2]\n\t"
         "	movs r2, #2\n\t"
@@ -5472,7 +5551,7 @@ __attribute__((naked)) void Task_HandleRayCharges(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8414(void)
+static __attribute__((naked)) void Task_RayCharges_ShakeRayquaza(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5519,7 +5598,7 @@ __attribute__((naked)) void sub_081D8414(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8468(void)
+static __attribute__((naked)) void Task_RayCharges_FlyOffscreen(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5593,7 +5672,7 @@ __attribute__((naked)) void sub_081D8468(void)
     );
 }
 
-__attribute__((naked)) void sub_081D84F0(void)
+static __attribute__((naked)) void RayCharges_AnimateBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5625,7 +5704,7 @@ __attribute__((naked)) void sub_081D84F0(void)
     );
 }
 
-__attribute__((naked)) void Task_RayChargesEnd(void)
+static __attribute__((naked)) void Task_RayChargesEnd(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5637,7 +5716,7 @@ __attribute__((naked)) void Task_RayChargesEnd(void)
         "	lsls r5, r1, #3\n\t"
         "	ldr r6, _081D8568\n\t"
         "	adds r4, r5, r6\n\t"
-        "	bl sub_081D84F0\n\t"
+        "	bl RayCharges_AnimateBg\n\t"
         "	ldr r0, _081D856C\n\t"
         "	ldrb r1, [r0, #7]\n\t"
         "	movs r0, #0x80\n\t"
@@ -5646,7 +5725,7 @@ __attribute__((naked)) void Task_RayChargesEnd(void)
         "	bne _081D8562\n\t"
         "	movs r0, #0\n\t"
         "	bl SetVBlankCallback\n\t"
-        "	bl sub_081D6240\n\t"
+        "	bl ResetWindowDimensions\n\t"
         "	ldrb r0, [r4, #4]\n\t"
         "	bl DestroyTask\n\t"
         "	adds r0, r6, #0\n\t"
@@ -5666,7 +5745,7 @@ __attribute__((naked)) void Task_RayChargesEnd(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8574(void)
+static __attribute__((naked)) void InitChasesAwaySceneBgs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5725,7 +5804,7 @@ __attribute__((naked)) void sub_081D8574(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8600(void)
+static __attribute__((naked)) void LoadChasesAwaySceneGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5817,7 +5896,7 @@ __attribute__((naked)) void sub_081D8600(void)
     );
 }
 
-__attribute__((naked)) void Task_RayChasesAwayAnim(void)
+static __attribute__((naked)) void Task_RayChasesAwayAnim(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5829,9 +5908,9 @@ __attribute__((naked)) void Task_RayChasesAwayAnim(void)
         "	lsls r4, r4, #3\n\t"
         "	ldr r5, _081D87A4\n\t"
         "	adds r6, r4, r5\n\t"
-        "	bl sub_081D8574\n\t"
-        "	bl sub_081D8600\n\t"
-        "	bl sub_081D6204\n\t"
+        "	bl InitChasesAwaySceneBgs\n\t"
+        "	bl LoadChasesAwaySceneGfx\n\t"
+        "	bl SetWindowsHideVertBorders\n\t"
         "	movs r1, #0x80\n\t"
         "	lsls r1, r1, #3\n\t"
         "	movs r0, #0\n\t"
@@ -5908,12 +5987,12 @@ __attribute__((naked)) void Task_RayChasesAwayAnim(void)
         "_081D87AC: .4byte 0x00000E09\n\t"
         "_081D87B0: .4byte VBlankCB_RayquazaScene + 1\n\t"
         "_081D87B4: .4byte Task_HandleRayChasesAway + 1\n\t"
-        "_081D87B8: .4byte sub_081D88EC + 1\n\t"
+        "_081D87B8: .4byte Task_ChasesAway_AnimateBg + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void Task_HandleRayChasesAway(void)
+static __attribute__((naked)) void Task_HandleRayChasesAway(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5953,7 +6032,7 @@ __attribute__((naked)) void Task_HandleRayChasesAway(void)
         "	cmp r0, #8\n\t"
         "	bne _081D8854\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_081D89E4\n\t"
+        "	bl ChasesAway_CreateTrioSprites\n\t"
         "	movs r0, #1\n\t"
         "	rsbs r0, r0, #0\n\t"
         "	str r5, [sp]\n\t"
@@ -5982,13 +6061,13 @@ __attribute__((naked)) void Task_HandleRayChasesAway(void)
         "	cmp r0, #0x40\n\t"
         "	bne _081D8854\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_081D8E10\n\t"
+        "	bl ChasesAway_KyogreStartLeave\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_081D8D14\n\t"
+        "	bl ChasesAway_GroudonStartLeave\n\t"
         "	b _081D8868\n\t"
         "	.align 2, 0\n\t"
         "_081D884C: .4byte gSprites\n\t"
-        "_081D8850: .4byte sub_081D911C + 1\n\t"
+        "_081D8850: .4byte SpriteCB_ChasesAway_RayquazaFloat + 1\n\t"
         "_081D8854:\n\t"
         "	adds r0, r1, #1\n\t"
         "	strh r0, [r4, #2]\n\t"
@@ -6070,7 +6149,7 @@ __attribute__((naked)) void Task_HandleRayChasesAway(void)
     );
 }
 
-__attribute__((naked)) void sub_081D88EC(void)
+static __attribute__((naked)) void Task_ChasesAway_AnimateBg(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6147,7 +6226,7 @@ __attribute__((naked)) void sub_081D88EC(void)
     );
 }
 
-__attribute__((naked)) void Task_RayChasesAwayEnd(void)
+static __attribute__((naked)) void Task_RayChasesAwayEnd(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6174,7 +6253,7 @@ __attribute__((naked)) void Task_RayChasesAwayEnd(void)
         "	bne _081D89B4\n\t"
         "	movs r0, #0\n\t"
         "	bl SetVBlankCallback\n\t"
-        "	bl sub_081D6240\n\t"
+        "	bl ResetWindowDimensions\n\t"
         "	bl ResetSpriteData\n\t"
         "	bl FreeAllSpritePalettes\n\t"
         "	ldrb r0, [r4, #4]\n\t"
@@ -6208,7 +6287,7 @@ __attribute__((naked)) void Task_RayChasesAwayEnd(void)
     );
 }
 
-__attribute__((naked)) void sub_081D89E4(void)
+static __attribute__((naked)) void ChasesAway_CreateTrioSprites(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6430,7 +6509,7 @@ __attribute__((naked)) void sub_081D89E4(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8BB0(void)
+static __attribute__((naked)) void ChasesAway_PushDuoBack(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6528,12 +6607,12 @@ __attribute__((naked)) void sub_081D8BB0(void)
         "	.align 2, 0\n\t"
         "_081D8C68: .4byte gTasks + 0x8\n\t"
         "_081D8C6C: .4byte gSprites\n\t"
-        "_081D8C70: .4byte sub_081D8C74 + 1\n\t"
+        "_081D8C70: .4byte SpriteCB_ChasesAway_DuoRingPush + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D8C74(void)
+static __attribute__((naked)) void SpriteCB_ChasesAway_DuoRingPush(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6622,7 +6701,7 @@ __attribute__((naked)) void sub_081D8C74(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8D14(void)
+static __attribute__((naked)) void ChasesAway_GroudonStartLeave(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6658,12 +6737,12 @@ __attribute__((naked)) void sub_081D8D14(void)
         "	.align 2, 0\n\t"
         "_081D8D50: .4byte gTasks + 0x8\n\t"
         "_081D8D54: .4byte gSprites\n\t"
-        "_081D8D58: .4byte sub_081D8D5C + 1\n\t"
+        "_081D8D58: .4byte SpriteCB_ChasesAway_GroudonLeave + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D8D5C(void)
+static __attribute__((naked)) void SpriteCB_ChasesAway_GroudonLeave(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6762,7 +6841,7 @@ __attribute__((naked)) void sub_081D8D5C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D8E10(void)
+static __attribute__((naked)) void ChasesAway_KyogreStartLeave(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6805,12 +6884,12 @@ __attribute__((naked)) void sub_081D8E10(void)
         "	.align 2, 0\n\t"
         "_081D8E58: .4byte gTasks + 0x8\n\t"
         "_081D8E5C: .4byte gSprites + 0x2e\n\t"
-        "_081D8E60: .4byte sub_081D8E64 + 1\n\t"
+        "_081D8E60: .4byte SpriteCB_ChasesAway_KyogreLeave + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081D8E64(void)
+static __attribute__((naked)) void SpriteCB_ChasesAway_KyogreLeave(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6942,7 +7021,7 @@ __attribute__((naked)) void sub_081D8E64(void)
     );
 }
 
-__attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
+static __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6976,7 +7055,7 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	adds r0, r4, #0\n\t"
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_081D91A4\n\t"
+        "	bl ChasesAway_SetRayquazaAnim\n\t"
         "	movs r2, #5\n\t"
         "	strh r2, [r4, #0x36]\n\t"
         "	ldr r0, _081D8FC4\n\t"
@@ -7004,7 +7083,7 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	cmp r1, #0x6f\n\t"
         "	bgt _081D8FFA\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081D911C\n\t"
+        "	bl SpriteCB_ChasesAway_RayquazaFloat\n\t"
         "	movs r1, #0x36\n\t"
         "	ldrsh r0, [r4, r1]\n\t"
         "	cmp r0, #0\n\t"
@@ -7022,7 +7101,7 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	movs r1, #2\n\t"
         "	movs r2, #0x30\n\t"
         "	movs r3, #0x10\n\t"
-        "	bl sub_081D91A4\n\t"
+        "	bl ChasesAway_SetRayquazaAnim\n\t"
         "	b _081D90DA\n\t"
         "_081D8FFA:\n\t"
         "	cmp r1, #0x70\n\t"
@@ -7053,22 +7132,22 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	bgt _081D903C\n\t"
         "_081D902E:\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081D911C\n\t"
+        "	bl SpriteCB_ChasesAway_RayquazaFloat\n\t"
         "	b _081D90DA\n\t"
         "	.align 2, 0\n\t"
-        "_081D9038: .4byte SPECIAL_IsSelectedMonEgg\n\t"
+        "_081D9038: .4byte 327\n\t"
         "_081D903C:\n\t"
         "	movs r0, #0xa4\n\t"
         "	lsls r0, r0, #1\n\t"
         "	cmp r1, r0\n\t"
         "	bne _081D9088\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081D911C\n\t"
+        "	bl SpriteCB_ChasesAway_RayquazaFloat\n\t"
         "	adds r0, r4, #0\n\t"
         "	movs r1, #3\n\t"
         "	movs r2, #0x30\n\t"
         "	movs r3, #0x10\n\t"
-        "	bl sub_081D91A4\n\t"
+        "	bl ChasesAway_SetRayquazaAnim\n\t"
         "	movs r3, #1\n\t"
         "	strh r3, [r4, #0x24]\n\t"
         "	ldr r2, _081D9080\n\t"
@@ -7089,7 +7168,7 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	b _081D90DA\n\t"
         "	.align 2, 0\n\t"
         "_081D9080: .4byte gSprites\n\t"
-        "_081D9084: .4byte sub_081D91F0 + 1\n\t"
+        "_081D9084: .4byte Task_ChasesAway_AnimateRing + 1\n\t"
         "_081D9088:\n\t"
         "	movs r0, #0xb0\n\t"
         "	lsls r0, r0, #1\n\t"
@@ -7109,24 +7188,24 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
         "	adds r0, r0, r2\n\t"
         "	strh r3, [r0, #0x24]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081D911C\n\t"
+        "	bl SpriteCB_ChasesAway_RayquazaFloat\n\t"
         "	adds r0, r4, #0\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0x30\n\t"
         "	movs r3, #0x10\n\t"
-        "	bl sub_081D91A4\n\t"
+        "	bl ChasesAway_SetRayquazaAnim\n\t"
         "	ldr r0, _081D90C8\n\t"
         "	str r0, [r4, #0x1c]\n\t"
         "	b _081D910E\n\t"
         "	.align 2, 0\n\t"
         "_081D90C4: .4byte gSprites\n\t"
-        "_081D90C8: .4byte sub_081D911C + 1\n\t"
+        "_081D90C8: .4byte SpriteCB_ChasesAway_RayquazaFloat + 1\n\t"
         "_081D90CC:\n\t"
         "	ldr r0, _081D9114\n\t"
         "	bl FindTaskIdByFunc\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_081D8BB0\n\t"
+        "	bl ChasesAway_PushDuoBack\n\t"
         "_081D90DA:\n\t"
         "	ldrh r2, [r4, #0x3c]\n\t"
         "	movs r0, #0x3c\n\t"
@@ -7166,7 +7245,7 @@ __attribute__((naked)) void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite)
     );
 }
 
-__attribute__((naked)) void sub_081D911C(void)
+static __attribute__((naked)) void SpriteCB_ChasesAway_RayquazaFloat(struct Sprite *body)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7245,7 +7324,7 @@ __attribute__((naked)) void sub_081D911C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D91A4(void)
+static __attribute__((naked)) void ChasesAway_SetRayquazaAnim(struct Sprite *body, u8 animNum, s16 x, s16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7288,7 +7367,7 @@ __attribute__((naked)) void sub_081D91A4(void)
     );
 }
 
-__attribute__((naked)) void sub_081D91F0(void)
+static __attribute__((naked)) void Task_ChasesAway_AnimateRing(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
