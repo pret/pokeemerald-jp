@@ -1839,328 +1839,105 @@ static void SpriteCB_StatusSummaryBalls_OnSwitchout(struct Sprite *sprite)
 }
 
 // JP draws the nickname with RenderTextHandleBold and direct tile copies.
-static __attribute__((naked)) void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
+static void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r5, _08073B64\n\t"
-        "	ldr r1, _08073B68\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringGet_Nickname\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMonGender\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r0, #0x1d\n\t"
-        "	beq _08073B40\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _08073B56\n\t"
-        "_08073B40:\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _08073B6C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r0, sp\n\t"
-        "	bl StringCompare\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08073B56\n\t"
-        "	movs r5, #0x64\n\t"
-        "_08073B56:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08073B74\n\t"
-        "	cmp r5, #0xfe\n\t"
-        "	beq _08073B7C\n\t"
-        "	ldr r1, _08073B70\n\t"
-        "	b _08073B7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08073B64: .4byte gDisplayedStringBattle\n\t"
-        "_08073B68: .4byte gText_HealthboxNickname\n\t"
-        "_08073B6C: .4byte gSpeciesNames\n\t"
-        "_08073B70: .4byte gText_HealthboxGender_None\n\t"
-        "_08073B74:\n\t"
-        "	ldr r1, _08073B78\n\t"
-        "	b _08073B7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08073B78: .4byte gText_HealthboxGender_Male\n\t"
-        "_08073B7C:\n\t"
-        "	ldr r1, _08073C20\n\t"
-        "_08073B7E:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _08073C24\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r5, r2, #4\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #0x3a]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	ldr r1, _08073C28\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	movs r0, #0xa4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r4, _08073C2C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r6, r8\n\t"
-        "	subs r6, #6\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	movs r2, #6\n\t"
-        "	subs r2, r2, r6\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	bl StringFill\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _08073C30\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl RenderTextHandleBold\n\t"
-        "	movs r6, #3\n\t"
-        "	cmp sb, r8\n\t"
-        "	bhs _08073C72\n\t"
-        "_08073BFE:\n\t"
-        "	ldr r0, _08073C2C\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x37\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bls _08073C1C\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x79\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bhi _08073C34\n\t"
-        "_08073C1C:\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	b _08073C52\n\t"
-        "	.align 2, 0\n\t"
-        "_08073C20: .4byte gText_HealthboxGender_Female\n\t"
-        "_08073C24: .4byte gSprites\n\t"
-        "_08073C28: .4byte gMonSpritesGfxPtr\n\t"
-        "_08073C2C: .4byte gDisplayedStringBattle\n\t"
-        "_08073C30: .4byte 0xFFFA0000\n\t"
-        "_08073C34:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x4b\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08073C4C\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x65\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08073C50\n\t"
-        "_08073C4C:\n\t"
-        "	movs r0, #0x2d\n\t"
-        "	b _08073C52\n\t"
-        "_08073C50:\n\t"
-        "	movs r0, #0x2b\n\t"
-        "_08073C52:\n\t"
-        "	bl GetHealthboxElementGfxPtr\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #6\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldr r2, _08073CE8\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp sb, r8\n\t"
-        "	blo _08073BFE\n\t"
-        "_08073C72:\n\t"
-        "	ldr r1, _08073CEC\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x3a]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08073CF4\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08073CF4\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08073D64\n\t"
-        "	ldr r0, _08073CF0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r5, _08073CE8\n\t"
-        "_08073CA2:\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r7, #0x20\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0xa\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r7, #0x20\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r8\n\t"
-        "	blt _08073CA2\n\t"
-        "	b _08073D64\n\t"
-        "	.align 2, 0\n\t"
-        "_08073CE8: .4byte 0x04000008\n\t"
-        "_08073CEC: .4byte gSprites\n\t"
-        "_08073CF0: .4byte 0x06010000\n\t"
-        "_08073CF4:\n\t"
-        "	ldr r1, _08073D74\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r5, #0x3a]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08073D12\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "_08073D12:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r8\n\t"
-        "	bge _08073D64\n\t"
-        "	ldr r1, _08073D78\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _08073D7C\n\t"
-        "	mov sb, r2\n\t"
-        "_08073D20:\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r4, r6, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r7, #0x20\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r7, #0x20\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	cmp r6, r8\n\t"
-        "	blt _08073D20\n\t"
-        "_08073D64:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08073D74: .4byte gSprites\n\t"
-        "_08073D78: .4byte 0x06010000\n\t"
-        "_08073D7C: .4byte 0x04000008\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 glyphIndex;
+    u16 glyphCount;
+    u8 *ptr;
+    u8 *objVram;
+    u8 kanaMarkElementId;
+    u8 tileOffset = 0;
+    u8 gender;
+    const u8 *genderText;
+    u8 nickname[POKEMON_NAME_STORAGE_LENGTH + 1];
+    u16 species;
+
+    StringCopy(gDisplayedStringBattle, gText_HealthboxNickname);
+    GetMonData(mon, MON_DATA_NICKNAME, nickname);
+    StringGet_Nickname(nickname);
+    ptr = StringAppend(gDisplayedStringBattle, nickname);
+
+    gender = GetMonGender(mon);
+    species = GetMonData(mon, MON_DATA_SPECIES);
+
+    if ((species == SPECIES_NIDORAN_F || species == SPECIES_NIDORAN_M) && StringCompare(nickname, gSpeciesNames[species]) == 0)
+        gender = 100;
+
+    switch (gender)
+    {
+    default:
+        genderText = gText_HealthboxGender_None;
+        break;
+    case MON_MALE:
+        genderText = gText_HealthboxGender_Male;
+        break;
+    case MON_FEMALE:
+        genderText = gText_HealthboxGender_Female;
+        break;
+    }
+
+    StringCopy(ptr, genderText);
+    ptr = &gMonSpritesGfxPtr->barFontGfx[0x520 + (GetBattlerPosition(gSprites[healthboxSpriteId].hMain_Battler) * 384)];
+
+    glyphCount = StringLength(gDisplayedStringBattle);
+    i = glyphCount - 6;
+    glyphIndex = 0;
+    StringFill(&gDisplayedStringBattle[glyphCount], CHAR_SPACE, 6 - i);
+    glyphCount = StringLength(gDisplayedStringBattle);
+    glyphCount -= 6;
+
+    RenderTextHandleBold(ptr, FONT_BOLD, gDisplayedStringBattle);
+
+    for (i = 3; glyphIndex < glyphCount; i++)
+    {
+        if ((gDisplayedStringBattle[i] >= CHAR_HIRAGANA_GA && gDisplayedStringBattle[i] <= CHAR_HIRAGANA_BO)
+         || (gDisplayedStringBattle[i] >= CHAR_KATAKANA_GA && gDisplayedStringBattle[i] <= CHAR_KATAKANA_BO))
+        {
+            kanaMarkElementId = HEALTHBOX_GFX_44;
+        }
+        else if ((gDisplayedStringBattle[i] >= CHAR_HIRAGANA_PA && gDisplayedStringBattle[i] <= CHAR_HIRAGANA_PO)
+              || (gDisplayedStringBattle[i] >= CHAR_KATAKANA_PA && gDisplayedStringBattle[i] <= CHAR_KATAKANA_PO))
+        {
+            kanaMarkElementId = HEALTHBOX_GFX_45;
+        }
+        else
+        {
+            kanaMarkElementId = HEALTHBOX_GFX_43;
+        }
+        CpuCopy32(GetHealthboxElementGfxPtr(kanaMarkElementId), &ptr[glyphIndex * 0x40], TILE_SIZE_4BPP);
+        glyphIndex++;
+    }
+
+    if (GetBattlerSide(gSprites[healthboxSpriteId].hMain_Battler) == B_SIDE_PLAYER && !IsDoubleBattle())
+    {
+        for (i = 0; i < glyphCount; i++)
+        {
+            objVram = (u8 *)OBJ_VRAM0 + ((gSprites[healthboxSpriteId].oam.tileNum + 2 + i + tileOffset) << 5);
+            CpuCopy32(ptr, objVram, TILE_SIZE_4BPP);
+            ptr += TILE_SIZE_4BPP;
+
+            objVram = (u8 *)OBJ_VRAM0 + ((gSprites[healthboxSpriteId].oam.tileNum + 10 + i + tileOffset) << 5);
+            CpuCopy32(ptr, objVram, TILE_SIZE_4BPP);
+            ptr += TILE_SIZE_4BPP;
+        }
+    }
+    else
+    {
+        if (GetBattlerSide(gSprites[healthboxSpriteId].hMain_Battler) == B_SIDE_PLAYER)
+            tileOffset = 1;
+
+        for (i = 0; i < glyphCount; i++)
+        {
+            objVram = (u8 *)OBJ_VRAM0 + ((gSprites[healthboxSpriteId].oam.tileNum + 1 + i + tileOffset) << 5);
+            CpuCopy32(ptr, objVram, TILE_SIZE_4BPP);
+            ptr += TILE_SIZE_4BPP;
+
+            objVram = (u8 *)OBJ_VRAM0 + ((gSprites[healthboxSpriteId].oam.tileNum + 9 + i + tileOffset) << 5);
+            CpuCopy32(ptr, objVram, TILE_SIZE_4BPP);
+            ptr += TILE_SIZE_4BPP;
+        }
+    }
 }
 
 static void TryAddPokeballIconToHealthbox(u8 healthboxSpriteId, bool8 noStatus)
@@ -2365,106 +2142,31 @@ static void UpdateSafariBallsTextOnHealthbox(u8 healthboxSpriteId)
     }
 }
 
-// JP 0x08074320: agbcc cannot retain the ROM's r8/r5 loop allocation and
-// OBJ_VRAM0 base sequence (the closest tested C layout was 0xcc, not 0xd0).
-static __attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSpriteId)
+static void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSpriteId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "push {r4, r5, r6, r7, lr}\n\t"
-        "mov r7, r8\n\t"
-        "push {r7}\n\t"
-        "adds r5, r0, #0\n\t"
-        "lsls r5, r5, #0x18\n\t"
-        "lsrs r5, r5, #0x18\n\t"
-        "ldr r0, _080743D0\n\t"
-        "mov r8, r0\n\t"
-        "ldr r1, _080743D4\n\t"
-        "bl StringCopy\n\t"
-        "adds r7, r0, #0\n\t"
-        "ldr r0, _080743D8\n\t"
-        "ldrb r1, [r0]\n\t"
-        "adds r0, r7, #0\n\t"
-        "movs r2, #1\n\t"
-        "movs r3, #2\n\t"
-        "bl ConvertIntToDecimalStringN\n\t"
-        "adds r7, r0, #0\n\t"
-        "ldr r1, _080743DC\n\t"
-        "bl StringAppend\n\t"
-        "ldr r0, _080743E0\n\t"
-        "lsls r4, r5, #4\n\t"
-        "adds r4, r4, r5\n\t"
-        "lsls r4, r4, #2\n\t"
-        "adds r4, r4, r0\n\t"
-        "ldrh r0, [r4, #0x3a]\n\t"
-        "lsls r0, r0, #0x18\n\t"
-        "lsrs r0, r0, #0x18\n\t"
-        "bl GetBattlerPosition\n\t"
-        "ldr r1, _080743E4\n\t"
-        "ldr r2, [r1]\n\t"
-        "movs r1, #0xba\n\t"
-        "lsls r1, r1, #1\n\t"
-        "adds r2, r2, r1\n\t"
-        "lsls r0, r0, #0x18\n\t"
-        "lsrs r0, r0, #0x18\n\t"
-        "lsls r1, r0, #1\n\t"
-        "adds r1, r1, r0\n\t"
-        "lsls r1, r1, #7\n\t"
-        "movs r0, #0xa4\n\t"
-        "lsls r0, r0, #3\n\t"
-        "adds r1, r1, r0\n\t"
-        "ldr r0, [r2]\n\t"
-        "adds r7, r0, r1\n\t"
-        "movs r6, #7\n\t"
-        "adds r0, r7, #0\n\t"
-        "movs r1, #7\n\t"
-        "mov r2, r8\n\t"
-        "bl RenderTextHandleBold\n\t"
-        "adds r7, #0x20\n\t"
-        "movs r5, #4\n\t"
-        "_08074390:\n\t"
-        "ldrh r0, [r4, #4]\n\t"
-        "lsls r0, r0, #0x16\n\t"
-        "lsrs r2, r0, #0x16\n\t"
-        "adds r0, r5, #0\n\t"
-        "cmp r5, #0\n\t"
-        "bge _0807439E\n\t"
-        "adds r0, r5, #7\n\t"
-        "_0807439E:\n\t"
-        "asrs r0, r0, #3\n\t"
-        "lsls r1, r0, #3\n\t"
-        "subs r1, r5, r1\n\t"
-        "adds r1, #0x18\n\t"
-        "adds r1, r2, r1\n\t"
-        "lsls r0, r0, #6\n\t"
-        "adds r1, r1, r0\n\t"
-        "lsls r1, r1, #5\n\t"
-        "ldr r0, _080743E8\n\t"
-        "adds r1, r1, r0\n\t"
-        "adds r0, r7, #0\n\t"
-        "ldr r2, _080743EC\n\t"
-        "bl CpuSet\n\t"
-        "adds r7, #0x40\n\t"
-        "adds r5, #1\n\t"
-        "adds r0, r6, #4\n\t"
-        "cmp r5, r0\n\t"
-        "blt _08074390\n\t"
-        "pop {r3}\n\t"
-        "mov r8, r3\n\t"
-        "pop {r4, r5, r6, r7}\n\t"
-        "pop {r0}\n\t"
-        "bx r0\n\t"
-        ".align 2, 0\n\t"
-        "_080743D0: .4byte gDisplayedStringBattle\n\t"
-        "_080743D4: .4byte gText_SafariBallLeft\n\t"
-        "_080743D8: .4byte gNumSafariBalls\n\t"
-        "_080743DC: .4byte gText_SafariBallCountSuffix\n\t"
-        "_080743E0: .4byte gSprites\n\t"
-        "_080743E4: .4byte gMonSpritesGfxPtr\n\t"
-        "_080743E8: .4byte 0x06010000\n\t"
-        "_080743EC: .4byte 0x04000008\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u16 glyphCount;
+    u8 *buffer;
+    u8 *objVram;
+
+    buffer = StringCopy(gDisplayedStringBattle, gText_SafariBallLeft);
+    buffer = ConvertIntToDecimalStringN(buffer, gNumSafariBalls, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    StringAppend(buffer, gText_SafariBallCountSuffix);
+
+    buffer = &gMonSpritesGfxPtr->barFontGfx[0x520 + (GetBattlerPosition(gSprites[healthboxSpriteId].hMain_Battler) * 384)];
+    glyphCount = 7;
+
+    RenderTextHandleBold(buffer, FONT_BOLD, gDisplayedStringBattle);
+    buffer += 0x20;
+    for (i = 4; i < glyphCount + 4; i++)
+    {
+        s32 tileNum = gSprites[healthboxSpriteId].oam.tileNum;
+        s32 tileOffset = 0x18 + (i % 8);
+
+        objVram = (u8 *)OBJ_VRAM0 + ((tileNum + tileOffset + (0x40 * (i / 8))) << 5);
+        CpuCopy32(buffer, objVram, TILE_SIZE_4BPP);
+        buffer += 0x40;
+    }
 }
 
 void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elementId)
