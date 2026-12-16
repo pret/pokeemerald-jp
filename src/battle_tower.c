@@ -3058,7 +3058,11 @@ bool32 RubyBattleTowerRecordToEmerald(struct RSBattleTowerRecord *src, struct Em
             if (sRubyFacilityClassToEmerald[i][0] == src->facilityClass)
                 break;
         }
+        #ifdef UBFIX
+        if (i != ARRAY_COUNT(sRubyFacilityClassToEmerald))
+        #else
         if (i != FACILITY_CLASSES_COUNT)
+        #endif
             dst->facilityClass = sRubyFacilityClassToEmerald[i][1];
         else
             dst->facilityClass = FACILITY_CLASS_YOUNGSTER;
@@ -3110,7 +3114,11 @@ bool32 EmeraldBattleTowerRecordToRuby(struct EmeraldBattleTowerRecord *src, stru
             if (sRubyFacilityClassToEmerald[i][1] == src->facilityClass)
                 break;
         }
+        #ifdef UBFIX
+        if (i != ARRAY_COUNT(sRubyFacilityClassToEmerald))
+        #else
         if (i != FACILITY_CLASSES_COUNT)
+        #endif
             dst->facilityClass = sRubyFacilityClassToEmerald[i][0];
         else
             dst->facilityClass = RS_FACILITY_CLASS_YOUNGSTER;
