@@ -257,6 +257,7 @@ static const u32 sMonFrame_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen
 const u16 gUsePokeblockGraph_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/graph.png", ".gbapal");
 static const u16 sUnusedPokenavGraphAlternate_Pal[] = INCGFX_U16("graphics/pokenav/unused/graph_alternate.pal", ".gbapal");
 const u32 gUsePokeblockGraph_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.png", ".4bpp.lz", "-num_tiles 125");
+
 const u32 gUsePokeblockGraph_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.bin", ".lz");
 static const u16 sUnusedPokenavConditionFrameCorner_Tilemap[2][2] =
 {
