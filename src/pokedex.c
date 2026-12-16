@@ -4721,43 +4721,9 @@ static void PrintSearchText(const u8 *str, u8 x, u8 y)
     AddTextPrinterParameterized4(0, FONT_NORMAL, x * 8, y * 8 + 2, 0, 0, color, TEXT_SKIP_DRAW, str);
 }
 
-__attribute__((naked)) static void ClearSearchMenuRect(u8 x, u8 y, u8 right, u8 bottom)
+static void ClearSearchMenuRect(u8 x, u8 y, u8 right, u8 bottom)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r0, #3\n\t"
-        "	lsls r5, r1, #3\n\t"
-        "	subs r0, #1\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp]\n\t"
-        "	subs r1, #1\n\t"
-        "	subs r3, r3, r1\n\t"
-        "	lsls r3, r3, #0x13\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelRect(0, PIXEL_FILL(0), x * 8, y * 8, (right + 1 - x) * 8, (bottom + 1 - y) * 8);
 }
 
 // Search task data
