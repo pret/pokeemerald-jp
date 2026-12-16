@@ -1195,13 +1195,13 @@ static void HallOfFame_PrintMonInfo(struct HallofFameMon *currMon, u8 unused1, u
     text[i] = EOS;
     AddTextPrinterParameterized3(0, FONT_NORMAL, 122, 1, sMonInfoTextColors, 0, text);
 
-    AddTextPrinterParameterized3(0, FONT_SMALL, 24, 17, sMonInfoTextColors, 0, gText_Level);
+    AddTextPrinterParameterized3(0, FONT_SMALL, 24, 0x11, sMonInfoTextColors, 0, gText_Level);
     ConvertIntToDecimalStringN(gStringVar1, currMon->lvl, STR_CONV_MODE_LEFT_ALIGN, 3);
-    AddTextPrinterParameterized3(0, FONT_SMALL, 40, 17, sMonInfoTextColors, 0, gStringVar1);
-    AddTextPrinterParameterized3(0, FONT_SMALL, 82, 17, sMonInfoTextColors, 0, gText_IDNumber);
-    AddTextPrinterParameterized3(0, FONT_NORMAL, 122, 17, sMonInfoTextColors, 0, gText_Slash);
+    AddTextPrinterParameterized3(0, FONT_SMALL, 40, 0x11, sMonInfoTextColors, 0, gStringVar1);
+    AddTextPrinterParameterized3(0, FONT_SMALL, 82, 0x11, sMonInfoTextColors, 0, gText_IDNumber);
+    AddTextPrinterParameterized3(0, FONT_NORMAL, 122, 0x11, sMonInfoTextColors, 0, gText_Slash);
     ConvertIntToDecimalStringN(gStringVar1, (u16)(currMon->tid), STR_CONV_MODE_LEADING_ZEROS, 5);
-    AddTextPrinterParameterized3(0, FONT_SMALL, 132, 17, sMonInfoTextColors, 0, gStringVar1);
+    AddTextPrinterParameterized3(0, FONT_SMALL, 132, 0x11, sMonInfoTextColors, 0, gStringVar1);
 
     CopyWindowToVram(0, COPYWIN_FULL);
 }
@@ -1215,7 +1215,7 @@ static void HallOfFame_PrintPlayerInfo(u8 unused1, u8 unused2)
 
     FillWindowPixelBuffer(1, PIXEL_FILL(1));
     PutWindowTilemap(1);
-    DrawStdFrameWithCustomTileAndPalette(1, FALSE, 0x21D, 13);
+    DrawStdFrameWithCustomTileAndPalette(1, FALSE, 0x21D, 0xD);
     AddTextPrinterParameterized4(1, FONT_NORMAL, 4, 3, 0, 0, sPlayerInfoTextColors, 0, gText_Name);
 
     for (i = 0; i < PLAYER_NAME_INPUT_LENGTH; i++)

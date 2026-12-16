@@ -710,9 +710,9 @@ static void BufferSearchMonListItem(struct PokenavMonListItem *item, u8 *dest)
     }
 
     StringGet_Nickname(gStringVar3);
-    StringCopyPadded(gStringVar1, gStringVar3, 0, 5);
-    ConvertIntToDecimalStringN(gStringVar3, level, 0, 3);
-    StringCopyPadded(gStringVar2, gStringVar3, 0, 3);
+    StringCopyPadded(gStringVar1, gStringVar3, CHAR_SPACE, 5);
+    ConvertIntToDecimalStringN(gStringVar3, level, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringCopyPadded(gStringVar2, gStringVar3, CHAR_SPACE, 3);
     DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gStringVar1);
     DynamicPlaceholderTextUtil_SetPlaceholderPtr(1, gStringVar2);
     switch (gender)
