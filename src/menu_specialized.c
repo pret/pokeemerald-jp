@@ -968,7 +968,7 @@ u8 LoadMoveRelearnerMovesList(const struct ListMenuItem *items, u16 numChoices)
 // JP 0x081D200C: the JP build merges the cursor SE, the battle move
 // description and the contest move description into one callback that
 // redraws both windows with FillWindowPixelRect.
-static void MoveRelearnerCursorCallback(s32 chosenMove, bool8 onInit, struct ListMenu *list)
+static void MoveRelearnerCursorCallback(s32 itemIndex, bool8 onInit, struct ListMenu *list)
 {
     u8 buffer[8];
 
@@ -983,38 +983,38 @@ static void MoveRelearnerCursorCallback(s32 chosenMove, bool8 onInit, struct Lis
     FillWindowPixelRect(RELEARNERWIN_DESC_CONTEST, PIXEL_FILL(1), 0x20, 0x1A, 0x28, 0x10);
     FillWindowPixelRect(RELEARNERWIN_DESC_CONTEST, PIXEL_FILL(1), 0, 0x42, 0x90, 0x20);
 
-    if (chosenMove == LIST_CANCEL)
+    if (itemIndex == LIST_CANCEL)
     {
         CopyWindowToVram(RELEARNERWIN_DESC_BATTLE, COPYWIN_GFX);
         CopyWindowToVram(RELEARNERWIN_DESC_CONTEST, COPYWIN_GFX);
     }
     else
     {
-        AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gTypeNames[gBattleMoves[chosenMove].type], 0x20, 0x1A, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gTypeNames[gBattleMoves[itemIndex].type], 0x20, 0x1A, TEXT_SKIP_DRAW, NULL);
 
-        if (gBattleMoves[chosenMove].power < 2)
+        if (gBattleMoves[itemIndex].power < 2)
             StringCopy(buffer, gText_ThreeDashes);
         else
-            ConvertIntToDecimalStringN(buffer, gBattleMoves[chosenMove].power, STR_CONV_MODE_LEFT_ALIGN, 3);
+            ConvertIntToDecimalStringN(buffer, gBattleMoves[itemIndex].power, STR_CONV_MODE_LEFT_ALIGN, 3);
         AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, buffer, 0x78, 0x1A, TEXT_SKIP_DRAW, NULL);
 
-        ConvertIntToDecimalStringN(buffer, gBattleMoves[chosenMove].pp, STR_CONV_MODE_LEFT_ALIGN, 2);
+        ConvertIntToDecimalStringN(buffer, gBattleMoves[itemIndex].pp, STR_CONV_MODE_LEFT_ALIGN, 2);
         AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, buffer, 0x20, 0x2A, TEXT_SKIP_DRAW, NULL);
 
-        if (gBattleMoves[chosenMove].accuracy == 0)
+        if (gBattleMoves[itemIndex].accuracy == 0)
             StringCopy(buffer, gText_ThreeDashes);
         else
-            ConvertIntToDecimalStringN(buffer, gBattleMoves[chosenMove].accuracy, STR_CONV_MODE_LEFT_ALIGN, 3);
+            ConvertIntToDecimalStringN(buffer, gBattleMoves[itemIndex].accuracy, STR_CONV_MODE_LEFT_ALIGN, 3);
         AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, buffer, 0x78, 0x2A, TEXT_SKIP_DRAW, NULL);
 
-        AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gMoveDescriptions[chosenMove - 1], 0, 0x42, 0, NULL);
+        AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NORMAL, gMoveDescriptions[itemIndex - 1], 0, 0x42, 0, NULL);
 
-        AddTextPrinterParameterized(RELEARNERWIN_DESC_CONTEST, FONT_NORMAL, gContestMoveTypeTextPointers[gContestMoves[chosenMove].contestCategory], 0x20, 0x1A, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(RELEARNERWIN_DESC_CONTEST, FONT_NORMAL, gContestMoveTypeTextPointers[gContestMoves[itemIndex].contestCategory], 0x20, 0x1A, TEXT_SKIP_DRAW, NULL);
 
-        AddTextPrinterParameterized(RELEARNERWIN_DESC_CONTEST, FONT_NORMAL, gContestEffectDescriptionPointers[gContestMoves[chosenMove].effect], 0, 0x42, 0, NULL);
+        AddTextPrinterParameterized(RELEARNERWIN_DESC_CONTEST, FONT_NORMAL, gContestEffectDescriptionPointers[gContestMoves[itemIndex].effect], 0, 0x42, 0, NULL);
     }
 
-    MoveRelearnerShowHideHearts(chosenMove);
+    MoveRelearnerShowHideHearts(itemIndex);
 }
 
 void MoveRelearnerPrintMessage(u8 *str)

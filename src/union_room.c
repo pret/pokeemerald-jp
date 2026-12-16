@@ -4072,12 +4072,12 @@ static void ItemPrintFunc_EmptyList(u8 windowId, u32 itemId, u8 y)
 {
 }
 
-static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *gameData, const u8 *playerName, u8 colorIdx)
+static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *data, const u8 *playerName, u8 colorIdx)
 {
     u8 levelStr[4];
-    u16 species = gameData->tradeSpecies;
-    u8 type = gameData->tradeType;
-    u8 level = gameData->tradeLevel;
+    u16 species = data->tradeSpecies;
+    u8 type = data->tradeType;
+    u8 level = data->tradeLevel;
     u16 width;
 
     PrintUnionRoomText(windowId, FONT_NORMAL, playerName, 10, y, colorIdx);

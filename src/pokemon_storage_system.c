@@ -648,7 +648,7 @@ static void GetIncomingBoxMonData(u8);
 static void CreatePartyMonsSprites(bool8);
 static void CompactPartySprites(void);
 static u8 GetNumPartySpritesCompacting(void);
-static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId);
+static void MovePartySpriteToNextSlot(struct Sprite *, u16);
 static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *);
 static void MovePartySprites(s16);
 static void DestroyAllPartyMonIcons(void);
@@ -663,10 +663,10 @@ static void DestroyBoxMonIcon(struct Sprite *);
 static void MoveMon(void);
 static void PlaceMon(void);
 static void RefreshDisplayMon(void);
-static void SetMovingMonData(u8 boxId, u8 position);
-static void SetPlacedMonData(u8 boxId, u8 position);
-static void PurgeMonOrBoxMon(u8 boxId, u8 position);
-static void SetShiftedMonData(u8 boxId, u8 position);
+static void SetMovingMonData(u8, u8);
+static void SetPlacedMonData(u8, u8);
+static void PurgeMonOrBoxMon(u8, u8);
+static void SetShiftedMonData(u8, u8);
 static bool8 TryStorePartyMonInBox(u8);
 static void ResetSelectionAfterDeposit(void);
 static void InitReleaseMon(void);
@@ -685,7 +685,7 @@ static bool8 CanShiftMon(void);
 static bool8 IsMonBeingMoved(void);
 static void TryRefreshDisplayMon(void);
 static void ReshowDisplayMon(void);
-static void SetDisplayMonData(const void *data, u8 mode);
+static void SetDisplayMonData(void *, u8);
 
 // Moving multiple Pokémon at once
 static void MultiMove_Free(void);
@@ -701,39 +701,39 @@ static bool8 MultiMove_ChangeSelection(void);
 static bool8 MultiMove_GrabSelection(void);
 static bool8 MultiMove_MoveMons(void);
 static bool8 MultiMove_PlaceMons(void);
-static void MultiMove_SetIconToBg(u8 x, u8 y);
-static void MultiMove_ClearIconFromBg(u8 x, u8 y);
+static void MultiMove_SetIconToBg(u8, u8);
+static void MultiMove_ClearIconFromBg(u8, u8);
 static void MultiMove_ResetBg(void);
 static void MultiMove_UpdateSelectedIcons(void);
-static void MultiMove_InitMove(u16 x, u16 y, u16 moveSteps);
+static void MultiMove_InitMove(u16, u16, u16);
 static void MultiMove_GetMonsFromSelection(void);
 static void MultiMove_RemoveMonsFromBox(void);
 static void MultiMove_CreatePlacedMonIcons(void);
 static void MultiMove_SetPlacedMonData(void);
 static u8 MultiMove_UpdateMove(void);
-static void MultiMove_DeselectRow(u8 row, u8 minColumn, u8 maxColumn);
-static void MultiMove_SelectRow(u8 row, u8 minColumn, u8 maxColumn);
-static void MultiMove_SelectColumn(u8 column, u8 minRow, u8 maxRow);
-static void MultiMove_DeselectColumn(u8 column, u8 minRow, u8 maxRow);
+static void MultiMove_DeselectRow(u8, u8, u8);
+static void MultiMove_SelectRow(u8, u8, u8);
+static void MultiMove_SelectColumn(u8, u8, u8);
+static void MultiMove_DeselectColumn(u8, u8, u8);
 
 // Move Items mode
-static bool32 IsItemIconAtPosition(u8 cursorArea, u8 cursorPos);
+static bool32 IsItemIconAtPosition(u8, u8);
 static const u32 *GetItemIconPic(u16);
 static const u32 *GetItemIconPalette(u16);
 static u8 GetNewItemIconIdx(void);
-static void SetItemIconPosition(u8 id, u8 cursorArea, u8 cursorPos);
+static void SetItemIconPosition(u8, u8, u8);
 static void LoadItemIconGfx(u8, const u32 *, const u32 *);
-static void SetItemIconAffineAnim(u8 id, u8 animNum);
-static void SetItemIconActive(u8 id, bool8 active);
-static u8 GetItemIconIdxByPosition(u8 cursorArea, u8 cursorPos);
+static void SetItemIconAffineAnim(u8, u8);
+static void SetItemIconActive(u8, bool8);
+static u8 GetItemIconIdxByPosition(u8, u8);
 static void CreateItemIconSprites(void);
-static void TryLoadItemIconAtPos(u8 cursorArea, u8 cursorPos);
-static void TryHideItemIconAtPos(u8 cursorArea, u8 cursorPos);
-static void TakeItemFromMon(u8 cursorArea, u8 cursorPos);
+static void TryLoadItemIconAtPos(u8, u8);
+static void TryHideItemIconAtPos(u8, u8);
+static void TakeItemFromMon(u8, u8);
 static void InitItemIconInCursor(u16);
-static void SwapItemsWithMon(u8 cursorArea, u8 cursorPos);
-static void GiveItemToMon(u8 cursorArea, u8 cursorPos);
-static void MoveItemFromMonToBag(u8 cursorArea, u8 cursorPos);
+static void SwapItemsWithMon(u8, u8);
+static void GiveItemToMon(u8, u8);
+static void MoveItemFromMonToBag(u8, u8);
 static void MoveItemFromCursorToBag(void);
 static void MoveHeldItemWithPartyMenu(void);
 static bool8 IsItemIconAnimActive(void);
@@ -745,7 +745,7 @@ static void InitItemInfoWindow(void);
 static bool8 UpdateItemInfoWindowSlideIn(void);
 static bool8 UpdateItemInfoWindowSlideOut(void);
 static void DrawItemInfoWindow(u32);
-static void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos);
+static void SetItemIconCallback(u8, u8, u8, u8);
 static void SpriteCB_ItemIcon_SetPosToCursor(struct Sprite *);
 static void SpriteCB_ItemIcon_WaitAnim(struct Sprite *);
 static void SpriteCB_ItemIcon_ToHand(struct Sprite *);
@@ -763,7 +763,7 @@ static void TryHideItemAtCursor(void);
 static void TryShowItemAtCursor(void);
 static void InitCursor(void);
 static void InitCursorOnReopen(void);
-static void GetCursorCoordsByPos(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y);
+static void GetCursorCoordsByPos(u8, u8, u16 *, u16 *);
 static bool8 UpdateCursorPos(void);
 static void DoCursorNewPosUpdate(void);
 static void SetCursorInParty(void);
@@ -795,24 +795,24 @@ static struct Sprite *CreateChooseBoxArrows(u16 x, u16 y, u8 animId, u8 priority
 
 // Box title
 static void InitBoxTitle(u8);
-static void CreateIncomingBoxTitle(u8 boxId, s8 direction);
+static void CreateIncomingBoxTitle(u8, s8);
 static void CycleBoxTitleSprites(void);
 static void SpriteCB_IncomingBoxTitle(struct Sprite *);
 static void SpriteCB_OutgoingBoxTitle(struct Sprite *);
 static void CycleBoxTitleColor(void);
-static s16 GetBoxTitleBaseX(u16 len);
+static s16 GetBoxTitleBaseX(u16);
 
 // Wallpaper
 static void SetWallpaperForCurrentBox(u8);
 static bool8 DoWallpaperGfxChange(void);
-static void LoadWallpaperGfx(u8 boxId, s8 direction);
+static void LoadWallpaperGfx(u8, s8);
 static bool32 WaitForWallpaperGfxLoad(void);
-static void DrawWallpaper(const void *tilemap, s8 direction, u8 offset);
+static void DrawWallpaper(const void *, s8, u8);
 static void TrimOldWallpaper(void *);
 static void AddWallpaperSetsMenu(void);
 static void AddWallpapersMenu(u8);
 static u8 GetBoxWallpaper(u8);
-static void SetBoxWallpaper(u8 boxId, u8 wallpaperId);
+static void SetBoxWallpaper(u8, u8);
 
 // General box
 static void CreateInitBoxTask(u8);
@@ -855,19 +855,19 @@ static void StartDisplayMonMosaicEffect(void);
 static bool8 InitPokeStorageWindows(void);
 static bool8 DoShowPartyMenu(void);
 static bool8 HidePartyMenu(void);
-static u8 IsDisplayMosaicActive(void);
+static bool8 IsDisplayMosaicActive(void);
 static void ShowYesNoWindow(s8);
 static void UpdateCloseBoxButtonTilemap(bool8);
 static void PrintMessage(u8 id);
-static void LoadDisplayMonGfx(u16 species, u32 personality);
+static void LoadDisplayMonGfx(u16, u32);
 static void SpriteCB_DisplayMonMosaic(struct Sprite *);
-static void SetPartySlotTilemap(u8 partyId, bool8 hasMon);
+static void SetPartySlotTilemap(u8, bool8);
 
 // Tilemap utility
-static void TilemapUtil_SetRect(u8 id, u16 x, u16 y, u16 width, u16 height);
-static void TilemapUtil_Move(u8 id, u8 mode, s8 val);
-static void TilemapUtil_SetMap(u8 id, u8 bg, const void *tilemap, u16 width, u16 height);
-static void TilemapUtil_SetPos(u8 id, u16 x, u16 y);
+static void TilemapUtil_SetRect(u8, u16, u16, u16, u16);
+static void TilemapUtil_Move(u8, u8, s8);
+static void TilemapUtil_SetMap(u8, u8, const void *, u16, u16);
+static void TilemapUtil_SetPos(u8, u16, u16);
 static void TilemapUtil_Init(u8);
 static void TilemapUtil_Free(void);
 static void TilemapUtil_Update(u8);
@@ -875,7 +875,7 @@ static void TilemapUtil_DrawPrev(u8);
 static void TilemapUtil_Draw(u8);
 
 // Unknown utility
-static void UnkUtil_Init(struct UnkUtil *util, struct UnkUtilData *data, u32 max);
+static void UnkUtil_Init(struct UnkUtil *, struct UnkUtilData *, u32);
 static void UnkUtil_Run(void);
 static void UnkUtil_CpuRun(struct UnkUtilData *);
 static void UnkUtil_DmaRun(struct UnkUtilData *);
@@ -1753,11 +1753,11 @@ void ResetPokemonStorageSystem(void)
 //------------------------------------------------------------------------------
 
 
-static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette)
+static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 palTag, u8 subpriority, bool32 loadPal)
 {
     struct SpritePalette palette =
     {
-        sChooseBoxMenu_Pal, paletteTag
+        sChooseBoxMenu_Pal, palTag
     };
     struct SpriteSheet sheets[] =
     {
@@ -1766,15 +1766,15 @@ static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 pa
         {}
     };
 
-    if (loadPalette)
+    if (loadPal)
         LoadSpritePalette(&palette);
 
     LoadSpriteSheets(sheets);
     sChooseBoxMenu = menu;
     menu->tileTag = tileTag;
-    menu->paletteTag = paletteTag;
+    menu->paletteTag = palTag;
     menu->subpriority = subpriority;
-    menu->loadedPalette = loadPalette;
+    menu->loadedPalette = loadPal;
 }
 
 static void FreeChooseBoxMenu(void)
@@ -1785,9 +1785,9 @@ static void FreeChooseBoxMenu(void)
     FreeSpriteTilesByTag(sChooseBoxMenu->tileTag + 1);
 }
 
-static void CreateChooseBoxMenuSprites(u8 boxId)
+static void CreateChooseBoxMenuSprites(u8 curBox)
 {
-    ChooseBoxMenu_CreateSprites(boxId);
+    ChooseBoxMenu_CreateSprites(curBox);
 }
 
 static void DestroyChooseBoxMenuSprites(void)
@@ -1795,7 +1795,7 @@ static void DestroyChooseBoxMenuSprites(void)
     ChooseBoxMenu_DestroySprites();
 }
 
-static bool8 HandleChooseBoxMenuInput(void)
+static u8 HandleChooseBoxMenuInput(void)
 {
     if (JOY_NEW(B_BUTTON))
     {
@@ -1820,7 +1820,7 @@ static bool8 HandleChooseBoxMenuInput(void)
     return BOXID_NONE_CHOSEN;
 }
 
-static void ChooseBoxMenu_CreateSprites(u8 boxId)
+static void ChooseBoxMenu_CreateSprites(u8 curBox)
 {
     u16 i;
     u8 spriteId;
@@ -1835,7 +1835,7 @@ static void ChooseBoxMenu_CreateSprites(u8 boxId)
         u8 text[4];
 
         memcpy(text, sText_OutOf30, sizeof(text));
-        sChooseBoxMenu->curBox = boxId;
+        sChooseBoxMenu->curBox = curBox;
         template.tileTag = sChooseBoxMenu->tileTag;
         template.paletteTag = sChooseBoxMenu->paletteTag;
 
@@ -3946,14 +3946,14 @@ static void CreateDisplayMonSprite(void)
     }
 }
 
-static void LoadDisplayMonGfx(u16 species, u32 personality)
+static void LoadDisplayMonGfx(u16 species, u32 pid)
 {
     if (sStorage->displayMonSprite == NULL)
         return;
 
     if (species != SPECIES_NONE)
     {
-        LoadSpecialPokePic(&gMonFrontPicTable[species], sStorage->tileBuffer, species, personality, TRUE);
+        LoadSpecialPokePic(&gMonFrontPicTable[species], sStorage->tileBuffer, species, pid, TRUE);
         LZ77UnCompWram(sStorage->displayMonPalette, sStorage->displayMonPalBuffer);
         CpuCopy32(sStorage->tileBuffer, sStorage->displayMonTilePtr, MON_PIC_SIZE);
         LoadPalette(sStorage->displayMonPalBuffer, sStorage->displayMonPalOffset, PLTT_SIZE_4BPP);
@@ -4119,11 +4119,11 @@ static bool8 HidePartyMenu(void)
     return FALSE;
 }
 
-static void UpdateCloseBoxButtonTilemap(bool8 state)
+static void UpdateCloseBoxButtonTilemap(bool8 normal)
 {
-    if (state)
+    if (normal)
         TilemapUtil_SetRect(TILEMAPID_CLOSE_BUTTON, 0, 0, 9, 2);
-    else
+    else // flashing
         TilemapUtil_SetRect(TILEMAPID_CLOSE_BUTTON, 0, 2, 9, 2);
 
     TilemapUtil_Update(TILEMAPID_CLOSE_BUTTON);
@@ -4685,7 +4685,7 @@ static bool8 UpdateBoxMonIconScroll(void)
     return TRUE;
 }
 
-static void GetIncomingBoxMonData(u8 a)
+static void GetIncomingBoxMonData(u8 boxId)
 {
     s32 i, j, boxPosition;
 
@@ -4694,29 +4694,29 @@ static void GetIncomingBoxMonData(u8 a)
     {
         for (j = 0; j < IN_BOX_COLUMNS; j++)
         {
-            sStorage->boxSpecies[boxPosition] = GetBoxMonDataAt(a, boxPosition, MON_DATA_SPECIES_OR_EGG);
+            sStorage->boxSpecies[boxPosition] = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_SPECIES_OR_EGG);
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
-                sStorage->boxPersonalities[boxPosition] = GetBoxMonDataAt(a, boxPosition, MON_DATA_PERSONALITY);
+                sStorage->boxPersonalities[boxPosition] = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_PERSONALITY);
             boxPosition++;
         }
     }
 
-    sStorage->incomingBoxId = a;
+    sStorage->incomingBoxId = boxId;
 }
 
-static void DestroyBoxMonIconAtPosition(u8 a)
+static void DestroyBoxMonIconAtPosition(u8 boxPosition)
 {
-    if (sStorage->boxMonsSprites[a] != NULL)
+    if (sStorage->boxMonsSprites[boxPosition] != NULL)
     {
-        DestroyBoxMonIcon(sStorage->boxMonsSprites[a]);
-        sStorage->boxMonsSprites[a] = NULL;
+        DestroyBoxMonIcon(sStorage->boxMonsSprites[boxPosition]);
+        sStorage->boxMonsSprites[boxPosition] = NULL;
     }
 }
 
-static void SetBoxMonIconObjMode(u8 a, u8 b)
+static void SetBoxMonIconObjMode(u8 boxPosition, u8 objMode)
 {
-    if (sStorage->boxMonsSprites[a] != NULL)
-        sStorage->boxMonsSprites[a]->oam.objMode = b;
+    if (sStorage->boxMonsSprites[boxPosition] != NULL)
+        sStorage->boxMonsSprites[boxPosition]->oam.objMode = objMode;
 }
 
 static void CreatePartyMonsSprites(bool8 visible)
@@ -4989,15 +4989,15 @@ static bool8 MoveShiftingMons(void)
     return TRUE;
 }
 
-static void SetReleaseMon(u8 mode, u8 cursorPosition)
+static void SetReleaseMon(u8 mode, u8 position)
 {
     switch (mode)
     {
     case MODE_PARTY:
-        sStorage->releaseMonSpritePtr = &sStorage->partySprites[cursorPosition];
+        sStorage->releaseMonSpritePtr = &sStorage->partySprites[position];
         break;
     case MODE_BOX:
-        sStorage->releaseMonSpritePtr = &sStorage->boxMonsSprites[cursorPosition];
+        sStorage->releaseMonSpritePtr = &sStorage->boxMonsSprites[position];
         break;
     case MODE_MOVE:
         sStorage->releaseMonSpritePtr = &sStorage->movingMonSprite;
@@ -5218,14 +5218,14 @@ static void Task_InitBox(u8 taskId)
 #undef tDmaIdx
 #undef tBoxId
 
-static void SetUpScrollToBox(u8 a)
+static void SetUpScrollToBox(u8 boxId)
 {
-    s8 direction = DetermineBoxScrollDirection(a);
+    s8 direction = DetermineBoxScrollDirection(boxId);
 
     sStorage->scrollSpeed = (direction > 0) ? 6 : -6;
     sStorage->scrollUnused1 = (direction > 0) ? 1 : 2;
     sStorage->scrollTimer = 32;
-    sStorage->scrollToBoxIdUnused = a;
+    sStorage->scrollToBoxIdUnused = boxId;
     sStorage->scrollUnused2 = (direction <= 0) ? 5 : 0;
     sStorage->scrollDirectionUnused = direction;
 
@@ -5233,7 +5233,7 @@ static void SetUpScrollToBox(u8 a)
     sStorage->scrollUnused4 = (direction <= 0) ? 5 : 0;
     sStorage->scrollUnused5 = 0;
     sStorage->scrollUnused6 = 2;
-    sStorage->scrollToBoxId = a;
+    sStorage->scrollToBoxId = boxId;
     sStorage->scrollDirection = direction;
     sStorage->scrollState = 0;
 }
@@ -5294,9 +5294,9 @@ static s8 DetermineBoxScrollDirection(u8 boxId)
 //------------------------------------------------------------------------------
 
 
-static void SetWallpaperForCurrentBox(u8 a)
+static void SetWallpaperForCurrentBox(u8 wallpaperId)
 {
-    SetBoxWallpaper(StorageGetCurrentBox(), a);
+    SetBoxWallpaper(StorageGetCurrentBox(), wallpaperId);
     sStorage->wallpaperChangeState = 0;
 }
 
@@ -6142,9 +6142,9 @@ struct
     {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_ROCK_SMASH},
 };
 
-static void InitMultiMonPlaceChange(bool8 isMoving)
+static void InitMultiMonPlaceChange(bool8 up)
 {
-    if (!isMoving)
+    if (!up)
         sStorage->monPlaceChangeFunc = MultiMonPlaceChange_Down;
     else
         sStorage->monPlaceChangeFunc = MultiMonPlaceChange_Up;
@@ -6824,7 +6824,7 @@ static void ReshowDisplayMon(void)
         TryRefreshDisplayMon();
 }
 
-static void SetDisplayMonData(const void *data, u8 mode)
+static void SetDisplayMonData(void *pokemon, u8 mode)
 {
     u8 *txtPtr;
     u16 gender;
@@ -6835,7 +6835,7 @@ static void SetDisplayMonData(const void *data, u8 mode)
     sanityIsBadEgg = FALSE;
     if (mode == MODE_PARTY)
     {
-        struct Pokemon *mon = (struct Pokemon *)data;
+        struct Pokemon *mon = (struct Pokemon *)pokemon;
 
         sStorage->displayMonSpecies = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
         if (sStorage->displayMonSpecies != SPECIES_NONE)
@@ -6858,7 +6858,7 @@ static void SetDisplayMonData(const void *data, u8 mode)
     }
     else if (mode == MODE_BOX)
     {
-        struct BoxPokemon *boxMon = (struct BoxPokemon *)data;
+        struct BoxPokemon *boxMon = (struct BoxPokemon *)pokemon;
 
         sStorage->displayMonSpecies = GetBoxMonData(boxMon, MON_DATA_SPECIES_OR_EGG);
         if (sStorage->displayMonSpecies != SPECIES_NONE)
@@ -7860,9 +7860,9 @@ static void GetCursorBoxColumnAndRow(u8 *column, u8 *row)
     }
 }
 
-static void StartCursorAnim(u8 anim)
+static void StartCursorAnim(u8 animNum)
 {
-    StartSpriteAnim(sStorage->cursorSprite, anim);
+    StartSpriteAnim(sStorage->cursorSprite, animNum);
 }
 
 static u8 UNUSED GetMovingMonOriginalBoxId(void)
