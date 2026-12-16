@@ -1074,13 +1074,13 @@ static void PrintPokedexOnCard(void)
         {
             AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardPokedex);
             AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 136 - StringLength(gStringVar4) * 8, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
-            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 138, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_EmptyString6);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 138, 72, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardCaughtMonsSuffix);
         }
         else
         {
             AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardPokedex);
             AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 108 - StringLength(gStringVar4) * 8, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
-            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 110, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_EmptyString6);
+            AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 110, 74, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardCaughtMonsSuffix);
         }
     }
 }
