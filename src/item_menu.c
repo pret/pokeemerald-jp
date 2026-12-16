@@ -1009,7 +1009,7 @@ static void PrintItemDescription(int itemIndex)
 
 static void CopyPocketNameToWindow(const u8 *pocketName, u8 offset)
 {
-    u8 text[9];
+    u8 text[sizeof(gPocketNamesStringsTable[0])];
 
     StringCopyN(text, pocketName + offset, sizeof(text));
     text[sizeof(text) - 1] = EOS;
@@ -2151,6 +2151,7 @@ static void InitSellHowManyInput(u8 taskId)
     gTasks[taskId].func = Task_ChooseHowManyToSell;
 }
 
+// Prints the amount earned. PrintItemQuantity handles the quantity separately.
 static void PrintItemSoldAmount(int moneyEarned)
 {
     PrintMoneyAmount(gBagMenu->windowIds[ITEMWIN_QUANTITY_WIDE], 40, 2, moneyEarned, 0);

@@ -760,6 +760,7 @@ const u8 gText_KOsInARow[] = _("{STR_VAR_1}にんぬき");
 const u8 gText_TimesVar1[] = _("{STR_VAR_1}かい");
 const u8 gText_FloorsCleared[] = _("{STR_VAR_1}だん　せいは");
 
+// Second field - whether the character is female.
 static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] =
 {
     [FRONTIER_FACILITY_TOWER]   = {OBJ_EVENT_GFX_ANABEL,  TRUE},
@@ -895,6 +896,7 @@ void CallFrontierUtilFunc(void)
     sFrontierUtilFuncs[gSpecialVar_0x8004]();
 }
 
+// VAR_TEMP_CHALLENGE_STATUS is used to react to the status in OnFrame map scripts
 static void GetChallengeStatus(void)
 {
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0xFF);
@@ -1062,6 +1064,7 @@ static bool8 IsWinStreakActive(u32 challenge)
         return FALSE;
 }
 
+// Battle Tower records.
 static void TowerPrintStreak(const u8 *str, u16 num, u8 x, u8 y)
 {
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, str, x * 8, y * 8 + 2, 0, NULL);
@@ -1155,6 +1158,7 @@ static void ShowTowerResultsWindow(u8 battleMode)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Dome records.
 static u16 DomeGetWinStreak(u8 battleMode, u8 lvlMode)
 {
     u16 winStreak = gSaveBlock2Ptr->frontier.domeWinStreaks[battleMode][lvlMode];
@@ -1226,6 +1230,7 @@ static void ShowDomeResultsWindow(u8 battleMode)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Palace records.
 static void PalacePrintStreak(const u8 *str, u16 num, u8 x, u8 y)
 {
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, str, x * 8, y * 8 + 2, 0, NULL);
@@ -1302,6 +1307,7 @@ static void ShowPalaceResultsWindow(u8 battleMode)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Pike records.
 static u16 PikeGetWinStreak(u8 lvlMode)
 {
     u16 winStreak = gSaveBlock2Ptr->frontier.pikeWinStreaks[lvlMode];
@@ -1358,6 +1364,7 @@ static void ShowPikeResultsWindow(void)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Arena records.
 static void ArenaPrintStreak(const u8 *str, u16 num, u8 x, u8 y)
 {
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, str, x * 8, y * 8 + 2, 0, NULL);
@@ -1420,6 +1427,7 @@ static void ShowArenaResultsWindow(void)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Factory records.
 static void FactoryPrintStreak(const u8 *str, u16 num1, u16 num2, u8 x, u8 y)
 {
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, str, x * 8, y * 8 + 2, 0, NULL);
@@ -1514,6 +1522,7 @@ static void ShowFactoryResultsWindow(u8 battleMode)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Battle Pyramid records.
 static void PyramidPrintStreak(const u8 *str, u16 num, u8 x, u8 y)
 {
     AddTextPrinterParameterized(gRecordsWindowId, FONT_NORMAL, str, x * 8, y * 8 + 2, 0, NULL);
@@ -1576,6 +1585,7 @@ static void ShowPyramidResultsWindow(void)
     CopyWindowToVram(gRecordsWindowId, COPYWIN_FULL);
 }
 
+// Link contest records. Why is it in this file?
 static void ShowLinkContestResultsWindow(void)
 {
     s32 i, j;
@@ -2073,6 +2083,9 @@ static void AppendIfValid(u16 species, u16 heldItem, u16 hp, u8 lvlMode, u8 monL
     (*count)++;
 }
 
+// gSpecialVar_Result is the level mode before and after calls to this function
+// gSpecialVar_0x8004 is used to store the return value instead (TRUE if there are insufficient eligible mons)
+// The names of ineligible Pokémon that have been caught are also buffered to print
 static void CheckPartyIneligibility(void)
 {
     u16 speciesArray[PARTY_SIZE];
@@ -2261,6 +2274,7 @@ static void SetFacilityBrainObjectEvent(void)
     SetFrontierBrainObjEventGfx(VarGet(VAR_FRONTIER_FACILITY));
 }
 
+// Battle Frontier Ranking Hall records.
 static void Print1PRecord(s32 position, s32 x, s32 y, struct RankingHall1P *hallRecord, s32 hallFacilityId)
 {
     u16 winStreak;
@@ -2470,6 +2484,7 @@ void SaveGameFrontier(void)
     Free(monsParty);
 }
 
+// Frontier Brain functions.
 u8 GetFrontierBrainTrainerPicIndex(void)
 {
     s32 facility;
@@ -2638,6 +2653,7 @@ s32 GetFronterBrainSymbol(void)
     return symbol;
 }
 
+// Called for intro speech as well despite the fact that its handled in the map scripts files instead
 static void CopyFrontierBrainText(bool8 playerWonText)
 {
     s32 facility;

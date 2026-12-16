@@ -2123,6 +2123,7 @@ static void CreateCancelConfirmWindows(bool8 chooseHalf)
         }
         FillWindowPixelBuffer(cancelWindowId, PIXEL_FILL(0));
 
+        // The Japanese labels differ between the regular and Spin Trade menus.
         if (gPartyMenu.menuType != PARTY_MENU_TYPE_SPIN_TRADE)
         {
             AddTextPrinterParameterized3(cancelWindowId, FONT_NORMAL, offset, 2, sFontColorTable[0], TEXT_SKIP_DRAW, gText_Cancel);
@@ -4563,18 +4564,19 @@ static void ShowMoveSelectWindow(u8 slot)
     u8 i;
     u8 moveCount = 0;
     u8 fontId = FONT_NORMAL;
-    u8 windowId;
-    windowId = DisplaySelectionWindow(SELECTWINDOW_MOVES);
+    u8 windowId = DisplaySelectionWindow(SELECTWINDOW_MOVES);
+    u16 move;
+    u8 x;
 
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
-        u16 move = GetMonData(&gPlayerParty[slot], MON_DATA_MOVE1 + i);
-        u8 x = GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
+        move = GetMonData(&gPlayerParty[slot], MON_DATA_MOVE1 + i);
+        x = GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
         AddTextPrinterParameterized(windowId, fontId, gMoveNames[move], x, (i * 16) + 2, TEXT_SKIP_DRAW, NULL);
         if (move != MOVE_NONE)
             moveCount++;
     }
-    InitMenuNormal(windowId, fontId, 0, 2, 0x10, moveCount, 0);
+    InitMenuNormal(windowId, fontId, 0, 2, 16, moveCount, 0);
     ScheduleBgCopyTilemapToVram(2);
 }
 
