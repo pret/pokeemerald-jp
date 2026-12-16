@@ -120,8 +120,7 @@ SecretBase_Text_Trainer2AcceptBattle:
 	.string "そう　こなくっちゃ！$"
 
 SecretBase_Text_Trainer2DeclineBattle:
-	.string "よういが　できたら\n"
-	.string "いつでも　こえを　かけてね！$"
+	.string "よういが　できたら\nいつでも　こえを　かけてね！$"
 
 SecretBase_Text_Trainer2Defeated::
 	.string "やられたー！\n"

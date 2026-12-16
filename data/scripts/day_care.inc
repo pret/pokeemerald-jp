@@ -258,8 +258,6 @@ Route117_PokemonDayCare_EventScript_UnusedRetrieveMon::
 	release
 	end
 
-@ Day-Care text is physically placed after the Egg Hatching script in the
-@ Japanese ROM. Keep the semantic owner together while retaining this order.
 EventScript_EggHatch::
 	lockall
 	msgbox Text_EggHatchHuh, MSGBOX_DEFAULT

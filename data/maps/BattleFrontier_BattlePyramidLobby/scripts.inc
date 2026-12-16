@@ -515,7 +515,6 @@ BattleFrontier_BattlePyramidLobby_EventScript_ExitRules::
 	releaseall
 	end
 
-@ JP stores the local texts in physical ROM order.
 BattleFrontier_BattlePyramidLobby_Text_WelcomeToBattlePyramid:
 	.string "トレーナーの　ゆうきを　ためす　ばしょ！\n"
 	.string "バトルピラミッドへ　ようこそ！\p"
