@@ -810,6 +810,8 @@ static const struct WindowTemplate sInfoCardWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 355,
     },
+    // Duplicate windows used by the alternate info card
+    // Same as above but on bg 1 instead of bg 0
     [WIN_TRAINER_NAME + NUM_INFO_CARD_WINDOWS] = {
         .bg = 1,
         .tilemapLeft = 4,

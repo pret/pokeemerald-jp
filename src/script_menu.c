@@ -222,6 +222,7 @@ bool8 ScriptMenu_YesNo(u8 left, u8 top)
     }
 }
 
+// Unused
 bool8 IsScriptActive(void)
 {
     if (gSpecialVar_Result == 0xFF)
@@ -355,6 +356,7 @@ static void CreatePCMultichoice(void)
         AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_LogOff, x, 34, TEXT_SKIP_DRAW, NULL);
     }
 
+    // Change PC name if player has met Lanette
     if (FlagGet(FLAG_SYS_PC_LANETTE))
         AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_LanettesPC, x, 2, TEXT_SKIP_DRAW, NULL);
     else
@@ -387,6 +389,8 @@ bool8 ScriptMenu_CreateLilycoveSSTidalMultichoice(void)
     }
 }
 
+// gSpecialVar_0x8004 is 1 if the Sailor was shown multiple event tickets at the same time
+// otherwise gSpecialVar_0x8004 is 0
 static void CreateLilycoveSSTidalMultichoice(void)
 {
     u8 width = 0;

@@ -1803,6 +1803,7 @@ static void DestroyChooseBoxMenuSprites(void)
     ChooseBoxMenu_DestroySprites();
 }
 
+// For the popout window when choosing a box to deposit in or jump to
 static u8 HandleChooseBoxMenuInput(void)
 {
     if (JOY_NEW(B_BUTTON))
@@ -2252,6 +2253,7 @@ static void Task_ReshowPokeStorage(u8 taskId)
     }
 }
 
+// States for the outer switch in Task_PokeStorageMain
 enum {
     MSTATE_HANDLE_INPUT,
     MSTATE_MOVE_CURSOR,
@@ -5495,6 +5497,10 @@ static void InitBoxTitle(u8 boxId)
     sStorage->boxTitlePalOffset = OBJ_PLTT_ID(tagIndex) + 14;
     sStorage->wallpaperPalBits |= (1 << 16) << tagIndex;
 
+    // The below seems intended to have separately tracked
+    // the incoming wallpaper title's palette, but as they now
+    // share a palette tag, all colors (and fields in some cases)
+    // this is redundant along with the use of boxTitleAltPalOffset
     tagIndex = IndexOfSpritePaletteTag(PALTAG_BOX_TITLE);
     sStorage->boxTitleAltPalOffset = OBJ_PLTT_ID(tagIndex) + 14;
     sStorage->wallpaperPalBits |= (1 << 16) << tagIndex;
@@ -5504,6 +5510,7 @@ static void InitBoxTitle(u8 boxId)
     LoadSpriteSheet(&spriteSheet);
     x = GetBoxTitleBaseX(StringLength(GetBoxNamePtr(boxId)));
 
+    // Title is split across two sprites
     for (i = 0; i < 2; i++)
     {
         u8 spriteId = CreateSprite(&sSpriteTemplate_BoxTitle, x + i * 32, 28, 24);
@@ -5551,6 +5558,7 @@ static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
     adjustedX = x;
     adjustedX += direction * 192;
 
+    // Title is split across two sprites
     for (i = 0; i < 2; i++)
     {
         u8 spriteId = CreateSprite(&template, i * 32 + adjustedX, 28, 24);
@@ -9542,6 +9550,7 @@ static void SetBoxWallpaper(u8 boxId, u8 wallpaperId)
         gPokemonStoragePtr->boxWallpapers[boxId] = wallpaperId;
 }
 
+// For moving to the next Pokémon while viewing the summary screen
 s16 AdvanceStorageMonIndex(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode)
 {
     s16 i;
@@ -10020,6 +10029,7 @@ static bool8 UNUSED UnkUtil_CpuAdd(u8 *dest, u16 dLeft, u16 dTop, const u8 *src,
     return TRUE;
 }
 
+// Functionally unused
 static void UnkUtil_CpuRun(struct UnkUtilData *data)
 {
     u16 i;
@@ -10047,6 +10057,7 @@ static bool8 UNUSED UnkUtil_DmaAdd(void *dest, u16 dLeft, u16 dTop, u16 width, u
     return TRUE;
 }
 
+// Functionally unused
 static void UnkUtil_DmaRun(struct UnkUtilData *data)
 {
     u16 i;

@@ -696,6 +696,7 @@ static void CreateRibbonMonsList(void)
     CreatePokenavList(&sMonRibbonListBgTemplates[1], &template, 0);
 }
 
+// Buffers the "Nickname gender/level" text for the ribbon mon list
 static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest)
 {
     u8 gender;
@@ -711,6 +712,7 @@ static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest)
         level = GetLevelFromMonExp(mon);
         GetMonData(mon, MON_DATA_NICKNAME, gStringVar3);
     }
+    // Mon is in PC
     else
     {
         struct BoxPokemon *mon = GetBoxedMonPtr(item->boxId, item->monId);

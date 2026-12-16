@@ -716,6 +716,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
     switch (*textState)
     {
     case 0:
+        // Print question message
         StringExpandPlaceholders(gStringVar4, str);
         if (yesNoBoxPlacement == 0)
             *windowId = AddWindow(&sWindowTemplate_YesNoMsg_Wide);
@@ -729,6 +730,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
         (*textState)++;
         break;
     case 1:
+        // Create Yes/No
         windowTemplate = sWindowTemplate_YesNoBox;
         if (yesNoBoxPlacement == 0)
             windowTemplate.tilemapTop = 9;
@@ -738,6 +740,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
         (*textState)++;
         break;
     case 2:
+        // Handle Yes/No input
         input = Menu_ProcessInputNoWrapClearOnChoose();
         if (input == MENU_B_PRESSED || input == 0 || input == 1)
         {
@@ -761,6 +764,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
     return MENU_NOTHING_CHOSEN;
 }
 
+// Handle the "Receive/Send/Toss" menu that appears when selecting Wonder Card/News
 static s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32 cannotSend)
 {
     s32 input;
@@ -768,6 +772,7 @@ static s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss,
     switch (*textState)
     {
     case 0:
+        // Print menu message
         if (!cannotToss)
             StringExpandPlaceholders(gStringVar4, gText_WhatToDoWithCards);
         else
@@ -1095,6 +1100,10 @@ static bool32 PrintServerResultMessage(u8 *state, u16 *timer, bool8 sourceIsFrie
         return PrintMysteryGiftMenuMessage(state, str);
 }
 
+// States for Task_MysteryGift.
+// CLIENT states are for when the player is receiving a gift, and use mystery_gift_client.c link functions.
+// SERVER states are for when the player is sending a gift, and use mystery_gift_server.c link functions.
+// Other states handle the general Mystery Gift menu usage.
 enum {
     MG_STATE_TO_MAIN_MENU,
     MG_STATE_MAIN_MENU,

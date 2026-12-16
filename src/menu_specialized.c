@@ -134,6 +134,7 @@ static const struct WindowTemplate sMoveRelearnerWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 0x21A
     },
+    // Unused. Identical to sMoveRelearnerYesNoMenuTemplate
     [RELEARNERWIN_YESNO] = {
         .bg = 0,
         .tilemapLeft = 22,
@@ -743,6 +744,7 @@ static void MoveRelearnerCursorCallback(s32 itemIndex, bool8 onInit, struct List
 
     if (itemIndex == LIST_CANCEL)
     {
+        // On "Cancel", skip printing move data
         CopyWindowToVram(RELEARNERWIN_DESC_BATTLE, COPYWIN_GFX);
         CopyWindowToVram(RELEARNERWIN_DESC_CONTEST, COPYWIN_GFX);
     }

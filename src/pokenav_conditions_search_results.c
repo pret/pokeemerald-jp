@@ -700,6 +700,7 @@ static void BufferSearchMonListItem(struct PokenavMonListItem *item, u8 *dest)
         level = GetLevelFromMonExp(mon);
         GetMonData(mon, MON_DATA_NICKNAME, gStringVar3);
     }
+    // Mon is in PC
     else
     {
         struct BoxPokemon *mon = GetBoxedMonPtr(item->boxId, item->monId);

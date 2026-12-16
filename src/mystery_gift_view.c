@@ -527,9 +527,11 @@ static void DestroyCardSprites(void)
 {
     u8 i = 0;
 
+    // Destroy icon sprite
     if (sWonderCardData->monIconSpriteId != SPRITE_NONE)
         FreeAndDestroyMonIconSprite(&gSprites[sWonderCardData->monIconSpriteId]);
 
+    // Destroy stamp sprites
     if (sWonderCardData->card.maxStamps != 0 && sWonderCardData->card.type == CARD_TYPE_STAMP)
     {
         for (; i < sWonderCardData->card.maxStamps; i++)

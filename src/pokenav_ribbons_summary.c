@@ -643,6 +643,8 @@ static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *list)
     list->numGiftRibbons = 0;
     for (i = 0; i < ARRAY_COUNT(sRibbonData); i++)
     {
+        // For all non-contest ribbons, numRibbons will be 1 if they have it, 0 if they don't
+        // For contest ribbons, numRibbons will be 0-4
         s32 numRibbons = ((1 << sRibbonData[i].numBits) - 1) & ribbonFlags;
         if (!sRibbonData[i].isGiftRibbon)
         {
@@ -664,6 +666,7 @@ static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *list)
     }
     else
     {
+        // There are no normal ribbons, move cursor to first gift ribbon
         list->normalRibbonLastRowStart = 0;
         list->selectedPos = GIFT_RIBBON_START_POS;
     }

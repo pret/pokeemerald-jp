@@ -1016,6 +1016,7 @@ static const union AnimCmd sAnim_RectangleCursor_OnLetter[] = {
     ANIMCMD_END,
 };
 
+// Each anim changes the width of the rectangle cursor to fit what it should be selecting
 enum {
     RECTCURSOR_ANIM_ON_GROUP,
     RECTCURSOR_ANIM_ON_BUTTON,
