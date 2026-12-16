@@ -266,11 +266,20 @@ int _close(int fd)
 void _exit(int status)
 {
     do_AngelSWI(AngelSWI_Reason_ReportException, (void *)ADP_Stopped_ApplicationExit);
+#if MODERN
+    // A monitor may return even though newlib declares _exit as noreturn.
+    for (;;)
+        ;
+#endif
 }
 
 int _kill(int pid, int sig)
 {
     do_AngelSWI(AngelSWI_Reason_ReportException, (void *)ADP_Stopped_ApplicationExit);
+#if MODERN
+    errno = ENOSYS;
+    return -1;
+#endif
 }
 
 int _getpid(void)
