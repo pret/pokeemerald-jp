@@ -178,7 +178,7 @@ static EWRAM_DATA u16 sFlygonYOffset = 0;
 COMMON_DATA u32 gIntroFrameCounter = 0;
 COMMON_DATA struct GcmbStruct gMultibootProgramStruct = {0};
 
-const u16 gIntroCopyright_Pal[16] = INCGFX_U16("graphics/intro/copyright.png", ".gbapal");
+const u16 gIntroCopyright_Pal[] = INCGFX_U16("graphics/intro/copyright.png", ".gbapal");
 const u32 gIntroCopyright_Gfx[] = INCGFX_U32("graphics/intro/copyright.png", ".4bpp.lz");
 const u32 gIntroCopyright_Tilemap[] = INCGFX_U32("graphics/intro/copyright.bin", ".lz");
 
@@ -1896,7 +1896,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         {
             tDelay = 2;
             {
-                register s32 offset asm("r0") = tPalIdx;
+                s32 offset = tPalIdx;
                 register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
                 asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
@@ -1918,7 +1918,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         {
             tDelay = 2;
             {
-                register s32 offset asm("r0") = INTRO_LOAD(tPalIdx, "r2");
+                s32 offset = INTRO_LOAD(tPalIdx, "r2");
                 register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
                 asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
@@ -1935,7 +1935,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         if (--tDelay == 0)
         {
             {
-                register int start asm("r1") = -96;
+                int start = -96;
                 register int x asm("r0") = start;
                 asm volatile("" : : "r"(start), "r"(x));
                 tScreenX = x;
@@ -2185,7 +2185,7 @@ static void Task_Scene3_Kyogre(u8 taskId)
             tDelay = 4;
             {
                 register u32 start asm("r2") = 0x1E2;
-                register u32 idx asm("r0") = start;
+                u32 idx = start;
                 asm volatile("" : : "r"(start), "r"(idx));
                 tPalIdx = idx;
             }
@@ -2712,7 +2712,7 @@ static void Task_RayquazaAttack(u8 taskId)
         {
             if (--data[3] != 0)
             {
-                register const void *color asm("r5");
+                const void *color;
 
                 BlendPalette(BG_PLTT_ID(5), 16, data[3], RGB(9, 10, 10));
                 color = INTRO3_RAW_PTR(428);
@@ -3215,16 +3215,16 @@ static void SpriteCB_Flygon(struct Sprite *sprite)
 
 #define COLOR_CHANGES 9 // Number of stages for changing the letter color
 
-// For the letters in "Game Freak"
-// Also intended for the letters in "Presents", which is never shown
 // Each color ramp has its own base address in the original palette loads.
 #define CopyLogoColor(timer, base, dest) do {                                \
-    int offset = (timer) * 2;                                                \
-    register const u16 *pal asm("r1") = &gIntroGameFreakTextFade_Pal[base];  \
-    asm("" : "+r"(pal) : "r"(offset));                                       \
-    CpuCopy16((void *)(offset + (u32)pal), dest, PLTT_SIZEOF(1));            \
+    int offset = (timer) * 2;                                               \
+    const u16 *pal = &gIntroGameFreakTextFade_Pal[base];                    \
+    asm("" : "+r"(pal) : "r"(offset));                                      \
+    CpuCopy16((void *)(offset + (u32)pal), dest, PLTT_SIZEOF(1));           \
 } while (0)
 
+// For the letters in "Game Freak"
+// Also intended for the letters in "Presents", which is never shown
 static void SpriteCB_LogoLetter(struct Sprite *sprite)
 {
     switch (sprite->sState)
