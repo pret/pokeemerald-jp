@@ -337,26 +337,6 @@ static bool8 (*const sTrainerCardFlipTasks[])(struct Task *) =
     Task_AnimateCardFlipUp,
     Task_EndCardFlip,
 };
-static const u8 sNameXOffsets[] = {60, 45};
-static const u8 sNameYOffsets[] = {30, 34};
-
-static const u8 *const sTimeColonTextColors[] = {sTrainerCardTextColors, sTimeColonInvisibleTextColors};
-static const u8 sTimeHoursXOffsets[] = {96, 70};
-static const u8 sTimeColonXOffsets[] = {120, 94};
-static const u8 sTimeMinutesXOffsets[] = {128, 102};
-static const u8 sTimeYOffsets[] = {88, 90};
-static const u8 sProfileYOffsetsLine1[] = {115, 105};
-static const u8 sProfileYOffsetsLine2[] = {130, 120};
-
-static const u8 sText_HofTime[] = _("{STR_VAR_1}:{STR_VAR_2}:{STR_VAR_3}");
-static const u8 sStatLabelXOffsets[] = {10, 16};
-
-static const u8 *const sLinkBattleTexts[] =
-{
-    [CARD_TYPE_FRLG]    = gText_LinkBattles,
-    [CARD_TYPE_RS]      = gText_LinkCableBattles,
-    [CARD_TYPE_EMERALD] = gText_LinkBattles
-};
 
 static void VblankCb_TrainerCard(void)
 {
@@ -1033,11 +1013,14 @@ static void BufferTextsVarsForCardPage2(void)
 
 static void PrintNameOnCardFront(void)
 {
+    static const u8 xOffsets[] = {60, 45};
+    static const u8 yOffsets[] = {30, 34};
+
     if (sData->cardType == CARD_TYPE_FRLG)
         AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 30, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardName);
     else
         AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 34, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardName);
-    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], sNameXOffsets[sData->isHoenn], sNameYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->trainerCard.playerName);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], xOffsets[sData->isHoenn], yOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->trainerCard.playerName);
 }
 
 static void PrintIdOnCard(void)
@@ -1102,8 +1085,15 @@ static void PrintPokedexOnCard(void)
     }
 }
 
+static const u8 *const sTimeColonTextColors[] = {sTrainerCardTextColors, sTimeColonInvisibleTextColors};
+
 static void PrintTimeOnCard(void)
 {
+    static const u8 hoursXOffsets[] = {96, 70};
+    static const u8 colonXOffsets[] = {120, 94};
+    static const u8 minutesXOffsets[] = {128, 102};
+    static const u8 yOffsets[] = {88, 90};
+
     u16 hours;
     u16 minutes;
 
@@ -1123,29 +1113,32 @@ static void PrintTimeOnCard(void)
     if (minutes > 59)
         minutes = 59;
 
-    FillWindowPixelRect(WIN_CARD_TEXT, PIXEL_FILL(0), sTimeHoursXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], 50, 12);
+    FillWindowPixelRect(WIN_CARD_TEXT, PIXEL_FILL(0), hoursXOffsets[sData->isHoenn], yOffsets[sData->isHoenn], 50, 12);
     if (!sData->isHoenn)
         AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 20, 88, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardTime);
     else
         AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[1], 16, 90, sTrainerCardTextColors, TEXT_SKIP_DRAW, gText_TrainerCardTime);
 
     ConvertIntToDecimalStringN(gStringVar4, hours, STR_CONV_MODE_RIGHT_ALIGN, 3);
-    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeHoursXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
-    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeColonXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTimeColonTextColors[sData->timeColonInvisible], TEXT_SKIP_DRAW, gText_Colon2);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], hoursXOffsets[sData->isHoenn], yOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], colonXOffsets[sData->isHoenn], yOffsets[sData->isHoenn], sTimeColonTextColors[sData->timeColonInvisible], TEXT_SKIP_DRAW, gText_Colon2);
     ConvertIntToDecimalStringN(gStringVar4, minutes, STR_CONV_MODE_LEADING_ZEROS, 2);
-    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], sTimeMinutesXOffsets[sData->isHoenn], sTimeYOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
+    AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], minutesXOffsets[sData->isHoenn], yOffsets[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, gStringVar4);
 }
 
 static void PrintProfilePhraseOnCard(void)
 {
+    static const u8 yOffsetsLine1[] = {115, 105};
+    static const u8 yOffsetsLine2[] = {130, 120};
+
     u8 width = GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH);
 
     if (sData->isLink)
     {
-        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, sProfileYOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[0]);
-        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[0]) + 1) * width, sProfileYOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[1]);
-        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, sProfileYOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[2]);
-        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[2]) + 1) * width, sProfileYOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[3]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, yOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[0]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[0]) + 1) * width, yOffsetsLine1[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[1]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10, yOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[2]);
+        AddTextPrinterParameterized3(WIN_CARD_TEXT, FONT_NORMAL, 10 + (StringLength(sData->easyChatProfile[2]) + 1) * width, yOffsetsLine2[sData->isHoenn], sTrainerCardTextColors, TEXT_SKIP_DRAW, sData->easyChatProfile[3]);
     }
 }
 
@@ -1170,6 +1163,8 @@ static void PrintNameOnCardBack(void)
     }
 }
 
+static const u8 sText_HofTime[] = _("{STR_VAR_1}:{STR_VAR_2}:{STR_VAR_3}");
+
 static void BufferHofDebutTime(void)
 {
     if (sData->hasHofResult)
@@ -1181,6 +1176,8 @@ static void BufferHofDebutTime(void)
     }
 }
 
+static const u8 sStatLabelXOffsets[] = {10, 16};
+
 static void PrintHofDebutTimeOnCard(void)
 {
     if (sData->hasHofResult)
@@ -1189,6 +1186,13 @@ static void PrintHofDebutTimeOnCard(void)
         AddTextPrinterParameterized3(WIN_CARD_TEXT, sTrainerCardFonts[0], 145, 35, sTrainerCardStatColors, TEXT_SKIP_DRAW, sData->textHofTime);
     }
 }
+
+static const u8 *const sLinkBattleTexts[] =
+{
+    [CARD_TYPE_FRLG]    = gText_LinkBattles,
+    [CARD_TYPE_RS]      = gText_LinkCableBattles,
+    [CARD_TYPE_EMERALD] = gText_LinkBattles
+};
 
 static void BufferLinkBattleResults(void)
 {
