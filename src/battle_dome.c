@@ -5453,8 +5453,6 @@ static void Task_ShowTourneyTree(u8 taskId)
             if (sTrainerNamePositions[i][0] == TOURNEYWIN_NAMES_LEFT)
             {
                 register int totalWidth asm("r1") = GetStringWidth(textPrinter.fontId, gDisplayedStringBattle, textPrinter.letterSpacing) + textPrinter.letterSpacing;
-
-                asm("" : "+r"(totalWidth));
                 textPrinter.currentX = 64 - totalWidth;
             }
             else

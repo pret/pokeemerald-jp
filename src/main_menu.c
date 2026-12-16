@@ -627,34 +627,21 @@ static u32 InitMainMenu(bool8 returningFromOptionsMenu)
 
 static void Task_MainMenuCheckSaveFile(u8 taskId)
 {
+    register u32 scaledId asm("r0") = taskId * (sizeof(struct Task) / 8);
     register u32 taskOffset asm("r6");
-    register u32 paletteFadeActive asm("r5");
-    register void *address asm("r0");
+    register struct Task *task asm("r0");
+    register u32 fadeFlags asm("r1");
+    u32 paletteFadeActive;
     s16 *data;
+    const u8 *fade;
 
-    // Keep agbcc's JP register allocation for the three long-lived task values.
-    __asm__ volatile(
-        ".syntax unified\n\t"
-        "lsls r0, %1, #2\n\t"
-        "adds r0, r0, %1\n\t"
-        "lsls %0, r0, #3\n\t"
-        ".syntax divided"
-        : "=r"(taskOffset)
-        : "r"(taskId)
-        : "r0");
-    data = (s16 *)((u8 *)gTasks[0].data + taskOffset);
-    address = &gPaletteFade;
-    __asm__ volatile(
-        ".syntax unified\n\t"
-        "ldrb r1, [r0, #7]\n\t"
-        "movs r0, #0x80\n\t"
-        "ands r0, r1\n\t"
-        "lsls r0, r0, #0x18\n\t"
-        "lsrs %0, r0, #0x18\n\t"
-        ".syntax divided"
-        : "=r"(paletteFadeActive), "+r"(address)
-        :
-        : "r1");
+    taskOffset = scaledId << 3;
+    data = ((struct Task *)((u8 *)gTasks + taskOffset))->data;
+
+    // JP tests the active bit without shifting it down to bit 0.
+    fade = (const u8 *)&gPaletteFade;
+    fadeFlags = fade[7];
+    paletteFadeActive = (u8)(fadeFlags & 0x80);
 
     if (!paletteFadeActive)
     {
@@ -681,13 +668,13 @@ static void Task_MainMenuCheckSaveFile(u8 taskId)
         case SAVE_STATUS_CORRUPT:
             CreateMainMenuErrorWindow(gText_SaveFileErased);
             tMenuType = paletteFadeActive;
-            address = (u8 *)gTasks + taskOffset;
-            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
+            task = (struct Task *)((u8 *)gTasks + taskOffset);
+            task->func = Task_WaitForSaveFileErrorWindow;
             break;
         case SAVE_STATUS_ERROR:
             CreateMainMenuErrorWindow(gText_SaveFileCorrupted);
-            address = (u8 *)gTasks + taskOffset;
-            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
+            task = (struct Task *)((u8 *)gTasks + taskOffset);
+            task->func = Task_WaitForSaveFileErrorWindow;
             tMenuType = HAS_SAVED_GAME;
             if (!tWirelessAdapterConnected && IsMysteryEventEnabled() == TRUE)
                 tMenuType++;
@@ -701,9 +688,9 @@ static void Task_MainMenuCheckSaveFile(u8 taskId)
             break;
         case SAVE_STATUS_NO_FLASH:
             CreateMainMenuErrorWindow(gJPText_No1MSubCircuit);
-            address = (u8 *)gTasks + taskOffset;
-            ((struct Task *)address)->tMenuType = paletteFadeActive;
-            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
+            task = (struct Task *)((u8 *)gTasks + taskOffset);
+            task->tMenuType = paletteFadeActive;
+            task->func = Task_WaitForSaveFileErrorWindow;
             break;
         }
 

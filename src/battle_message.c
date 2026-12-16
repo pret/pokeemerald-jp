@@ -2972,9 +2972,7 @@ void SetPPNumbersPaletteInMoveSelection(void)
 
     // JP loads the second color from a separate base two bytes past gPPTextPalette.
     palPtr = gPPTextPalette;
-    asm("" : "+r"(palPtr) : "r"(dst), "r"(offset));
     color = (const u16 *)(offset + (u32)palPtr);
-    asm("" : "+r"(color));
     value = *color;
     dst[BG_PLTT_ID(5) + 12] = value;
     value = *(const u16 *)((const u8 *)(gPPTextPalette + 1) + offset);

@@ -1898,7 +1898,6 @@ static void Task_Scene3_Groudon(u8 taskId)
             {
                 s32 offset = tPalIdx;
                 register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
-                asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
             tPalIdx += 2;
@@ -1920,7 +1919,6 @@ static void Task_Scene3_Groudon(u8 taskId)
             {
                 s32 offset = INTRO_LOAD(tPalIdx, "r2");
                 register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
-                asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
             tPalIdx -= 2;
@@ -2666,7 +2664,6 @@ static void Task_RayquazaAttack(u8 taskId)
             {
                 u32 offset = data[1] * 2;
                 register u32 pal asm("r2") = (u32)INTRO3_RAW_PTR(0x1A2);
-                asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
                 data[1]++;
             }
@@ -2688,7 +2685,6 @@ static void Task_RayquazaAttack(u8 taskId)
             {
                 u32 offset = data[1] * 2;
                 register u32 pal asm("r2") = (u32)INTRO3_RAW_PTR(0x182);
-                asm("" : "+r"(pal) : "r"(offset));
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
                 data[1]++;
             }

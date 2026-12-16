@@ -1693,8 +1693,6 @@ static void PrintCrushingResults(struct BerryCrushGame *game)
     {
         int width = GetStringWidth(FONT_NORMAL, gText_SpaceMin, -1);
         int right = x - 1;
-
-        asm("" : "+r"(right) : "r"(width));
         x = right - width;
     }
     AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, y, sTextColorTable[COLORID_GRAY], 0, gText_SpaceMin);
