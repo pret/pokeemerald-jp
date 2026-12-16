@@ -1086,6 +1086,7 @@ SECTIONS {
         sound/songs/midi/mus_encounter_champion.o(.rodata);
         sound/songs/midi/mus_credits.o(.rodata);
         sound/songs/midi/mus_end.o(.rodata);
+        PROVIDE(end = mus_end); /* JP newlib heap base for _sbrk. */
         sound/songs/midi/mus_b_frontier.o(.rodata);
         sound/songs/midi/mus_b_arena.o(.rodata);
         sound/songs/midi/mus_obtain_b_points.o(.rodata);
@@ -1241,6 +1242,7 @@ SECTIONS {
         *libc.a:libcfunc.o(.rodata);
         *libc.a:lseekr.o(.rodata);
         *libc.a:readr.o(.rodata);
+        . = ALIGN(4);
     } > ROM =0
 
     multiboot_data :

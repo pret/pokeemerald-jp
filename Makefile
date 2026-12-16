@@ -119,7 +119,7 @@ ifeq ($(MODERN),0)
   CPPFLAGS += -I tools/agbcc/include -I tools/agbcc -nostdinc -undef -std=gnu89
   CC1 := tools/agbcc/bin/agbcc$(EXE)
   override CFLAGS += -mthumb-interwork -Wimplicit -Wparentheses -Werror -O$(O_LEVEL) -fhex-asm -g
-  LIBPATH := -L . -L ../../tools/agbcc/lib
+  LIBPATH := -L ../../tools/agbcc/lib
   LIB := $(LIBPATH) -lgcc -lc -L../../libagbsyscall -lagbsyscall
 else
   # Note: The makefile must be set up to not call these if modern == 0
@@ -203,10 +203,6 @@ endif
 # Collect sources
 C_SRCS_IN := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
 C_SRCS := $(foreach src,$(C_SRCS_IN),$(if $(findstring .inc.c,$(src)),,$(src)))
-ifeq ($(MODERN),0)
-C_LIBC_SRCS := $(filter $(C_SUBDIR)/libc/%,$(C_SRCS))
-C_SRCS := $(filter-out $(C_LIBC_SRCS),$(C_SRCS))
-endif
 C_OBJS := $(patsubst $(C_SUBDIR)/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))
 
 C_ASM_SRCS := $(wildcard $(C_SUBDIR)/*.s $(C_SUBDIR)/*/*.s $(C_SUBDIR)/*/*/*.s)
@@ -397,21 +393,6 @@ ifeq ($(MODERN),0)
 LD_SCRIPT := ld_script.ld
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
 
-C_LIBC_OBJS := $(addprefix $(OBJ_DIR)/,$(C_LIBC_SRCS:.c=.o))
-OLD_AGBCC := $(TOOLS_DIR)/agbcc/bin/old_agbcc$(EXE)
-$(shell mkdir -p $(sort $(dir $(C_LIBC_OBJS))))
-$(C_LIBC_OBJS): Makefile $(OLD_AGBCC)
-$(C_BUILDDIR)/libc/%.o: CC1 := $(OLD_AGBCC)
-$(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
-$(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc/include -nostdinc -undef
-
-$(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools
-	@mkdir -p $(dir $@)
-	$(CPP) -M -MP -MT $(patsubst %.d,%.o,$@) -MT $@ $(CPPFLAGS) -x c $< > $@
-ifneq ($(NODEP),1)
--include $(C_LIBC_OBJS:.o=.d)
-endif
-
 # JP agbcc builds the textbox pointer with mov/lsl instead of a literal pool.
 # Resolve it from the graphics section and verify it against the final ELF.
 GFX_BASE := $(shell awk '$$1 == "__gfx_load_address" { sub(/;/, "", $$3); print $$3 }' $(LD_SCRIPT))
@@ -421,20 +402,6 @@ TEXTBOX_USERS := $(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o)
 $(TEXTBOX_USERS): $(C_BUILDDIR)/graphics.o $(LD_SCRIPT)
 $(TEXTBOX_USERS): private CPPFLAGS += -DBATTLE_TEXTBOX_TILES_ADDR='$(TEXTBOX_ADDR)'
 
-# JP newlib uses the song header mus_end for _sbrk's end marker.
-# Replace only the ARM monitor member in a build-local copy of libc.
-$(OBJ_DIR)/libc.a: tools/agbcc/lib/libc.a $(C_LIBC_OBJS)
-	cp $< $@
-	$(AR) rcs $@ $(C_LIBC_OBJS)
-
-# Build optional BIOS substitutes separately so the SDK archive stays intact.
-ifneq ($(filter NONMATCHING,$(shell $(CPP) $(CPPFLAGS) -dM include/config.h)),)
-libagbsyscall: export C_OBJ_DIR := ../$(OBJ_DIR)/libagbsyscall
-libagbsyscall: export AGBCC_FLAGS := $(CFLAGS)
-C_SYSCALL_LIB := $(OBJ_DIR)/libagbsyscall/libagbsyscall.a
-LIB := ./libagbsyscall/libagbsyscall.a $(LIB)
-endif
-JP_LIBS := tools/agbcc/lib/libgcc.a $(OBJ_DIR)/libc.a $(C_SYSCALL_LIB)
 else
 LD_SCRIPT := ld_script_modern.ld
 LD_SCRIPT_DEPS := $(OBJ_DIR)/memory.ld
@@ -445,14 +412,9 @@ endif
 libagbsyscall:
 	@$(MAKE) -C libagbsyscall TOOLCHAIN=$(TOOLCHAIN) MODERN=$(MODERN)
 
-SYSCALL_LIB := libagbsyscall/libagbsyscall.a
-# The submake can check its inputs without invalidating the ELF on a no-op build.
-$(SYSCALL_LIB) $(C_SYSCALL_LIB): libagbsyscall
-	@test -s $@
-
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
-$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) $(SYSCALL_LIB) $(JP_LIBS)
+$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) libagbsyscall
 	@cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB) | grep -v '^ *_'
 	@echo "cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ <objs> <libs>"
 ifeq ($(MODERN),0)

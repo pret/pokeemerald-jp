@@ -107,11 +107,11 @@ For each function in the target asm file:
 
 ### Special cases
 
-* **libc/newlib functions**: the build copies the agbcc `libc.a` into
-  the object directory and replaces only `syscalls.o` with the object
-  from `src/libc/arm/syscalls.c`. The archive's `_sbrk` refers to an
-  unresolved `end`. The JP implementation uses `mus_end` at `0x088BA568`.
-  Verify relocations and initialized data before changing the archive.
+* **libc/newlib functions**: use the installed agbcc archives directly.
+  The Japanese ROM links the ARM monitor from `libc.a:syscalls.o`.
+  The linker provides `end` at `mus_end` for `_sbrk` and aligns the end of
+  `lib_rodata` to four bytes. Check the linked addresses and padding when
+  changing toolchains. The BIOS wrappers come from `libagbsyscall.s`.
 * **Flash / RTC / library-style calls** (`agb_flash*`, `siirtc`): they
   came from official libraries and match pokeemerald's split sources
   almost byte-for-byte; port them early.

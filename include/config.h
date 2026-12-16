@@ -26,7 +26,7 @@
 #endif
 #endif
 
-// Use the optional C BIOS wrappers and reference gBattleTextboxTiles by symbol.
+// Reference gBattleTextboxTiles by symbol instead of its matching ROM address.
 // Run make clean before switching between make and make NONMATCHING=1.
 //#define NONMATCHING
 

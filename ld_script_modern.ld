@@ -81,6 +81,7 @@ SECTIONS {
     ALIGN(4)
     {
         sound/songs/*.o(.rodata);
+        PROVIDE(end = mus_end); /* JP heap base for _sbrk. */
     } > ROM =0
 
     lib_rodata :

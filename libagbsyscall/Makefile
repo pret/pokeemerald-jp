@@ -112,25 +112,3 @@ $(LIB): $(ASM_OBJS)
 
 $(ASM_OBJS): libagbsyscall.s
 	$(AS) $(ASFLAGS) --defsym L_$(*F)=1 -o $@ $<
-
-# Optional C replacements for the JP NONMATCHING build.
-ifdef C_OBJ_DIR
-SHELL := bash -o pipefail
-CC1 := ../tools/agbcc/bin/agbcc$(EXE)
-CPPFLAGS := -I ../include -I ../tools/agbcc/include -I ../tools/agbcc -nostdinc -undef -std=gnu89 -DMODERN=0 -DNONMATCHING
-C_SYSCALLS := $(shell awk '/^#ifdef L_/ {print substr($$2, 3)}' libagbsyscall.c)
-C_OBJS := $(addprefix $(C_OBJ_DIR)/,$(addsuffix .o,$(C_SYSCALLS)))
-
-all: $(C_OBJ_DIR)/$(LIB)
-
-# Recreate the archive so removed C replacements fall back to the BIOS wrappers.
-$(C_OBJ_DIR)/$(LIB): $(C_OBJS) libagbsyscall.c Makefile
-	@mkdir -p $(C_OBJ_DIR)
-	$(RM) $@
-	$(AR) $(ARFLAGS) $@ $(C_OBJS)
-
-$(C_OBJS): $(C_OBJ_DIR)/%.o: libagbsyscall.c Makefile ../include/gba/types.h ../include/gba/multiboot.h ../include/gba/syscall.h \
-                             ../tools/agbcc/include/stdint.h ../tools/agbcc/include/limits.h $(CC1)
-	@mkdir -p $(C_OBJ_DIR)
-	@$(CPP) $(CPPFLAGS) -DL_$* $< | $(CC1) $(AGBCC_FLAGS) -o - - | cat - <(echo -e ".text\n\t.align\t2, 0") | $(AS) $(ASFLAGS) --defsym MODERN=0 -o $@ -
-endif
