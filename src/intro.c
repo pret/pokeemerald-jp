@@ -2648,9 +2648,12 @@ static void Task_EndIntroMovie(u8 taskId)
 
 static void Task_RayquazaAttack(u8 taskId)
 {
-    // Cases 1 and 2 can reuse taskId. Only case 5 needs it after dispatch.
     u8 spriteId;
-    s16 *data = gTasks[taskId].data;
+    u32 scratch = taskId;
+    u8 id;
+    s16 *data = gTasks[scratch].data;
+
+    id = scratch;
     data[2]++;
 
     switch(tState)
@@ -2674,11 +2677,11 @@ static void Task_RayquazaAttack(u8 taskId)
             if ((data[2] & 1) != 0)
             {
                 u32 offset = data[1] * 2;
-                register u32 pal asm("r2") = (u32)INTRO3_RAW_PTR(0x1A2);
-                CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
+                scratch = (u32)INTRO3_RAW_PTR(0x1A2);
+                CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD_WITH_SCRATCH(data[1], taskId) == 6)
+            if (INTRO_LOAD_WITH_SCRATCH(data[1], scratch) == 6)
             {
                 tState++;
                 data[3] = 10;
@@ -2695,11 +2698,11 @@ static void Task_RayquazaAttack(u8 taskId)
             if ((data[2] & 1) != 0)
             {
                 u32 offset = data[1] * 2;
-                register u32 pal asm("r2") = (u32)INTRO3_RAW_PTR(0x182);
-                CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
+                scratch = (u32)INTRO3_RAW_PTR(0x182);
+                CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD_WITH_SCRATCH(data[1], taskId) == 6)
+            if (INTRO_LOAD_WITH_SCRATCH(data[1], scratch) == 6)
             {
                 spriteId = CreateSprite(&sSpriteTemplate_RayquazaOrb, 120, 88, 15);
                 PlaySE(SE_INTRO_BLAST);
@@ -2744,7 +2747,7 @@ static void Task_RayquazaAttack(u8 taskId)
         break;
     case 5:
         if (!gPaletteFade.active)
-            DestroyTask(taskId);
+            DestroyTask(id);
         break;
     }
 }
