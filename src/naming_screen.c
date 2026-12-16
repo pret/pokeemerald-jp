@@ -206,9 +206,9 @@ static const u16 sRival_Pal[] = INCGFX_U16("graphics/naming_screen/rival.pal", "
 const u16 gNamingScreenMenu_Pal[6][16] =
 {
     INCGFX_U16("graphics/naming_screen/menu.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_upper.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_lower.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_others.pal", ".gbapal"),
+    INCGFX_U16("graphics/naming_screen/page_swap_hiragana.pal", ".gbapal"),
+    INCGFX_U16("graphics/naming_screen/page_swap_katakana.pal", ".gbapal"),
+    INCGFX_U16("graphics/naming_screen/page_swap_alphabet.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/buttons.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/cursor.pal", ".gbapal"),
 };
