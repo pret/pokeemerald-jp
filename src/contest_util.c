@@ -15,11 +15,11 @@
 #include "field_specials.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "menu.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "load_save.h"
 #include "main.h"
+#include "menu.h"
 #include "overworld.h"
 #include "palette.h"
 #include "pokedex.h"
@@ -333,82 +333,83 @@ static const struct BgTemplate sBgTemplates[] =
     }
 };
 
-// JP uses separate windows for nicknames and trainer names.
-static const struct WindowTemplate sWindowTemplates[] =
+// Window IDs are implicitly shared with contestant IDs in LoadContestMonName.
+// JP uses a second set of windows for trainer names.
+static const struct WindowTemplate sWindowTemplates[2 * CONTESTANT_COUNT + 1] =
 {
-    {
+    { // Contestant 1
         .bg = 1,
         .tilemapLeft = 7,
         .tilemapTop = 4,
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 770,
+        .baseBlock = 770
     },
-    {
+    { // Contestant 2
         .bg = 1,
         .tilemapLeft = 7,
         .tilemapTop = 7,
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 790,
+        .baseBlock = 790
     },
-    {
+    { // Contestant 3
         .bg = 1,
         .tilemapLeft = 7,
         .tilemapTop = 10,
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 810,
+        .baseBlock = 810
     },
-    {
+    { // Contestant 4
         .bg = 1,
         .tilemapLeft = 7,
         .tilemapTop = 13,
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 830,
+        .baseBlock = 830
     },
-    {
+    { // Trainer 1
         .bg = 1,
         .tilemapLeft = 12,
         .tilemapTop = 4,
         .width = 6,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 850,
+        .baseBlock = 850
     },
-    {
+    { // Trainer 2
         .bg = 1,
         .tilemapLeft = 12,
         .tilemapTop = 7,
         .width = 6,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 866,
+        .baseBlock = 866
     },
-    {
+    { // Trainer 3
         .bg = 1,
         .tilemapLeft = 12,
         .tilemapTop = 10,
         .width = 6,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 882,
+        .baseBlock = 882
     },
-    {
+    { // Trainer 4
         .bg = 1,
         .tilemapLeft = 12,
         .tilemapTop = 13,
         .width = 6,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 898,
+        .baseBlock = 898
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct OamData sOamData_WirelessIndicatorWindow =
