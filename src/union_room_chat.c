@@ -662,7 +662,7 @@ static const struct WindowTemplate sWinTemplates[] = {
         .width = 21,
         .height = 18,
         .paletteNum = 15,
-        .baseBlock = 0x0001
+        .baseBlock = 0x0001,
     },
     [WIN_TEXT_ENTRY] = {
         .bg = 1,
@@ -671,7 +671,7 @@ static const struct WindowTemplate sWinTemplates[] = {
         .width = 15,
         .height = 2,
         .paletteNum = 12,
-        .baseBlock = 0x0074
+        .baseBlock = 0x0074,
     },
     [WIN_KEYBOARD] = {
         .bg = 1,
@@ -680,7 +680,7 @@ static const struct WindowTemplate sWinTemplates[] = {
         .width = 6,
         .height = 14,
         .paletteNum = 7,
-        .baseBlock = 0x0020
+        .baseBlock = 0x0020,
     },
     [WIN_SWAP_MENU] = {
         .bg = 0,
@@ -689,7 +689,7 @@ static const struct WindowTemplate sWinTemplates[] = {
         .width = 7,
         .height = 10,
         .paletteNum = 14,
-        .baseBlock = 0x0013
+        .baseBlock = 0x0013,
     }, DUMMY_WIN_TEMPLATE
 };
 
@@ -1826,7 +1826,7 @@ static void SwitchCaseOfLastMessageCharacter(void)
     str = GetLastCharOfMessagePtr();
     if (*str != CHAR_EXTRA_SYMBOL)
     {
-        if (*str <= CHAR_z)
+        if (*str < ARRAY_COUNT(sCaseToggleTable))
         {
             character = sCaseToggleTable[*str];
             if (character)
@@ -1978,7 +1978,7 @@ static bool32 ProcessReceivedChatMessage(u8 *dest, u8 *recvMessage)
         }
         break;
     case CHAT_MESSAGE_CHAT:
-        tempStr = StringCopyPadded(dest, name, 0, 5);
+        tempStr = StringCopyPadded(dest, name, CHAR_SPACE, PLAYER_NAME_INPUT_LENGTH);
         *(tempStr++) = CHAR_COLON;
         StringCopy(tempStr, recvMessage);
         return TRUE;
@@ -2053,21 +2053,21 @@ static u8 *GetLimitedMessageStartPtr(void)
     return str;
 }
 
-static u32 GetLimitedMessageStartPos(void)
+static u16 GetLimitedMessageStartPos(void)
 {
+    u16 count;
+    u32 i;
     u16 numChars = GetNumOverflowCharsInMessage();
     u8 *str = sChat->messageEntryBuffer;
-    u16 pos = 0;
-    u32 i = 0;
-    for (; i < numChars; i++)
+    for (count = 0, i = 0; i < numChars; count++, i++)
     {
         if (*str == CHAR_EXTRA_SYMBOL)
             str++;
 
         str++;
-        pos++;
     }
-    return pos;
+
+    return count;
 }
 
 static u8 *GetLastReceivedMessage(void)
@@ -2088,12 +2088,13 @@ static int GetTextEntryCursorPosition(void)
 // The JP keyboard distinguishes hiragana, katakana and Latin letters.
 static int GetShouldShowCaseToggleIcon(void)
 {
-    s32 ch = *GetLastCharOfMessagePtr();
-    if ((u8)(ch - CHAR_HIRAGANA_A) <= CHAR_HIRAGANA_SMALL_TSU - CHAR_HIRAGANA_A)
+    u8 *str = GetLastCharOfMessagePtr();
+    u32 character = *str;
+    if ((u8)(character - CHAR_HIRAGANA_A) <= CHAR_HIRAGANA_SMALL_TSU - CHAR_HIRAGANA_A)
         return R_BUTTON_LABEL_HIRAGANA;
-    if ((u8)(ch - CHAR_KATAKANA_A) <= CHAR_KATAKANA_SMALL_TSU - CHAR_KATAKANA_A)
+    if ((u8)(character - CHAR_KATAKANA_A) <= CHAR_KATAKANA_SMALL_TSU - CHAR_KATAKANA_A)
         return R_BUTTON_LABEL_KATAKANA;
-    if ((u8)(ch - CHAR_A) <= CHAR_z - CHAR_A)
+    if ((u8)(character - CHAR_A) <= CHAR_z - CHAR_A)
         return R_BUTTON_LABEL_LATIN;
     return R_BUTTON_LABEL_REGISTER;
 }
@@ -2982,7 +2983,7 @@ static void DrawTextEntryMessage(u16 x, u8 *str, u8 bgColor, u8 fgColor, u8 shad
     color[1] = fgColor;
     color[2] = shadowColor;
     StringLength_Multibyte(str); // JP computes the length but does not use it
-    AddTextPrinterParameterized3(WIN_TEXT_ENTRY, FONT_SMALL, x * 8, 1, color, -1, str);
+    AddTextPrinterParameterized3(WIN_TEXT_ENTRY, FONT_SMALL, x * 8, 1, color, TEXT_SKIP_DRAW, str);
 }
 
 // JP prints the keyboard rows at x=6 with 11px row spacing and renders
@@ -3006,7 +3007,7 @@ static void PrintCurrentKeyboardPage(void)
             if (!sUnionRoomKeyboardText[page][i])
                 return;
 
-            AddTextPrinterParameterized3(WIN_KEYBOARD, FONT_SMALL, 6, top, color, -1, sUnionRoomKeyboardText[page][i]);
+            AddTextPrinterParameterized3(WIN_KEYBOARD, FONT_SMALL, 6, top, color, TEXT_SKIP_DRAW, sUnionRoomKeyboardText[page][i]);
         }
     }
     else
@@ -3014,7 +3015,7 @@ static void PrintCurrentKeyboardPage(void)
         for (i = 0, top = 0; i < UNION_ROOM_KB_ROW_COUNT; i++, top += 11)
         {
             StringCopyN_Multibyte(sDisplay->expandedPlaceholdersBuffer, GetRegisteredTextByRow(i), 5);
-            AddTextPrinterParameterized3(WIN_KEYBOARD, FONT_SMALL, 6, top, color, -1, sDisplay->expandedPlaceholdersBuffer);
+            AddTextPrinterParameterized3(WIN_KEYBOARD, FONT_SMALL, 6, top, color, TEXT_SKIP_DRAW, sDisplay->expandedPlaceholdersBuffer);
         }
     }
 }
