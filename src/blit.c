@@ -98,15 +98,9 @@ void FillBitmapRect4Bit(struct Bitmap *surface, u16 x, u16 y, u16 width, u16 hei
             u8 *pixels = GET_PIXEL_POINTER_4BPP(surface->pixels, loopX, loopY, multiplierY);
 
             if ((loopX & 1) != 0)
-            {
-                *pixels &= 0xF;
-                *pixels |= fillValue << 4;
-            }
+                *pixels = (*pixels & 0xF) | (fillValue << 4);
             else
-            {
-                *pixels &= 0xF0;
-                *pixels |= fillValue;
-            }
+                *pixels = (*pixels & 0xF0) | fillValue;
         }
     }
 }

@@ -126,22 +126,17 @@ static const struct WindowTemplate sWindowTemplates[] = {
 };
 
 const u8 gText_WirelessCommStatus[] = _("ワイヤレス　つうしん　じょうきょう");
-
 const u8 gText_PeopleTrading[] = _("こうかん　しているひと");
-
 const u8 gText_PeopleBattling[] = _("たいせん　しているひと");
-
 const u8 gText_PeopleInUnionRoom[] = _("ユニオンルームに　いるひと");
-
 const u8 gText_PeopleCommunicating[] = _("つうしん　しているひと");
 
 // JP formats each group count as a six-byte text record.
-static const u8 sActivityCountTexts[NUM_GROUPTYPES][6] =
-{
-    _("{DYNAMIC 0}にん"),
-    _("{DYNAMIC 1}にん"),
-    _("{DYNAMIC 2}にん"),
-    _("{DYNAMIC 3}にん"),
+static const u8 sActivityCountTexts[NUM_GROUPTYPES][6] = {
+    [GROUPTYPE_TRADE]  = _("{DYNAMIC 0}にん"),
+    [GROUPTYPE_BATTLE] = _("{DYNAMIC 1}にん"),
+    [GROUPTYPE_UNION]  = _("{DYNAMIC 2}にん"),
+    [GROUPTYPE_TOTAL]  = _("{DYNAMIC 3}にん"),
 };
 
 static const u8 *const sHeaderTexts[NUM_GROUPTYPES + 1] = {
