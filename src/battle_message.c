@@ -50,20 +50,7 @@ static void ExpandBattleTextBuffPlaceholders(const u8 *src, u8 *dst);
 static EWRAM_DATA u8 sBattlerAbilities[MAX_BATTLERS_COUNT] = {0};
 EWRAM_DATA struct BattleMsgData *gBattleMsgDataPtr = NULL;
 
-static const u8 sText_TwoInGameTrainersDefeated[];
-static const u8 sText_Trainer2LoseText[];
-static const u8 sText_PkmnIncapableOfPower[];
-static const u8 sText_GlintAppearsInEye[];
-static const u8 sText_PkmnGettingIntoPosition[];
-static const u8 sText_PkmnBeganGrowlingDeeply[];
-static const u8 sText_PkmnEagerForMore[];
-static const u8 sText_DefeatedOpponentByReferee[];
-static const u8 sText_LostToOpponentByReferee[];
-static const u8 sText_TiedOpponentByReferee[];
-static const u8 sText_QuestionForfeitMatch[];
-static const u8 sText_ForfeitedMatch[];
-static const u8 sText_Trainer1WinText[];
-static const u8 sText_Trainer2WinText[];
+// todo: make some of those names less vague: attacker/target vs pkmn, etc.
 
 static const u8 sText_Trainer1LoseText[] = _("{B_TRAINER1_LOSE_TEXT}");
 static const u8 sText_PkmnGainedEXP[] = _("{B_BUFF1}{B_BUFF2}　けいけんちを　もらった！\p");
@@ -75,7 +62,7 @@ static const u8 sText_TryToLearnMove1[] = _("{B_BUFF1}は　あたらしく\n{B_
 static const u8 sText_TryToLearnMove2[] = _("しかし　{B_BUFF1}は　わざを　4つ\nおぼえるので　せいいっぱいだ！\p");
 static const u8 sText_TryToLearnMove3[] = _("{B_BUFF2}の　かわりに\nほかの　わざを　わすれさせますか？");
 static const u8 sText_PkmnForgotMove[] = _("{B_BUFF1}は　{B_BUFF2}の\nつかいかたを　きれいに　わすれた！\p");
-static const u8 sText_StopLearningMove[] = _("{PAUSE 0x20}それでは⋯⋯　{B_BUFF2}を\nおぼえるのを　あきらめますか？");
+static const u8 sText_StopLearningMove[] = _("{PAUSE 32}それでは⋯⋯　{B_BUFF2}を\nおぼえるのを　あきらめますか？");
 static const u8 sText_DidNotLearnMove[] = _("{B_BUFF1}は　{B_BUFF2}を\nおぼえずに　おわった！\p");
 static const u8 sText_UseNextPkmn[] = _("つぎの　ポケモンを　つかいますか？");
 static const u8 sText_AttackMissed[] = _("しかし　{B_ATK_NAME_WITH_PREFIX}の\nこうげきは　はずれた！");
@@ -510,6 +497,22 @@ static const u8 sText_ItemAllowsOnlyYMove[] = _("{B_LAST_ITEM}の　こうかで
 static const u8 sText_PkmnHungOnWithX[] = _("{B_DEF_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\nもちこたえた！");
 const u8 gText_EmptyString3[] = _("　");
 static const u8 sText_YouThrowABallNowRight[] = _("ここで　ボールを　なげるんだね\nぼく⋯⋯　やってみるよ！");
+
+// early declaration of strings
+static const u8 sText_PkmnIncapableOfPower[];
+static const u8 sText_GlintAppearsInEye[];
+static const u8 sText_PkmnGettingIntoPosition[];
+static const u8 sText_PkmnBeganGrowlingDeeply[];
+static const u8 sText_PkmnEagerForMore[];
+static const u8 sText_DefeatedOpponentByReferee[];
+static const u8 sText_LostToOpponentByReferee[];
+static const u8 sText_TiedOpponentByReferee[];
+static const u8 sText_QuestionForfeitMatch[];
+static const u8 sText_ForfeitedMatch[];
+static const u8 sText_Trainer1WinText[];
+static const u8 sText_Trainer2WinText[];
+static const u8 sText_TwoInGameTrainersDefeated[];
+static const u8 sText_Trainer2LoseText[];
 
 const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_START] =
 {
@@ -1288,6 +1291,7 @@ static const u8 sText_Defense[] = _("ぼうぎょ");
 static const u8 sText_SpAtk[] = _("とくこう");
 static const u8 sText_SpDef[] = _("とくぼう");
 
+// Unused
 static const u8 *const sStatNamesTable2[] =
 {
     sText_HP, sText_SpAtk, sText_Attack,
@@ -1317,6 +1321,7 @@ const u8 gText_Draw[] = _("{HIGHLIGHT 0}ひきわけ");
 static const u8 sText_SpaceIs[] = _("は");
 static const u8 sText_ApostropheS[] = _("の");
 
+// For displaying names of invalid moves.
 static const u8 sATypeMove_Table[NUMBER_OF_MON_TYPES][7] =
 {
     [TYPE_NORMAL]   = _("ノーマルわざ"),
