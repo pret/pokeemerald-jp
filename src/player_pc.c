@@ -354,20 +354,19 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
 
 static const u8 sSwapArrowTextColors[] = {TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY, TEXT_COLOR_DARK_GRAY};
 
-#define PC_ITEM_ID  0
-#define PC_QUANTITY 1
-// Keep separate item and quantity base addresses for agbcc.
-#define NEW_GAME_PC_ITEMS(i, type) \
-    (*(const u16 *)((const u8 *)&sNewGamePCItems + (type) * sizeof(u16) + (i) * sizeof(sNewGamePCItems[0])))
-
 void NewGameInitPCItems(void)
 {
-    u8 i;
+    u8 i = 0;
+    ClearItemSlots(gSaveBlock1Ptr->pcItems, PC_ITEMS_COUNT);
 
-    for (i = 0, ClearItemSlots(gSaveBlock1Ptr->pcItems, PC_ITEMS_COUNT);
-         NEW_GAME_PC_ITEMS(i, PC_ITEM_ID) && NEW_GAME_PC_ITEMS(i, PC_QUANTITY)
-         && AddPCItem(NEW_GAME_PC_ITEMS(i, PC_ITEM_ID), NEW_GAME_PC_ITEMS(i, PC_QUANTITY)) == TRUE; i++)
-        ;
+    while (TRUE)
+    {
+        if (sNewGamePCItems[i][0] == ITEM_NONE || sNewGamePCItems[i][1] == 0)
+            break;
+        if (AddPCItem(sNewGamePCItems[i][0], sNewGamePCItems[i][1]) != TRUE)
+            break;
+        i++;
+    }
 }
 
 void BedroomPC(void)
