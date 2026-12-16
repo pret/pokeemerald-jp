@@ -57,7 +57,6 @@ static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.
 static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
 static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
 
-struct RibbonGfxData { u16 tileNumOffset; u16 palNumOffset; };
 static u32 sRibbonDraw_Total;
 static u32 sRibbonDraw_Current;
 
@@ -157,42 +156,6 @@ static const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
     },
 };
 
-const struct RibbonGfxData sRibbonGfxData[] =
-{
-    {0, 0},
-    {1, 0},
-    {2, 0},
-    {3, 0},
-    {4, 0},
-    {1, 1},
-    {2, 1},
-    {3, 1},
-    {4, 1},
-    {1, 2},
-    {2, 2},
-    {3, 2},
-    {4, 2},
-    {1, 3},
-    {2, 3},
-    {3, 3},
-    {4, 3},
-    {1, 4},
-    {2, 4},
-    {3, 4},
-    {4, 4},
-    {5, 0},
-    {6, 0},
-    {7, 1},
-    {8, 2},
-    {9, 1},
-    {9, 3},
-    {9, 4},
-    {10, 3},
-    {10, 4},
-    {11, 0},
-    {11, 1},
-};
-
 #define GFXTAG_RIBBON_ICONS_BIG 9
 
 #define PALTAG_RIBBON_ICONS_1 15
@@ -200,6 +163,66 @@ const struct RibbonGfxData sRibbonGfxData[] =
 #define PALTAG_RIBBON_ICONS_3 17
 #define PALTAG_RIBBON_ICONS_4 18
 #define PALTAG_RIBBON_ICONS_5 19
+
+// Below correspond to a ribbon icon in ribbons/icons.png and ribbons/icons_big.png; 0 at top, 11 at bottom
+enum {
+    RIBBONGFX_CHAMPION,
+    RIBBONGFX_CONTEST_NORMAL,
+    RIBBONGFX_CONTEST_SUPER,
+    RIBBONGFX_CONTEST_HYPER,
+    RIBBONGFX_CONTEST_MASTER,
+    RIBBONGFX_WINNING,
+    RIBBONGFX_VICTORY,
+    RIBBONGFX_ARTIST,
+    RIBBONGFX_EFFORT,
+    RIBBONGFX_GIFT_1,
+    RIBBONGFX_GIFT_2,
+    RIBBONGFX_GIFT_3,
+};
+
+#define TO_PAL_OFFSET(palNum) ((palNum) - PALTAG_RIBBON_ICONS_1)
+
+struct
+{
+    u16 tileNumOffset;
+    u16 palNumOffset;
+} static const sRibbonGfxData[] =
+{
+    [CHAMPION_RIBBON]      = { RIBBONGFX_CHAMPION,       TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [COOL_RIBBON_NORMAL]   = { RIBBONGFX_CONTEST_NORMAL, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [COOL_RIBBON_SUPER]    = { RIBBONGFX_CONTEST_SUPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [COOL_RIBBON_HYPER]    = { RIBBONGFX_CONTEST_HYPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [COOL_RIBBON_MASTER]   = { RIBBONGFX_CONTEST_MASTER, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [BEAUTY_RIBBON_NORMAL] = { RIBBONGFX_CONTEST_NORMAL, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [BEAUTY_RIBBON_SUPER]  = { RIBBONGFX_CONTEST_SUPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [BEAUTY_RIBBON_HYPER]  = { RIBBONGFX_CONTEST_HYPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [BEAUTY_RIBBON_MASTER] = { RIBBONGFX_CONTEST_MASTER, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [CUTE_RIBBON_NORMAL]   = { RIBBONGFX_CONTEST_NORMAL, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_3)},
+    [CUTE_RIBBON_SUPER]    = { RIBBONGFX_CONTEST_SUPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_3)},
+    [CUTE_RIBBON_HYPER]    = { RIBBONGFX_CONTEST_HYPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_3)},
+    [CUTE_RIBBON_MASTER]   = { RIBBONGFX_CONTEST_MASTER, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_3)},
+    [SMART_RIBBON_NORMAL]  = { RIBBONGFX_CONTEST_NORMAL, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [SMART_RIBBON_SUPER]   = { RIBBONGFX_CONTEST_SUPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [SMART_RIBBON_HYPER]   = { RIBBONGFX_CONTEST_HYPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [SMART_RIBBON_MASTER]  = { RIBBONGFX_CONTEST_MASTER, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [TOUGH_RIBBON_NORMAL]  = { RIBBONGFX_CONTEST_NORMAL, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [TOUGH_RIBBON_SUPER]   = { RIBBONGFX_CONTEST_SUPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [TOUGH_RIBBON_HYPER]   = { RIBBONGFX_CONTEST_HYPER,  TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [TOUGH_RIBBON_MASTER]  = { RIBBONGFX_CONTEST_MASTER, TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [WINNING_RIBBON]       = { RIBBONGFX_WINNING,        TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [VICTORY_RIBBON]       = { RIBBONGFX_VICTORY,        TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [ARTIST_RIBBON]        = { RIBBONGFX_ARTIST,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [EFFORT_RIBBON]        = { RIBBONGFX_EFFORT,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_3)},
+    [MARINE_RIBBON]        = { RIBBONGFX_GIFT_1,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+    [LAND_RIBBON]          = { RIBBONGFX_GIFT_1,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [SKY_RIBBON]           = { RIBBONGFX_GIFT_1,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [COUNTRY_RIBBON]       = { RIBBONGFX_GIFT_2,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_4)},
+    [NATIONAL_RIBBON]      = { RIBBONGFX_GIFT_2,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_5)},
+    [EARTH_RIBBON]         = { RIBBONGFX_GIFT_3,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_1)},
+    [WORLD_RIBBON]         = { RIBBONGFX_GIFT_3,         TO_PAL_OFFSET(PALTAG_RIBBON_ICONS_2)},
+};
+
+#undef TO_PAL_OFFSET
 
 static const struct CompressedSpriteSheet sSpriteSheet_RibbonIconsBig =
 {
@@ -727,7 +750,7 @@ static bool32 GetCurrentLoopedTaskActive(void)
     return IsLoopedTaskActive(menu->loopedTaskId);
 }
 
-u32 LoopedTask_OpenRibbonsSummaryMenu(s32 state)
+static u32 LoopedTask_OpenRibbonsSummaryMenu(s32 state)
 {
     struct Pokenav_RibbonsSummaryMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_SUMMARY_MENU);
     switch (state)
@@ -954,7 +977,7 @@ static void AddRibbonCountWindow(struct Pokenav_RibbonsSummaryMenu *menu)
     PrintCurrentMonRibbonCount(menu);
 }
 
-void PrintCurrentMonRibbonCount(struct Pokenav_RibbonsSummaryMenu *menu)
+static void PrintCurrentMonRibbonCount(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     u8 color[3];
     memcpy(color, sPlayerNameTextColors, 3);
@@ -968,7 +991,7 @@ void PrintCurrentMonRibbonCount(struct Pokenav_RibbonsSummaryMenu *menu)
     CopyWindowToVram(menu->ribbonCountWindowId, COPYWIN_GFX);
 }
 
-void PrintRibbonNameAndDescription(struct Pokenav_RibbonsSummaryMenu *menu)
+static void PrintRibbonNameAndDescription(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     s32 i;
     u32 ribbonId = GetRibbonId();
@@ -1009,14 +1032,14 @@ static void AddRibbonSummaryMonNameWindow(struct Pokenav_RibbonsSummaryMenu *men
     PrintRibbbonsSummaryMonInfo(menu);
 }
 
-void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *menu)
+static void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     u8 level;
     u8 gender;
     const u8 *genderTxt;
 
     GetMonNicknameLevelGender(gStringVar3, &level, &gender);
-    StringCopyPadded(gStringVar1, gStringVar3, CHAR_SPACE, 5);
+    StringCopyPadded(gStringVar1, gStringVar3, CHAR_SPACE, POKEMON_NAME_LENGTH);
     ConvertIntToDecimalStringN(gStringVar3, level, STR_CONV_MODE_LEFT_ALIGN, 3);
     StringCopyPadded(gStringVar2, gStringVar3, CHAR_SPACE, 3);
     DynamicPlaceholderTextUtil_Reset();
@@ -1040,7 +1063,7 @@ void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *menu)
     CopyWindowToVram(menu->nameWindowId, COPYWIN_GFX);
 }
 
-void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *menu)
+static void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     menu->listIdxWindowId = AddWindow(&sRibbonMonListIndexWindowTemplate[0]);
     menu->listCountWindowId = AddWindow(&sRibbonMonListIndexWindowTemplate[1]);
@@ -1057,13 +1080,13 @@ static void PrintRibbonsMonListCount(s32 id)
     u8 windowId = id;
 
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
-    gStringVar1[0] = 0xBA;
+    gStringVar1[0] = CHAR_SLASH;
     ConvertIntToDecimalStringN(&gStringVar1[1], GetRibbonsSummaryMonListCount(), STR_CONV_MODE_RIGHT_ALIGN, 3);
-    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, 0, 2, 0xFF, NULL);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, 0, 2, TEXT_SKIP_DRAW, NULL);
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-void PrintRibbonsMonListIndex(struct Pokenav_RibbonsSummaryMenu *menu)
+static void PrintRibbonsMonListIndex(struct Pokenav_RibbonsSummaryMenu *menu)
 {
     u32 id = GetRibbonsSummaryCurrentIndex() + 1;
     ConvertIntToDecimalStringN(gStringVar1, id, STR_CONV_MODE_RIGHT_ALIGN, 3);
@@ -1196,26 +1219,6 @@ static void DrawRibbonSmall(u32 i, u32 ribbonId)
     BufferSmallRibbonGfxData(bgData, ribbonId);
     CopyToBgTilemapBufferRect(1, bgData, destX, destY, 2, 2);
 }
-
-// Below correspond to a ribbon icon in ribbons/icons.png and ribbons/icons_big.png; 0 at top, 11 at bottom
-enum {
-    RIBBONGFX_CHAMPION,
-    RIBBONGFX_CONTEST_NORMAL,
-    RIBBONGFX_CONTEST_SUPER,
-    RIBBONGFX_CONTEST_HYPER,
-    RIBBONGFX_CONTEST_MASTER,
-    RIBBONGFX_WINNING,
-    RIBBONGFX_VICTORY,
-    RIBBONGFX_ARTIST,
-    RIBBONGFX_EFFORT,
-    RIBBONGFX_GIFT_1,
-    RIBBONGFX_GIFT_2,
-    RIBBONGFX_GIFT_3,
-};
-
-#define TO_PAL_OFFSET(palNum) ((palNum) - PALTAG_RIBBON_ICONS_1)
-
-#undef TO_PAL_OFFSET
 
 static void BufferSmallRibbonGfxData(u16 *dst, u32 ribbonId)
 {
