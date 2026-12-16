@@ -278,13 +278,8 @@ ifeq ($(NODEP),1)
 $(DATA_ASM_BUILDDIR)/sound_data.o: $(DIRECT_SOUND_BINS)
 endif
 
-$(MID_SRCS:.mid=.s): audio_rules.mk $(MID) | tools
-$(MID_OBJS): sound/MPlayDef.s audio_rules.mk Makefile | tools
-$(DIRECT_SOUND_BINS): audio_rules.mk $(WAV2AGB) | tools
-
-# Allow a direct 'make generated' before any host executables exist.
-$(AUTO_GEN_TARGETS): | tools
-
+# NOTE: Tools must have been built prior (FIXME)
+# so you can't really call this rule directly
 generated: $(AUTO_GEN_TARGETS)
 	@: # Silence the "Nothing to be done for `generated'" message, which some people were confusing for an error.
 
@@ -294,13 +289,13 @@ generated: $(AUTO_GEN_TARGETS)
 %.pal: ;
 %.wav: ;
 
-%.1bpp:   %.png $(GFX)  ; $(GFX) $< $@
-%.4bpp:   %.png $(GFX)  ; $(GFX) $< $@
-%.8bpp:   %.png $(GFX)  ; $(GFX) $< $@
-%.gbapal: %.pal $(GFX)  ; $(GFX) $< $@
-%.gbapal: %.png $(GFX)  ; $(GFX) $< $@
-%.lz:     %     $(GFX)  ; $(GFX) $< $@
-%.rl:     %     $(GFX)  ; $(GFX) $< $@
+%.1bpp:   %.png  ; $(GFX) $< $@
+%.4bpp:   %.png  ; $(GFX) $< $@
+%.8bpp:   %.png  ; $(GFX) $< $@
+%.gbapal: %.pal  ; $(GFX) $< $@
+%.gbapal: %.png  ; $(GFX) $< $@
+%.lz:     %      ; $(GFX) $< $@
+%.rl:     %      ; $(GFX) $< $@
 
 clean-generated:
 	@rm -f $(AUTO_GEN_TARGETS)
@@ -328,8 +323,8 @@ endif
 # It doesn't look like $(shell) can be deferred so there might not be a better way (Icedude_907: there is soon).
 
 $(OBJS): Makefile
-$(C_OBJS) $(C_ASM_OBJS) $(DATA_ASM_OBJS): charmap.txt $(PREPROC)
-$(OBJS:.o=.d): Makefile $(SCANINC)
+$(C_OBJS) $(C_ASM_OBJS) $(DATA_ASM_OBJS): charmap.txt
+$(OBJS:.o=.d): Makefile
 $(C_BUILDDIR)/%.o: $(C_SUBDIR)/%.c
 ifneq ($(KEEP_TEMPS),1)
 	@echo "$(CC1) <flags> -o $@ $<"
@@ -378,13 +373,13 @@ ifneq ($(NODEP),1)
 -include $(addprefix $(OBJ_DIR)/,$(DATA_ASM_SRCS:.s=.d))
 endif
 
-$(OBJ_DIR)/sym_bss.ld: sym_bss.txt $(RAMSCRGEN)
+$(OBJ_DIR)/sym_bss.ld: sym_bss.txt
 	$(RAMSCRGEN) .bss $< JAPANESE > $@
 
-$(OBJ_DIR)/sym_common.ld: sym_common.txt $(RAMSCRGEN) $(C_OBJS) $(wildcard common_syms/*.txt)
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJS) $(wildcard common_syms/*.txt)
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
-$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN)
+$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt
 	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
 
 # HINT: The '-x' prevents GCC from erroring on '-E' being used with a
@@ -405,7 +400,7 @@ LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_
 C_LIBC_OBJS := $(addprefix $(OBJ_DIR)/,$(C_LIBC_SRCS:.c=.o))
 OLD_AGBCC := $(TOOLS_DIR)/agbcc/bin/old_agbcc$(EXE)
 $(shell mkdir -p $(sort $(dir $(C_LIBC_OBJS))))
-$(C_LIBC_OBJS): Makefile $(OLD_AGBCC) $(PREPROC)
+$(C_LIBC_OBJS): Makefile $(OLD_AGBCC)
 $(C_BUILDDIR)/libc/%.o: CC1 := $(OLD_AGBCC)
 $(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
 $(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc/include -nostdinc -undef
@@ -457,7 +452,7 @@ $(SYSCALL_LIB) $(C_SYSCALL_LIB): libagbsyscall
 
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
-$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) $(SYSCALL_LIB) $(JP_LIBS) $(FIX)
+$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) $(SYSCALL_LIB) $(JP_LIBS)
 	@cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB) | grep -v '^ *_'
 	@echo "cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ <objs> <libs>"
 ifeq ($(MODERN),0)

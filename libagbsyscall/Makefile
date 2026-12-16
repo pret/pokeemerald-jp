@@ -110,7 +110,7 @@ clean:
 $(LIB): $(ASM_OBJS)
 	$(AR) $(ARFLAGS) $@ $^
 
-$(ASM_OBJS): libagbsyscall.s ../constants/gba_constants.inc ../asm/macros/function.inc
+$(ASM_OBJS): libagbsyscall.s
 	$(AS) $(ASFLAGS) --defsym L_$(*F)=1 -o $@ $<
 
 # Optional C replacements for the JP NONMATCHING build.

@@ -18,7 +18,5 @@ tools: $(TOOLDIRS)
 $(TOOLDIRS):
 	@$(MAKE) -C $@
 
-$(foreach tool,$(TOOLDIRS),$(eval $(tool)/$(notdir $(tool))$(EXE): $(tool)))
-
 clean-tools:
 	@$(foreach tooldir,$(TOOLDIRS),$(MAKE) clean -C $(tooldir);)

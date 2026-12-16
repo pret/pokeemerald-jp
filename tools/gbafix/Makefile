@@ -12,7 +12,7 @@ endif
 all: gbafix$(EXE)
 	@:
 
-gbafix$(EXE): $(SRCS) elf.h
+gbafix$(EXE): $(SRCS)
 	$(CC) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:
