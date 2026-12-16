@@ -1033,7 +1033,7 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
     s32 i;
     u16 palOffset;
     register u32 palBase asm("r6");
-    register void **sprites asm("r0");
+    void **sprites;
     void *volatile *slot;
     register const u32 *pal asm("r0");
 
@@ -1065,7 +1065,6 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
 
         palOffset = OBJ_PLTT_OFFSET + palBase;
         pal = gSubstituteDollPal;
-        asm("" : "+r"(pal) : "r"(palOffset));
         LoadCompressedPalette(pal, palOffset, PLTT_SIZE_4BPP);
     }
     else

@@ -583,7 +583,6 @@ struct StatFractions
 {
     u8 dividend;
     u8 divisor;
-    u16 filler;
 };
 
 static const struct StatFractions sAccuracyStageRatios[] =
@@ -3421,7 +3420,7 @@ static void Cmd_getexp(void)
                     gBattleTextBuff1[1] = B_BUFF_MON_NICK_WITH_PREFIX;
                     gBattleTextBuff1[2] = gBattleStruct->expGetterBattlerId;
                     gBattleTextBuff1[3] = gBattleStruct->expGetterMonId;
-                    gBattleTextBuff1[4] = 0;
+                    gBattleTextBuff1[4] = B_BUFF_STRING;
                     gBattleTextBuff1[5] = i;
                     gBattleTextBuff1[6] = (i & 0xFF00) >> 8;
                     gBattleTextBuff1[7] = B_BUFF_EOS;
@@ -6112,7 +6111,7 @@ static void DrawLevelUpBannerText(void)
     *(txtPtr)++ = CHAR_LV_2;
 
     txtPtr = ConvertIntToDecimalStringN(txtPtr, monLevel, STR_CONV_MODE_RIGHT_ALIGN, 3);
-    txtPtr = StringFill(txtPtr, 0, 1);
+    txtPtr = StringFill(txtPtr, CHAR_SPACE, 1);
 
     if (monGender != MON_GENDERLESS)
     {

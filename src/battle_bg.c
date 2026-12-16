@@ -1078,8 +1078,8 @@ void InitLinkBattleVsScreen(u8 taskId)
         {
             // JP tail: gTasks[taskId].data[0]++, using taskData (r6) + taskId (r7).
             u8 *taskBase = (u8 *)gTasks;
-            u8 *task = taskBase + ((taskData + taskId) << 3);
-            *(u16 *)(task + offsetof(struct Task, data)) += 1;
+            struct Task *task = (struct Task *)(taskBase + ((taskData + taskId) << 3));
+            task->data[0]++;
         }
         break;
     case 1:
