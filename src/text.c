@@ -1008,7 +1008,6 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
     int temp;
     int temp2;
     u8 line;
-    int strPos;
     u8 lineWidths[8];
     const u8 *strLocal;
 
@@ -1018,11 +1017,11 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
     width = 0;
     line = 0;
     strLocal = str;
-    strPos = 0;
+    i = 0;
 
     do
     {
-        temp = strLocal[strPos++];
+        temp = strLocal[i++];
         switch (temp)
         {
         case CHAR_NEWLINE:
@@ -1032,14 +1031,14 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             line++;
             break;
         case EXT_CTRL_CODE_BEGIN:
-            temp2 = strLocal[strPos++];
+            temp2 = strLocal[i++];
             switch (temp2)
             {
             case EXT_CTRL_CODE_COLOR_HIGHLIGHT_SHADOW:
-                ++strPos;
+                i++;
             case EXT_CTRL_CODE_PLAY_BGM:
             case EXT_CTRL_CODE_PLAY_SE:
-                ++strPos;
+                i++;
             case EXT_CTRL_CODE_COLOR:
             case EXT_CTRL_CODE_HIGHLIGHT:
             case EXT_CTRL_CODE_SHADOW:
@@ -1053,7 +1052,7 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
             case EXT_CTRL_CODE_MIN_LETTER_SPACING:
-                ++strPos;
+                i++;
                 break;
             case EXT_CTRL_CODE_RESET_FONT:
             case EXT_CTRL_CODE_PAUSE_UNTIL_PRESS:
@@ -1067,24 +1066,25 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             break;
         case CHAR_DYNAMIC:
         case PLACEHOLDER_BEGIN:
-            ++strPos;
+            i++;
             break;
         case CHAR_PROMPT_SCROLL:
         case CHAR_PROMPT_CLEAR:
             break;
         case CHAR_KEYPAD_ICON:
         case CHAR_EXTRA_SYMBOL:
-            ++strPos;
+            i++;
         default:
-            ++width;
+            width++;
             break;
         }
     } while (temp != EOS);
 
-    for (width = 0, strPos = 0; strPos < 8; ++strPos)
+    width = 0;
+    for (i = 0; i < (int)ARRAY_COUNT(lineWidths); i++)
     {
-        if (width < lineWidths[strPos])
-            width = lineWidths[strPos];
+        if (width < lineWidths[i])
+            width = lineWidths[i];
     }
 
     return (u8)(GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + letterSpacing) * width;
