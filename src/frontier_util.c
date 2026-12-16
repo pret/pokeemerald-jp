@@ -84,13 +84,13 @@ static void CopyFrontierBrainText(bool8 playerWonText);
 // const rom data
 static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] =
 {
-    [FRONTIER_FACILITY_TOWER] = {35, 70, 35, 1},
-    [FRONTIER_FACILITY_DOME] = {4, 9, 5, 0},
-    [FRONTIER_FACILITY_PALACE] = {21, 42, 21, 1},
-    [FRONTIER_FACILITY_ARENA] = {28, 56, 28, 1},
-    [FRONTIER_FACILITY_FACTORY] = {21, 42, 21, 1},
-    [FRONTIER_FACILITY_PIKE] = {28, 140, 56, 1},
-    [FRONTIER_FACILITY_PYRAMID] = {21, 70, 35, 0},
+    [FRONTIER_FACILITY_TOWER]   = {35,  70, 35, 1},
+    [FRONTIER_FACILITY_DOME]    = { 4,   9,  5, 0},
+    [FRONTIER_FACILITY_PALACE]  = {21,  42, 21, 1},
+    [FRONTIER_FACILITY_ARENA]   = {28,  56, 28, 1},
+    [FRONTIER_FACILITY_FACTORY] = {21,  42, 21, 1},
+    [FRONTIER_FACILITY_PIKE]    = {28, 140, 56, 1},
+    [FRONTIER_FACILITY_PYRAMID] = {21,  70, 35, 0},
 };
 
 static const struct FrontierBrainMon sFrontierBrainsMons[][2][FRONTIER_PARTY_SIZE] =
@@ -594,40 +594,40 @@ static const u8 sBattlePointAwards[][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUN
 // First bit is has battled them before and not won yet, second bit is has battled them and won (obtained a Symbol)
 static const u16 sBattledBrainBitFlags[NUM_FRONTIER_FACILITIES][2] =
 {
-    [FRONTIER_FACILITY_TOWER] = {1 << 0, 1 << 1},
-    [FRONTIER_FACILITY_DOME] = {1 << 2, 1 << 3},
-    [FRONTIER_FACILITY_PALACE] = {1 << 4, 1 << 5},
-    [FRONTIER_FACILITY_ARENA] = {1 << 6, 1 << 7},
+    [FRONTIER_FACILITY_TOWER]   = {1 << 0, 1 << 1},
+    [FRONTIER_FACILITY_DOME]    = {1 << 2, 1 << 3},
+    [FRONTIER_FACILITY_PALACE]  = {1 << 4, 1 << 5},
+    [FRONTIER_FACILITY_ARENA]   = {1 << 6, 1 << 7},
     [FRONTIER_FACILITY_FACTORY] = {1 << 8, 1 << 9},
-    [FRONTIER_FACILITY_PIKE] = {1 << 10, 1 << 11},
+    [FRONTIER_FACILITY_PIKE]    = {1 << 10, 1 << 11},
     [FRONTIER_FACILITY_PYRAMID] = {1 << 12, 1 << 13},
 };
 
 static void (*const sFrontierUtilFuncs[])(void) =
 {
-    [FRONTIER_UTIL_FUNC_GET_STATUS] = GetChallengeStatus,
-    [FRONTIER_UTIL_FUNC_GET_DATA] = GetFrontierData,
-    [FRONTIER_UTIL_FUNC_SET_DATA] = SetFrontierData,
-    [FRONTIER_UTIL_FUNC_SET_PARTY_ORDER] = SetSelectedPartyOrder,
-    [FRONTIER_UTIL_FUNC_SOFT_RESET] = DoSoftReset_,
-    [FRONTIER_UTIL_FUNC_SET_TRAINERS] = SetFrontierTrainers,
-    [FRONTIER_UTIL_FUNC_SAVE_PARTY] = SaveSelectedParty,
-    [FRONTIER_UTIL_FUNC_RESULTS_WINDOW] = ShowFacilityResultsWindow,
-    [FRONTIER_UTIL_FUNC_CHECK_AIR_TV_SHOW] = CheckPutFrontierTVShowOnAir,
-    [FRONTIER_UTIL_FUNC_GET_BRAIN_STATUS] = Script_GetFrontierBrainStatus,
-    [FRONTIER_UTIL_FUNC_IS_BRAIN] = IsTrainerFrontierBrain,
-    [FRONTIER_UTIL_FUNC_GIVE_BATTLE_POINTS] = GiveBattlePoints,
-    [FRONTIER_UTIL_FUNC_GET_FACILITY_SYMBOLS] = GetFacilitySymbolCount,
-    [FRONTIER_UTIL_FUNC_GIVE_FACILITY_SYMBOL] = GiveFacilitySymbol,
-    [FRONTIER_UTIL_FUNC_CHECK_BATTLE_TYPE] = CheckBattleTypeFlag,
-    [FRONTIER_UTIL_FUNC_CHECK_INELIGIBLE] = CheckPartyIneligibility,
-    [FRONTIER_UTIL_FUNC_CHECK_VISIT_TRAINER] = ValidateVisitingTrainer,
-    [FRONTIER_UTIL_FUNC_INCREMENT_STREAK] = IncrementWinStreak,
-    [FRONTIER_UTIL_FUNC_RESTORE_HELD_ITEMS] = RestoreHeldItems,
-    [FRONTIER_UTIL_FUNC_SAVE_BATTLE] = SaveRecordBattle,
-    [FRONTIER_UTIL_FUNC_BUFFER_TRAINER_NAME] = BufferFrontierTrainerName,
-    [FRONTIER_UTIL_FUNC_RESET_SKETCH_MOVES] = ResetSketchedMoves,
-    [FRONTIER_UTIL_FUNC_SET_BRAIN_OBJECT] = SetFacilityBrainObjectEvent,
+    [FRONTIER_UTIL_FUNC_GET_STATUS]            = GetChallengeStatus,
+    [FRONTIER_UTIL_FUNC_GET_DATA]              = GetFrontierData,
+    [FRONTIER_UTIL_FUNC_SET_DATA]              = SetFrontierData,
+    [FRONTIER_UTIL_FUNC_SET_PARTY_ORDER]       = SetSelectedPartyOrder,
+    [FRONTIER_UTIL_FUNC_SOFT_RESET]            = DoSoftReset_,
+    [FRONTIER_UTIL_FUNC_SET_TRAINERS]          = SetFrontierTrainers,
+    [FRONTIER_UTIL_FUNC_SAVE_PARTY]            = SaveSelectedParty,
+    [FRONTIER_UTIL_FUNC_RESULTS_WINDOW]        = ShowFacilityResultsWindow,
+    [FRONTIER_UTIL_FUNC_CHECK_AIR_TV_SHOW]     = CheckPutFrontierTVShowOnAir,
+    [FRONTIER_UTIL_FUNC_GET_BRAIN_STATUS]      = Script_GetFrontierBrainStatus,
+    [FRONTIER_UTIL_FUNC_IS_BRAIN]              = IsTrainerFrontierBrain,
+    [FRONTIER_UTIL_FUNC_GIVE_BATTLE_POINTS]    = GiveBattlePoints,
+    [FRONTIER_UTIL_FUNC_GET_FACILITY_SYMBOLS]  = GetFacilitySymbolCount,
+    [FRONTIER_UTIL_FUNC_GIVE_FACILITY_SYMBOL]  = GiveFacilitySymbol,
+    [FRONTIER_UTIL_FUNC_CHECK_BATTLE_TYPE]     = CheckBattleTypeFlag,
+    [FRONTIER_UTIL_FUNC_CHECK_INELIGIBLE]      = CheckPartyIneligibility,
+    [FRONTIER_UTIL_FUNC_CHECK_VISIT_TRAINER]   = ValidateVisitingTrainer,
+    [FRONTIER_UTIL_FUNC_INCREMENT_STREAK]      = IncrementWinStreak,
+    [FRONTIER_UTIL_FUNC_RESTORE_HELD_ITEMS]    = RestoreHeldItems,
+    [FRONTIER_UTIL_FUNC_SAVE_BATTLE]           = SaveRecordBattle,
+    [FRONTIER_UTIL_FUNC_BUFFER_TRAINER_NAME]   = BufferFrontierTrainerName,
+    [FRONTIER_UTIL_FUNC_RESET_SKETCH_MOVES]    = ResetSketchedMoves,
+    [FRONTIER_UTIL_FUNC_SET_BRAIN_OBJECT]      = SetFacilityBrainObjectEvent,
 };
 
 static const struct WindowTemplate sTowerResultsWindowTemplate =
@@ -779,16 +779,16 @@ const u16 gFrontierBannedSpecies[] =
 
 static const u8 *const sRecordsWindowChallengeTexts[][2] =
 {
-    [RANKING_HALL_TOWER_SINGLES] = {gText_BattleTower,  gText_FacilitySingle},
-    [RANKING_HALL_TOWER_DOUBLES] = {gText_BattleTower,  gText_FacilityDouble},
-    [RANKING_HALL_TOWER_MULTIS]  = {gText_BattleTower,  gText_FacilityMulti},
+    [RANKING_HALL_TOWER_SINGLES] = {gText_BattleTower,   gText_FacilitySingle},
+    [RANKING_HALL_TOWER_DOUBLES] = {gText_BattleTower,   gText_FacilityDouble},
+    [RANKING_HALL_TOWER_MULTIS]  = {gText_BattleTower,   gText_FacilityMulti},
     [RANKING_HALL_DOME]          = {gText_BattleDome,    gText_FacilitySingle},
     [RANKING_HALL_PALACE]        = {gText_BattlePalace,  gText_FacilitySingle},
     [RANKING_HALL_ARENA]         = {gText_BattleArena,   gText_Facility},
     [RANKING_HALL_FACTORY]       = {gText_BattleFactory, gText_FacilitySingle},
     [RANKING_HALL_PIKE]          = {gText_BattlePike,    gText_Facility},
     [RANKING_HALL_PYRAMID]       = {gText_BattlePyramid, gText_Facility},
-    [RANKING_HALL_TOWER_LINK]    = {gText_BattleTower,  gText_FacilityLink},
+    [RANKING_HALL_TOWER_LINK]    = {gText_BattleTower,   gText_FacilityLink},
 };
 
 ALIGNED(4) const u8 gText_RecordsLv50[] = _("　レベル50");

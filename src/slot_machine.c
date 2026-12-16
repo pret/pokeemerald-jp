@@ -7862,19 +7862,12 @@ static const struct SpriteSheet sSlotMachineSpriteSheets[22] =
 static const u8 *const sReelBackground_Tilemap = gSlotMachineReelBackground_Tilemap;
 
 const u16 gSlotMachineReelSymbols_Pal[] = INCGFX_U16("graphics/slot_machine/reel_symbols/1.png", ".gbapal");
-
 const u16 gSlotMachineReelTimePikachu_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_pikachu.png", ".gbapal");
-
 const u16 gSlotMachineReelTimeMisc_Pal[] = INCGFX_U16("graphics/slot_machine/shadow.png", ".gbapal");
-
 const u16 gSlotMachineReelTimeMachine_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_machine.png", ".gbapal");
-
 const u16 gSlotMachineMisc_Pal[] = INCGFX_U16("graphics/slot_machine/smoke.png", ".gbapal");
-
 const u16 gSlotMachineReelTimeExplosion_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_explosion/0.png", ".gbapal");
-
 const u16 gSlotMachineDigitalDisplay_Pal[] = INCGFX_U16("graphics/slot_machine/digital_display.png", ".gbapal");
-
 const u16 gSlotMachineMenu_Pal[] = INCGFX_U16("graphics/slot_machine/menu.png", ".gbapal");
 
 static const u16 sUnusedColors[] =
@@ -7980,14 +7973,13 @@ const u32 gSlotMachineDigitalDisplay_Gfx[] = INCGFX_U32("graphics/slot_machine/d
 static const u32 sReelTimeGfx[] = INCGFX_U32("graphics/slot_machine/reel_time_gfx.4bpp", ".lz"); // reel_time_machine and reel_time_pikachu
 
 const u32 gSlotMachineMenu_Gfx[] = INCGFX_U32("graphics/slot_machine/menu.png", ".4bpp.lz");
-
 const u16 gSlotMachineMenu_Tilemap[] = INCBIN_U16("graphics/slot_machine/menu.bin");
 
 static const u16 sReelTimeWindow_Tilemap[] = INCBIN_U16("graphics/slot_machine/reel_time_window.bin");
 
 const u16 gSlotMachineInfoBox_Tilemap[] = INCBIN_U16("graphics/slot_machine/info_box.bin");
 
-static const u16 sEmptyTilemap[] = {0};
+static const u16 sEmptyTilemap[] =  {0};
 
 const u8 gText_QuitTheGame[] = _("ゲームを　やめますか？");
 const u8 gText_YouveGot9999Coins[] = _("コインが　9999まい\nたまって　います");

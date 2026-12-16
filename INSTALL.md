@@ -501,7 +501,7 @@ Replace `<output of nproc>` with the number that the `nproc` command returned.
 
 For contributing, or if you'd simply like to verify that your ROM is identical to the original game, run:
 ```bash
-	make compare
+make compare
 ```
 If it matches, you will see the following at the end of the output:
 ```bash

@@ -252,7 +252,7 @@ void sio32intr_clock_slave(void)
         }
         else
             REG_SIODATA32 = 0x80000000;
-        }
+    }
     else if (gSTWIStatus->state == S_TxACK)
     {
         if (regSIODATA32 == 0x80000000)

@@ -104,101 +104,57 @@ const u8 gText_DefaultNameYuume[] = __("ユウメ$$$");
 
 const u8 gText_ThisIsAPokemon[] = _("ポケットモンスター\n⋯⋯すなわち　ポケモン{PAUSE 96}\p");
 const u8 gText_5MarksPokemon[] = _("？？？？？ポケモン");
-
 const u8 gText_UnkHeight[] = _("？？？,？m");
-
 const u8 gText_UnkWeight[] = _("？？？,？kg");
-
 const u8 gText_EmptyPkmnCategory[] = _("　　　　　ポケモン");
-
 const u8 gText_EmptyHeight[] = _("　　　,　m");
-
 const u8 gText_EmptyWeight[] = _("　　　,　kg");
-
 const u8 gText_EmptyPokedexInfo1[] = _("の");
-
 const u8 gText_CryOf[] = _("なきごえ");
-
 const u8 gText_EmptyPokedexInfo2[] = _("と");
-
 const u8 gText_SizeComparedTo[] = _("の　おおきさくらべ");
-
 const u8 gText_PokedexRegistration[] = _("ポケモンずかんの　とうろく　かんりょう！");
 
 const u8 gText_SearchingPleaseWait[] = _("けんさくを　しています⋯⋯");
-
 const u8 gText_SearchCompleted[] = _("けんさくが　しゅうりょう　しました！");
-
 const u8 gText_NoMatchingPkmnWereFound[] = _("がいとう　する　ポケモンは　いませんでした⋯⋯");
 const u8 gText_SearchForPkmnBasedOnParameters[] = _("じょうけんを　していして\nポケモンの　けんさくを　します");
 const u8 gText_SwitchPokedexListings[] = _("ずかんリストの　ならびを　きりかえます");
-
 const u8 gText_ReturnToPokedex[] = _("ずかんに　もどります");
-
 const u8 gText_SelectPokedexMode[] = _("ずかんモードを　してい　します");
-
 const u8 gText_SelectPokedexListingMode[] = _("ずかんの　ならびを　してい　します");
 const u8 gText_ListByFirstLetter[] = _("なまえの　さいしょの　もじを　してい　します\n　/みつけたポケモンのみ");
 const u8 gText_ListByBodyColor[] = _("からだの　いろを　してい　します\n　/みつけたポケモンのみ");
 const u8 gText_ListByType[] = _("タイプを　してい　します\n　/つかまえたポケモンのみ");
 const u8 gText_ExecuteSearchSwitch[] = _("けんさく/きりかえを　じっこうします");
-
 const u8 gText_DexHoennTitle[] = _("ホウエン　ずかん");
-
 const u8 gText_DexNatTitle[] = _("ぜんこく　ずかん");
-
 const u8 gText_DexSortNumericalTitle[] = _("ばんごう　じゅん");
-
 const u8 gText_DexSortAtoZTitle[] = _("ごじゅうおん　じゅん");
-
 const u8 gText_DexSortHeaviestTitle[] = _("おもい　じゅん");
-
 const u8 gText_DexSortLightestTitle[] = _("かるい　じゅん");
-
 const u8 gText_DexSortTallestTitle[] = _("たかい　じゅん");
-
 const u8 gText_DexSortSmallestTitle[] = _("ひくい　じゅん");
-
 const u8 gText_DexSearchAlphaABC[] = _("あいうえお");
-
 const u8 gText_DexSearchAlphaDEF[] = _("かきくけこ");
-
 const u8 gText_DexSearchAlphaGHI[] = _("さしすせそ");
-
 const u8 gText_DexSearchAlphaJKL[] = _("たちつてと");
-
 const u8 gText_DexSearchAlphaMNO[] = _("なにぬねの");
-
 const u8 gText_DexSearchAlphaPQR[] = _("はひふへほ");
-
 const u8 gText_DexSearchAlphaSTU[] = _("まみむめも");
-
 const u8 gText_DexSearchAlphaVWX[] = _("らりるれろ");
-
 const u8 gText_DexSearchAlphaYZ[] = _("やゆよわをん");
-
 const u8 gText_DexSearchColorRed[] = _("あか");
-
 const u8 gText_DexSearchColorBlue[] = _("あお");
-
 const u8 gText_DexSearchColorYellow[] = _("きいろ");
-
 const u8 gText_DexSearchColorGreen[] = _("みどり");
-
 const u8 gText_DexSearchColorBlack[] = _("くろ");
-
 const u8 gText_DexSearchColorBrown[] = _("ちゃいろ");
-
 const u8 gText_DexSearchColorPurple[] = _("むらさき");
-
 const u8 gText_DexSearchColorGray[] = _("はいいろ");
-
 const u8 gText_DexSearchColorWhite[] = _("しろ");
-
 const u8 gText_DexSearchColorPink[] = _("ピンク");
-
 const u8 gText_DexHoennDescription[] = _("ホウエンちほう　ばん　ポケモンずかん");
-
 const u8 gText_DexNatDescription[] = _("ぜんこく　ばん　ポケモンずかん");
 const u8 gText_DexSortNumericalDescription[] = _("ポケモンを\nばんごうじゅんで　ひょうじ　します");
 const u8 gText_DexSortAtoZDescription[] = _("みつけたポケモンの　なまえを\nごじゅうおんじゅんで　ひょうじ　します");
@@ -207,13 +163,10 @@ const u8 gText_DexSortLightestDescription[] = _("つかまえたポケモンを\
 const u8 gText_DexSortTallestDescription[] = _("つかまえたポケモンを\nしんちょうのたかい　じゅんばんで　ひょうじ　します");
 const u8 gText_DexSortSmallestDescription[] = _("つかまえたポケモンを\nしんちょうのひくい　じゅんばんで　ひょうじ　します");
 const u8 gText_DexEmptyString[] = _("");
-
 const u8 gText_DexSearchDontSpecify[] = _("してい　しない");
-
 const u8 gText_DexSearchTypeNone[] = _("なし");
 const u8 gText_SelectorArrow[] = _("▶");
 const u8 gText_EmptySpace[] = _("　"); // Unused
-
 const u8 gText_WelcomeToHOF[] = _("でんどういり　おめでとう！");
 const u8 gText_HOFDexRating[] = _("みつけた　ポケモン　{STR_VAR_1}！\nつかまえた　ポケモン　{STR_VAR_2}！\pオダマキはかせの\nポケモンずかん　ひょうか！\pオダマキ“どれどれ\p");
 const u8 gText_HOFDexSaving[] = _("ここまでの　レポートを　かきしるしています！\nでんげんを　きらないでください");
@@ -226,7 +179,6 @@ const u8 gText_HOFUnusedEmpty[] = _("");
 const u8 gText_Number[] = _("No,");
 const u8 gText_Level[] = _("Lv");
 const u8 gText_IdNumberSlash[] = _("IDNo,/"); // Unused
-
 const u8 gText_Name[] = _("なまえ");
 const u8 gText_IDNumber[] = _("IDNo,");
 const u8 gText_BirchInTrouble[] = _("オダマキはかせが　ピンチだ！\nポケモンを　だして　たすけてあげよう！");
@@ -238,7 +190,6 @@ const u8 gMenuText_Toss[] = _("すてる");
 const u8 gMenuText_Register[] = _("とうろく");
 const u8 gMenuText_Give[] = _("もたせる");
 const u8 gMenuText_CheckTag[] = _("タグをみる");
-
 const u8 gMenuText_Confirm[] = _("けってい");
 const u8 gMenuText_Walk[] = _("おりる");
 const u8 gText_Cancel[] = _("もどる");
@@ -273,11 +224,8 @@ const u8 gText_GoBackPrevMenu[] = _("まえに　もどります！");
 const u8 gText_WhatWouldYouLike[] = _("なにを　しますか？");
 const u8 gMenuText_Give2[] = _("あげる");
 const u8 gText_xVar1[] = _("×{STR_VAR_1}");
-
 const u8 gText_Berry2[] = _("のみ");
-
 const u8 gText_Coins[] = _("{STR_VAR_1}まい");
-
 const u8 gText_CloseBag[] = _("バッグをとじる");
 const u8 gText_Var1IsSelected[] = _("{STR_VAR_1}を\nどうしますか？");
 const u8 gText_CantWriteMail[] = _("ここで　メールを\nかくことは　できません！");
@@ -300,7 +248,6 @@ const u8 gText_ItemFinderOnTop[] = _("マシンが　あしもとで\nすごく�
 const u8 gText_ItemFinderNothing[] = _("⋯⋯　⋯⋯　ふう！\n⋯⋯　なんにも　はんのう　しない{PAUSE_UNTIL_PRESS}");
 const u8 gText_CoinCase[] = _("あなたの　コイン\n{STR_VAR_1}まい{PAUSE_UNTIL_PRESS}");
 const u8 gText_BootedUpTM[] = _("わざマシンを　きどうした！");
-
 const u8 gText_BootedUpHM[] = _("ひでんマシンを　きどうした！");
 const u8 gText_TMHMContainedVar1[] = _("なかには　{STR_VAR_1}が\nきろくされていた！\p{STR_VAR_1}を\nポケモンに　おぼえさせますか？");
 const u8 gText_PlayerUsedVar2[] = _("{PLAYER}は\n{STR_VAR_2}を　つかった！{PAUSE_UNTIL_PRESS}");
@@ -308,9 +255,7 @@ const u8 gText_RepelEffectsLingered[] = _("まだ　まえに　つかった　�
 const u8 gText_UsedVar2WildLured[] = _("{PLAYER}は\n{STR_VAR_2}を　つかった！\pポケモンと\nそうぐう　しやすくなった！{PAUSE_UNTIL_PRESS}");
 const u8 gText_UsedVar2WildRepelled[] = _("{PLAYER}は\n{STR_VAR_2}を　つかった！\pポケモンと\nそうぐう　しにくくなった！{PAUSE_UNTIL_PRESS}");
 const u8 gText_BoxFull[] = _("ボックスが　いっぱい　です！{PAUSE_UNTIL_PRESS}");
-
 const u8 gText_PowderQty[] = _("こなの　りょう　{STR_VAR_1}{PAUSE_UNTIL_PRESS}");
-
 const u8 gText_TheField[] = _("フィールド");
 const u8 gText_TheBattle[] = _("せんとう");
 const u8 gText_ThePokemonList[] = _("ポケモンリスト");
@@ -363,7 +308,6 @@ const u8 gBerryFirmnessString_SuperHard[] = _("とてつもなく　かたい");
 
 const u8 gText_NumberVar1Var2[] = _("{NO}{STR_VAR_1}　{STR_VAR_2}");
 const u8 gText_BerryTag[] = _("きのみのタグ");
-
 const u8 gText_RedPokeblock[] = _("あかいポロック");
 const u8 gText_BluePokeblock[] = _("あおいポロック");
 const u8 gText_PinkPokeblock[] = _("ももいろポロック");
@@ -378,7 +322,6 @@ const u8 gText_GrayPokeblock[] = _("はいいろポロック");
 const u8 gText_BlackPokeblock[] = _("くろいポロック");
 const u8 gText_WhitePokeblock[] = _("しろいポロック");
 const u8 gText_GoldPokeblock[] = _("きんいろポロック");
-
 const u8 gText_Spicy[] = _("からい");
 const u8 gText_Dry[] = _("しぶい");
 const u8 gText_Sweet[] = _("あまい");
@@ -396,9 +339,7 @@ const u8 gText_Var1DisdainfullyAteVar2[] = _("{STR_VAR_1}は　{STR_VAR_2}を\n�
 const u8 gText_ShopBuy[] = _("かいに　きた");
 const u8 gText_ShopSell[] = _("うりに　きた");
 const u8 gText_ShopQuit[] = _("なんでもないです");
-
 const u8 gText_InBagVar1[] = _("もってるかず　{STR_VAR_1}コ");
-
 const u8 gText_QuitShopping[] = _("かいもの　を　やめます");
 const u8 gText_Var1CertainlyHowMany[] = _("{STR_VAR_1}　を\nいくつ　おかいあげに　なりますか？");
 const u8 gText_Var1CertainlyHowMany2[] = _("{STR_VAR_1}　‘{STR_VAR_2}'　を\nいくつ　おかいあげに　なりますか？");
@@ -419,7 +360,6 @@ const u8 gText_HowManyToSell[] = _("{STR_VAR_2}を\nいくつ　うりますか�
 const u8 gText_ICanPayVar1[] = _("{STR_VAR_1}¥で　ひきとらせて　いただきます\nよろしいですか？");
 const u8 gText_TurnedOverVar1ForVar2[] = _("{STR_VAR_2}　を　わたして\n{STR_VAR_1}¥　うけとった！");
 const u8 gText_PokedollarVar1[] = _("{STR_VAR_1}¥");
-
 const u8 gText_Shift[] = _("いれかえる");
 const u8 gText_SendOut[] = _("せんとうにだす");
 const u8 gText_Switch2[] = _("ならびかえ");
@@ -430,13 +370,9 @@ const u8 gText_NoEntry[] = _("さんかしない");
 const u8 gText_Take2[] = _("メールを　とる");
 const u8 gText_Read2[] = _("メールを　よむ");
 const u8 gText_Trade4[] = _("こうかんする");
-
 const u8 gText_HP3[] = _("たいりょく");
-
 const u8 gText_SpAtk3[] = _("とくこう");
-
 const u8 gText_SpDef3[] = _("とくぼう");
-
 const u8 gText_WontHaveEffect[] = _("つかっても　こうかがないよ{PAUSE_UNTIL_PRESS}");
 const u8 gText_CantBeUsedOnPkmn[] = _("そのポケモンには\nつかえません！{PAUSE_UNTIL_PRESS}");
 const u8 gText_PkmnCantSwitchOut[] = _("{STR_VAR_1}を　もどすことが\nできない！{PAUSE_UNTIL_PRESS}");
@@ -489,55 +425,30 @@ const u8 gText_PkmnGotOverInfatuation[] = _("{STR_VAR_1}の\nメロメロが　�
 const u8 gText_ThrowAwayItem[] = _("{STR_VAR_1}を\nすてても　よろしいですか");
 const u8 gText_ItemThrownAway[] = _("{STR_VAR_1}を\nすてました{PAUSE_UNTIL_PRESS}");
 const u8 gText_TeachWhichPokemon2[] = _("どのポケモンに　おぼえさせますか？");
-
 const u8 gText_ChoosePokemon[] = _("ポケモンを　えらんで　ください");
-
 const u8 gText_MoveToWhere[] = _("どこに　いどうしますか？");
-
 const u8 gText_TeachWhichPokemon[] = _("どのポケモンに　おしえますか？");
-
 const u8 gText_UseOnWhichPokemon[] = _("どのポケモンに　つかいますか？");
-
 const u8 gText_GiveToWhichPokemon[] = _("どのポケモンに　もたせますか？");
-
 const u8 gText_DoWhatWithPokemon[] = _("{STR_VAR_1}を　どうする？");
-
 const u8 gText_NothingToCut[] = _("きれるものが　ありません！");
-
 const u8 gText_CantSurfHere[] = _("ここでは　のれません");
-
 const u8 gText_AlreadySurfing[] = _("すでに　なみのり　しています");
-
 const u8 gText_CantUseHere[] = _("ここでは　つかえません");
-
 const u8 gText_RestoreWhichMove[] = _("どれを　かいふくする？");
-
 const u8 gText_BoostPP[] = _("どれを　ふやす？");
-
 const u8 gText_DoWhatWithItem[] = _("もちものを　どうしますか？");
-
 const u8 gText_NoPokemonForBattle[] = _("これでは　たたかえません！");
-
 const u8 gText_ChoosePokemon2[] = _("どのポケモンを　あずけますか？");
-
 const u8 gText_NotEnoughHp[] = _("たいりょくが　たりません⋯⋯");
-
 const u8 gText_PokemonAreNeeded[] = _("{STR_VAR_1}ひき　そろっていません");
-
 const u8 gText_PokemonCantBeSame[] = _("おなじ　ポケモンが　います！");
-
 const u8 gText_NoIdenticalHoldItems[] = _("おなじ　どうぐを　もってます");
-
 const u8 gText_CurrentIsTooFast[] = _("ながれが　はやくて　ダメだ！");
-
 const u8 gText_DoWhatWithMail[] = _("メールを　どうしますか？");
-
 const u8 gText_ChoosePokemonCancel[] = _("ポケモンか　もどるを　せんたく");
-
 const u8 gText_ChoosePokemonConfirm[] = _("ポケモンを　えらんで　けってい");
-
 const u8 gText_EnjoyCycling[] = _("サイクリングを　たのしもう！");
-
 const u8 gText_InUseAlready_PM[] = _("すでに　つかっています！");
 const u8 gText_AlreadyHoldingOne[] = _("{STR_VAR_1}は\n{STR_VAR_2}を　もっています");
 const u8 gText_NoUse[] = _("つかえません");
@@ -546,35 +457,20 @@ const u8 gText_NoUse[] = _("つかえません");
 const u8 gText_NotParticipating[] = _("さんかしない");
 
 const u8 gText_First_PM[] = _("いちばんめ");
-
 const u8 gText_Second_PM[] = _("にばんめ");
-
 const u8 gText_Third_PM[] = _("さんばんめ");
-
 const u8 gText_Able2[] = _("でられます");
-
 const u8 gText_NotAble[] = _("でられません");
-
 const u8 gText_Able3[] = _("おぼえられる！");
-
 const u8 gText_NotAble2[] = _("おぼえられない");
-
 const u8 gText_Learned[] = _("もうおぼえてる");
-
 const u8 gText_Have[] = _("もっている");
-
 const u8 gText_DontHave[] = _("もっていない");
-
 const u8 gText_Fourth[] = _("よんばんめ");
-
 const u8 gText_PkmnCantParticipate[] = _("その　ポケモンは　さんか　できません{PAUSE_UNTIL_PRESS}");
-
 const u8 gText_CancelParticipation[] = _("さんかを　やめますか？");
-
 const u8 gText_CancelBattle[] = _("たいせんを　やめますか？");
-
 const u8 gText_ReturnToWaitingRoom[] = _("ひかえしつに　もどりますか？");
-
 const u8 gText_CancelChallenge[] = _("ちょうせんを　やめますか？");
 const u8 gText_EscapeFromHere[] = _("ここを　だっしゅつ　して\n{STR_VAR_1}に　もどる？");
 const u8 gText_ReturnToHealingSpot[] = _("さいごに　やすんだ\n{STR_VAR_1}に　テレポートする？");
@@ -588,60 +484,37 @@ ALIGNED(4) const u8 gText_OtherTrainerCantAcceptPkmn[] = _("いまは　その�
 ALIGNED(4) const u8 gText_CantTradeWithTrainer[] = _("その　あいてとは　いまは　\nこうかん　できません");
 ALIGNED(4) const u8 gText_NotPkmnOtherTrainerWants[] = _("あいての　ほしがっている　タイプの\nポケモンでは　ありません");
 ALIGNED(4) const u8 gText_ThatIsntAnEgg[] = _("それは　タマゴでは　ありません");
-
 const u8 gText_Register[] = _("とうろくする");
-
 const u8 gText_Attack3[] = _("こうげき");
-
 const u8 gText_Defense3[] = _("ぼうぎょ");
-
 const u8 gText_SpAtk4[] = _("とくこう");
-
 const u8 gText_SpDef4[] = _("とくぼう");
-
 const u8 gText_Speed2[] = _("すばやさ");
-
 const u8 gText_HP4[] = _("HP");
 
 const u8 gText_Remaining[] = _("あと");
 
 const u8 gText_OTSlash[] = _("おや/");
-
 const u8 gText_RentalPkmn[] = _("レンタルポケモン");
-
 const u8 gText_TypeSlash[] = _("タイプ/");
-
 const u8 gText_Power[] = _("いりょく");
-
 const u8 gText_Accuracy2[] = _("めいちゅう");
-
 const u8 gText_Appeal[] = _("アピール");
-
 const u8 gText_Jam[] = _("ぼうがい");
-
 const u8 gText_Status[] = _("じょうたい");
-
 const u8 gText_ExpPoints[] = _("げんざいのけいけんち");
-
 const u8 gText_NextLv[] = _("レベルアップまで");
-
 const u8 gText_RibbonsVar1[] = _("げんざい　{STR_VAR_1}こ");
 
 // The following empty string supplies the EOS for this JP nature suffix.
 const u8 gText_NatureAdjectiveEnding[] = __("な");
 const u8 gText_EmptyString5[] = _("");
 const u8 gText_Events[] = _("イベント");
-
 const u8 gText_Switch[] = _("いれかえ");
-
 const u8 gText_PkmnInfo[] = _("ポケモンじょうほう");
-
 const u8 gText_PkmnSkills[] = _("ポケモンのうりょく");
-
 const u8 gText_BattleMoves[] = _("たたかうわざ");
-
 const u8 gText_ContestMoves[] = _("コンテストわざ");
-
 const u8 gText_Info[] = _("きりかえ");
 const u8 gText_EggWillTakeALongTime[] = _("この　タマゴは\nうまれるまで　かなり　かかりそう");
 const u8 gText_EggWillTakeSomeTime[] = _("なにが　うまれて　くるのかな？\nうまれる　まで　まだまだ　かかりそう");
@@ -664,54 +537,30 @@ const u8 gText_EggFromTraveler[] = _("たびの　おじさん　から　もら
 const u8 gText_ApostropheSBase[] = _("　きち");
 const u8 gText_OkayToDeleteFromRegistry[] = _("{STR_VAR_1}　の　とうろくを\nかいじょ　しても　よろしい　ですか？");
 const u8 gText_RegisteredDataDeleted[] = _("とうろくを　かいじょ　しました{PAUSE_UNTIL_PRESS}");
-
 const u8 gText_NoRegistry[] = _("とうろく　リストは　ありません{PAUSE_UNTIL_PRESS}");
 const u8 gText_DelRegist[] = _("とうろく　かいじょ");
-
 const u8 gText_Var3Var1SlashVar2[] = _("{STR_VAR_3}{STR_VAR_1}/{STR_VAR_2}");
-
 const u8 gText_Decorate[] = _("グッズを　おく");
-
 const u8 gText_PutAway[] = _("グッズを　もどす");
-
 const u8 gText_Toss2[] = _("グッズを　すてる");
-
 const u8 gText_Color161Shadow161[] = _("{COLOR 161}{SHADOW 161}");
-
 const u8 gText_PutOutSelectedDecorItem[] = _("えらんだ　グッズを　へやに　おきます！");
-
 const u8 gText_StoreChosenDecorInPC[] = _("えらんだ　グッズを　パソコンに　もどします！");
-
 const u8 gText_ThrowAwayUnwantedDecors[] = _("いらなくなった　グッズを　すてます！");
-
 const u8 gText_NoDecorations[] = _("グッズは　ありません！{PAUSE_UNTIL_PRESS}");
-
 const u8 gText_Desk[] = _("つくえ");
-
 const u8 gText_Chair[] = _("いす");
-
 const u8 gText_Plant[] = _("はちうえ");
-
 const u8 gText_Ornament[] = _("おきもの");
-
 const u8 gText_Mat[] = _("マット");
-
 const u8 gText_Poster[] = _("ポスター");
-
 const u8 gText_Doll[] = _("ぬいぐるみ");
-
 const u8 gText_Cushion[] = _("クッション");
-
 const u8 gText_Gold[] = _("きん");
-
 const u8 gText_Silver[] = _("ぎん");
-
 const u8 gText_PlaceItHere[] = _("ここに　おきますか？");
-
 const u8 gText_CantBePlacedHere[] = _("ここには　おけません！");
-
 const u8 gText_CancelDecorating[] = _("おくのを　やめますか？");
-
 const u8 gText_InUseAlready[] = _("すでに　おかれて　います！");
 const u8 gText_NoMoreDecorations[] = _("これいじょう　おけません\nひみつきちに　おけるのは　{STR_VAR_1}こ　までです");
 const u8 gText_NoMoreDecorations2[] = _("これいじょう　おけません\nへやに　おけるのは　{STR_VAR_1}こ　までです");
@@ -732,7 +581,6 @@ const u8 gText_Roberto[] = _("サダハル");
 const u8 gText_TurnOff[] = _("せつぞくを　きる");
 const u8 gText_Decoration[] = _("もようがえ");
 const u8 gText_ItemStorage[] = _("どうぐ　あずかり");
-
 const u8 gText_Mailbox[] = _("メールボックス");
 const u8 gText_DepositItem[] = _("どうぐを　あずける");
 const u8 gText_WithdrawItem[] = _("どうぐを　ひきだす");
@@ -760,7 +608,6 @@ const u8 gText_Brawly[] = _("トウキ");
 const u8 gText_Winona[] = _("ナギ");
 const u8 gText_Phoebe[] = _("フヨウ");
 const u8 gText_Glacia[] = _("プリム");
-
 const u8 gText_Petalburg[] = _("トウカ");
 const u8 gText_Slateport[] = _("カイナ");
 const u8 gText_Littleroot[] = _("ミシロ");
@@ -961,7 +808,6 @@ const u8 gText_GoOn[] = _("つづける");
 const u8 gText_Record2[] = _("きろくする");
 const u8 gText_Rest[] = _("やすむ");
 const u8 gText_Retire[] = _("リタイア");
-
 const u8 gText_99TimesPlus[] = _("99かい　いじょう");
 const u8 gText_1MinutePlus[] = _("1ぷん　いじょう");
 const u8 gText_SpaceSeconds[] = _("びょう");
@@ -995,9 +841,7 @@ const u8 gText_B2F[] = _("ビ2かい");
 const u8 gText_B3F[] = _("ビ3かい");
 const u8 gText_B4F[] = _("ビ4かい");
 const u8 gText_Rooftop[] = _("おくじょう");
-
 const u8 gText_ElevatorNowOn[] = _("げんざいのフロア");
-
 const u8 gText_BP[] = _("BP");
 const u8 gText_EnergyPowder50[] = _("ちからのこな　　{FONT_SMALL}　　50");
 const u8 gText_EnergyRoot80[] = _("ちからのねっこ　{FONT_SMALL}　　80");
@@ -1018,7 +862,6 @@ const u8 gText_CaveOfOrigin[] = _("めざめのほこら");
 const u8 gText_MtPyre[] = _("おくりびやま");
 const u8 gText_SkyPillar[] = _("そらのはしら");
 const u8 gText_DontRemember[] = _("おぼえていない");
-
 const u8 gText_Exit[] = _("やめる");
 const u8 gText_ExitFromBox[] = _("ボックスを　しゅうりょうしますか？　");
 const u8 gText_WhatDoYouWantToDo[] = _("このボックスを　どうしますか？");
@@ -1139,7 +982,6 @@ const u8 gText_PokenavMatchCall_CheckTrainerButtons[] = _("{B_BUTTON}もどる")
 const u8 gText_PokenavRibbons_MonListButtons[] = _("{A_BUTTON}リボンをみる　{B_BUTTON}もどる");
 const u8 gText_PokenavRibbons_RibbonListButtons[] = _("{A_BUTTON}しょうさい　{B_BUTTON}もどる");
 const u8 gText_PokenavRibbons_RibbonCheckButtons[] = _("{B_BUTTON}もどる");
-
 const u8 gText_NatureSlash[] = _("せいかく/");
 const u8 gText_TrainerCloseBy[] = _("ちかくに　いるみたいだから\nちょくせつ　あって　はなそう！");
 const u8 gText_InParty[] = _("てもちポケモン");
@@ -1157,7 +999,6 @@ const u8 gText_RibbonsF700[] = _("リボン　{DYNAMIC 0}こ");
 const u8 gText_PokemonMaleLv2[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 5 1 6}♂{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
 const u8 gText_PokemonFemaleLv2[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 7 1 8}♀{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
 const u8 gText_PokemonNoGenderLv2[] = _("{DYNAMIC 0}　　/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
-
 const u8 gText_CombineFourWordsOrPhrases[] = _("4つの　ことばを　くみあわせて");
 const u8 gText_AndMakeYourProfile[] = _("プロフィールを　つくろう！");
 // The JP UI combines the two US prompts into one EOS-terminated string.
@@ -1258,11 +1099,8 @@ const u8 gText_Beauty3[] = _("うつくしさ");
 const u8 gText_Cuteness[] = _("かわいさ");
 const u8 gText_Smartness[] = _("かしこさ");
 const u8 gText_Toughness[] = _("たくましさ");
-
 const u8 gText_WasEnhanced[] = _("に　みがきが　かかった！");
-
 const u8 gText_NothingChanged[] = _("なにも　かわらなかった！");
-
 const u8 gText_WontEatAnymore[] = _("もう　これいじょう　たべない　みたい⋯");
 const u8 gText_SaveFailedCheckingBackup[] = _("レポートの　かきこみに　しっぱいしました\nバックアップカートリッジの　けんさをします\nしばらくおまちください{COLOR 4}“1ふんほど　かかります”");
 const u8 gText_BackupMemoryDamaged[] = _("バックアップきのうの　こしょう　または　じゅみょうが\nきました。セーブすることは　できませんが　このまま\nゲームを　あそぶことはできます");
@@ -1271,15 +1109,11 @@ const u8 gText_CheckCompleted[] = _("けんさが　しゅうりょうしまし�
 const u8 gText_SaveCompleteGameCannotContinue[] = _("レポートの　かきこみは　しゅうりょうしました\n{COLOR 4}“このまま　ぼうけんをつづけることは　できません\nタイトルに　もどります”");
 const u8 gText_SaveCompletePressA[] = _("レポートの　かきこみは　しゅうりょうしました\n{COLOR 4}“Aボタンを　おしてください”");
 const u8 gText_Ferry[] = _("れんらくせん");
-
 const u8 gText_SecretBase[] = _("ひみつきち");
-
 const u8 gText_Hideout[] = _("アジト");
 const u8 gText_ResetRTCConfirmCancel[] = _("RTCを　リセットします\nAで　けってい　Bで　キャンセル");
 const u8 gText_PresentTime[] = _("げんざいの　ゲームない　じかん");
-
 const u8 gText_PreviousTime[] = _("ぜんかいの　ゲームない　じかん");
-
 const u8 gText_PleaseResetTime[] = _("じかんを　さいせってい　してください");
 const u8 gText_ClockHasBeenReset[] = _("じかんを　さいせってい　しました！\nレポートを　かいています　おまちください");
 const u8 gText_SaveCompleted[] = _("レポートを　かきこみました！");
@@ -1287,35 +1121,20 @@ const u8 gText_SaveFailed[] = _("レポートの　かきこみに\nしっぱい
 const u8 gText_NoSaveFileCantSetTime[] = _("レポートが　ないので\nじかんの　せっていは　できません！");
 const u8 gText_InGameClockUsable[] = _("ゲームない　じかんの　しゅうせい　システムが\nつかえる　ように　なりました！");
 const u8 gText_Slots[] = _("スロット");
-
 const u8 gText_Roulette[] = _("ルーレット");
-
 const u8 gText_Good[] = _("いい");
-
 const u8 gText_VeryGood[] = _("おいしい");
-
 const u8 gText_Excellent[] = _("さいこう");
-
 const u8 gText_SoSo[] = _("いまいち");
-
 const u8 gText_Bad[] = _("まずい");
-
 const u8 gText_TheWorst[] = _("さいあく");
-
 const u8 gText_Spicy2[] = _("から");
-
 const u8 gText_Dry2[] = _("しぶ");
-
 const u8 gText_Sweet2[] = _("あま");
-
 const u8 gText_Bitter2[] = _("にが");
-
 const u8 gText_Sour2[] = _("すっぱ");
-
 const u8 gText_Single[] = _("シングル");
-
 const u8 gText_Double[] = _("ダブル");
-
 const u8 gText_Jackpot[] = _("とく");
 const u8 gText_0Pts[] = _("　　0てん");
 const u8 gText_10Pts[] = _("　10てん");
@@ -1329,7 +1148,6 @@ const u8 gText_80Pts[] = _("　80てん");
 const u8 gText_90Pts[] = _("　90てん");
 const u8 gText_100Pts[] = _("100てん");
 const u8 gText_QuestionMark[] = _("　　？");
-
 const u8 gText_KissPoster16BP[] = _("キッスポスター　　　16BP");
 const u8 gText_KissCushion32BP[] = _("キッスクッション　　32BP");
 const u8 gText_SmoochumDoll32BP[] = _("ムチュールドール　　32BP");
@@ -1345,14 +1163,12 @@ const u8 gText_SnorlaxDoll128BP[] = _("カビゴンドール　　128BP");
 const u8 gText_VenusaurDoll256BP[] = _("フシギバナドール　256BP");
 const u8 gText_CharizardDoll256BP[] = _("リザードンドール　256BP");
 const u8 gText_BlastoiseDoll256BP[] = _("カメックスドール　256BP");
-
 const u8 gText_Protein1BP[] = _("タウリン　　　　　　　1BP");
 const u8 gText_Calcium1BP[] = _("リゾチウム　　　　　　1BP");
 const u8 gText_Iron1BP[] = _("ブロムヘキシン　　　　1BP");
 const u8 gText_Zinc1BP[] = _("キトサン　　　　　　　1BP");
 const u8 gText_Carbos1BP[] = _("インドメタシン　　　　1BP");
 const u8 gText_HpUp1BP[] = _("マックスアップ　　　　1BP");
-
 const u8 gText_Leftovers48BP[] = _("たべのこし　　　　　48BP");
 const u8 gText_WhiteHerb48BP[] = _("しろいハーブ　　　　48BP");
 const u8 gText_QuickClaw48BP[] = _("せんせいのツメ　　　48BP");
@@ -1362,7 +1178,6 @@ const u8 gText_ChoiceBand64BP[] = _("こだわりハチマキ　　64BP");
 const u8 gText_KingsRock64BP[] = _("おうじゃのしるし　　64BP");
 const u8 gText_FocusBand64BP[] = _("きあいのハチマキ　　64BP");
 const u8 gText_ScopeLens64BP[] = _("ピントレンズ　　　　64BP");
-
 const u8 gText_Softboiled16BP[] = _("タマゴうみ　　　　16BP");
 const u8 gText_SeismicToss24BP[] = _("ちきゅうなげ　　　24BP");
 const u8 gText_DreamEater24BP[] = _("ゆめくい　　　　　24BP");
@@ -1385,7 +1200,6 @@ const u8 gText_ThunderPunch48BP[] = _("かみなりパンチ　　48BP");
 const u8 gText_FirePunch48BP[] = _("ほのおのパンチ　　48BP");
 const u8 gText_PkmnFainted_FldPsn[] = _("{STR_VAR_1}は\nちからつきた\p");
 const u8 gText_Marco[] = _("コウジ");
-
 const u8 gText_TrainerCardName[] = _("なまえ");
 const u8 gText_TrainerCardIDNo[] = _("IDNo,");
 const u8 gText_TrainerCardMoney[] = _("おこづかい");
@@ -1394,14 +1208,12 @@ const u8 gText_TrainerCardPokedex[] = _("ポケモンずかん");
 const u8 gText_EmptyString6[] = _("ひき"); // JP Trainer Card caught-Pokémon suffix.
 const u8 gText_Colon2[] = _(":");
 const u8 gText_Points[] = _("てん"); // Unused
-
 const u8 gText_TrainerCardTime[] = _("プレイじかん");
 const u8 gJPText_BattlePoints[] = _("ゲームポイント"); // Unused
 const u8 gText_Var1sTrainerCard[] = _("のトレーナーカード");
 const u8 gText_HallOfFameDebut[] = _("はじめてのでんどういり　");
 const u8 gText_LinkBattles[] = _("つうしんたいせん");
 const u8 gText_LinkCableBattles[] = _("ケーブルたいせん");
-
 const u8 gText_WinsLosses[] = _("かち　　　　　まけ");
 const u8 gText_PokemonTrades[] = _("ポケモンつうしんこうかん");
 const u8 gText_UnionTradesAndBattles[] = _("ユニオンたいせんとこうかん");
@@ -1424,6 +1236,7 @@ const u8 gText_BattleFactory[] = _("バトルファクトリー");
 const u8 gText_BattleArena[] = _("バトルアリーナ");
 const u8 gText_BattlePike[] = _("バトルチューブ");
 const u8 gText_BattlePyramid[] = _("バトルピラミッド");
+
 ALIGNED(4) const u8 gText_FacilitySingle[] = _("{STR_VAR_1}　シングル");
 ALIGNED(4) const u8 gText_FacilityDouble[] = _("{STR_VAR_1}　ダブル");
 ALIGNED(4) const u8 gText_FacilityMulti[] = _("{STR_VAR_1}　マルチ");
@@ -1438,7 +1251,6 @@ const u8 gText_ColorBlue[] = _("{COLOR 8}");
 // The final 0xFF is the COLOR parameter and also the StringCopy terminator.
 // __() is required here so that charmap_jp does not append a second EOS.
 const u8 gText_ColorTransparent[] = __("{HIGHLIGHT 0}{COLOR 255}");
-
 const u8 gText_CDot[] = _("C,");
 const u8 gText_BDot[] = _("B,");
 const u8 gText_AnnouncingResults[] = _("けっか　はっぴょう！");
@@ -1448,7 +1260,6 @@ const u8 gText_ContestantsMonWon[] = _("ゆうしょう！　{STR_VAR_1}の　{S
 const u8 gText_CommunicationStandby[] = _("つうしんたいきちゅう");
 const u8 gText_ColorDarkGray[] = _("{COLOR 0x02}");
 const u8 gText_ColorDynamic6WhiteDynamic5[] = _("{COLOR_HIGHLIGHT_SHADOW 0x0F 0x01 0x0E}");
-
 const u8 gText_HealthboxNickname[] = _("{HIGHLIGHT DARK_GRAY}");
 const u8 gText_EmptySpace2[] = _("　");
 const u8 gText_HealthboxGender_Male[] = _("{COLOR DYNAMIC_COLOR2}♂");
@@ -1576,7 +1387,6 @@ ALIGNED(4) const u8 gText_PressingPowerRankings[] = _("おすつよさ　ラン�
 // JP also aligns the final two ranking labels; the last slot has three zero pad bytes.
 ALIGNED(4) const u8 gText_BerryCrush2[] = _("きのみクラッシュ");
 ALIGNED(4) const u8 gText_PressingSpeedRankings[16] = _("おすはやさ　ランキング！");
-
 const u8 gText_Var1Players[] = _("{STR_VAR_1}にんよう");
 const u8 gText_SymbolsEarned[] = _("てにいれた　シンボル");
 const u8 gText_BattleRecord[] = _("たいせんの　きろく");
@@ -1655,7 +1465,6 @@ const u8 gText_3rd[] = _("3い");
 const u8 gText_4th[] = _("4い");
 const u8 gText_Friend[] = _("someone");
 const u8 gText_Pokemon3[] = _("pokemon");
-
 const u8 gJPText_MysteryGift[] = _("ふしぎなもらいもの");
 const u8 gJPText_DecideStop[] = _("{A_BUTTON}けってい　{B_BUTTON}やめる");
 const u8 gJPText_ReceiveMysteryGiftWithEReader[] = _("カードeリーダー{PLUS}　で\nふしぎなもらいものを　よみこみます");

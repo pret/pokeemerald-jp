@@ -952,47 +952,29 @@ static const union AffineAnimCmd *const sAffineAnims_ChooseBoxMenu[] =
 
 static const u8 sText_OutOf30[] = _("/30");
 
-static const u16 sChooseBoxMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/box_selection_popup.pal", ".gbapal");
-
-static const u8 sChooseBoxMenuCenter_Gfx[] = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_center.png", ".4bpp");
-
-static const u8 sChooseBoxMenuSides_Gfx[] = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_sides.png", ".4bpp");
-
-static const u32 sScrollingBg_Gfx[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.png", ".4bpp.lz");
-
-static const u32 sScrollingBg_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.bin", ".lz");
+static const u16 sChooseBoxMenu_Pal[]        = INCGFX_U16("graphics/pokemon_storage/box_selection_popup.pal", ".gbapal");
+static const u8 sChooseBoxMenuCenter_Gfx[]   = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_center.png", ".4bpp");
+static const u8 sChooseBoxMenuSides_Gfx[]    = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_sides.png", ".4bpp");
+static const u32 sScrollingBg_Gfx[]          = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.png", ".4bpp.lz");
+static const u32 sScrollingBg_Tilemap[]      = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.bin", ".lz");
 static const u16 sDisplayMenu_Pal[]          = INCGFX_U16("graphics/pokemon_storage/display_menu.pal", ".gbapal"); // Unused
-static const u32 sDisplayMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
-
+static const u32 sDisplayMenu_Tilemap[]      = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
 static const u16 sPkmnData_Tilemap[]         = INCBIN_U16("graphics/pokemon_storage/pkmn_data.bin");
 // sInterface_Pal - parts of the display frame, "PkmnData"'s normal color, Close Box
-static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
-
-static const u16 sPkmnDataGray_Pal[] = INCGFX_U16("graphics/pokemon_storage/pkmn_data_gray.pal", ".gbapal");
-
+static const u16 sInterface_Pal[]            = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
+static const u16 sPkmnDataGray_Pal[]         = INCGFX_U16("graphics/pokemon_storage/pkmn_data_gray.pal", ".gbapal");
 const u16 gStorageSystemPartyMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/party_menu.pal", ".gbapal");
-
-static const u16 sScrollingBg_Pal[] = INCGFX_U16("graphics/pokemon_storage/scrolling_bg.pal", ".gbapal");
-
+static const u16 sScrollingBg_Pal[]          = INCGFX_U16("graphics/pokemon_storage/scrolling_bg.pal", ".gbapal");
 static const u16 sScrollingBgMoveItems_Pal[] = INCGFX_U16("graphics/pokemon_storage/scrolling_bg_move_items.pal", ".gbapal");
-
 const u32 gStorageSystemMenu_Gfx[] = INCGFX_U32("graphics/pokemon_storage/menu.png", ".4bpp.lz");
-
 const u32 gStorageSystemPartyMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/party_menu.bin", ".lz");
-
 static const u16 sCloseBoxButton_Tilemap[]   = INCBIN_U16("graphics/pokemon_storage/close_box_button.bin");
-
 static const u16 sPartySlotFilled_Tilemap[]  = INCBIN_U16("graphics/pokemon_storage/party_slot_filled.bin");
-
 static const u16 sPartySlotEmpty_Tilemap[]   = INCBIN_U16("graphics/pokemon_storage/party_slot_empty.bin");
-
-static const u16 sWaveform_Pal[] = INCGFX_U16("graphics/pokemon_storage/waveform.png", ".gbapal");
-
-static const u32 sWaveform_Gfx[] = INCGFX_U32("graphics/pokemon_storage/waveform.png", ".4bpp");
-
-static const u16 sUnused_Pal[] = INCGFX_U16("graphics/pokemon_storage/unused.pal", ".gbapal");
-
-static const u16 sTextWindows_Pal[] = INCGFX_U16("graphics/pokemon_storage/text_windows.pal", ".gbapal");
+static const u16 sWaveform_Pal[]             = INCGFX_U16("graphics/pokemon_storage/waveform.png", ".gbapal");
+static const u32 sWaveform_Gfx[]             = INCGFX_U32("graphics/pokemon_storage/waveform.png", ".4bpp");
+static const u16 sUnused_Pal[]               = INCGFX_U16("graphics/pokemon_storage/unused.pal", ".gbapal");
+static const u16 sTextWindows_Pal[]          = INCGFX_U16("graphics/pokemon_storage/text_windows.pal", ".gbapal");
 
 static const struct WindowTemplate sWindowTemplates[] =
 {
@@ -4505,6 +4487,7 @@ static void CreateBoxMonIconAtPos(u8 boxPosition)
 #define sScrollInDestX data[3]
 #define sDelay         data[4]
 #define sScrollOutX    data[5]
+
 static void StartBoxMonIconsScrollOut(s16 speed)
 {
     u16 i;
@@ -4591,8 +4574,8 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
             {
                 sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(sStorage->boxSpecies[boxPosition],
-                                                                     sStorage->boxPersonalities[boxPosition],
-                                                                     x, y, 2, subpriority);
+                                                                                        sStorage->boxPersonalities[boxPosition],
+                                                                                        x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
                 {
                     sStorage->boxMonsSprites[boxPosition]->sDistance = distance;
@@ -4615,8 +4598,8 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
             if (sStorage->boxSpecies[boxPosition] != SPECIES_NONE)
             {
                 sStorage->boxMonsSprites[boxPosition] = CreateMonIconSprite(sStorage->boxSpecies[boxPosition],
-                                                                     sStorage->boxPersonalities[boxPosition],
-                                                                     x, y, 2, subpriority);
+                                                                                        sStorage->boxPersonalities[boxPosition],
+                                                                                        x, y, 2, subpriority);
                 if (sStorage->boxMonsSprites[boxPosition] != NULL)
                 {
                     sStorage->boxMonsSprites[boxPosition]->sDistance = distance;
@@ -4635,6 +4618,7 @@ static u8 CreateBoxMonIconsInColumn(u8 column, u16 distance, s16 speed)
 
     return iconsCreated;
 }
+
 #undef sDistance
 #undef sSpeed
 #undef sScrollInDestX
@@ -4816,6 +4800,7 @@ static u8 GetNumPartySpritesCompacting(void)
 #define sSpeedX    data[4]
 #define sSpeedY    data[5]
 #define sMoveSteps data[6]
+
 static void MovePartySpriteToNextSlot(struct Sprite *sprite, u16 partyId)
 {
     s16 x, y;
@@ -4861,6 +4846,7 @@ static void SpriteCB_MovePartyMonToNextSlot(struct Sprite *sprite)
         sStorage->numPartyToCompact--;
     }
 }
+
 #undef sPartyId
 #undef sMonX
 #undef sMonY
@@ -5182,6 +5168,7 @@ static void DestroyBoxMonIcon(struct Sprite *sprite)
 #define tState  data[0]
 #define tDmaIdx data[1]
 #define tBoxId  data[2]
+
 static void CreateInitBoxTask(u8 boxId)
 {
     u8 taskId = CreateTask(Task_InitBox, 2);
@@ -5234,6 +5221,7 @@ static void Task_InitBox(u8 taskId)
 
     task->tState++;
 }
+
 #undef tState
 #undef tDmaIdx
 #undef tBoxId
@@ -5516,6 +5504,7 @@ static void InitBoxTitle(u8 boxId)
 #define sIncomingDelay data[2]
 #define sOutgoingDelay data[1]
 #define sOutgoingX     data[2]
+
 static void CreateIncomingBoxTitle(u8 boxId, s8 direction)
 {
     u16 palOffset;
@@ -5596,6 +5585,7 @@ static void SpriteCB_OutgoingBoxTitle(struct Sprite *sprite)
             DestroySprite(sprite);
     }
 }
+
 #undef sSpeed
 #undef sIncomingX
 #undef sIncomingDelay
@@ -5627,6 +5617,7 @@ static s16 GetBoxTitleBaseX(u16 len)
 #define sState data[0]
 #define sTimer data[1]
 #define sSpeed data[3]
+
 static void CreateBoxScrollArrows(void)
 {
     u16 i;
@@ -7580,7 +7571,6 @@ static u8 HandleInput(void)
     };
 
     u16 i = 0;
-
     while (inputFuncs[i].func != NULL)
     {
         if (inputFuncs[i].area == sCursorArea)
@@ -8515,7 +8505,7 @@ static void MultiMove_GetMonsFromSelection(void)
 #ifdef UBFIX
             if (boxMon != NULL)
 #endif
-            sMultiMove->boxMons[monArrayId] = *boxMon;
+                sMultiMove->boxMons[monArrayId] = *boxMon;
 
             monArrayId++;
             boxPosition++;
@@ -9113,6 +9103,7 @@ static void SetItemIconAffineAnim(u8 id, u8 animNum)
 #define sState      data[0]
 #define sCursorArea data[6]
 #define sCursorPos  data[7]
+
 static void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
 {
     if (id >= MAX_ITEM_ICONS)
@@ -9374,6 +9365,7 @@ static void SpriteCB_ItemIcon_HideParty(struct Sprite *sprite)
         SetItemIconActive(GetItemIconIdxBySprite(sprite), FALSE);
     }
 }
+
 #undef sState
 #undef sItemIconId
 #undef sCursorArea
@@ -9449,7 +9441,7 @@ u32 GetBoxMonLevelAt(u8 boxId, u8 boxPosition)
 #ifdef BUGFIX
     else
 #endif
-    lvl = 0;
+        lvl = 0;
 
     return lvl;
 }

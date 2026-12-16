@@ -108,7 +108,6 @@ VerdanturfTown_BattleTentLobby_EventScript_Attendant::
 	goto_if_ne VAR_RESULT, ITEM_NONE, VerdanturfTown_BattleTentLobby_EventScript_PrizeWaiting
 	special SavePlayerParty
 	msgbox VerdanturfTown_BattleTentLobby_Text_WelcomeToBattleTent, MSGBOX_DEFAULT
-
 VerdanturfTown_BattleTentLobby_EventScript_AskEnterChallenge::
 	message VerdanturfTown_BattleTentLobby_Text_TakeChallenge
 	waitmessage
@@ -150,7 +149,6 @@ VerdanturfTown_BattleTentLobby_EventScript_SaveBeforeChallenge::
 	call Common_EventScript_SaveGame
 	setvar VAR_TEMP_CHALLENGE_STATUS, 255
 	goto_if_eq VAR_RESULT, 0, VerdanturfTown_BattleTentLobby_EventScript_CancelChallengeSaveFailed
-
 VerdanturfTown_BattleTentLobby_EventScript_EnterChallenge::
 	special SavePlayerParty
 	frontier_setpartyorder FRONTIER_PARTY_SIZE
@@ -185,10 +183,8 @@ VerdanturfTown_BattleTentLobby_EventScript_CancelChallengeSaveFailed::
 
 VerdanturfTown_BattleTentLobby_EventScript_LoadPartyCancelChallenge::
 	special LoadPlayerParty
-
 VerdanturfTown_BattleTentLobby_EventScript_CancelChallenge::
 	msgbox VerdanturfTown_BattleTentLobby_Text_ReturnFortified, MSGBOX_DEFAULT
-
 VerdanturfTown_BattleTentLobby_EventScript_EndCancelChallenge::
 	release
 	end

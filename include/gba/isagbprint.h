@@ -2,6 +2,7 @@
 #define GUARD_GBA_ISAGBPRINT_H
 
 #include "gba/types.h"
+
 void AGBAssert(const char *pFile, int nLine, const char *pExpression, int nStopProgram);
 
 #ifdef NDEBUG

@@ -479,7 +479,7 @@ static void MoveMapViewToBackup(u8 direction)
     s32 i, j;
 
     u16 *mapView = gSaveBlock1Ptr->mapView;
-
+    
     width = gBackupMapLayout.width;
     i = 0;
     j = 0;

@@ -1,51 +1,67 @@
 gText_ApprenticeChallenge0::
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばん　でしです！\n"
 	.string "グスン⋯⋯　きんちょう　するなあ$"
+
 gText_ApprenticeChallenge1::
 	.string "ぼく　{STR_VAR_1}さんの\n"
 	.string "{STR_VAR_2}ばんの　でし　なんだ！　いくぞー！$"
+
 gText_ApprenticeChallenge2::
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんの　でしだ！\n"
 	.string "いざ　しょうぶ！$"
+
 gText_ApprenticeChallenge3::
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんでしです⋯\n"
 	.string "あたし　なんかが　かてる　かな⋯⋯？$"
+
 gText_ApprenticeChallenge4::
 	.string "{STR_VAR_1}の　{STR_VAR_2}ばん　でしなの！\n"
 	.string "しょうぶ　して　あげるわ！$"
+
 gText_ApprenticeChallenge5::
 	.string "いそがしい　なか　{STR_VAR_1}さんの\n"
 	.string "{STR_VAR_2}ばんの　でし　やってる　オレです！$"
+
 gText_ApprenticeChallenge6::
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんの\n"
 	.string "でしトレーナーよ　よっろしくぅ！$"
+
 gText_ApprenticeChallenge7::
 	.string "わたくし　{STR_VAR_1}さまの　{STR_VAR_2}ばんの\n"
 	.string "でしで　ございますの⋯⋯　いきますわよ$"
+
 gText_ApprenticeChallenge8::
 	.string "キャー！　{STR_VAR_1}せんせいの\n"
 	.string "{STR_VAR_2}ばん　でし　ですっ！　がんばります！$"
+
 gText_ApprenticeChallenge9::
 	.string "いえーい！　{STR_VAR_1}さんの\n"
 	.string "{STR_VAR_2}ばん　でしの　おじさんと　しょうぶ！$"
+
 gText_ApprenticeChallenge10::
 	.string "{STR_VAR_1}の　1000ばんめの　でしだ！\n"
 	.string "うそ　ほんとは　{STR_VAR_2}ばん！　いくぞ！$"
+
 gText_ApprenticeChallenge11::
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんの\n"
 	.string "でしだぜ！　ノリノリで　いってみようぜー！$"
+
 gText_ApprenticeChallenge12::
 	.string "イヤハァ！　{STR_VAR_1}さんの\n"
 	.string "{STR_VAR_2}ばんの　でしとは　オレのことっ！$"
+
 gText_ApprenticeChallenge13::
 	.string "⋯⋯ゴホっ　ゴホっ　よろしく！\n"
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんでしだ！$"
+
 gText_ApprenticeChallenge14::
 	.string "て　てれますが　{STR_VAR_1}さんの\n"
 	.string "{STR_VAR_2}ばんの　でし　やってます⋯⋯！$"
+
 gText_ApprenticeChallenge15::
 	.string "うそじゃない！　わたしは\n"
 	.string "{STR_VAR_1}さんの　{STR_VAR_2}ばんの　でしだ$"
+
 gText_ApprenticePleaseTeach0::
 	.string "も　もしかして　{PLAYER}さん⋯⋯？\l"
 	.string "ああ！　グスっ⋯⋯\p"
@@ -59,10 +75,12 @@ gText_ApprenticePleaseTeach0::
 	.string "あのう　あのう　{PLAYER}さん！\n"
 	.string "できたら⋯⋯　ポケモンのこと\l"
 	.string "おしえて　ください！$"
+
 gText_ApprenticeRejectTeaching0::
 	.string "そ　そんな⋯⋯\n"
 	.string "う　うう　うわーん！\p"
 	.string "おねがいです⋯⋯　おねがい　ですから⋯⋯！$"
+
 gText_ApprenticeWhichLevelMode0::
 	.string "えー　ほんとですか！\n"
 	.string "やった！　うれしいよう！　うぉぉーん！\p"
@@ -72,6 +90,7 @@ gText_ApprenticeWhichLevelMode0::
 	.string "バトルタワーの　へや　なんですけど\l"
 	.string "レベル50と　オープンレベルの　へや\l"
 	.string "ぼく　だったら　どっちが　いいのかな⋯⋯？$"
+
 gText_ApprenticeLevelModeThanks0::
 	.string "{STR_VAR_1}　ですね！　うぅ　うわーん！\p"
 	.string "あ！　ごめんなさい\n"
@@ -80,6 +99,7 @@ gText_ApprenticeLevelModeThanks0::
 	.string "⋯⋯グスン\n"
 	.string "ありがとう　ございました！\l"
 	.string "また　おはなし　してください！$"
+
 gText_ApprenticePleaseTeach1::
 	.string "うわー！　{PLAYER}さん　だよね？\n"
 	.string "すごく　つよい　ひと　なんだよね？\p"
@@ -88,21 +108,25 @@ gText_ApprenticePleaseTeach1::
 	.string "ねえ　おねがい　{PLAYER}さん！\n"
 	.string "ぼくの　せんせいに　なって\l"
 	.string "トレーナーのこと　いっぱい　おしえてよ！$"
+
 gText_ApprenticeRejectTeaching1::
 	.string "えー？　どうして？\n"
 	.string "ねーっ　いいでしょ　いいでしょ\l"
 	.string "せんせいに　なってよ　おねがい！$"
+
 gText_ApprenticeWhichLevelMode1::
 	.string "わーい　やった！\n"
 	.string "じゃあねー　はじめに　ききたい　ことはね\l"
 	.string "バトルタワーの　こと！\p"
 	.string "レベル50と　オープンレベルの　へや\n"
 	.string "どっちが　ボクに　ピッタリ　かなあ？$"
+
 gText_ApprenticeLevelModeThanks1::
 	.string "{STR_VAR_1}か！　そーだよね！\n"
 	.string "じゃあ　ボク　がんばるね！\p"
 	.string "また　こんど　ここで　あったら\n"
 	.string "なにか　おしえてね　せんせい！$"
+
 gText_ApprenticePleaseTeach2::
 	.string "あの⋯⋯　{PLAYER}さん　ですか！？\n"
 	.string "ぼく　{STR_VAR_1}　って　いいます！\p"
@@ -112,11 +136,13 @@ gText_ApprenticePleaseTeach2::
 	.string "どうすれば　いいのか　きいてみようと\l"
 	.string "おもったんです！\p"
 	.string "そうだんに　のって　もらえますか？$"
+
 gText_ApprenticeRejectTeaching2::
 	.string "そんなあ！\n"
 	.string "ぼく　どうしても　ポケモントレーナーに\l"
 	.string "なりたいんです！\p"
 	.string "しつもんに　こたえて　もらえますか？$"
+
 gText_ApprenticeWhichLevelMode2::
 	.string "ありがとう　ございます！\n"
 	.string "じゃあ　さっそく　さいしょの　しつもん！\p"
@@ -124,10 +150,12 @@ gText_ApprenticeWhichLevelMode2::
 	.string "ふたつの　レベルが　ありますよね！\p"
 	.string "どっちの　レベルが\n"
 	.string "ぼくに　あってると　おもいますか？$"
+
 gText_ApprenticeLevelModeThanks2::
 	.string "{STR_VAR_1}　ですね！　わかりました！\n"
 	.string "じゃあ　また　しつもんが　あったら\l"
 	.string "ここに　くるので　おしえて　ください！$"
+
 gText_ApprenticePleaseTeach3::
 	.string "あれ？　え？　あなたは⋯⋯！\n"
 	.string "いえ　そんなはず　ないわ\l"
@@ -148,6 +176,7 @@ gText_ApprenticePleaseTeach3::
 	.string "どうせ　ムリですよね？\p"
 	.string "⋯⋯それとも　もしかして\n"
 	.string "そうだんに　のって　もらえたり　しますか？$"
+
 gText_ApprenticeRejectTeaching3::
 	.string "やっぱり⋯⋯　そうですよね\n"
 	.string "あたし　なんて　ほんとに\l"
@@ -157,6 +186,7 @@ gText_ApprenticeRejectTeaching3::
 	.string "けど　やっぱり　あきらめられない\n"
 	.string "うんが　いい　うちに　おねがいしよう！\l"
 	.string "⋯⋯そうだんに　のって　もらえますか？$"
+
 gText_ApprenticeWhichLevelMode3::
 	.string "ほんとう　ですか？　しんじられない！\n"
 	.string "あたし　なんかの　そうだんに\l"
@@ -169,6 +199,7 @@ gText_ApprenticeWhichLevelMode3::
 	.string "ふたつ　えらべる　けど⋯⋯\p"
 	.string "あたし　なんか　でも　がんばれそうな\n"
 	.string "レベルって　どっちの　へや　でしょうか？$"
+
 gText_ApprenticeLevelModeThanks3::
 	.string "{STR_VAR_1}　ですか　わかりました！\n"
 	.string "ほんとうに　こんな　あたしでも\l"
@@ -176,6 +207,7 @@ gText_ApprenticeLevelModeThanks3::
 	.string "がんばって　みます　ダメかも　しれないけど\p"
 	.string "きょうは　あたしなんかの　ために\n"
 	.string "ありがとう　ございました⋯⋯！$"
+
 gText_ApprenticePleaseTeach4::
 	.string "あっ！　{PLAYER}{KUN}　でしょ！？\n"
 	.string "ポケモン　つよいって　きいてるよ！\p"
@@ -186,10 +218,12 @@ gText_ApprenticePleaseTeach4::
 	.string "バトルフロンティア　では　かてないの！\p"
 	.string "そうだんに　のってくれても　いいわよ\n"
 	.string "もちろん　オーケー　でしょ？$"
+
 gText_ApprenticeRejectTeaching4::
 	.string "え？　なんで　ことわるの？\n"
 	.string "あたしの　おねがい　なんだけど！\l"
 	.string "かんがえなおしてよぉ！$"
+
 gText_ApprenticeWhichLevelMode4::
 	.string "うん　じゃあ　おねがいね\n"
 	.string "さっそく　きめて　ほしいことが　あるから\p"
@@ -197,6 +231,7 @@ gText_ApprenticeWhichLevelMode4::
 	.string "バトルタワーに　あるじゃない？\l"
 	.string "{PLAYER}{KUN}は　わたしには\l"
 	.string "どっちが　いいと　おもう？$"
+
 gText_ApprenticeLevelModeThanks4::
 	.string "そう　{STR_VAR_1}が\n"
 	.string "わたしに　ふさわしいのね　ありがと！\l"
@@ -204,6 +239,7 @@ gText_ApprenticeLevelModeThanks4::
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticePleaseTeach5::
 	.string "ああ　きみ！　{PLAYER}{KUN}！\n"
 	.string "ゆうめい　だから　しってるぜ\l"
@@ -218,11 +254,13 @@ gText_ApprenticePleaseTeach5::
 	.string "ここで　あえたのも　なにかの　ごえん！\n"
 	.string "{PLAYER}{KUN}　たまに　オレに\l"
 	.string "アドバイスを　おねがい　できないかな？$"
+
 gText_ApprenticeRejectTeaching5::
 	.string "えー！　たのむよ！\n"
 	.string "{PLAYER}{KUN}　みたいな　ひとが\l"
 	.string "オレには　ひつよう　なんだよー！\p"
 	.string "オレに　アドバイス　たのむよ！$"
+
 gText_ApprenticeWhichLevelMode5::
 	.string "サンキュー　そう　こなくっちゃ！\n"
 	.string "んじゃ　てはじめに　かるいのを　1つね！\p"
@@ -231,11 +269,13 @@ gText_ApprenticeWhichLevelMode5::
 	.string "レベル50と　オープンレベル！\p"
 	.string "いそがしい　オレ　だったら\n"
 	.string "どっちで　がんばれば　いいかな？$"
+
 gText_ApprenticeLevelModeThanks5::
 	.string "{STR_VAR_1}　ね！　オーケー！\n"
 	.string "なんとか　じかん　つくって　やってみるぜ！\p"
 	.string "⋯⋯っと　いけね　バイトのじかんだ！\n"
 	.string "じゃあ　サンキュー　またな！$"
+
 gText_ApprenticePleaseTeach6::
 	.string "うっそ　もしかして\n"
 	.string "ほんものの　{PLAYER}さん？\p"
@@ -250,10 +290,12 @@ gText_ApprenticePleaseTeach6::
 	.string "きっと　つよく　なれそう！\p"
 	.string "ねっ　いいでしょ？\n"
 	.string "わたしに　アドバイス　おねがい！$"
+
 gText_ApprenticeRejectTeaching6::
 	.string "あははは！　そんな　いじわる　いっても\n"
 	.string "あたし　には　つうじないわよん！\l"
 	.string "ほんとは　オーケー　なんでしょ？$"
+
 gText_ApprenticeWhichLevelMode6::
 	.string "わーい　さっすが　{PLAYER}さん！\n"
 	.string "ココロひろーい！\l"
@@ -263,6 +305,7 @@ gText_ApprenticeWhichLevelMode6::
 	.string "わたしが　バトルタワーに　いどむなら！\l"
 	.string "レベル50のへや！　オープンレベルのへや！\l"
 	.string "さて　どっちが　にあっている　でしょう？$"
+
 gText_ApprenticeLevelModeThanks6::
 	.string "ほほぉー！\n"
 	.string "{STR_VAR_1}　と　きましたか！\l"
@@ -270,6 +313,7 @@ gText_ApprenticeLevelModeThanks6::
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticePleaseTeach7::
 	.string "もし　{PLAYER}さんで\n"
 	.string "いらっしゃいますか？\p"
@@ -282,6 +326,7 @@ gText_ApprenticePleaseTeach7::
 	.string "おこまりに　なるかも　しれませんが⋯\p"
 	.string "わたくしを　{PLAYER}さんに\n"
 	.string "でしいり　させて　いただけません？$"
+
 gText_ApprenticeRejectTeaching7::
 	.string "まあ⋯⋯！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
@@ -290,6 +335,7 @@ gText_ApprenticeRejectTeaching7::
 	.string "いいえ！　きっと　ききまちがい　ですわ\p"
 	.string "おねがい！　わたくしを\n"
 	.string "でしに　して　くださると　おっしゃって！$"
+
 gText_ApprenticeWhichLevelMode7::
 	.string "うっ　うれしい　ですわ⋯⋯！\p"
 	.string "では　さっそくですけど　わたくしの\n"
@@ -299,12 +345,14 @@ gText_ApprenticeWhichLevelMode7::
 	.string "ただ　レベルが　ふたつ　ありまして⋯⋯\p"
 	.string "わたくしは　レベル50と　オープンレベル\n"
 	.string "どちらに　ふさわしいと　おもわれますか？$"
+
 gText_ApprenticeLevelModeThanks7::
 	.string "{STR_VAR_1}　ですのね！\n"
 	.string "わかりました　がんばりますわ！\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticePleaseTeach8::
 	.string "キャー！　キャー！！！\n"
 	.string "{PLAYER}さんに　はなしかけられた！\l"
@@ -317,6 +365,7 @@ gText_ApprenticePleaseTeach8::
 	.string "{PLAYER}さん　おねがいが！\l"
 	.string "わたしを　でしに　して　くださいっ！\l"
 	.string "いろいろ　おしえて　ほしいのですっ！$"
+
 gText_ApprenticeRejectTeaching8::
 	.string "うっわああ！！\n"
 	.string "{PLAYER}さんに　ことわられた⋯⋯\l"
@@ -324,6 +373,7 @@ gText_ApprenticeRejectTeaching8::
 	.string "{PLAYER}さんっ！　こんどは\n"
 	.string "よい　おへんじも　きかせて　くださいっ！\l"
 	.string "わたしに　ごしどうを　おねがいしますっ！$"
+
 gText_ApprenticeWhichLevelMode8::
 	.string "ひええええぇ！　{PLAYER}さんに\n"
 	.string "はい　って　いわれたああぁ！！\l"
@@ -333,12 +383,14 @@ gText_ApprenticeWhichLevelMode8::
 	.string "わたしは　バトルタワー\l"
 	.string "レベル50のへやと　オープンレベルのへや\l"
 	.string "どちらに　むいてると　おもわれますかっ？$"
+
 gText_ApprenticeLevelModeThanks8::
 	.string "{STR_VAR_1}　りょうかいですっ\n"
 	.string "りょうかいで　ありますっ！\l"
 	.string "わたし　かんげき　です！\p"
 	.string "では　また　こんど\n"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticePleaseTeach9::
 	.string "ワォ！　きみは\n"
 	.string "もしや　もしや　{PLAYER}{KUN}！\l"
@@ -350,10 +402,12 @@ gText_ApprenticePleaseTeach9::
 	.string "{PLAYER}{KUN}が　あらわれた！\p"
 	.string "と　いうわけで　{PLAYER}{KUN}！\n"
 	.string "おじさんを　でしいり　させて　くれ！$"
+
 gText_ApprenticeRejectTeaching9::
 	.string "ぐわーっ！\n"
 	.string "きみも　なかなか　クールで　タフだね⋯⋯\l"
 	.string "そんなこと　いわずに　おねがいだよ！$"
+
 gText_ApprenticeWhichLevelMode9::
 	.string "おぅー！　グッと　くるね！\n"
 	.string "エクセレント！\p"
@@ -361,12 +415,14 @@ gText_ApprenticeWhichLevelMode9::
 	.string "バトルタワー　なんだけどさ\l"
 	.string "おじさんが　やるなら　レベルは\l"
 	.string "50と　オープン　どっちが　ベターかな？$"
+
 gText_ApprenticeLevelModeThanks9::
 	.string "あはぁ　{STR_VAR_1}ね\n"
 	.string "オーケイ　オーケイ！\l"
 	.string "おじさん　バーっと　がんばって　くるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticePleaseTeach10::
 	.string "お　おいっ　{PLAYER}{KUN}だろ！\n"
 	.string "さっき　おまわりさんが　さがしてたぞ！\p"
@@ -379,6 +435,7 @@ gText_ApprenticePleaseTeach10::
 	.string "あんまり　とくいじゃ　なくてさ！\l"
 	.string "ひとつ　どうだろ\l"
 	.string "おいらの　ししょうに　なってくれない　かな？$"
+
 gText_ApprenticeRejectTeaching10::
 	.string "そんな　つめたい　こと　いうと\n"
 	.string "こうだぞ！\p"
@@ -386,6 +443,7 @@ gText_ApprenticeRejectTeaching10::
 	.string "なんてね　うそなき！\p"
 	.string "ね！　いいだろ\n"
 	.string "おいらの　ししょうに　なって　おくれよ！$"
+
 gText_ApprenticeWhichLevelMode10::
 	.string "やったー！\n"
 	.string "おれいに　ふねを　かって　あげよう！\p"
@@ -396,6 +454,7 @@ gText_ApprenticeWhichLevelMode10::
 	.string "どっちで　がんばれば　いいか\n"
 	.string "まよってるんだよ⋯⋯\l"
 	.string "ししょうが　きめて　くれないかな？$"
+
 gText_ApprenticeLevelModeThanks10::
 	.string "そうか\n"
 	.string "{STR_VAR_1}が　いいのね！\l"
@@ -404,6 +463,7 @@ gText_ApprenticeLevelModeThanks10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticePleaseTeach11::
 	.string "は·じ·め·ま·し·て！\n"
 	.string "はーい　はじめまして！\l"
@@ -416,11 +476,13 @@ gText_ApprenticePleaseTeach11::
 	.string "ほんじつ　10にんめの　トレーナーでーす！\p"
 	.string "この　であいを　きねんして\n"
 	.string "ぜひとも　わしを　でしに　してください！$"
+
 gText_ApprenticeRejectTeaching11::
 	.string "そんな！\n"
 	.string "ノリが　わるいじゃ　ないか！\p"
 	.string "な　いいじゃ　ないか\n"
 	.string "ぜひとも　わしを　でしに　してください！$"
+
 gText_ApprenticeWhichLevelMode11::
 	.string "ようよう！　ノリが　いいね！\n"
 	.string "{PLAYER}さん　よろしく　たのみますよ！\p"
@@ -429,11 +491,13 @@ gText_ApprenticeWhichLevelMode11::
 	.string "バトルタワーに　かんする　しつもんだ！\p"
 	.string "レベル50のへやと　オープンレベルのへや\n"
 	.string "わしが　いくなら　さあ　どっち？$"
+
 gText_ApprenticeLevelModeThanks11::
 	.string "{STR_VAR_1}かーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　いってみるぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticePleaseTeach12::
 	.string "ヒャホー　{PLAYER}さんじゃなーい！？\n"
 	.string "どうする　オレ？　はなしかけてみる！？\l"
@@ -446,11 +510,13 @@ gText_ApprenticePleaseTeach12::
 	.string "ついでに　たのみごと　してみる！？\p"
 	.string "あの　{PLAYER}さん！\n"
 	.string "オレを　{PLAYER}さんの　でしに　して！$"
+
 gText_ApprenticeRejectTeaching12::
 	.string "って　ことわられてる　オレっ！？\n"
 	.string "しかたねー　もういちど　たのんでみる！？\p"
 	.string "おねがい　だよ　{PLAYER}さん！\n"
 	.string "オレを　でしに　してエェ！！$"
+
 gText_ApprenticeWhichLevelMode12::
 	.string "やったラッキー　うれしーよ　オレ！！\n"
 	.string "さっそく　なんか　そうだんしてみる！？\l"
@@ -458,12 +524,14 @@ gText_ApprenticeWhichLevelMode12::
 	.string "そのへん　から　きいてみる！？\p"
 	.string "あのさっ！　バトルタワーで　オレ\n"
 	.string "どっちの　レベルが　にあってる！？$"
+
 gText_ApprenticeLevelModeThanks12::
 	.string "{STR_VAR_1}だって！\n"
 	.string "じゃ　そこ　いってみるよ！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticePleaseTeach13::
 	.string "あ⋯⋯　きみきみ！\n"
 	.string "ちょっとさ　かた　もんでくれる？\p"
@@ -478,10 +546,12 @@ gText_ApprenticePleaseTeach13::
 	.string "{PLAYER}{KUN}　だろう？\l"
 	.string "どうかな　たまに　おれの\l"
 	.string "そうだんに　のって　もらえない　かい？$"
+
 gText_ApprenticeRejectTeaching13::
 	.string "えー　なんで！\p"
 	.string "そんなに　めんどうは　かけないからさ\n"
 	.string "おねがいだよ！$"
+
 gText_ApprenticeWhichLevelMode13::
 	.string "ありがとう　わるいね\n"
 	.string "⋯⋯ゴホ　ゴホっ！\p"
@@ -489,11 +559,13 @@ gText_ApprenticeWhichLevelMode13::
 	.string "すぐに　バトルタワーに　いくから\l"
 	.string "レベル50のへや　オープンレベルのへや\l"
 	.string "どっちが　いいか　きめてくれるかい？$"
+
 gText_ApprenticeLevelModeThanks13::
 	.string "ん　わかった　{STR_VAR_1}な！\n"
 	.string "じゃあ　さっそく　いってくる！\p"
 	.string "これからも　おれを　よろしく　たのむよ！\n"
 	.string "もう　でしいり　したんだからな！$"
+
 gText_ApprenticePleaseTeach14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}　だよね？\l"
@@ -510,11 +582,13 @@ gText_ApprenticePleaseTeach14::
 	.string "ひとつ　おねがいを　したいんだ\p"
 	.string "ワシの　せんせいに　なって\n"
 	.string "アドバイスして　もらえない　かな⋯⋯？$"
+
 gText_ApprenticeRejectTeaching14::
 	.string "こ　ことわらないでくれ！\n"
 	.string "ワシに　はじを　かかせないで　くれ！\p"
 	.string "おねがい　だから\n"
 	.string "ワシの　せんせいに　なってくれ！$"
+
 gText_ApprenticeWhichLevelMode14::
 	.string "あ　ありがとう⋯⋯\p"
 	.string "いや　だから　そんなに　みないで　くれよ\n"
@@ -522,6 +596,7 @@ gText_ApprenticeWhichLevelMode14::
 	.string "めを　あわせずに　こたえて　くれ！\p"
 	.string "ば　バトルタワ⋯⋯　バトルタワー　だが\n"
 	.string "どの　レベルに　ちょうせん　すれば　いい？$"
+
 gText_ApprenticeLevelModeThanks14::
 	.string "よ　よし！\n"
 	.string "それで　がんばって　みるよ\p"
@@ -529,6 +604,7 @@ gText_ApprenticeLevelModeThanks14::
 	.string "がんばれる　かな⋯⋯？\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticePleaseTeach15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -540,10 +616,12 @@ gText_ApprenticePleaseTeach15::
 	.string "⋯⋯ほんとうに　{PLAYER}{KUN}　だよね？\p"
 	.string "いや　ほんもの　なら　いいんだ\n"
 	.string "わたしの　でしいりを　みとめて　ほしい$"
+
 gText_ApprenticeRejectTeaching15::
 	.string "え？　なぜ　ことわるのかね？\p"
 	.string "ほんものか　どうか　うたがって　わるかった\n"
 	.string "あやまるから　でしいり　させてほしい$"
+
 gText_ApprenticeWhichLevelMode15::
 	.string "ほんとうに　みとめて　くれるのかね？\n"
 	.string "ぬかよろこびは　したく　ないからな\p"
@@ -552,6 +630,7 @@ gText_ApprenticeWhichLevelMode15::
 	.string "わたしが　バトルタワーに　でるなら\n"
 	.string "レベル50⋯⋯　オープンレベル⋯⋯\l"
 	.string "どちらの　ほうが　ふさわしいと　おもうかね$"
+
 gText_ApprenticeLevelModeThanks15::
 	.string "{STR_VAR_1}⋯⋯　ほんとうかね？\p"
 	.string "いや　ほんとう　なら　いいんだ\n"
@@ -559,6 +638,7 @@ gText_ApprenticeLevelModeThanks15::
 	.string "こんな　わたし　だが\n"
 	.string "でし　として　みとめて　くれて　うれしい\l"
 	.string "いずれまた　あおう！$"
+
 gText_ApprenticeWhatHeldItem0::
 	.string "はあ⋯⋯　シクシク\n"
 	.string "ああっ　{PLAYER}さん！\p"
@@ -568,24 +648,29 @@ gText_ApprenticeWhatHeldItem0::
 	.string "なにを　もたせるかって　ことなんです\l"
 	.string "おしえて　ください　{PLAYER}さん\l"
 	.string "なにか　もたせた　ほうが　いいですか？$"
+
 gText_ApprenticeHoldNothing0::
 	.string "えっ⋯⋯　{STR_VAR_1}は\n"
 	.string "なにも　もたないほうが　いいんですか？$"
+
 gText_ApprenticeThanksNoHeldItem0::
 	.string "わっ　わかりました！\n"
 	.string "きまって　うれしいです　うぉぉーん！\p"
 	.string "じゃあ　ありがとう　ございました！$"
+
 gText_ApprenticeThanksHeldItem0::
 	.string "よ　よかった\n"
 	.string "{STR_VAR_1}なら　もってるかも⋯⋯\l"
 	.string "きまって　うれしいです　うぉぉーん！\p"
 	.string "じゃあ　ありがとう　ございました！$"
+
 gText_ApprenticeItemAlreadyRecommended0::
 	.string "うわーん！　ひどいです\n"
 	.string "{STR_VAR_1}は　もう\l"
 	.string "おしえてもらった　どうぐ　です　グスン\p"
 	.string "それとも　{STR_VAR_2}は\n"
 	.string "なにも　もたないほうが　いいんですか？$"
+
 gText_ApprenticeWhatHeldItem1::
 	.string "わー　{PLAYER}さん　だ！\n"
 	.string "よかった！　ききたい　ことが　あったんだ！\p"
@@ -595,38 +680,47 @@ gText_ApprenticeWhatHeldItem1::
 	.string "ボクの　{STR_VAR_1}には\n"
 	.string "なにを　もたせたら　いいのかな\l"
 	.string "{PLAYER}さんは　どう　おもう？$"
+
 gText_ApprenticeHoldNothing1::
 	.string "えっ　{STR_VAR_1}は\n"
 	.string "なにも　もたせなくて　いいって　こと？$"
+
 gText_ApprenticeThanksNoHeldItem1::
 	.string "わかったー　じゃあ　そうするー！\n"
 	.string "せんせい　ありがと！$"
+
 gText_ApprenticeThanksHeldItem1::
 	.string "へええ！　{STR_VAR_1}かー\n"
 	.string "じゃあ　そうするー！\p"
 	.string "せんせい　ありがと！$"
+
 gText_ApprenticeItemAlreadyRecommended1::
 	.string "あ　えっと　そうじゃなくて\n"
 	.string "まだ　おしえて　もらってない　どうぐで\l"
 	.string "なにが　いいか　しりたいんだ！\p"
 	.string "それとも　こんどは\n"
 	.string "なにも　もたせなくって　いいのかな？$"
+
 gText_ApprenticeWhatHeldItem2::
 	.string "{PLAYER}さん　こんにちは！\n"
 	.string "ぼくの　{STR_VAR_1}の　ことなんだけど\p"
 	.string "なにか　もちものを　もたせたいんだ！\n"
 	.string "なにか　いい　もちもの　おしえてください！$"
+
 gText_ApprenticeHoldNothing2::
 	.string "じゃあ　{STR_VAR_1}には\n"
 	.string "なにも　もたせなくても　いいんだね？$"
+
 gText_ApprenticeThanksNoHeldItem2::
 	.string "わかりました！\n"
 	.string "じゃあ　また！$"
+
 gText_ApprenticeThanksHeldItem2::
 	.string "{STR_VAR_1}　ですか！\n"
 	.string "わかりました！\p"
 	.string "がんばって　さがしてきます！\n"
 	.string "じゃあ　また！$"
+
 gText_ApprenticeItemAlreadyRecommended2::
 	.string "{STR_VAR_1}は\n"
 	.string "まえに　おしえて　もらいましたよ\p"
@@ -634,6 +728,7 @@ gText_ApprenticeItemAlreadyRecommended2::
 	.string "もたせたいんです\p"
 	.string "それとも　{STR_VAR_2}には\n"
 	.string "なにも　もたせなくて　いいんだね？$"
+
 gText_ApprenticeWhatHeldItem3::
 	.string "{PLAYER}さん　こんにちは⋯⋯\n"
 	.string "ごめんなさい　きょうも　あたし\l"
@@ -645,19 +740,23 @@ gText_ApprenticeWhatHeldItem3::
 	.string "でも　なにが　いいのか⋯⋯\p"
 	.string "{PLAYER}さん　おねがいします\n"
 	.string "あたしの　かわりに　きめてください！$"
+
 gText_ApprenticeHoldNothing3::
 	.string "あの　あたしなんかの　ポケモンには\n"
 	.string "なにも　もたせないほうが　いいんですか？$"
+
 gText_ApprenticeThanksNoHeldItem3::
 	.string "わかりました⋯⋯\n"
 	.string "どうぐに　たよるなって　ことですね？\l"
 	.string "がんばって　みます！\p"
 	.string "ありがとう　ございます！$"
+
 gText_ApprenticeThanksHeldItem3::
 	.string "{STR_VAR_1}　ですか！\n"
 	.string "あたしに　みつけられるか⋯⋯\l"
 	.string "いえ！　がんばって　みます\p"
 	.string "ありがとう　ございます！$"
+
 gText_ApprenticeItemAlreadyRecommended3::
 	.string "え⋯⋯　それは\n"
 	.string "まえに　おしえて　いただいたと　おもいます\p"
@@ -666,6 +765,7 @@ gText_ApprenticeItemAlreadyRecommended3::
 	.string "つかいこなせて　いないから　ですか？\p"
 	.string "それとも　{STR_VAR_2}には　なにも\n"
 	.string "もたせるなと　いう　こと　でしょうか？$"
+
 gText_ApprenticeWhatHeldItem4::
 	.string "あら　{PLAYER}{KUN}\n"
 	.string "ちょっと　ききたい　ことが　あるのよ！\p"
@@ -676,15 +776,18 @@ gText_ApprenticeWhatHeldItem4::
 	.string "あなたが　きめて　くれない？\l"
 	.string "ねえ　なにが　いいかしら？\l"
 	.string "{STR_VAR_1}に　もたせたいの！$"
+
 gText_ApprenticeHoldNothing4::
 	.string "あら！　{STR_VAR_1}は\n"
 	.string "てぶらで　がんばれ　って　ことかしら？$"
+
 gText_ApprenticeThanksNoHeldItem4::
 	.string "それが　よければ　そうするわ！\n"
 	.string "{PLAYER}{KUN}が　きめた　って　おもえば\l"
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticeThanksHeldItem4::
 	.string "{STR_VAR_1}か\n"
 	.string "わるく　ないわね　そうするわ！\l"
@@ -692,12 +795,14 @@ gText_ApprenticeThanksHeldItem4::
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticeItemAlreadyRecommended4::
 	.string "えっ　なに　いってるのよ\n"
 	.string "{STR_VAR_1}は　もう\l"
 	.string "おしえて　もらった　じゃない！\p"
 	.string "それとも　{STR_VAR_2}は\n"
 	.string "てぶらで　がんばれ　って　ことかしら？$"
+
 gText_ApprenticeWhatHeldItem5::
 	.string "よっ　{PLAYER}{KUN}\n"
 	.string "いそがしい　わりには　よく　あうよね！\l"
@@ -710,26 +815,31 @@ gText_ApprenticeWhatHeldItem5::
 	.string "なにを　{STR_VAR_1}に\l"
 	.string "もたせて　やったら　いいか\l"
 	.string "それだけでも　アドバイス　してよ！$"
+
 gText_ApprenticeHoldNothing5::
 	.string "おっ　それじゃ\n"
 	.string "いそがしい　オレの　{STR_VAR_1}は\l"
 	.string "なにも　もたなくて　イイ　ってこと？$"
+
 gText_ApprenticeThanksNoHeldItem5::
 	.string "オーケー　わかった！\n"
 	.string "それ　なら　じかんも　いらないぜ\p"
 	.string "きょうは　サンキュー！　じゃ　またな！$"
+
 gText_ApprenticeThanksHeldItem5::
 	.string "オーケー　わかった！\n"
 	.string "じゃ　なんとか　じかん　つくって\l"
 	.string "{STR_VAR_1}を　さがすぜ！\p"
 	.string "オレは　いい　せんせいに　であえたよな\n"
 	.string "サンキュー！　じゃ　またな！$"
+
 gText_ApprenticeItemAlreadyRecommended5::
 	.string "あれっ　{STR_VAR_1}は\n"
 	.string "もう　しってるよ！\p"
 	.string "ん？　それとも\n"
 	.string "いそがしい　オレの　{STR_VAR_2}は\l"
 	.string "なにも　もたなくて　イイ　ってこと？$"
+
 gText_ApprenticeWhatHeldItem6::
 	.string "よぅ　{PLAYER}さん　わたしだよ！\n"
 	.string "きょうも　ひとつ　そうだんが　あるの\l"
@@ -738,14 +848,17 @@ gText_ApprenticeWhatHeldItem6::
 	.string "わたしの　{STR_VAR_1}に\l"
 	.string "なにか　どうぐを　もたせるなら\l"
 	.string "いったい　なにに　したら　いいかな？$"
+
 gText_ApprenticeHoldNothing6::
 	.string "ふーん？　{STR_VAR_1}は\n"
 	.string "もちものは　いらないって　ことかな？$"
+
 gText_ApprenticeThanksNoHeldItem6::
 	.string "じゃ　そうするね！\p"
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticeThanksHeldItem6::
 	.string "ははぁーん！\n"
 	.string "{STR_VAR_1}とは　シブイわぁ\l"
@@ -753,6 +866,7 @@ gText_ApprenticeThanksHeldItem6::
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticeItemAlreadyRecommended6::
 	.string "あっはは　やだぁ\n"
 	.string "{STR_VAR_1}は　もう\l"
@@ -760,6 +874,7 @@ gText_ApprenticeItemAlreadyRecommended6::
 	.string "{PLAYER}さん　だいじょぶ？\p"
 	.string "あ！　それとも　{STR_VAR_2}は\n"
 	.string "もちものは　いらないって　ことかな？$"
+
 gText_ApprenticeWhatHeldItem7::
 	.string "ごきげん　いかがですか　{PLAYER}さん\n"
 	.string "きいて　くださる？\p"
@@ -771,26 +886,31 @@ gText_ApprenticeWhatHeldItem7::
 	.string "{STR_VAR_1}に　もたせたいんですの！\l"
 	.string "なにが　よろしいの　でしょう\l"
 	.string "きめて　いただければ　うれしいのですが⋯⋯$"
+
 gText_ApprenticeHoldNothing7::
 	.string "それは　つまり⋯⋯　どうぐは\n"
 	.string "もたせなくて　よろしいんですのね？$"
+
 gText_ApprenticeThanksNoHeldItem7::
 	.string "わかりましたわ！\n"
 	.string "このまま　がんばる　ことに　しますわ\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticeThanksHeldItem7::
 	.string "{STR_VAR_1}　ですのね！\n"
 	.string "さっそく　とりよせますわ！\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticeItemAlreadyRecommended7::
 	.string "それは　もう　おしえて　いただいて\n"
 	.string "わたくし　もっておりますわ！\p"
 	.string "それとも⋯⋯　{STR_VAR_2}には\n"
 	.string "なにも　もたせないで　よろしいと⋯⋯？$"
+
 gText_ApprenticeWhatHeldItem8::
 	.string "{PLAYER}さんっ！\n"
 	.string "きょうも　あえて　かんげき　ですっ⋯⋯！\p"
@@ -799,14 +919,17 @@ gText_ApprenticeWhatHeldItem8::
 	.string "きめて　ほしいことが　あるのですっ！\p"
 	.string "わたしの　{STR_VAR_1}には\n"
 	.string "なにを　もたせれば　いいですかっ？$"
+
 gText_ApprenticeHoldNothing8::
 	.string "うわあぁっ　いがいな　おこたえだあ！\n"
 	.string "つまり　なにも　いらないの　ですねっ？$"
+
 gText_ApprenticeThanksNoHeldItem8::
 	.string "りょうかいで　ありますっ！\n"
 	.string "どうぐ　なしで　がんばるで　あります！\p"
 	.string "では　また　こんど\n"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticeThanksHeldItem8::
 	.string "{STR_VAR_1}　ですねっ！\n"
 	.string "これって　これって　{PLAYER}さんと\l"
@@ -814,6 +937,7 @@ gText_ApprenticeThanksHeldItem8::
 	.string "もー　ぜったい　もたせちゃいます！\n"
 	.string "では　また　こんど\l"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticeItemAlreadyRecommended8::
 	.string "あれ　まえにも　{STR_VAR_1}を\n"
 	.string "おすすめして　くれました　よね！\p"
@@ -821,6 +945,7 @@ gText_ApprenticeItemAlreadyRecommended8::
 	.string "あ　それとも　もしかして\l"
 	.string "{STR_VAR_2}には　なにも\l"
 	.string "もたせなくて　いいって　ことですかっ？$"
+
 gText_ApprenticeWhatHeldItem9::
 	.string "ハロウ　ハローウ\n"
 	.string "マイ　ティーチャー　{PLAYER}{KUN}！\p"
@@ -829,27 +954,32 @@ gText_ApprenticeWhatHeldItem9::
 	.string "おじさんの　{STR_VAR_1}には\n"
 	.string "どんな　どうぐを　もたせれば　いいかな？\l"
 	.string "パーっと　きめちゃって　くれ！$"
+
 gText_ApprenticeHoldNothing9::
 	.string "おっと　それは\n"
 	.string "{STR_VAR_1}は　なにも　もたせずとも\l"
 	.string "かてる　っていう　こと　なのかな？$"
+
 gText_ApprenticeThanksNoHeldItem9::
 	.string "オーケイ　オーケイ！\n"
 	.string "おじさん　グーっと　がんばるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticeThanksHeldItem9::
 	.string "あはぁ　{STR_VAR_1}ね\n"
 	.string "オーケイ　オーケイ！\l"
 	.string "おじさん　ゴーっと　さがして　くるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticeItemAlreadyRecommended9::
 	.string "ノンノン！　{STR_VAR_1}は\n"
 	.string "まえに　おしえて　もらったよ！\p"
 	.string "お　それとも　もしや\n"
 	.string "{STR_VAR_2}は　なにも　もたせずとも\l"
 	.string "かてる　っていう　こと　なのかな？$"
+
 gText_ApprenticeWhatHeldItem10::
 	.string "{PLAYER}{KUN}　ちょっと\n"
 	.string "しんじられん　ことが　おきた！\p"
@@ -862,9 +992,11 @@ gText_ApprenticeWhatHeldItem10::
 	.string "ひとつ　どうだろ　おいらの　{STR_VAR_1}\l"
 	.string "なにを　もたせたら　いいのか\l"
 	.string "ししょうが　きめて　くれない　かな？$"
+
 gText_ApprenticeHoldNothing10::
 	.string "どういう　ことかな？\n"
 	.string "なにも　もたせなくて　いいんだな？$"
+
 gText_ApprenticeThanksNoHeldItem10::
 	.string "そうか　てぶらで　いいのね！\n"
 	.string "じゃあ　なにか　もたせようっと！\p"
@@ -872,6 +1004,7 @@ gText_ApprenticeThanksNoHeldItem10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticeThanksHeldItem10::
 	.string "そうか\n"
 	.string "{STR_VAR_1}が　いいのね！\l"
@@ -880,12 +1013,14 @@ gText_ApprenticeThanksHeldItem10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticeItemAlreadyRecommended10::
 	.string "あー　それは　いちど\n"
 	.string "おしえて　もらったことが　あるだろ？\l"
 	.string "ちがうので　なにか　ないかな？\p"
 	.string "それとも　{STR_VAR_2}は\n"
 	.string "なにも　もたせなくて　いいのかな？$"
+
 gText_ApprenticeWhatHeldItem11::
 	.string "こ·ん·に·ち·は！\n"
 	.string "はーい　こんにちは！\l"
@@ -894,25 +1029,30 @@ gText_ApprenticeWhatHeldItem11::
 	.string "どうぐに　かんする　そうだんだよ！\p"
 	.string "わしの　{STR_VAR_1}に　もたせるなら\n"
 	.string "さあ　どんな　どうぐがいい？$"
+
 gText_ApprenticeHoldNothing11::
 	.string "それは　あれかな？　{STR_VAR_1}は\n"
 	.string "なんにも　もたなくて　いいのかな？$"
+
 gText_ApprenticeThanksNoHeldItem11::
 	.string "そうかーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　てぶらでいくぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticeThanksHeldItem11::
 	.string "{STR_VAR_1}かーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　もたせてみるぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticeItemAlreadyRecommended11::
 	.string "{STR_VAR_1}かーっ！　おいおい！\n"
 	.string "それなら　きいたことが　あるぜ！\l"
 	.string "なんか　ちがうやつを　たのむぜ！\p"
 	.string "それとも　あれかな？\n"
 	.string "なにも　もたせなくて　いいのかな？$"
+
 gText_ApprenticeWhatHeldItem12::
 	.string "オッケ　{PLAYER}さん！\n"
 	.string "きょうも　みつけたぜェ！\l"
@@ -924,21 +1064,25 @@ gText_ApprenticeWhatHeldItem12::
 	.string "オレの　{STR_VAR_1}　なんだけど\n"
 	.string "いい　どうぐを　もたせたいんだ！\l"
 	.string "なにが　いいか　さあ　きめて！$"
+
 gText_ApprenticeHoldNothing12::
 	.string "エェ！？　じゃあ　{STR_VAR_1}には\n"
 	.string "なにも　もたせなくて　いいって　こと！？$"
+
 gText_ApprenticeThanksNoHeldItem12::
 	.string "もたせないってエェ！\n"
 	.string "じゃ　いうとおりに　するよ！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticeThanksHeldItem12::
 	.string "{STR_VAR_1}だってエェ！\n"
 	.string "じゃ　さっそく　もたせてみるよ！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticeItemAlreadyRecommended12::
 	.string "ちょっと　まったァ！\n"
 	.string "その　{STR_VAR_1}って\l"
@@ -946,6 +1090,7 @@ gText_ApprenticeItemAlreadyRecommended12::
 	.string "ほかのを　おしえて！\n"
 	.string "それとも　{STR_VAR_2}には\l"
 	.string "なにも　もたせなくて　いいって　こと！？$"
+
 gText_ApprenticeWhatHeldItem13::
 	.string "ギャッ　いててっ！　{PLAYER}{KUN}\n"
 	.string "うでが　おれてるから　さわらないでよ！\p"
@@ -956,19 +1101,23 @@ gText_ApprenticeWhatHeldItem13::
 	.string "かわりに　きめて　くれよ！\p"
 	.string "{PLAYER}{KUN}はさ　おれの　{STR_VAR_1}\n"
 	.string "どんな　どうぐ　もたせたら　いいとおもう？$"
+
 gText_ApprenticeHoldNothing13::
 	.string "いてて⋯⋯　えーっと　それって\n"
 	.string "{STR_VAR_1}には　なにも　もたせなくて\l"
 	.string "いいって　ことかな？$"
+
 gText_ApprenticeThanksNoHeldItem13::
 	.string "ん　わかった\n"
 	.string "おれも　いまは　そのほうが　たすかるよ！\p"
 	.string "これからも　おれを　よろしく　たのむよ！$"
+
 gText_ApprenticeThanksHeldItem13::
 	.string "ん　わかった　{STR_VAR_1}な！\n"
 	.string "じゃあ　ポケモンの　うでは　ぶじだから\l"
 	.string "さっそく　もたせてみるよ！\p"
 	.string "これからも　おれを　よろしく　たのむよ！$"
+
 gText_ApprenticeItemAlreadyRecommended13::
 	.string "いやいや　{STR_VAR_1}は\n"
 	.string "このあいだ　おしえて　くれただろ？\l"
@@ -976,6 +1125,7 @@ gText_ApprenticeItemAlreadyRecommended13::
 	.string "あ　それとも\n"
 	.string "{STR_VAR_2}には　なにも　もたせなくて\l"
 	.string "いいって　ことかな？$"
+
 gText_ApprenticeWhatHeldItem14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}⋯⋯\p"
@@ -986,9 +1136,11 @@ gText_ApprenticeWhatHeldItem14::
 	.string "{STR_VAR_1}が　なにを\l"
 	.string "もったら　つよいか　って　なやんでてさ\l"
 	.string "{PLAYER}{KUN}　なにが　いいと　おもう？$"
+
 gText_ApprenticeHoldNothing14::
 	.string "じゃ⋯⋯　{STR_VAR_1}は　なにも\n"
 	.string "もたない　ほうが　いいの　かな⋯⋯？$"
+
 gText_ApprenticeThanksNoHeldItem14::
 	.string "よ　よし！\n"
 	.string "どうぐ　なしで　いくよ！\p"
@@ -996,6 +1148,7 @@ gText_ApprenticeThanksNoHeldItem14::
 	.string "かっこ　よすぎない　かな⋯⋯？\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticeThanksHeldItem14::
 	.string "よ　よし！\n"
 	.string "{STR_VAR_1}に　してみるよ\p"
@@ -1003,6 +1156,7 @@ gText_ApprenticeThanksHeldItem14::
 	.string "かっこ　よすぎない　かな⋯⋯？\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticeItemAlreadyRecommended14::
 	.string "それは　も　もう　きいた　じゃないか\p"
 	.string "て　てを　ぬかないでくれ！\n"
@@ -1010,6 +1164,7 @@ gText_ApprenticeItemAlreadyRecommended14::
 	.string "あ⋯⋯　それとも\n"
 	.string "{STR_VAR_2}は　なにも\l"
 	.string "もたない　ほうが　いいの　かな⋯⋯？$"
+
 gText_ApprenticeWhatHeldItem15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -1021,13 +1176,16 @@ gText_ApprenticeWhatHeldItem15::
 	.string "この　わたしの　{STR_VAR_1}！\n"
 	.string "なにか　べんりな　どうぐを　もたせたい\l"
 	.string "いったい　どれが　ふさわしい　かな？$"
+
 gText_ApprenticeHoldNothing15::
 	.string "なにも　もたない　ほうが　いい⋯⋯？\n"
 	.string "ほんとうかね？$"
+
 gText_ApprenticeThanksNoHeldItem15::
 	.string "いや　そうか　なら　いいんだ\n"
 	.string "どうも　ありがとう\p"
 	.string "では　いずれまた　あおう！$"
+
 gText_ApprenticeThanksHeldItem15::
 	.string "{STR_VAR_1}⋯⋯　ほんとうかね？\p"
 	.string "いや　ほんとう　なら　いいんだ\n"
@@ -1035,6 +1193,7 @@ gText_ApprenticeThanksHeldItem15::
 	.string "こんな　わたしの　ポケモンでも\l"
 	.string "つかいこなせると　いいな\p"
 	.string "では　いずれまた　あおう！$"
+
 gText_ApprenticeItemAlreadyRecommended15::
 	.string "いやいや　まってくれ\n"
 	.string "それは　まえに　おしえてくれた　だろう\l"
@@ -1043,6 +1202,7 @@ gText_ApprenticeItemAlreadyRecommended15::
 	.string "それとも　{STR_VAR_2}は\n"
 	.string "なにも　もたない　ほうが　いい⋯⋯？\l"
 	.string "ほんとうかね？$"
+
 gText_ApprenticeWhichMonFirst0::
 	.string "えーん　{PLAYER}さーん！\n"
 	.string "ぼく　こまって　いるんです　グスン\p"
@@ -1052,12 +1212,14 @@ gText_ApprenticeWhichMonFirst0::
 	.string "{PLAYER}さん　だったら\n"
 	.string "どの　ポケモンを　さいしょに　だすか\l"
 	.string "⋯⋯おしえて　ください！$"
+
 gText_ApprenticeMonFirstThanks0::
 	.string "{STR_VAR_1}　ですね！　うぅ　うわーん！\p"
 	.string "あ！　ごめんなさい\n"
 	.string "じゅんばんが　きまった　うれしさで\l"
 	.string "なみだが⋯⋯\p"
 	.string "じゃあ　ありがとう　ございました！$"
+
 gText_ApprenticeWhichMonFirst1::
 	.string "わわっ！　{PLAYER}さんだー！\n"
 	.string "わーい　あえて　よかった\l"
@@ -1066,10 +1228,12 @@ gText_ApprenticeWhichMonFirst1::
 	.string "ポケモン　たちの　なかで\l"
 	.string "どれを　さいしょに　だせば\l"
 	.string "いいと　おもう？$"
+
 gText_ApprenticeMonFirstThanks1::
 	.string "{STR_VAR_1}かあ　そーだよね！\n"
 	.string "じゃあ　そうするー！\p"
 	.string "せんせい　ありがと！$"
+
 gText_ApprenticeWhichMonFirst2::
 	.string "{PLAYER}さん　こんにちは！\n"
 	.string "しょうぶのときって　さいしょに\p"
@@ -1078,10 +1242,12 @@ gText_ApprenticeWhichMonFirst2::
 	.string "ぼくが　もってる　ポケモンの　なかで\n"
 	.string "どの　ポケモンを\l"
 	.string "さいしょに　だすと　いいでしょうか？$"
+
 gText_ApprenticeMonFirstThanks2::
 	.string "{STR_VAR_1}　ですね！\n"
 	.string "わかりました！\p"
 	.string "じゃあ　また！$"
+
 gText_ApprenticeWhichMonFirst3::
 	.string "{PLAYER}さん　いつも\n"
 	.string "そうだん　ばかりで　すみません⋯⋯\l"
@@ -1094,6 +1260,7 @@ gText_ApprenticeWhichMonFirst3::
 	.string "どうしても　きめられなくて⋯⋯\p"
 	.string "どの　ポケモンを　1ばん\n"
 	.string "せんとうに　すれば　よいんでしょうか！$"
+
 gText_ApprenticeMonFirstThanks3::
 	.string "{STR_VAR_1}　ですか　わかりました！\p"
 	.string "こんな　あたし　なんかに\n"
@@ -1101,6 +1268,7 @@ gText_ApprenticeMonFirstThanks3::
 	.string "しんじられない！\p"
 	.string "きょうは　あたしなんかの　ために\n"
 	.string "ありがとう　ございました⋯⋯！$"
+
 gText_ApprenticeWhichMonFirst4::
 	.string "{PLAYER}{KUN}！　わたしよ\n"
 	.string "よかったわ　こまっていたの！\p"
@@ -1109,12 +1277,14 @@ gText_ApprenticeWhichMonFirst4::
 	.string "と　いっても　そうねえ\l"
 	.string "とりあえず　1ばんめの　ポケモンで　いいわ\l"
 	.string "どの　ポケモンに　したら　いいかしら？$"
+
 gText_ApprenticeMonFirstThanks4::
 	.string "{STR_VAR_1}ね　いいわ！\n"
 	.string "{PLAYER}{KUN}が　きめた　って　おもえば\l"
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticeWhichMonFirst5::
 	.string "ハイ！　オレの　せんせい\n"
 	.string "{PLAYER}{KUN}！\p"
@@ -1125,12 +1295,14 @@ gText_ApprenticeWhichMonFirst5::
 	.string "あのさ！\n"
 	.string "ちょっと　オレの　ポケモン　みてよ！\l"
 	.string "で　どいつが　はじめに　でれば　いいかな？$"
+
 gText_ApprenticeMonFirstThanks5::
 	.string "オーケー　わかった！\n"
 	.string "{STR_VAR_1}を　せんとうに　する\n"
 	.string "じかん　くらいは　あるぜ！\p"
 	.string "⋯⋯と　いけね　かのじょが　まってる！\n"
 	.string "サンキュー！　じゃ　またな！$"
+
 gText_ApprenticeWhichMonFirst6::
 	.string "ヤッホー　ハーイ　{PLAYER}さーん\n"
 	.string "いつも　つよそうな　かおで　あるいてるわね\p"
@@ -1140,6 +1312,7 @@ gText_ApprenticeWhichMonFirst6::
 	.string "わたしが　もっている　ポケモン！\l"
 	.string "さあ　どのコを　いちばん\l"
 	.string "さいしょに　だせば　いいでしょう？$"
+
 gText_ApprenticeMonFirstThanks6::
 	.string "ふむふむ！\n"
 	.string "{STR_VAR_1}　ですねぇ？\l"
@@ -1147,6 +1320,7 @@ gText_ApprenticeMonFirstThanks6::
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticeWhichMonFirst7::
 	.string "はなしかけて　くださって\n"
 	.string "ありがとう　ございます　{PLAYER}さん\p"
@@ -1156,12 +1330,14 @@ gText_ApprenticeWhichMonFirst7::
 	.string "きめて　いただきたいん　ですの\p"
 	.string "さいしょに　だす　なら\n"
 	.string "どの　ポケモンが　よろしいでしょうか？$"
+
 gText_ApprenticeMonFirstThanks7::
 	.string "{STR_VAR_1}　ですのね！\n"
 	.string "すぐに　ならびかえますわ！\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticeWhichMonFirst8::
 	.string "キャーキャー！\n"
 	.string "{PLAYER}　さーんっ！\l"
@@ -1173,6 +1349,7 @@ gText_ApprenticeWhichMonFirst8::
 	.string "{PLAYER}さん　おねがいが！\n"
 	.string "どのコを　はじめに　だしたら　いいのか\l"
 	.string "ぜひ　きめて　ほしいのですっ！$"
+
 gText_ApprenticeMonFirstThanks8::
 	.string "はあああ⋯⋯　しあわせすぎる\n"
 	.string "{PLAYER}さんに　きめて　もらうなんて！\l"
@@ -1180,6 +1357,7 @@ gText_ApprenticeMonFirstThanks8::
 	.string "{STR_VAR_1}から　いくで　ありますっ！\p"
 	.string "では　また　こんど\n"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticeWhichMonFirst9::
 	.string "ハローウ！\n"
 	.string "マイ　ティーチャー　{PLAYER}{KUN}\l"
@@ -1190,12 +1368,14 @@ gText_ApprenticeWhichMonFirst9::
 	.string "そこで！　{PLAYER}{KUN}が\n"
 	.string "まず　はじめに　だす　ポケモンを\l"
 	.string "ササーっと　きめちゃって　くれ！$"
+
 gText_ApprenticeMonFirstThanks9::
 	.string "あはぁ　{STR_VAR_1}ね\n"
 	.string "オーケイ　オーケイ！\l"
 	.string "おじさん　ガガーっと　いれかえるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticeWhichMonFirst10::
 	.string "{PLAYER}{KUN}　きいてくれ　たいへんだ！\n"
 	.string "おいらの　ポケモンと　きたら\l"
@@ -1207,6 +1387,7 @@ gText_ApprenticeWhichMonFirst10::
 	.string "ひとつ　どうだろ　おいらの　ポケモン\l"
 	.string "どいつを　さいしょに　だしたら　いいか\l"
 	.string "ししょうが　きめて　くれない　かな？$"
+
 gText_ApprenticeMonFirstThanks10::
 	.string "そうか\n"
 	.string "{STR_VAR_1}が　いいのね！\l"
@@ -1215,6 +1396,7 @@ gText_ApprenticeMonFirstThanks10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticeWhichMonFirst11::
 	.string "こ·ん·に·ち·は！\n"
 	.string "はーい　こんにちは！\l"
@@ -1223,11 +1405,13 @@ gText_ApprenticeWhichMonFirst11::
 	.string "じゅんばんに　かんする　そうだんだよ！\p"
 	.string "こたえて！　この　なかで\n"
 	.string "せんとうに　したい　ポケモンは　どれ？$"
+
 gText_ApprenticeMonFirstThanks11::
 	.string "{STR_VAR_1}かーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　いれかえるぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticeWhichMonFirst12::
 	.string "ヤァーフゥー　{PLAYER}さんじゃーん？\n"
 	.string "どうする　オレ？　アレきいてみる！？\l"
@@ -1235,12 +1419,14 @@ gText_ApprenticeWhichMonFirst12::
 	.string "って　きいてる！？　きいてる！！\p"
 	.string "オレの　ポケモンの　うち　どいつを\n"
 	.string "さいしょに　だしたら　いいか　きめてエェ！$"
+
 gText_ApprenticeMonFirstThanks12::
 	.string "{STR_VAR_1}だって！　イエス！\n"
 	.string "じゃ　そうしてみる！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticeWhichMonFirst13::
 	.string "うう　{PLAYER}{KUN}　⋯⋯\n"
 	.string "おなか　いたくってさ　ちょっとまって⋯⋯\p"
@@ -1253,11 +1439,13 @@ gText_ApprenticeWhichMonFirst13::
 	.string "{PLAYER}{KUN}はさ　おれの　ポケモン\n"
 	.string "どれを　さいしょに　だせば\l"
 	.string "かてると　おもうかい？$"
+
 gText_ApprenticeMonFirstThanks13::
 	.string "ん　わかった　{STR_VAR_1}な！\n"
 	.string "じゃあ　ごはんを　たべたら\l"
 	.string "そういうふうに　してみるよ！\p"
 	.string "これからも　おれを　よろしく　たのむよ！$"
+
 gText_ApprenticeWhichMonFirst14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}　だよね？\l"
@@ -1269,6 +1457,7 @@ gText_ApprenticeWhichMonFirst14::
 	.string "じゅんばんが　きまらないんだよ\p"
 	.string "どの　ポケモンを　1ばんめに\n"
 	.string "だせば　かっこが　つくの　かな⋯⋯？$"
+
 gText_ApprenticeMonFirstThanks14::
 	.string "よ　よし！\n"
 	.string "{STR_VAR_1}から　だして　みるよ\p"
@@ -1276,6 +1465,7 @@ gText_ApprenticeMonFirstThanks14::
 	.string "がんばれる　かな⋯⋯？\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticeWhichMonFirst15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -1286,6 +1476,7 @@ gText_ApprenticeWhichMonFirst15::
 	.string "わたしの　てもちの　なかから\n"
 	.string "どのポケモンを　しょうぶの　はじめに\l"
 	.string "だせば　いいのか　おしえて　ほしい$"
+
 gText_ApprenticeMonFirstThanks15::
 	.string "{STR_VAR_1}⋯⋯\n"
 	.string "うそでは　ないだろうね？\p"
@@ -1293,6 +1484,7 @@ gText_ApprenticeMonFirstThanks15::
 	.string "どうも　ありがとう\l"
 	.string "こんな　わたしだが　がんばって　みよう\p"
 	.string "では　いずれまた　あおう！$"
+
 gText_ApprenticeWhichMon0::
 	.string "グスン⋯⋯\n"
 	.string "あっ　{PLAYER}さん！\l"
@@ -1304,12 +1496,14 @@ gText_ApprenticeWhichMon0::
 	.string "まよって　いるんだけど⋯⋯\l"
 	.string "{PLAYER}さんは　どっち　だったら\l"
 	.string "ぼくでも　かてそう　って　おもいますか？$"
+
 gText_ApprenticeMonThanks0::
 	.string "グスっ　わ　わかりました！\n"
 	.string "あ　ごめんなさい　うれしくて　なみだが⋯⋯\p"
 	.string "ぼく　がんばって　{STR_VAR_1}を\n"
 	.string "つかまえてみます！\p"
 	.string "じゃあ　ありがとう　ございました！$"
+
 gText_ApprenticeWhichMon1::
 	.string "あっ！　{PLAYER}さんだー！\n"
 	.string "わーい　ちょうど　よかった\l"
@@ -1319,11 +1513,13 @@ gText_ApprenticeWhichMon1::
 	.string "つかうか　まよっちゃったの\p"
 	.string "どっちを　そだてようかなあ\n"
 	.string "{PLAYER}さんは　どう　おもう？$"
+
 gText_ApprenticeMonThanks1::
 	.string "へえ\n"
 	.string "{STR_VAR_1}が　いいのか！\l"
 	.string "じゃあ　そうするー！\p"
 	.string "せんせい　ありがと！$"
+
 gText_ApprenticeWhichMon2::
 	.string "{PLAYER}さん　こんにちは！\n"
 	.string "ちょっと　しつもん　させて　ください！\p"
@@ -1331,12 +1527,14 @@ gText_ApprenticeWhichMon2::
 	.string "どっちを　つかうか　なやんでるんです！\p"
 	.string "どっちの　ポケモンが\n"
 	.string "つよいと　おもいますか？$"
+
 gText_ApprenticeMonThanks2::
 	.string "{STR_VAR_1}　ですね！\n"
 	.string "わかりました！\p"
 	.string "よし　さっそく\n"
 	.string "つよい　{STR_VAR_1}を　つかまえるぞ！\p"
 	.string "じゃあ　また！$"
+
 gText_ApprenticeWhichMon3::
 	.string "{PLAYER}さん⋯⋯！\n"
 	.string "あの　あたしの　ことなんて\l"
@@ -1350,6 +1548,7 @@ gText_ApprenticeWhichMon3::
 	.string "そこで　まよってしまって⋯⋯\p"
 	.string "{PLAYER}さん　いやかも　しれませんが\n"
 	.string "あたしの　かわりに　きめてください！$"
+
 gText_ApprenticeMonThanks3::
 	.string "あたし　なんかの　いうこと\n"
 	.string "{STR_VAR_1}が　きいて　くれるか⋯⋯\p"
@@ -1357,6 +1556,7 @@ gText_ApprenticeMonThanks3::
 	.string "そのまえに　つかまえられるか⋯⋯\n"
 	.string "いえ！　がんばって　みます\p"
 	.string "ありがとう　ございます！$"
+
 gText_ApprenticeWhichMon4::
 	.string "{PLAYER}{KUN}　よかった\n"
 	.string "さがしに　いこうと　おもってたのよ！\p"
@@ -1365,12 +1565,14 @@ gText_ApprenticeWhichMon4::
 	.string "そうね⋯⋯\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}だったら\l"
 	.string "どっちが　いいと　おもう？$"
+
 gText_ApprenticeMonThanks4::
 	.string "{STR_VAR_1}ね　ありがと！\n"
 	.string "{PLAYER}{KUN}が　きめた　って　おもえば\l"
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticeWhichMon5::
 	.string "あっれー\n"
 	.string "{PLAYER}{KUN}　じゃない　げんき？\l"
@@ -1382,12 +1584,14 @@ gText_ApprenticeWhichMon5::
 	.string "でも　{STR_VAR_2}も　すてがたいよねー\p"
 	.string "{PLAYER}{KUN}　アドバイス　してよ！\n"
 	.string "どっちの　ポケモンが　イイかな？$"
+
 gText_ApprenticeMonThanks5::
 	.string "オーケー　わかった！\n"
 	.string "じゃ　なんとか　じかん　つくって\l"
 	.string "{STR_VAR_1}を　つかまえて　みるぜ！\p"
 	.string "オレは　いい　せんせいに　であえたよな\n"
 	.string "サンキュー！　じゃ　またな！$"
+
 gText_ApprenticeWhichMon6::
 	.string "あっ　わーい\n"
 	.string "{PLAYER}さん　じゃない！\l"
@@ -1398,6 +1602,7 @@ gText_ApprenticeWhichMon6::
 	.string "ジャーン　では　しつもんです！\n"
 	.string "わたしが　そだてる　なら！\l"
 	.string "{STR_VAR_1}と　{STR_VAR_2}　さあどっち？$"
+
 gText_ApprenticeMonThanks6::
 	.string "へっえー！\n"
 	.string "{STR_VAR_1}　と　きますかぁ！\l"
@@ -1405,6 +1610,7 @@ gText_ApprenticeMonThanks6::
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticeWhichMon7::
 	.string "まあ　{PLAYER}さんでは？\n"
 	.string "ごきげんよう⋯⋯！\p"
@@ -1417,12 +1623,14 @@ gText_ApprenticeWhichMon7::
 	.string "きめていただく　わけには　まいりませんか？\p"
 	.string "{STR_VAR_1}と　{STR_VAR_2}⋯⋯\n"
 	.string "どちらの　ポケモンが　よろしいでしょう？$"
+
 gText_ApprenticeMonThanks7::
 	.string "{STR_VAR_1}　ですのね！\n"
 	.string "さっそく　さがして　きますわ！\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticeWhichMon8::
 	.string "キャー　{PLAYER}さんに　また　あえた！\n"
 	.string "かっ　かんげきっ⋯⋯！\p"
@@ -1433,12 +1641,14 @@ gText_ApprenticeWhichMon8::
 	.string "わたしの　ポケモンを　きめて　くださいっ！\p"
 	.string "{STR_VAR_1}と　{STR_VAR_2}と\n"
 	.string "どちらが　いいか　きめて　ほしいのですっ！$"
+
 gText_ApprenticeMonThanks8::
 	.string "うわぁぁ　きめて　もらっちゃったあ！\n"
 	.string "{STR_VAR_1}　ですねっ！\l"
 	.string "がんばって　そだてるで　あります！\p"
 	.string "では　また　こんど\n"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticeWhichMon9::
 	.string "ヘイ　ヘイ　{PLAYER}{KUN}！\n"
 	.string "おじさんの　ポケモン　ティーチャー！\p"
@@ -1448,12 +1658,14 @@ gText_ApprenticeWhichMon9::
 	.string "どっちが　いいかな？\l"
 	.string "{STR_VAR_1}か　{STR_VAR_2}か\l"
 	.string "パーっと　きめちゃって　くれ！$"
+
 gText_ApprenticeMonThanks9::
 	.string "あはぁ　{STR_VAR_1}ね\n"
 	.string "オーケイ　オーケイ！\l"
 	.string "おじさん　ガーっと　つかまえて　くるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticeWhichMon10::
 	.string "{PLAYER}{KUN}　たいへんだ　たいへんだ！\n"
 	.string "まぼろしの　ポケモン　つかまえちゃった！\l"
@@ -1465,6 +1677,7 @@ gText_ApprenticeWhichMon10::
 	.string "ししょうが　きめて　くれない　かな？\p"
 	.string "どっちが　いいかな？\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}だと⋯⋯$"
+
 gText_ApprenticeMonThanks10::
 	.string "そうか\n"
 	.string "{STR_VAR_1}が　いいのね！\l"
@@ -1473,6 +1686,7 @@ gText_ApprenticeMonThanks10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticeWhichMon11::
 	.string "こ·ん·に·ち·は！\n"
 	.string "はーい　こんにちは！\l"
@@ -1482,11 +1696,13 @@ gText_ApprenticeWhichMon11::
 	.string "ポケモンに　かんする　そうだんだよ！\p"
 	.string "{STR_VAR_1}　と　{STR_VAR_2}\n"
 	.string "わしが　つかまえるなら　さあ　どっち？$"
+
 gText_ApprenticeMonThanks11::
 	.string "{STR_VAR_1}かーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　さがしてくるぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticeWhichMon12::
 	.string "ゥワォ　{PLAYER}さんじゃなーい！？\n"
 	.string "どうする　オレ？　そうだんしてみる！？\l"
@@ -1497,12 +1713,14 @@ gText_ApprenticeWhichMon12::
 	.string "オレの　ポケモン　なにに　したらいいかな！\p"
 	.string "{STR_VAR_1}と　{STR_VAR_2}\n"
 	.string "どっちが　いいか　さあ　きめて！$"
+
 gText_ApprenticeMonThanks12::
 	.string "{STR_VAR_1}だってエェ！\n"
 	.string "じゃ　さっそく　さがしてみるよ！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticeWhichMon13::
 	.string "{PLAYER}{KUN}かぁ\n"
 	.string "おれ　あたま　いたくてさ⋯⋯\p"
@@ -1513,11 +1731,13 @@ gText_ApprenticeWhichMon13::
 	.string "{PLAYER}{KUN}はさ　おれの　ポケモン\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}　だったら\l"
 	.string "どっちが　あってると　おもうかい？$"
+
 gText_ApprenticeMonThanks13::
 	.string "ん　わかった　{STR_VAR_1}な！\n"
 	.string "じゃあ　たいちょうの　いいときに\l"
 	.string "さがしてみるよ！\p"
 	.string "これからも　おれを　よろしく　たのむよ！$"
+
 gText_ApprenticeWhichMon14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}　だよね？\l"
@@ -1528,6 +1748,7 @@ gText_ApprenticeWhichMon14::
 	.string "つかいたい　ポケモンで　なやんでててさ\l"
 	.string "{STR_VAR_1}と　{STR_VAR_2}だったら\l"
 	.string "どっちを　つかったら　いい　かな⋯⋯？$"
+
 gText_ApprenticeMonThanks14::
 	.string "よ　よし！\n"
 	.string "{STR_VAR_1}で　がんばって　みるよ\p"
@@ -1535,6 +1756,7 @@ gText_ApprenticeMonThanks14::
 	.string "がんばれる　かな⋯⋯？\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticeWhichMon15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -1545,6 +1767,7 @@ gText_ApprenticeWhichMon15::
 	.string "わたしが　つかう　ポケモンの　ことだが\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}であれば\l"
 	.string "どちらが　わたしに　ふさわしい　かな？$"
+
 gText_ApprenticeMonThanks15::
 	.string "{STR_VAR_1}⋯⋯　ほんとうかね？\p"
 	.string "いや　ほんとう　なら　いいんだ\n"
@@ -1552,6 +1775,7 @@ gText_ApprenticeMonThanks15::
 	.string "こんな　わたし　でも\l"
 	.string "なんとか　つかい　こなせると　いいな\p"
 	.string "では　いずれまた　あおう！$"
+
 gText_ApprenticeWhichMove0::
 	.string "うわーん　{PLAYER}さんだ！\n"
 	.string "ぐすん　ひっく\l"
@@ -1563,6 +1787,7 @@ gText_ApprenticeWhichMove0::
 	.string "{STR_VAR_1}の　わざ\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}なら\l"
 	.string "どっちが　いいんでしょう⋯⋯？$"
+
 gText_ApprenticeMoveThanks0::
 	.string "{STR_VAR_1}　ですね！\n"
 	.string "うぅ　うわああぁん！\p"
@@ -1572,6 +1797,7 @@ gText_ApprenticeMoveThanks0::
 	.string "⋯⋯グスン\n"
 	.string "ありがとう　ございました！\l"
 	.string "また　おはなし　してください！$"
+
 gText_ApprenticeWhichMove1::
 	.string "{PLAYER}せんせい　こんにちは！\n"
 	.string "また　おしえて　ほしいことが　あるの！\p"
@@ -1580,11 +1806,13 @@ gText_ApprenticeWhichMove1::
 	.string "おすすめは　どっちかな？\p"
 	.string "{STR_VAR_2}か　{STR_VAR_3}が\n"
 	.string "いいんだけど⋯⋯$"
+
 gText_ApprenticeMoveThanks1::
 	.string "{STR_VAR_1}か！　そーだよね！\n"
 	.string "じゃあ　ボク　それで　いくね！\p"
 	.string "また　こんど　ここで　あったら\n"
 	.string "なにか　おしえてね　せんせい！$"
+
 gText_ApprenticeWhichMove2::
 	.string "{PLAYER}さん　こんにちは！\n"
 	.string "ぼくの　{STR_VAR_1}の　こと　なんだけど\l"
@@ -1593,12 +1821,14 @@ gText_ApprenticeWhichMove2::
 	.string "どっちの　わざが　つよいのか⋯⋯\p"
 	.string "{STR_VAR_1}には　どっちの　わざが\n"
 	.string "あってると　おもいますか？$"
+
 gText_ApprenticeMoveThanks2::
 	.string "{STR_VAR_1}　ですね！\n"
 	.string "わかりました！\p"
 	.string "よし　さっそく\n"
 	.string "{STR_VAR_1}を　おぼえさせるぞ！\p"
 	.string "じゃあ　また！$"
+
 gText_ApprenticeWhichMove3::
 	.string "ああ　{PLAYER}さん！\n"
 	.string "あたし　あたし　ほんと　ダメなんです！\p"
@@ -1613,12 +1843,14 @@ gText_ApprenticeWhichMove3::
 	.string "きめて　いただけませんか？\p"
 	.string "{STR_VAR_2}と　{STR_VAR_3}か\n"
 	.string "どちらかを　えらんで　くださるだけでも！$"
+
 gText_ApprenticeMoveThanks3::
 	.string "わかりました！\p"
 	.string "あたし　なんかの　ために\n"
 	.string "{STR_VAR_1}を　おぼえて　くれるか⋯⋯\l"
 	.string "いえ！　がんばって　みます\p"
 	.string "ありがとう　ございます！$"
+
 gText_ApprenticeWhichMove4::
 	.string "あら！　{PLAYER}{KUN}\n"
 	.string "あいたいと　おもって　いたの！\l"
@@ -1628,12 +1860,14 @@ gText_ApprenticeWhichMove4::
 	.string "そうね⋯⋯\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}だったら\l"
 	.string "どっちが　いいと　おもう？$"
+
 gText_ApprenticeMoveThanks4::
 	.string "{STR_VAR_1}ね　ありがと！\n"
 	.string "{PLAYER}{KUN}が　きめた　って　おもえば\l"
 	.string "まけても　きが　らくだわ！\p"
 	.string "じゃあね\n"
 	.string "また　そうだんに　のってね！$"
+
 gText_ApprenticeWhichMove5::
 	.string "あー　いそがしい　いそがしい！\n"
 	.string "おっと　きみは　{PLAYER}{KUN}！\l"
@@ -1648,12 +1882,14 @@ gText_ApprenticeWhichMove5::
 	.string "でも　{STR_VAR_3}　も　イイよね！\p"
 	.string "{PLAYER}{KUN}の　アドバイス　たのむよ！\n"
 	.string "どっちの　わざが　イイかな？$"
+
 gText_ApprenticeMoveThanks5::
 	.string "オーケー　わかった！\n"
 	.string "じゃ　スケジュール　あけて\l"
 	.string "おぼえさせて　みるぜ！\p"
 	.string "ほんと　きみって　いい　せんせい　だぜ\n"
 	.string "サンキュー！　じゃ　またな！$"
+
 gText_ApprenticeWhichMove6::
 	.string "おおっ　ラッキー！\n"
 	.string "{PLAYER}さんに　あえましたー！\l"
@@ -1663,6 +1899,7 @@ gText_ApprenticeWhichMove6::
 	.string "わたしの　{STR_VAR_1}には\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}\l"
 	.string "おにあいの　わざは　さあどっち？$"
+
 gText_ApprenticeMoveThanks6::
 	.string "ははぁーん\n"
 	.string "{STR_VAR_1}　が　イイですか！\l"
@@ -1670,6 +1907,7 @@ gText_ApprenticeMoveThanks6::
 	.string "ん　きょうは　こんなところ　かな\n"
 	.string "こんど　また　ここで　あおうね！\l"
 	.string "ありがと！$"
+
 gText_ApprenticeWhichMove7::
 	.string "ごきげんよう　{PLAYER}さん⋯⋯！\n"
 	.string "あのね　きょうも\l"
@@ -1679,12 +1917,14 @@ gText_ApprenticeWhichMove7::
 	.string "{STR_VAR_1}ちゃんに　ピッタリの　わざ⋯⋯\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}の\l"
 	.string "どちらを　おしえたら　よろしいでしょう？$"
+
 gText_ApprenticeMoveThanks7::
 	.string "{STR_VAR_1}　ですのね！\n"
 	.string "さっそく　そのように　しますわ！\p"
 	.string "それでは　{PLAYER}さん\n"
 	.string "これからも　よろしく　おねがいしますわ\l"
 	.string "ごきげんよう！$"
+
 gText_ApprenticeWhichMove8::
 	.string "キャァァ　{PLAYER}さんが　いるーっ！\n"
 	.string "かっ　かんげきっ⋯⋯！\l"
@@ -1695,12 +1935,14 @@ gText_ApprenticeWhichMove8::
 	.string "きめて　くださいっ！\p"
 	.string "どっちが　いいですかっ？\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}！$"
+
 gText_ApprenticeMoveThanks8::
 	.string "ああぁ　ありがとう　ございますっ！\n"
 	.string "{STR_VAR_1}　ですねっ\l"
 	.string "りょうかいで　ありますっ！\p"
 	.string "では　また　こんど\n"
 	.string "いろいろと　おしえて　くださいね！$"
+
 gText_ApprenticeWhichMove9::
 	.string "ハロウ　{PLAYER}{KUN}　ハロウ！\n"
 	.string "おじさん　きょうも　きみに\l"
@@ -1710,12 +1952,14 @@ gText_ApprenticeWhichMove9::
 	.string "ババーっと　かてちゃいそうな　わざ！\p"
 	.string "{STR_VAR_2}　かな？\n"
 	.string "オア　{STR_VAR_3}　かな？$"
+
 gText_ApprenticeMoveThanks9::
 	.string "あはぁ　{STR_VAR_1}ねー\n"
 	.string "オーケイ　オーケイ！\l"
 	.string "おじさん　ザザーっと　おぼえさせるよ！\p"
 	.string "それじゃあ　これからも　よろしくね\n"
 	.string "アディオース！$"
+
 gText_ApprenticeWhichMove10::
 	.string "{PLAYER}{KUN}　たいへんだぞ！\n"
 	.string "おいらの　ポケモンが　なんと\l"
@@ -1727,6 +1971,7 @@ gText_ApprenticeWhichMove10::
 	.string "オススメのわざ　きめて　くれない　かな？\p"
 	.string "{STR_VAR_2}　と　{STR_VAR_3}\n"
 	.string "{STR_VAR_1}なら　どっちが　あうかい？$"
+
 gText_ApprenticeMoveThanks10::
 	.string "そうか\n"
 	.string "{STR_VAR_1}が　いいのね！\l"
@@ -1735,6 +1980,7 @@ gText_ApprenticeMoveThanks10::
 	.string "ちゃんと　ししょうの　いうこと　きくよ\p"
 	.string "ありがとう　ししょう！\n"
 	.string "また　あったら　よろしくなー$"
+
 gText_ApprenticeWhichMove11::
 	.string "こ·ん·に·ち·は！\n"
 	.string "はーい　こんにちは！\l"
@@ -1744,11 +1990,13 @@ gText_ApprenticeWhichMove11::
 	.string "わざに　かんする　そうだんだよ！\p"
 	.string "{STR_VAR_2}と　{STR_VAR_3}\n"
 	.string "{STR_VAR_1}が　おぼえるなら　どっちだ？$"
+
 gText_ApprenticeMoveThanks11::
 	.string "{STR_VAR_1}かーっ！　ようよう！\n"
 	.string "そんなら　ノリノリで　おぼえさせるぜ！\p"
 	.string "これからも　ヨロシク　たのむぜ\n"
 	.string "{PLAYER}さん！$"
+
 gText_ApprenticeWhichMove12::
 	.string "イエァ　{PLAYER}さんじゃないのー？\n"
 	.string "どうする　オレ？　また　はなしかける！？\l"
@@ -1760,12 +2008,14 @@ gText_ApprenticeWhichMove12::
 	.string "おれの　{STR_VAR_1}の　わざ\n"
 	.string "どうしたら　いいかな？　きめてエェ！\l"
 	.string "{STR_VAR_2}！？　{STR_VAR_3}！？$"
+
 gText_ApprenticeMoveThanks12::
 	.string "{STR_VAR_1}で　オーライ！\n"
 	.string "じゃ　さっそく　おぼえさせるぜェ！！\p"
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "また　あおうぜ！！$"
+
 gText_ApprenticeWhichMove13::
 	.string "ガハゴホ　あ　{PLAYER}{KUN}\n"
 	.string "カゼ　ひいちゃったよ　おれ⋯⋯\p"
@@ -1775,11 +2025,13 @@ gText_ApprenticeWhichMove13::
 	.string "{PLAYER}{KUN}はさ　おれの　{STR_VAR_1}\n"
 	.string "{STR_VAR_2}と　{STR_VAR_3}なら\l"
 	.string "どっちが　あってると　おもうかい？$"
+
 gText_ApprenticeMoveThanks13::
 	.string "ん　わかった　{STR_VAR_1}な！\n"
 	.string "じゃあ　カゼが　なおったら\l"
 	.string "ゴホ　おしえて　みるよ！\p"
 	.string "これからも　おれを　よろしく　たのむよ！$"
+
 gText_ApprenticeWhichMove14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}　だよね？\l"
@@ -1792,6 +2044,7 @@ gText_ApprenticeWhichMove14::
 	.string "ポケモンは　{STR_VAR_1}なんだ\n"
 	.string "だったら　どっちが　いい　かな⋯⋯？\n"
 	.string "{STR_VAR_2}⋯⋯　{STR_VAR_3}⋯⋯$"
+
 gText_ApprenticeMoveThanks14::
 	.string "よ　よし　{STR_VAR_1}\n"
 	.string "いって　みるよ！\p"
@@ -1799,6 +2052,7 @@ gText_ApprenticeMoveThanks14::
 	.string "て　てれるな⋯⋯\p"
 	.string "ありがとう　{PLAYER}{KUN}\n"
 	.string "また　こんど　あえたら⋯⋯　よろしくね$"
+
 gText_ApprenticeWhichMove15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -1811,6 +2065,7 @@ gText_ApprenticeWhichMove15::
 	.string "わたしの　{STR_VAR_1}の　ことだ！\p"
 	.string "{STR_VAR_2}　と　{STR_VAR_3}\n"
 	.string "どっちの　わざが　つかえたら　いいかね？$"
+
 gText_ApprenticeMoveThanks15::
 	.string "{STR_VAR_1}⋯⋯\n"
 	.string "まちがいなく　そうなの　かね？\p"
@@ -1819,6 +2074,7 @@ gText_ApprenticeMoveThanks15::
 	.string "こんな　わたしの　ポケモンでも\l"
 	.string "おぼえて　くれると　いいな\p"
 	.string "では　いずれまた　あおう！$"
+
 gText_ApprenticePickWinSpeech0::
 	.string "ああっ　{PLAYER}さん\n"
 	.string "{PLAYER}さんだ！　わわーん！\l"
@@ -1833,6 +2089,7 @@ gText_ApprenticePickWinSpeech0::
 	.string "ぼく　なかなくて　いいように\l"
 	.string "なにか　かったときに　いう　ことばを\l"
 	.string "かんがえて　もらえませんか？$"
+
 gText_ApprenticeWinSpeechThanks0::
 	.string "{STR_VAR_1}\p"
 	.string "⋯⋯　うぉぉーん！\n"
@@ -1845,6 +2102,7 @@ gText_ApprenticeWinSpeechThanks0::
 	.string "がんばって　たたかい　つづけます！\p"
 	.string "では　{PLAYER}さん！\n"
 	.string "こんどは⋯⋯　どこかで　たたかいましょう！$"
+
 gText_ApprenticePickWinSpeech1::
 	.string "{PLAYER}せんせい　こんにちは！\n"
 	.string "ぼく　きめたい　ことが　あるの！\p"
@@ -1853,6 +2111,7 @@ gText_ApprenticePickWinSpeech1::
 	.string "なにか　かっこいい　セリフを　いいたいの！\p"
 	.string "せんせい　おすすめの\n"
 	.string "かっこいい　セリフって　あるかな？$"
+
 gText_ApprenticeWinSpeechThanks1::
 	.string "{STR_VAR_1}\p"
 	.string "うわあー　いーね！\n"
@@ -1861,6 +2120,7 @@ gText_ApprenticeWinSpeechThanks1::
 	.string "ボク　これから　いろんな　ところで\l"
 	.string "がんばる　ことに　する！\p"
 	.string "こんど　あうときは　しょうぶ　だよ！$"
+
 gText_ApprenticePickWinSpeech2::
 	.string "{PLAYER}さん　こんにちは！\n"
 	.string "ポケモンの　じゅんびは\p"
@@ -1870,6 +2130,7 @@ gText_ApprenticePickWinSpeech2::
 	.string "しょうぶに　かった　ときに　かけごえ　が\p"
 	.string "あると　いいかなーって　おもうんです\n"
 	.string "なにか　いいの　かんがえて　ください！$"
+
 gText_ApprenticeWinSpeechThanks2::
 	.string "{STR_VAR_1}\p"
 	.string "⋯⋯かっこいいですね！\n"
@@ -1881,6 +2142,7 @@ gText_ApprenticeWinSpeechThanks2::
 	.string "くるかも　しれませんね！\p"
 	.string "では　こんどは　しょうぶの　ば　で\n"
 	.string "おあい　しましょう！$"
+
 gText_ApprenticePickWinSpeech3::
 	.string "あっ　{PLAYER}さん⋯⋯！\n"
 	.string "あたし　ほんと　ダメな　おんなのこです！\p"
@@ -1893,6 +2155,7 @@ gText_ApprenticePickWinSpeech3::
 	.string "おねがい！　です　{PLAYER}さん\n"
 	.string "かったとき　って\l"
 	.string "なんて　いうべき　なんでしょうか⋯⋯？$"
+
 gText_ApprenticeWinSpeechThanks3::
 	.string "{STR_VAR_1}\p"
 	.string "すごいわ⋯⋯\p"
@@ -1906,6 +2169,7 @@ gText_ApprenticeWinSpeechThanks3::
 	.string "あたしの　こと　なんて\n"
 	.string "すぐに　わすれて　しまうと　おもうけど\l"
 	.string "でも　どこかで　おあい　しましょう！$"
+
 gText_ApprenticePickWinSpeech4::
 	.string "あら　{PLAYER}{KUN}？\n"
 	.string "ちょっと　きいて　ほしいんだけど！\p"
@@ -1918,6 +2182,7 @@ gText_ApprenticePickWinSpeech4::
 	.string "やさしい　ことばを　かけて　あげたいのよ！\p"
 	.string "でも　ぜんぜん　おもいつかなくて！\n"
 	.string "あなたが　かんがえて　くれない？$"
+
 gText_ApprenticeWinSpeechThanks4::
 	.string "{STR_VAR_1}\p"
 	.string "わるく　ないわね！\n"
@@ -1930,6 +2195,7 @@ gText_ApprenticeWinSpeechThanks4::
 	.string "ごめんなさい！\p"
 	.string "つぎに　あう　ときは　しょうぶよ！\n"
 	.string "じゃあね！$"
+
 gText_ApprenticePickWinSpeech5::
 	.string "あー　いそがしい　いそがしい！\n"
 	.string "おっと　さがしてたよ　{PLAYER}{KUN}\l"
@@ -1945,6 +2211,7 @@ gText_ApprenticePickWinSpeech5::
 	.string "かっこよく　たちさる　オレを\l"
 	.string "えんしゅつする　いい　ことば　ないかな？\l"
 	.string "{PLAYER}{KUN}　なんか　たのむよ！$"
+
 gText_ApprenticeWinSpeechThanks5::
 	.string "{STR_VAR_1}\p"
 	.string "オーケー　わかった！\n"
@@ -1955,6 +2222,7 @@ gText_ApprenticeWinSpeechThanks5::
 	.string "ポケモンしょうぶを　してくるよ！\l"
 	.string "いままで　サンキュー　{PLAYER}{KUN}！\p"
 	.string "いつか　オレと　しょうぶ　しようぜ！$"
+
 gText_ApprenticePickWinSpeech6::
 	.string "やったねーっ\n"
 	.string "{PLAYER}さんに　あえちゃった！\l"
@@ -1964,6 +2232,7 @@ gText_ApprenticePickWinSpeech6::
 	.string "わたしが　しょうぶで　かった　とき\n"
 	.string "かっこよく　キメたいと　したら\l"
 	.string "さあ　なんて　いえばいい？$"
+
 gText_ApprenticeWinSpeechThanks6::
 	.string "{STR_VAR_1}\p"
 	.string "いっ　イイ！\n"
@@ -1976,6 +2245,7 @@ gText_ApprenticeWinSpeechThanks6::
 	.string "すっごく　たすかったよー！\l"
 	.string "いつか　しょうぶする　ときが　くるかもね\l"
 	.string "いままで　ほんと　ありがとー！$"
+
 gText_ApprenticePickWinSpeech7::
 	.string "まあ　{PLAYER}さん\n"
 	.string "あえて　よかった　ですわ⋯⋯！\p"
@@ -1989,6 +2259,7 @@ gText_ApprenticePickWinSpeech7::
 	.string "やってみたいのです！\l"
 	.string "おねがいです！　なにか\l"
 	.string "かったときの　ことば　きめて　ください！$"
+
 gText_ApprenticeWinSpeechThanks7::
 	.string "{STR_VAR_1}\p"
 	.string "ですのね⋯⋯！\p"
@@ -2001,6 +2272,7 @@ gText_ApprenticeWinSpeechThanks7::
 	.string "みなさまと　たたかって　まいります！\p"
 	.string "また　いずれ⋯⋯\n"
 	.string "ごきげんよう！$"
+
 gText_ApprenticePickWinSpeech8::
 	.string "キャァー！\n"
 	.string "{PLAYER}さんを　はっけんーっ！\l"
@@ -2013,6 +2285,7 @@ gText_ApprenticePickWinSpeech8::
 	.string "そこで　{PLAYER}さん！\n"
 	.string "わたしが　かった　ときの　きめぜりふ！\l"
 	.string "かんがえて　ほしいのですっ！$"
+
 gText_ApprenticeWinSpeechThanks8::
 	.string "{STR_VAR_1}\p"
 	.string "う　うわああぁぁあ！\n"
@@ -2027,6 +2300,7 @@ gText_ApprenticeWinSpeechThanks8::
 	.string "ほんとうに　ありがとう　ございますっ！\p"
 	.string "それでは　それでは\n"
 	.string "いつか　しょうぶの　ばで　あいましょう！$"
+
 gText_ApprenticePickWinSpeech9::
 	.string "ハッローウ\n"
 	.string "ハロウ　{PLAYER}{KUN}！\p"
@@ -2037,6 +2311,7 @@ gText_ApprenticePickWinSpeech9::
 	.string "おじさんが　もし　しょうぶに　かったら\n"
 	.string "あいての　トレーナーに　むかって\l"
 	.string "じまん　するような　ことばって　ないかな？$"
+
 gText_ApprenticeWinSpeechThanks9::
 	.string "{STR_VAR_1}\p"
 	.string "あはぁ　それいいね\n"
@@ -2046,6 +2321,7 @@ gText_ApprenticeWinSpeechThanks9::
 	.string "いままで　いろいろ　ありがとうね\l"
 	.string "いつか　しょうぶも　してくれよ！\p"
 	.string "アディオース！$"
+
 gText_ApprenticePickWinSpeech10::
 	.string "{PLAYER}{KUN}　たいへんだーっ！\p"
 	.string "おいら　しょうぶに　かつと\n"
@@ -2057,6 +2333,7 @@ gText_ApprenticePickWinSpeech10::
 	.string "おいらが　しょうぶに　かったときに\l"
 	.string "いう　ことばを\l"
 	.string "ししょうが　きめて　くれない　かな？$"
+
 gText_ApprenticeWinSpeechThanks10::
 	.string "{STR_VAR_1}\p"
 	.string "こう　いえば　いいのね！\n"
@@ -2071,6 +2348,7 @@ gText_ApprenticeWinSpeechThanks10::
 	.string "ししょう　とも　しょうぶ　するかもな！\p"
 	.string "それじゃな！\n"
 	.string "さらばだ　ししょう！$"
+
 gText_ApprenticePickWinSpeech11::
 	.string "こ·ん·に·ち·は！\n"
 	.string "はーい　こんにちは！\l"
@@ -2080,6 +2358,7 @@ gText_ApprenticePickWinSpeech11::
 	.string "ことばに　かんする　そうだんだよ！\p"
 	.string "わしが　もし　しょうぶで　かったら\n"
 	.string "どういう　ことばで　キメたら　いいかな？$"
+
 gText_ApprenticeWinSpeechThanks11::
 	.string "{STR_VAR_1}\p"
 	.string "なるほどーっ！　ようよう！\n"
@@ -2089,6 +2368,7 @@ gText_ApprenticeWinSpeechThanks11::
 	.string "いろいろと　ありがとうな！\p"
 	.string "お·つ·か·れ·さ·ま！\n"
 	.string "はーい　おつかれさま　ごきげんよう！$"
+
 gText_ApprenticePickWinSpeech12::
 	.string "オーイェッ　{PLAYER}さあん！\n"
 	.string "どうする　オレ？　きょうも　きいてみる？\l"
@@ -2100,6 +2380,7 @@ gText_ApprenticePickWinSpeech12::
 	.string "カッコイイ　キメキメの\l"
 	.string "すんごい　セリフ⋯⋯\l"
 	.string "なんか　かんがえてエエェ！$"
+
 gText_ApprenticeWinSpeechThanks12::
 	.string "{STR_VAR_1}\p"
 	.string "オーラーイ　オーライ！\n"
@@ -2113,6 +2394,7 @@ gText_ApprenticeWinSpeechThanks12::
 	.string "って　{PLAYER}さん\n"
 	.string "オレの　こと　わすれんなよ！\l"
 	.string "じゃあな　{PLAYER}さん！　スキだぜェ！$"
+
 gText_ApprenticePickWinSpeech13::
 	.string "{PLAYER}{KUN}　おれは\n"
 	.string "もう　ダメだよ⋯⋯\l"
@@ -2126,6 +2408,7 @@ gText_ApprenticePickWinSpeech13::
 	.string "{PLAYER}{KUN}　かんがえてよ！\p"
 	.string "しょうぶに　かったら\n"
 	.string "おれ　なんて　いえば　いいかな？$"
+
 gText_ApprenticeWinSpeechThanks13::
 	.string "{STR_VAR_1}\p"
 	.string "⋯⋯　⋯⋯　⋯⋯いいよ\n"
@@ -2137,6 +2420,7 @@ gText_ApprenticeWinSpeechThanks13::
 	.string "ききたい　ことは　なくなった！\l"
 	.string "これからは　ライバルだよ！\p"
 	.string "ん　いままで　ありがとうな！$"
+
 gText_ApprenticePickWinSpeech14::
 	.string "あ⋯⋯　あ⋯⋯\n"
 	.string "{PLAYER}{KUN}　だよね？\l"
@@ -2147,6 +2431,7 @@ gText_ApprenticePickWinSpeech14::
 	.string "あのさ　はずかしいん　だけどさ\n"
 	.string "もし　もし　しょうぶに　かったら！\l"
 	.string "ワシは　なんて　いったら　いいんだろう⋯⋯？$"
+
 gText_ApprenticeWinSpeechThanks14::
 	.string "{STR_VAR_1}\p"
 	.string "よ　よし　それ\n"
@@ -2156,6 +2441,7 @@ gText_ApprenticeWinSpeechThanks14::
 	.string "さようならだ！\l"
 	.string "{PLAYER}{KUN}に　いわれた　こと\l"
 	.string "ぜんぶ　まもって　ワシ　がんばるよ！$"
+
 gText_ApprenticePickWinSpeech15::
 	.string "ん？\n"
 	.string "{PLAYER}{KUN}の　ように　みえるが⋯⋯\l"
@@ -2168,6 +2454,7 @@ gText_ApprenticePickWinSpeech15::
 	.string "ことばに　かんする　ことだ！\p"
 	.string "もし　わたしが　しょうぶに　かったら\n"
 	.string "ぜんたい　なんと　いえば　いいかね？$"
+
 gText_ApprenticeWinSpeechThanks15::
 	.string "{STR_VAR_1}\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"

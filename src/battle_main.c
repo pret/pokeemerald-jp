@@ -437,7 +437,8 @@ const u8 gTypeEffectiveness[336] =
     TYPE_ENDTABLE, TYPE_ENDTABLE, TYPE_MUL_NO_EFFECT
 };
 
-const u8 gTypeNames[NUMBER_OF_MON_TYPES][TYPE_NAME_LENGTH + 1] = {
+const u8 gTypeNames[NUMBER_OF_MON_TYPES][TYPE_NAME_LENGTH + 1] =
+{
     [TYPE_NORMAL] = __("ノーマル$"),
     [TYPE_FIGHTING] = __("かくとう$"),
     [TYPE_FLYING] = __("ひこう$$"),
@@ -2382,6 +2383,7 @@ static void CB2_AskRecordBattle(void)
     UpdatePaletteFade();
     RunTasks();
 }
+
 
 // States for AskRecordBattle
 #define STATE_INIT             0
@@ -5138,6 +5140,7 @@ static void ReturnFromBattleToOverworld(void)
     if (gBattleTypeFlags & BATTLE_TYPE_ROAMER)
     {
         UpdateRoamerHPStatus(&gEnemyParty[0]);
+
 #ifndef BUGFIX
         // Bug: When Roar is used by a roamer, gBattleOutcome is B_OUTCOME_PLAYER_TELEPORTED (5),
         // which deactivates the roamer.

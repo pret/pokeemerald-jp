@@ -745,6 +745,7 @@ static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState,
         [CHECK_PAGE_INTRO_1]  = 6,
         [CHECK_PAGE_INTRO_2]  = 7
     };
+
     u32 r7 = (list->listWindow.unkA + lineOffsets[checkPageEntry]) & 0xF;
     const u8 *str = GetMatchCallFlavorText(windowState->windowTopIndex, checkPageEntry);
 
@@ -759,6 +760,7 @@ static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState,
         CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_GFX, 0, r7 * 2, list->listWindow.width, 2);
     }
 }
+
 static const struct CompressedSpriteSheet sListArrowSpriteSheets[] =
 {
     {

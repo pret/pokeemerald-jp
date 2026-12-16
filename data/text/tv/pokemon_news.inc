@@ -1,3 +1,4 @@
+
 gPokeNewsTextSlateport_Upcoming::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"
@@ -11,6 +12,7 @@ gPokeNewsTextSlateport_Upcoming::
 	.string "カイナシティに　いくと　いいでしょうね\p"
 	.string "いじょう\n"
 	.string "“ポケモン　ニュース”でした$"
+
 gPokeNewsTextSlateport_Ongoing::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"

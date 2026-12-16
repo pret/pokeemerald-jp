@@ -106,8 +106,7 @@ static const struct BgTemplate sBgTemplates[] = {
     }
 };
 
-static const struct WindowTemplate sWindowTemplates[] =
-{
+static const struct WindowTemplate sWindowTemplates[] = {
     {
         .bg = 0,
         .tilemapLeft = 3,
@@ -659,7 +658,7 @@ static void BufferMailText(void)
 
     // Convert the easy chat words to strings line by line and buffer them to message
     numWords = 0;
-    for (i = 0; i < sMailRead->layout->numLines; i++)
+    for (i = 0; i < sMailRead->layout->numLines; i ++)
     {
         ConvertEasyChatWordsToString(sMailRead->message[i], &sMailRead->mail->words[numWords], sMailRead->layout->lines[i].numEasyChatWords, 1);
         numWords += sMailRead->layout->lines[i].numEasyChatWords;
@@ -688,7 +687,7 @@ static void PrintMailText(void)
     PutWindowTilemap(1);
     FillWindowPixelBuffer(0, PIXEL_FILL(0));
     FillWindowPixelBuffer(1, PIXEL_FILL(0));
-    for (i = 0; i < sMailRead->layout->numLines; i++)
+    for (i = 0; i < sMailRead->layout->numLines; i ++)
     {
         if (sMailRead->message[i][0] == EOS || sMailRead->message[i][0] == CHAR_SPACE)
             continue;

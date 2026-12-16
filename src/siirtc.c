@@ -397,6 +397,7 @@ static int WriteCommand(u8 value)
         GPIO_PORT_DATA = (temp << 1) | CS_HI;
         GPIO_PORT_DATA = (temp << 1) | SCK_HI | CS_HI;
     }
+
     // Nothing uses the returned value from this function,
     // so the undefined behavior is harmless in the vanilla game.
 #ifdef UBFIX
@@ -417,6 +418,7 @@ static int WriteData(u8 value)
         GPIO_PORT_DATA = (temp << 1) | CS_HI;
         GPIO_PORT_DATA = (temp << 1) | SCK_HI | CS_HI;
     }
+
     // Nothing uses the returned value from this function,
     // so the undefined behavior is harmless in the vanilla game.
 #ifdef UBFIX

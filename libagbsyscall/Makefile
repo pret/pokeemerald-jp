@@ -112,6 +112,7 @@ $(LIB): $(ASM_OBJS)
 
 $(ASM_OBJS): libagbsyscall.s ../constants/gba_constants.inc ../asm/macros/function.inc
 	$(AS) $(ASFLAGS) --defsym L_$(*F)=1 -o $@ $<
+
 # Optional C replacements for the JP NONMATCHING build.
 ifdef C_OBJ_DIR
 SHELL := bash -o pipefail

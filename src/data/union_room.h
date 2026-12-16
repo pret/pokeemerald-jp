@@ -119,15 +119,15 @@ ALIGNED(4) static const u8 sText_QuitBeingMember[] = _("メンバーから　ぬ
 ALIGNED(4) static const u8 sText_StoppedBeingMember[] = _("メンバーから　ぬけました\p");
 
 static const u8 *const sPlayerDisconnectedTexts[] = {
-    [RFU_STATUS_OK] = NULL,
-    [RFU_STATUS_FATAL_ERROR] = sText_MemberNoLongerAvailable,
-    [RFU_STATUS_CONNECTION_ERROR] = sText_TrainerAppearsUnavailable,
+    [RFU_STATUS_OK]                  = NULL,
+    [RFU_STATUS_FATAL_ERROR]         = sText_MemberNoLongerAvailable,
+    [RFU_STATUS_CONNECTION_ERROR]    = sText_TrainerAppearsUnavailable,
     [RFU_STATUS_CHILD_SEND_COMPLETE] = NULL,
-    [RFU_STATUS_NEW_CHILD_DETECTED] = NULL,
-    [RFU_STATUS_JOIN_GROUP_OK] = NULL,
-    [RFU_STATUS_JOIN_GROUP_NO] = sText_PlayerRepliedNo,
+    [RFU_STATUS_NEW_CHILD_DETECTED]  = NULL,
+    [RFU_STATUS_JOIN_GROUP_OK]       = NULL,
+    [RFU_STATUS_JOIN_GROUP_NO]       = sText_PlayerRepliedNo,
     [RFU_STATUS_WAIT_ACK_JOIN_GROUP] = NULL,
-    [RFU_STATUS_LEAVE_GROUP_NOTICE] = NULL,
+    [RFU_STATUS_LEAVE_GROUP_NOTICE]  = NULL,
     [RFU_STATUS_LEAVE_GROUP]         = sText_StoppedBeingMember
 };
 
@@ -137,15 +137,15 @@ ALIGNED(4) static const u8 sText_LinkWithFriendDropped[] = _("おともだちと
 ALIGNED(4) static const u8 sText_PlayerRepliedNo2[] = _("{STR_VAR_1}から　NGとの\nへんじが　きてしまいました⋯");
 
 static const u8 *const sLinkDroppedTexts[] = {
-    [RFU_STATUS_OK] = NULL,
-    [RFU_STATUS_FATAL_ERROR] = sText_LinkWithFriendDropped,
-    [RFU_STATUS_CONNECTION_ERROR] = sText_LinkWithFriendDropped,
+    [RFU_STATUS_OK]                  = NULL,
+    [RFU_STATUS_FATAL_ERROR]         = sText_LinkWithFriendDropped,
+    [RFU_STATUS_CONNECTION_ERROR]    = sText_LinkWithFriendDropped,
     [RFU_STATUS_CHILD_SEND_COMPLETE] = NULL,
-    [RFU_STATUS_NEW_CHILD_DETECTED] = NULL,
-    [RFU_STATUS_JOIN_GROUP_OK] = NULL,
-    [RFU_STATUS_JOIN_GROUP_NO] = sText_PlayerRepliedNo2,
+    [RFU_STATUS_NEW_CHILD_DETECTED]  = NULL,
+    [RFU_STATUS_JOIN_GROUP_OK]       = NULL,
+    [RFU_STATUS_JOIN_GROUP_NO]       = sText_PlayerRepliedNo2,
     [RFU_STATUS_WAIT_ACK_JOIN_GROUP] = NULL,
-    [RFU_STATUS_LEAVE_GROUP_NOTICE] = NULL,
+    [RFU_STATUS_LEAVE_GROUP_NOTICE]  = NULL,
     [RFU_STATUS_LEAVE_GROUP]         = NULL
 };
 
@@ -162,15 +162,11 @@ ALIGNED(4) static const u8 sText_CommunicatingPleaseWait[] = _("はなしかけ�
 
 ALIGNED(4) static const u8 sText_AwaitingPlayersResponseAboutTrade[] = _("{STR_VAR_1}からの　こうかんの\nへんじを　まっています⋯");
 ALIGNED(4) static const u8 sText_Communicating[] = _("はなしかけています{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
-    "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
-
-ALIGNED(4) static const u8 sText_CommunicatingWithPlayer[] = _(
-    "{STR_VAR_1}に　はなしかけています{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
-    "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
-
-ALIGNED(4) static const u8 sText_PleaseWaitAWhile[] = _(
-    "しょうしょうおまちください{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
-    "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
+                                                     "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
+ALIGNED(4) static const u8 sText_CommunicatingWithPlayer[] = _("{STR_VAR_1}に　はなしかけています{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
+                                                               "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
+ALIGNED(4) static const u8 sText_PleaseWaitAWhile[] = _("しょうしょうおまちください{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·\n"
+                                                        "{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·{PAUSE 15}·");
 
 static const u8 *const sCommunicatingWaitTexts[] = {
     sText_Communicating,
@@ -201,10 +197,10 @@ ALIGNED(4) static const u8 sText_DoSomethingAgainFemale[] = _("{STR_VAR_1}‘ま
 // Unused
 static const u8 *const sDoSomethingTexts[][GENDER_COUNT] = {
     {
-    sText_DoSomethingMale,
+        sText_DoSomethingMale,
         sText_DoSomethingFemale
     }, {
-    sText_DoSomethingAgainMale,
+        sText_DoSomethingAgainMale,
         sText_DoSomethingAgainMale // was probably supposed to be sText_DoSomethingAgainFemale
     }
 };
@@ -443,15 +439,15 @@ static const u8 *const sTradeReactionTexts[GENDER_COUNT][4] = {
 ALIGNED(4) static const u8 sText_XCheckedTradingBoard[] = _("{STR_VAR_1}は\nこうかんけいじばんを　みた！\p");
 ALIGNED(4) static const u8 sText_RegisterMonAtTradingBoard[] = _("いらっしゃいませ\nここでは　こうかんけいじばん　に\pごじぶんの　ポケモンを　とうろく\nすることが　できます\pとうろく　しますか？");
 ALIGNED(4) static const u8 sText_TradingBoardInfo[] = _("この　こうかんけいじばん　に\n"
-    "ポケモンを　とうろく　しておくと\p"
-    "けいじばんを　みた　トレーナーが\n"
-    "その　とうろくされた　ポケモンと\p"
-    "てもちの　ポケモンを\n"
-    "こうかん　することが　できます\p"
-    "ぜひポケモンを　とうろくして\n"
-    "いろいろな　トレーナー　との\l"
-    "こうかんを　たのしんで　ください\p"
-    "とうろく　しますか？");
+                                                        "ポケモンを　とうろく　しておくと\p"
+                                                        "けいじばんを　みた　トレーナーが\n"
+                                                        "その　とうろくされた　ポケモンと\p"
+                                                        "てもちの　ポケモンを\n"
+                                                        "こうかん　することが　できます\p"
+                                                        "ぜひポケモンを　とうろくして\n"
+                                                        "いろいろな　トレーナー　との\l"
+                                                        "こうかんを　たのしんで　ください\p"
+                                                        "とうろく　しますか？");
 ALIGNED(4) static const u8 sText_ThankYouForRegistering[] = _("こうかんけいじばん　の　とうろくが\nかんりょう　しました\pごりよう　ありがとう\nございました！\p"); // unused
 
 ALIGNED(4) static const u8 sText_NobodyHasRegistered[] = _("けいじばんに　だれも　ポケモンを\nとうろく　していません\p\n"); // unused
@@ -509,27 +505,27 @@ ALIGNED(4) static const u8 sText_ChooseLeaderBattleTowerOpenLv[] = _("バトル�
 
 static const u8 *const sChooseTrainerTexts[NUM_LINK_GROUP_TYPES] =
 {
-    [LINK_GROUP_SINGLE_BATTLE] = sText_ChooseTrainerSingleBattle,
-    [LINK_GROUP_DOUBLE_BATTLE] = sText_ChooseTrainerDoubleBattle,
-    [LINK_GROUP_MULTI_BATTLE] = sText_ChooseLeaderMultiBattle,
-    [LINK_GROUP_TRADE] = sText_ChooseTrainerToTradeWith,
-    [LINK_GROUP_POKEMON_JUMP] = sText_ChooseLeaderPokemonJump,
-    [LINK_GROUP_BERRY_CRUSH] = sText_ChooseLeaderBerryCrush,
-    [LINK_GROUP_BERRY_PICKING] = sText_ChooseLeaderBerryPicking,
-    [LINK_GROUP_WONDER_CARD] = sText_ChooseTrainerToShareWonderCards,
-    [LINK_GROUP_WONDER_NEWS] = sText_ChooseTrainerToShareWonderNews,
+    [LINK_GROUP_SINGLE_BATTLE]     = sText_ChooseTrainerSingleBattle,
+    [LINK_GROUP_DOUBLE_BATTLE]     = sText_ChooseTrainerDoubleBattle,
+    [LINK_GROUP_MULTI_BATTLE]      = sText_ChooseLeaderMultiBattle,
+    [LINK_GROUP_TRADE]             = sText_ChooseTrainerToTradeWith,
+    [LINK_GROUP_POKEMON_JUMP]      = sText_ChooseLeaderPokemonJump,
+    [LINK_GROUP_BERRY_CRUSH]       = sText_ChooseLeaderBerryCrush,
+    [LINK_GROUP_BERRY_PICKING]     = sText_ChooseLeaderBerryPicking,
+    [LINK_GROUP_WONDER_CARD]       = sText_ChooseTrainerToShareWonderCards,
+    [LINK_GROUP_WONDER_NEWS]       = sText_ChooseTrainerToShareWonderNews,
     [LINK_GROUP_UNION_ROOM_RESUME] = NULL,
-    [LINK_GROUP_UNION_ROOM_INIT] = NULL,
-    [LINK_GROUP_UNK_11] = NULL,
-    [LINK_GROUP_RECORD_CORNER] = sText_ChooseLeaderRecordCorner,
-    [LINK_GROUP_BERRY_BLENDER] = sText_ChooseLeaderBerryBlender,
-    [LINK_GROUP_UNK_14] = NULL,
-    [LINK_GROUP_COOL_CONTEST] = sText_ChooseLeaderCoolContest,
-    [LINK_GROUP_BEAUTY_CONTEST] = sText_ChooseLeaderBeautyContest,
-    [LINK_GROUP_CUTE_CONTEST] = sText_ChooseLeaderCuteContest,
-    [LINK_GROUP_SMART_CONTEST] = sText_ChooseLeaderSmartContest,
-    [LINK_GROUP_TOUGH_CONTEST] = sText_ChooseLeaderToughContest,
-    [LINK_GROUP_BATTLE_TOWER] = sText_ChooseLeaderBattleTowerLv50,
+    [LINK_GROUP_UNION_ROOM_INIT]   = NULL,
+    [LINK_GROUP_UNK_11]            = NULL,
+    [LINK_GROUP_RECORD_CORNER]     = sText_ChooseLeaderRecordCorner,
+    [LINK_GROUP_BERRY_BLENDER]     = sText_ChooseLeaderBerryBlender,
+    [LINK_GROUP_UNK_14]            = NULL,
+    [LINK_GROUP_COOL_CONTEST]      = sText_ChooseLeaderCoolContest,
+    [LINK_GROUP_BEAUTY_CONTEST]    = sText_ChooseLeaderBeautyContest,
+    [LINK_GROUP_CUTE_CONTEST]      = sText_ChooseLeaderCuteContest,
+    [LINK_GROUP_SMART_CONTEST]     = sText_ChooseLeaderSmartContest,
+    [LINK_GROUP_TOUGH_CONTEST]     = sText_ChooseLeaderToughContest,
+    [LINK_GROUP_BATTLE_TOWER]      = sText_ChooseLeaderBattleTowerLv50,
     [LINK_GROUP_BATTLE_TOWER_OPEN] = sText_ChooseLeaderBattleTowerOpenLv
 };
 
@@ -579,34 +575,34 @@ ALIGNED(4) static const u8 sText_BattleTowerLv50[] = _("バトルタワー　レ
 ALIGNED(4) static const u8 sText_BattleTowerOpenLv[] = _("バトルタワー　オープンレベル");
 
 static const u8 *const sLinkGroupActivityNameTexts[] = {
-    [ACTIVITY_NONE] = sText_EmptyString,
-    [ACTIVITY_BATTLE_SINGLE] = sText_SingleBattle,
-    [ACTIVITY_BATTLE_DOUBLE] = sText_DoubleBattle,
-    [ACTIVITY_BATTLE_MULTI] = sText_MultiBattle,
-    [ACTIVITY_TRADE] = sText_PokemonTrades,
-    [ACTIVITY_CHAT] = sText_Chat,
-    [ACTIVITY_WONDER_CARD_DUP] = sText_WonderCards,
-    [ACTIVITY_WONDER_NEWS_DUP] = sText_WonderNews,
-    [ACTIVITY_CARD] = sText_Cards,
-    [ACTIVITY_POKEMON_JUMP] = sText_PokemonJump,
-    [ACTIVITY_BERRY_CRUSH] = sText_BerryCrush,
-    [ACTIVITY_BERRY_PICK] = sText_BerryPicking,
-    [ACTIVITY_SEARCH] = sText_Search,
-    [ACTIVITY_SPIN_TRADE] = sText_EmptyString,
+    [ACTIVITY_NONE]              = sText_EmptyString,
+    [ACTIVITY_BATTLE_SINGLE]     = sText_SingleBattle,
+    [ACTIVITY_BATTLE_DOUBLE]     = sText_DoubleBattle,
+    [ACTIVITY_BATTLE_MULTI]      = sText_MultiBattle,
+    [ACTIVITY_TRADE]             = sText_PokemonTrades,
+    [ACTIVITY_CHAT]              = sText_Chat,
+    [ACTIVITY_WONDER_CARD_DUP]   = sText_WonderCards,
+    [ACTIVITY_WONDER_NEWS_DUP]   = sText_WonderNews,
+    [ACTIVITY_CARD]              = sText_Cards,
+    [ACTIVITY_POKEMON_JUMP]      = sText_PokemonJump,
+    [ACTIVITY_BERRY_CRUSH]       = sText_BerryCrush,
+    [ACTIVITY_BERRY_PICK]        = sText_BerryPicking,
+    [ACTIVITY_SEARCH]            = sText_Search,
+    [ACTIVITY_SPIN_TRADE]        = sText_EmptyString,
     [ACTIVITY_BATTLE_TOWER_OPEN] = sText_BattleTowerOpenLv,
-    [ACTIVITY_RECORD_CORNER] = sText_RecordCorner,
-    [ACTIVITY_BERRY_BLENDER] = sText_BerryBlender,
-    [ACTIVITY_ACCEPT] = sText_EmptyString,
-    [ACTIVITY_DECLINE] = sText_EmptyString,
-    [ACTIVITY_NPCTALK] = sText_EmptyString,
-    [ACTIVITY_PLYRTALK] = sText_EmptyString,
-    [ACTIVITY_WONDER_CARD] = sText_EmptyString,
-    [ACTIVITY_WONDER_NEWS] = sText_EmptyString,
-    [ACTIVITY_CONTEST_COOL] = sText_CoolContest,
-    [ACTIVITY_CONTEST_BEAUTY] = sText_BeautyContest,
-    [ACTIVITY_CONTEST_CUTE] = sText_CuteContest,
-    [ACTIVITY_CONTEST_SMART] = sText_SmartContest,
-    [ACTIVITY_CONTEST_TOUGH] = sText_ToughContest,
+    [ACTIVITY_RECORD_CORNER]     = sText_RecordCorner,
+    [ACTIVITY_BERRY_BLENDER]     = sText_BerryBlender,
+    [ACTIVITY_ACCEPT]            = sText_EmptyString,
+    [ACTIVITY_DECLINE]           = sText_EmptyString,
+    [ACTIVITY_NPCTALK]           = sText_EmptyString,
+    [ACTIVITY_PLYRTALK]          = sText_EmptyString,
+    [ACTIVITY_WONDER_CARD]       = sText_EmptyString,
+    [ACTIVITY_WONDER_NEWS]       = sText_EmptyString,
+    [ACTIVITY_CONTEST_COOL]      = sText_CoolContest,
+    [ACTIVITY_CONTEST_BEAUTY]    = sText_BeautyContest,
+    [ACTIVITY_CONTEST_CUTE]      = sText_CuteContest,
+    [ACTIVITY_CONTEST_SMART]     = sText_SmartContest,
+    [ACTIVITY_CONTEST_TOUGH]     = sText_ToughContest,
     [ACTIVITY_BATTLE_TOWER]      = sText_BattleTowerLv50
 };
 
@@ -808,9 +804,9 @@ static const struct WindowTemplate sWindowTemplate_InviteToActivity = {
 };
 
 static const struct ListMenuItem sInviteToActivityMenuItems[] = {
-    { sText_Greetings, ACTIVITY_CARD | LINK_GROUP_CAPACITY(0, 2) },
-    { sText_Battle,    ACTIVITY_BATTLE_SINGLE | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2) },
-    { sText_Chat2,     ACTIVITY_CHAT | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2) },
+    { sText_Greetings, ACTIVITY_CARD | LINK_GROUP_CAPACITY(0, 2)},
+    { sText_Battle,    ACTIVITY_BATTLE_SINGLE | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2)},
+    { sText_Chat2,     ACTIVITY_CHAT | IN_UNION_ROOM | LINK_GROUP_CAPACITY(0, 2)},
     { sText_Exit,      ACTIVITY_NONE | IN_UNION_ROOM }
 };
 
@@ -847,7 +843,7 @@ static const struct WindowTemplate sWindowTemplate_RegisterForTrade = {
 
 static const struct ListMenuItem sRegisterForTradeListMenuItems[] = {
     { gText_Register, 1 },
-    { sText_Info,     2 },
+    { sText_Info, 2 },
     { sText_Exit, 3 }
 };
 
@@ -883,23 +879,23 @@ static const struct WindowTemplate sWindowTemplate_TradingBoardRequestType = {
 };
 
 static const struct ListMenuItem sTradingBoardTypes[NUMBER_OF_MON_TYPES] = {
-    { gTypeNames[TYPE_NORMAL],   TYPE_NORMAL   },
-    { gTypeNames[TYPE_FIRE],     TYPE_FIRE     },
-    { gTypeNames[TYPE_WATER],    TYPE_WATER    },
-    { gTypeNames[TYPE_ELECTRIC], TYPE_ELECTRIC },
-    { gTypeNames[TYPE_GRASS],    TYPE_GRASS    },
-    { gTypeNames[TYPE_ICE],      TYPE_ICE      },
-    { gTypeNames[TYPE_GROUND],   TYPE_GROUND   },
-    { gTypeNames[TYPE_ROCK],     TYPE_ROCK     },
-    { gTypeNames[TYPE_FLYING],   TYPE_FLYING   },
-    { gTypeNames[TYPE_PSYCHIC],  TYPE_PSYCHIC  },
-    { gTypeNames[TYPE_FIGHTING], TYPE_FIGHTING },
-    { gTypeNames[TYPE_POISON],   TYPE_POISON   },
-    { gTypeNames[TYPE_BUG],      TYPE_BUG      },
-    { gTypeNames[TYPE_GHOST],    TYPE_GHOST    },
-    { gTypeNames[TYPE_DRAGON],   TYPE_DRAGON   },
-    { gTypeNames[TYPE_STEEL],    TYPE_STEEL    },
-    { gTypeNames[TYPE_DARK],     TYPE_DARK     },
+    { gTypeNames[TYPE_NORMAL],   TYPE_NORMAL         },
+    { gTypeNames[TYPE_FIRE],     TYPE_FIRE           },
+    { gTypeNames[TYPE_WATER],    TYPE_WATER          },
+    { gTypeNames[TYPE_ELECTRIC], TYPE_ELECTRIC       },
+    { gTypeNames[TYPE_GRASS],    TYPE_GRASS          },
+    { gTypeNames[TYPE_ICE],      TYPE_ICE            },
+    { gTypeNames[TYPE_GROUND],   TYPE_GROUND         },
+    { gTypeNames[TYPE_ROCK],     TYPE_ROCK           },
+    { gTypeNames[TYPE_FLYING],   TYPE_FLYING         },
+    { gTypeNames[TYPE_PSYCHIC],  TYPE_PSYCHIC        },
+    { gTypeNames[TYPE_FIGHTING], TYPE_FIGHTING       },
+    { gTypeNames[TYPE_POISON],   TYPE_POISON         },
+    { gTypeNames[TYPE_BUG],      TYPE_BUG            },
+    { gTypeNames[TYPE_GHOST],    TYPE_GHOST          },
+    { gTypeNames[TYPE_DRAGON],   TYPE_DRAGON         },
+    { gTypeNames[TYPE_STEEL],    TYPE_STEEL          },
+    { gTypeNames[TYPE_DARK],     TYPE_DARK           },
     { sText_Exit,                NUMBER_OF_MON_TYPES }
 };
 
@@ -946,14 +942,14 @@ static const struct WindowTemplate sWindowTemplate_TradingBoardMain = {
 
 static const struct ListMenuItem sTradeBoardListMenuItems[] = {
     { sText_EmptyString, LIST_HEADER },
-    { sText_EmptyString, 0 },
-    { sText_EmptyString, 1 },
-    { sText_EmptyString, 2 },
-    { sText_EmptyString, 3 },
-    { sText_EmptyString, 4 },
-    { sText_EmptyString, 5 },
-    { sText_EmptyString, 6 },
-    { sText_EmptyString, 7 },
+    { sText_EmptyString,  0 },
+    { sText_EmptyString,  1 },
+    { sText_EmptyString,  2 },
+    { sText_EmptyString,  3 },
+    { sText_EmptyString,  4 },
+    { sText_EmptyString,  5 },
+    { sText_EmptyString,  6 },
+    { sText_EmptyString,  7 },
     { sText_Exit2,  8 }
 };
 
@@ -1032,25 +1028,16 @@ static const struct ListMenuTemplate sEmptyListMenuTemplate = {
 
 static const struct RfuPlayerData sUnionRoomPlayer_DummyRfu = {0};
 
-ALIGNED(4) static const u8 sAcceptedActivityIds_SingleBattle[] = {ACTIVITY_BATTLE_SINGLE, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_DoubleBattle[] = {ACTIVITY_BATTLE_DOUBLE, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_MultiBattle[] = {ACTIVITY_BATTLE_MULTI, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_Trade[] = {ACTIVITY_TRADE, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_PokemonJump[] = {ACTIVITY_POKEMON_JUMP, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_BerryCrush[] = {ACTIVITY_BERRY_CRUSH, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_BerryPicking[] = {ACTIVITY_BERRY_PICK, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_WonderCard[] = {ACTIVITY_WONDER_CARD_DUP, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_WonderNews[] = {ACTIVITY_WONDER_NEWS_DUP, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_Resume[] = {
+ALIGNED(4) static const u8 sAcceptedActivityIds_SingleBattle[]    = {ACTIVITY_BATTLE_SINGLE, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_DoubleBattle[]    = {ACTIVITY_BATTLE_DOUBLE, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_MultiBattle[]     = {ACTIVITY_BATTLE_MULTI, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_Trade[]           = {ACTIVITY_TRADE, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_PokemonJump[]     = {ACTIVITY_POKEMON_JUMP, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_BerryCrush[]      = {ACTIVITY_BERRY_CRUSH, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_BerryPicking[]    = {ACTIVITY_BERRY_PICK, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_WonderCard[]      = {ACTIVITY_WONDER_CARD_DUP, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_WonderNews[]      = {ACTIVITY_WONDER_NEWS_DUP, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_Resume[]          = {
     IN_UNION_ROOM | ACTIVITY_NONE,
     IN_UNION_ROOM | ACTIVITY_BATTLE_SINGLE,
     IN_UNION_ROOM | ACTIVITY_TRADE,
@@ -1062,10 +1049,8 @@ ALIGNED(4) static const u8 sAcceptedActivityIds_Resume[] = {
     IN_UNION_ROOM | ACTIVITY_PLYRTALK,
     0xff
 };
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_Init[] = {ACTIVITY_SEARCH, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_Unk11[] = {
+ALIGNED(4) static const u8 sAcceptedActivityIds_Init[]            = {ACTIVITY_SEARCH, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_Unk11[]           = {
     ACTIVITY_BATTLE_SINGLE,
     ACTIVITY_BATTLE_DOUBLE,
     ACTIVITY_BATTLE_MULTI,
@@ -1078,23 +1063,14 @@ ALIGNED(4) static const u8 sAcceptedActivityIds_Unk11[] = {
     ACTIVITY_SPIN_TRADE,
     0xff
 };
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_RecordCorner[] = {ACTIVITY_RECORD_CORNER, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_BerryBlender[] = {ACTIVITY_BERRY_BLENDER, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_CoolContest[] = {ACTIVITY_CONTEST_COOL, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_BeautyContest[] = {ACTIVITY_CONTEST_BEAUTY, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_CuteContest[] = {ACTIVITY_CONTEST_CUTE, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_SmartContest[] = {ACTIVITY_CONTEST_SMART, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_ToughContest[] = {ACTIVITY_CONTEST_TOUGH, 0xff};
-
-ALIGNED(4) static const u8 sAcceptedActivityIds_BattleTower[] = {ACTIVITY_BATTLE_TOWER, 0xff};
-
+ALIGNED(4) static const u8 sAcceptedActivityIds_RecordCorner[]    = {ACTIVITY_RECORD_CORNER, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_BerryBlender[]    = {ACTIVITY_BERRY_BLENDER, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_CoolContest[]     = {ACTIVITY_CONTEST_COOL, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_BeautyContest[]   = {ACTIVITY_CONTEST_BEAUTY, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_CuteContest[]     = {ACTIVITY_CONTEST_CUTE, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_SmartContest[]    = {ACTIVITY_CONTEST_SMART, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_ToughContest[]    = {ACTIVITY_CONTEST_TOUGH, 0xff};
+ALIGNED(4) static const u8 sAcceptedActivityIds_BattleTower[]     = {ACTIVITY_BATTLE_TOWER, 0xff};
 ALIGNED(4) static const u8 sAcceptedActivityIds_BattleTowerOpen[] = {ACTIVITY_BATTLE_TOWER_OPEN, 0xff};
 
 static const u8 *const sAcceptedActivityIds[NUM_LINK_GROUP_TYPES] = {
@@ -1122,7 +1098,8 @@ static const u8 *const sAcceptedActivityIds[NUM_LINK_GROUP_TYPES] = {
     [LINK_GROUP_BATTLE_TOWER_OPEN] = sAcceptedActivityIds_BattleTowerOpen
 };
 
-static const u8 sLinkGroupToURoomActivity[NUM_LINK_GROUP_TYPES] = {
+static const u8 sLinkGroupToURoomActivity[NUM_LINK_GROUP_TYPES] =
+{
     [LINK_GROUP_SINGLE_BATTLE]     = ACTIVITY_BATTLE_SINGLE,
     [LINK_GROUP_DOUBLE_BATTLE]     = ACTIVITY_BATTLE_DOUBLE,
     [LINK_GROUP_MULTI_BATTLE]      = ACTIVITY_BATTLE_MULTI,

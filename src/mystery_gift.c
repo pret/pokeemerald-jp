@@ -252,9 +252,7 @@ static const u16 sReceivedGiftFlags[] =
 };
 
 static const char sMeventAssertFile[] = "mevent.c";
-
 static const char sMeventAssertExpr0[] = "0";
-
 
 bool32 IsSavedWonderCardGiftNotReceived(void)
 {

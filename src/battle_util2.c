@@ -16,7 +16,7 @@ void AllocateBattleResources(void)
 {
     if (gBattleResources != NULL) {
         // There was an assert here.
-        // But it didn't compile.
+        // But it didn't compile. 
     }
 
     if (gBattleTypeFlags & BATTLE_TYPE_TRAINER_HILL)

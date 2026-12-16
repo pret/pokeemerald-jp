@@ -11,6 +11,7 @@ struct RfuFixed
     u32 LLFBuffer[29];
     u32 *STWIBuffer;
 };
+
 #define RFU_FLAG_CLOCK_SLAVE  0x02 // The AGB was the clock slave at the last rfu_syncVBlank
 #define RFU_FLAG_WATCHDOG     0x04 // The clock slave watchdog timer is running
 #define RFU_FLAG_REQ_CALLBACK 0x08 // Set by rfu_enableREQCallback

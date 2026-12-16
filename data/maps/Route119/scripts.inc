@@ -540,6 +540,7 @@ Route119_Text_ScottWayToGoBeSeeingYou:
 	.string "ジムせんも　きたい　してるよ！\n"
 	.string "じゃ　また　あおうね！$"
 
+
 Route119_Text_ScottYouWonAtFortreeGym:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ピッ！\p"

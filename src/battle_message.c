@@ -177,7 +177,6 @@ static const u8 sText_PkmnWokeUp[] = _("{B_ATK_NAME_WITH_PREFIX}は　めを　�
 static const u8 sText_PkmnUproarKeptAwake[] = _("しかし　{B_SCR_ACTIVE_NAME_WITH_PREFIX}が\nさわいでいて　ねむれなかった！");
 static const u8 sText_PkmnWokeUpInUproar[] = _("{B_ATK_NAME_WITH_PREFIX}は　さわがしくて\nめが　さめた！");
 static const u8 sText_PkmnCausedUproar[] = _("{B_ATK_NAME_WITH_PREFIX}は　さわぎだした！");
-
 static const u8 sText_PkmnMakingUproar[] = _("{B_ATK_NAME_WITH_PREFIX}は　さわいでいる！");
 static const u8 sText_PkmnCalmedDown[] = _("{B_ATK_NAME_WITH_PREFIX}は\nおとなしくなった");
 static const u8 sText_PkmnCantSleepInUproar[] = _("しかし{B_DEF_NAME_WITH_PREFIX}は\nさわいでいて　ねむらない！");
@@ -259,7 +258,6 @@ static const u8 sText_PkmnMoveBounced[] = _("{B_ATK_NAME_WITH_PREFIX}の　{B_CU
 static const u8 sText_PkmnWaitsForTarget[] = _("{B_ATK_NAME_WITH_PREFIX}は\nあいての　でかたを　うかがっている！");
 static const u8 sText_PkmnSnatchedMove[] = _("{B_DEF_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_NAME_WITH_PREFIX}の\nわざを　よこどりした！");
 static const u8 sText_ElectricityWeakened[] = _("でんきの　いりょくが　よわまった！");
-
 static const u8 sText_FireWeakened[] = _("ほのおの　いりょくが　よわまった！");
 static const u8 sText_XFoundOneY[] = _("{B_ATK_NAME_WITH_PREFIX}は　{B_LAST_ITEM}を\nひろってきた！");
 static const u8 sText_SoothingAroma[] = _("ここちよい　かおりが　ひろがった！");
@@ -269,7 +267,6 @@ static const u8 sText_PkmnUsedXToGetPumped[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX
 static const u8 sText_PkmnLostFocus[] = _("{B_ATK_NAME_WITH_PREFIX}は　しゅうちゅうりょくが\nとぎれて　わざが　だせなかった！");
 static const u8 sText_PkmnWasDraggedOut[] = _("{B_DEF_NAME_WITH_PREFIX}は　せんとうに\nひきずりだされた！\p");
 static const u8 sText_TheWallShattered[] = _("かべが　こわれた！");
-
 static const u8 sText_ButNoEffect[] = _("しかし　こうかが　なかった！");
 static const u8 sText_PkmnHasNoMovesLeft[] = _("{B_ACTIVE_NAME_WITH_PREFIX}は　だすことの　できる\nわざが　ない！\p");
 static const u8 sText_PkmnMoveIsDisabled[] = _("{B_ACTIVE_NAME_WITH_PREFIX}は　かなしばりで\n{B_CURRENT_MOVE}が　だせない！\p");
@@ -314,11 +311,8 @@ static const u8 sText_PkmnsXPreventsYsZ[] = _("{B_ATK_NAME_WITH_PREFIX}の　{B_
 static const u8 sText_PkmnsXCuredItsYProblem[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n{B_BUFF1}が　なおった！");
 static const u8 sText_PkmnsXHadNoEffectOnY[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}は\n{B_EFF_NAME_WITH_PREFIX}に　きかなかった！");
 static const u8 sText_StatSharply[] = _("ぐーんと　");
-
 const u8 gText_StatRose[] = _("あがった！");
-
 static const u8 sText_StatHarshly[] = _("がくっと　");
-
 static const u8 sText_StatFell[] = _("さがった！");
 static const u8 sText_AttackersStatRose[] = _("{B_ATK_NAME_WITH_PREFIX}の\n{B_BUFF1}が　{B_BUFF2}");
 const u8 gText_DefendersStatRose[] = _("{B_DEF_NAME_WITH_PREFIX}の\n{B_BUFF1}が　{B_BUFF2}");
@@ -328,17 +322,12 @@ static const u8 sText_DefendersStatFell[] = _("{B_DEF_NAME_WITH_PREFIX}の\n{B_B
 static const u8 sText_StatsWontIncrease2[] = _("{B_ATK_NAME_WITH_PREFIX}の　のうりょくは\nもう　あがらない！");
 static const u8 sText_StatsWontDecrease2[] = _("{B_DEF_NAME_WITH_PREFIX}の　のうりょくは\nもう　さがらない！");
 static const u8 sText_CriticalHit[] = _("きゅうしょに　あたった！");
-
 static const u8 sText_OneHitKO[] = _("いちげき　ひっさつ！");
-
 static const u8 sText_123Poof[] = _("{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
-
 static const u8 sText_AndEllipsis[] = _("そして⋯⋯！\p");
 static const u8 sText_HMMovesCantBeForgotten[] = _("それは　たいせつな　わざです\nわすれさせることは　できません！\p");
 static const u8 sText_NotVeryEffective[] = _("こうかは　いまひとつの　ようだ");
-
 static const u8 sText_SuperEffective[] = _("こうかは　ばつぐんだ！");
-
 static const u8 sText_GotAwaySafely[] = _("{PLAY_SE SE_FLEE}うまく　にげきれた！\p");
 static const u8 sText_PkmnFledUsingIts[] = _("{PLAY_SE SE_FLEE}{B_ATK_NAME_WITH_PREFIX}は　もっていた\n{B_LAST_ITEM}を　つかって　にげた\p");
 static const u8 sText_PkmnFledUsing[] = _("{PLAY_SE SE_FLEE}{B_ATK_NAME_WITH_PREFIX}は\n{B_ATK_ABILITY}を　つかって　にげた\p");
@@ -353,46 +342,27 @@ static const u8 sText_WildFled[] = _("{PLAY_SE SE_FLEE}{B_LINK_OPPONENT1_NAME}�
 static const u8 sText_TwoWildFled[] = _("{PLAY_SE SE_FLEE}{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}は\nにげだした！");
 static const u8 sText_NoRunningFromTrainers[] = _("ダメだ！　しょうぶの　さいちゅうに\nあいてに　せなかは　みせられない！\p");
 static const u8 sText_CantEscape[] = _("にげることが　できない！\p");
-
 static const u8 sText_DontLeaveBirch[] = _("オダマキ“み　みすてないでくれー！”\p");
-
 static const u8 sText_ButNothingHappened[] = _("しかし　なにもおこらない");
-
 static const u8 sText_ButItFailed[] = _("しかし　うまく　きまらなかった！");
 static const u8 sText_ItHurtConfusion[] = _("わけも　わからず\nじぶんを　こうげきした！");
 static const u8 sText_MirrorMoveFailed[] = _("しかし　オウムがえしは\nしっぱいにおわった！");
 static const u8 sText_StartedToRain[] = _("あめが　ふりはじめた！");
-
 static const u8 sText_DownpourStarted[] = _("おおあめに　なった！");
-
 static const u8 sText_RainContinues[] = _("あめが　ふりつづいている");
-
 static const u8 sText_DownpourContinues[] = _("おおあめが　ふりつづいている");
-
 static const u8 sText_RainStopped[] = _("あめが　ふりやんだ！");
-
 static const u8 sText_SandstormBrewed[] = _("すなあらしが　ふきはじめた！");
-
 static const u8 sText_SandstormRages[] = _("すなあらしが　ふきあれる");
-
 static const u8 sText_SandstormSubsided[] = _("すなあらしが　おさまった！");
-
 static const u8 sText_SunlightGotBright[] = _("ひざしが　つよくなった！");
-
 static const u8 sText_SunlightStrong[] = _("ひざしが　つよい");
-
 static const u8 sText_SunlightFaded[] = _("ひざしが　よわくなった！");
-
 static const u8 sText_StartedHail[] = _("あられが　ふりはじめた！");
-
 static const u8 sText_HailContinues[] = _("あられが　ふりつづいている");
-
 static const u8 sText_HailStopped[] = _("あられが　ふりやんだ！");
-
 static const u8 sText_FailedToSpitUp[] = _("しかし　なにも　はきだせなかった！");
-
 static const u8 sText_FailedToSwallow[] = _("しかし　なにも　のみこめなかった！");
-
 static const u8 sText_WindBecameHeatWave[] = _("かぜは　ねっぷうに　なった！");
 static const u8 sText_StatChangesGone[] = _("すべての　ステータスが\nもとに　もどった！");
 static const u8 sText_CoinsScattered[] = _("こばんが　あたりに　ちらばった！");
@@ -404,15 +374,10 @@ static const u8 sText_NoPPLeft[] = _("わざの　のこりポイントが　な
 static const u8 sText_ButNoPPLeft[] = _("しかし\nわざの　のこりポイントが　なかった！");
 static const u8 sText_PkmnIgnoresAsleep[] = _("{B_ATK_NAME_WITH_PREFIX}は　ねむったまま\nめいれいを　むしした！");
 static const u8 sText_PkmnIgnoredOrders[] = _("{B_ATK_NAME_WITH_PREFIX}は　めいれいを　むしした！");
-
 static const u8 sText_PkmnBeganToNap[] = _("{B_ATK_NAME_WITH_PREFIX}は　ひるねを　はじめた！");
-
 static const u8 sText_PkmnLoafing[] = _("{B_ATK_NAME_WITH_PREFIX}は　なまけている！");
-
 static const u8 sText_PkmnWontObey[] = _("{B_ATK_NAME_WITH_PREFIX}は　いうことを　きかない！");
-
 static const u8 sText_PkmnTurnedAway[] = _("{B_ATK_NAME_WITH_PREFIX}は　そっぽを　むいた！");
-
 static const u8 sText_PkmnPretendNotNotice[] = _("{B_ATK_NAME_WITH_PREFIX}は　しらんぷりした！");
 static const u8 sText_EnemyAboutToSwitchPkmn[] = _("{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n{B_BUFF2}を　くりだそうと　している\p{B_PLAYER_NAME}も　ポケモンを\nいれかえますか？");
 static const u8 sText_PkmnLearnedMove2[] = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_BUFF1}を　おぼえた！");
@@ -442,13 +407,9 @@ static const u8 sText_TwoLinkTrainersSentOutPkmn[] = _("{B_LINK_OPPONENT1_NAME}�
 static const u8 sText_LinkTrainerSentOutPkmn2[] = _("{B_LINK_OPPONENT1_NAME}は\n{B_BUFF1}を　くりだした！");
 static const u8 sText_LinkTrainerMultiSentOutPkmn[] = _("{B_LINK_SCR_TRAINER_NAME}は\n{B_BUFF1}を　くりだした！");
 static const u8 sText_GoPkmn[] = _("ゆけっ！　{B_PLAYER_MON1_NAME}！");
-
 static const u8 sText_GoTwoPkmn[] = _("ゆけっ！　{B_PLAYER_MON1_NAME}と　{B_PLAYER_MON2_NAME}！");
-
 static const u8 sText_GoPkmn2[] = _("ゆけっ！　{B_BUFF1}！");
-
 static const u8 sText_DoItPkmn[] = _("いってこい！　{B_BUFF1}！");
-
 static const u8 sText_GoForItPkmn[] = _("がんばれ！　{B_BUFF1}！");
 static const u8 sText_YourFoesWeakGetEmPkmn[] = _("あいてが　よわっている！\nチャンスだ！　{B_BUFF1}！");
 static const u8 sText_LinkPartnerSentOutPkmnGoPkmn[] = _("{B_LINK_PARTNER_NAME}は　{B_LINK_PLAYER_MON2_NAME}を　くりだした！\nゆけっ！　{B_LINK_PLAYER_MON1_NAME}！");
@@ -460,47 +421,27 @@ static const u8 sText_Trainer1WithdrewPkmn[] = _("{B_TRAINER1_CLASS}の　{B_TRA
 static const u8 sText_LinkTrainer1WithdrewPkmn[] = _("{B_LINK_OPPONENT1_NAME}は\n{B_BUFF1}を　ひっこめた！");
 static const u8 sText_LinkTrainer2WithdrewPkmn[] = _("{B_LINK_SCR_TRAINER_NAME}は\n{B_BUFF1}を　ひっこめた！");
 static const u8 sText_WildPkmnPrefix[] = _("やせいの　");
-
 static const u8 sText_FoePkmnPrefix[] = _("あいての　");
-
 static const u8 sText_EmptyString8[] = _("");
-
 static const u8 sText_FoePkmnPrefix2[] = _("あいての");
-
 static const u8 sText_AllyPkmnPrefix[] = _("みかたの");
-
 static const u8 sText_FoePkmnPrefix3[] = _("あいては");
-
 static const u8 sText_AllyPkmnPrefix2[] = _("みかたは");
-
 static const u8 sText_FoePkmnPrefix4[] = _("あいてを");
-
 static const u8 sText_AllyPkmnPrefix3[] = _("みかたを");
 static const u8 sText_AttackerUsedX[] = _("{B_ATK_NAME_WITH_PREFIX}{B_BUFF1}\n{B_BUFF2}");
 static const u8 sText_ExclamationMark[] = _("を　つかった！");
-
 static const u8 sText_ExclamationMark2[] = _("した！");
-
 static const u8 sText_ExclamationMark3[] = _("を　した！");
-
 static const u8 sText_ExclamationMark4[] = _("　こうげき！");
-
 static const u8 sText_ExclamationMark5[] = _("！");
-
 static const u8 sText_HP2[] = _("たいりょく");
-
 static const u8 sText_Attack2[] = _("こうげきりょく");
-
 static const u8 sText_Defense2[] = _("ぼうぎょりょく");
-
 static const u8 sText_Speed[] = _("すばやさ");
-
 static const u8 sText_SpAtk2[] = _("とくこう");
-
 static const u8 sText_SpDef2[] = _("とくぼう");
-
 static const u8 sText_Accuracy[] = _("めいちゅうりつ");
-
 static const u8 sText_Evasiveness[] = _("かいひりつ");
 
 const u8 *const gStatNamesTable[NUM_BATTLE_STATS] =
@@ -516,13 +457,9 @@ const u8 *const gStatNamesTable[NUM_BATTLE_STATS] =
 };
 
 static const u8 sText_PokeblockWasTooSpicy[] = _("からすぎた！");
-
 static const u8 sText_PokeblockWasTooDry[] = _("しぶすぎた！");
-
 static const u8 sText_PokeblockWasTooSweet[] = _("あますぎた！");
-
 static const u8 sText_PokeblockWasTooBitter[] = _("にがすぎた！");
-
 static const u8 sText_PokeblockWasTooSour[] = _("すっぱすぎた！");
 
 const u8 *const gPokeblockWasTooXStringTable[FLAVOR_COUNT] =
@@ -538,7 +475,6 @@ static const u8 sText_PlayerUsedItem[] = _("{B_PLAYER_NAME}は　\n{B_LAST_ITEM}
 static const u8 sText_WallyUsedItem[] = _("ミツルは　\n{B_LAST_ITEM}を　つかった！");
 static const u8 sText_Trainer1UsedItem[] = _("{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n{B_LAST_ITEM}を　つかった！");
 static const u8 sText_TrainerBlockedBall[] = _("トレーナーに　ボールを　はじかれた！");
-
 static const u8 sText_DontBeAThief[] = _("ひとの　ものを　とったら　どろぼう！");
 static const u8 sText_ItDodgedBall[] = _("よけられた！\nこいつは　つかまりそうにないぞ！");
 static const u8 sText_YouMissedPkmn[] = _("ポケモンに\nうまく　あたらなかった！");
@@ -551,15 +487,12 @@ static const u8 sText_GotchaPkmnCaughtWally[] = _("やったー！\n{B_OPPONENT_
 static const u8 sText_GiveNicknameCaptured[] = _("つかまえた　{B_OPPONENT_MON1_NAME}に\nニックネームを　つけますか？");
 static const u8 sText_PkmnSentToPC[] = _("{B_OPPONENT_MON1_NAME}は　{B_PC_CREATOR_NAME}　パソコンに\nてんそうされた！");
 static const u8 sText_Someones[] = _("だれかの");
-
 static const u8 sText_Lanettes[] = _("マユミの");
 static const u8 sText_PkmnDataAddedToDex[] = _("{B_OPPONENT_MON1_NAME}の　データが　あたらしく\nポケモンずかんに　セーブされます！\p");
 static const u8 sText_ItIsRaining[] = _("あめが　ふっている");
-
 static const u8 sText_SandstormIsRaging[] = _("すなあらしが　ふきあれている");
 static const u8 sText_BoxIsFull[] = _("ボックスが　いっぱいで\nこれいじょう　つかまえられない！\p");
 static const u8 sText_EnigmaBerry[] = _("ナゾのみ");
-
 static const u8 sText_BerrySuffix[] = _("のみ");
 static const u8 sText_PkmnsItemCuredParalysis[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\nまひが　なおった！");
 static const u8 sText_PkmnsItemCuredPoison[] = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\nどくが　なおった！");
@@ -1425,7 +1358,6 @@ const u8 gText_WillChampionshipDreamComeTrue[] = _("ひがんの　はつ　ゆ�
 const u8 gText_AFormerChampion[] = _("もと　チャンピオン！\p");
 const u8 gText_ThePreviousChampion[] = _("ぜんかい　チャンピオン！\p");
 const u8 gText_TheUnbeatenChampion[] = _("むてきの　チャンピオン！\p");
-
 const u8 gText_PlayerMon1Name[] = _("{B_PLAYER_MON1_NAME}");
 const u8 gText_Vs[] = _("vs");
 const u8 gText_OpponentMon1Name[] = _("{B_OPPONENT_MON1_NAME}");

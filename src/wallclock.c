@@ -72,11 +72,11 @@ enum {
 };
 
 // JP stores the clock art and button labels with the hand graphics.
-const u16 gWallClockMale_Pal[] = INCGFX_U16("graphics/wallclock/male.pal", ".gbapal");
-const u16 gWallClockFemale_Pal[] = INCGFX_U16("graphics/wallclock/female.pal", ".gbapal");
+const u16 gWallClockMale_Pal[]      = INCGFX_U16("graphics/wallclock/male.pal", ".gbapal");
+const u16 gWallClockFemale_Pal[]    = INCGFX_U16("graphics/wallclock/female.pal", ".gbapal");
 const u32 gWallClockStart_Tilemap[] = INCGFX_U32("graphics/wallclock/clock_start.bin", ".lz");
-const u32 gWallClockView_Tilemap[] = INCGFX_U32("graphics/wallclock/clock_view.bin", ".lz");
-const u32 gWallClock_Gfx[] = INCGFX_U32("graphics/wallclock/clock.png", ".4bpp.lz");
+const u32 gWallClockView_Tilemap[]  = INCGFX_U32("graphics/wallclock/clock_view.bin", ".lz");
+const u32 gWallClock_Gfx[]          = INCGFX_U32("graphics/wallclock/clock.png", ".4bpp.lz");
 
 static const u32 sHand_Gfx[] = INCGFX_U32("graphics/wallclock/hand.png", ".4bpp.lz");
 

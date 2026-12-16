@@ -114,9 +114,7 @@ static const u16 sHidePlayerFlags[] = {
 };
 
 static const char sAssertFile_RfuUnionTool[] = "rfu_union_tool.c";
-
 static const char sAssertExpr_UnionObjWork[] = "0";
-
 static const char sAssertExpr_UnionObjWorkNotNull[] = "UnionObjWork != NULL";
 
 static const u8 sMovement_UnionPlayerExit[2] = {

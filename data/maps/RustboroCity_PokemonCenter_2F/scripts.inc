@@ -6,7 +6,6 @@ RustboroCity_PokemonCenter_2F_MapScripts::
 	.byte 0
 
 @ The below 3 are unused and leftover from RS
-
 RustboroCity_PokemonCenter_2F_EventScript_Colosseum::
 	call CableClub_EventScript_Colosseum
 	end
@@ -18,3 +17,4 @@ RustboroCity_PokemonCenter_2F_EventScript_TradeCenter::
 RustboroCity_PokemonCenter_2F_EventScript_RecordCorner::
 	call CableClub_EventScript_RecordCorner
 	end
+

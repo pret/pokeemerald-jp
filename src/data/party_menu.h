@@ -50,10 +50,10 @@ static const struct PartyMenuBoxInfoRects sPartyBoxInfoRects[] =
         BlitBitmapToPartyWindow_RightColumn,
         {
              // See above comment
-            32,  3, 40, 12, // Nickname
-            32, 11, 32,  8, // Level
-            64, 11,  8,  8, // Gender
-            80, 11, 24,  8, // HP
+             32,  3, 40, 12, // Nickname
+             32, 11, 32,  8, // Level
+             64, 11,  8,  8, // Gender
+             80, 11, 24,  8, // HP
             104, 11, 24,  8, // Max HP
              88, 10, 48,  3  // HP bar
         },

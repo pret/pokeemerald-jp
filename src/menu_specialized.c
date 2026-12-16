@@ -399,8 +399,16 @@ static const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
 
 static const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
 {
-    {0, -35}, {20, -28}, {33, -10}, {33, 10}, {20, 28},
-    {0, 35}, {-20, 28}, {-33, 10}, {-33, -10}, {-20, -28},
+    {  0,  -35},
+    { 20,  -28},
+    { 33,  -10},
+    { 33,   10},
+    { 20,   28},
+    {  0,   35},
+    {-20,   28},
+    {-33,   10},
+    {-33,  -10},
+    {-20,  -28},
 };
 
 const u8 gText_MaxHP[] = _("さいだいHP");

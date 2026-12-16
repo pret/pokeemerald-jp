@@ -1,5 +1,6 @@
 #include "global.h"
 #include "gba/m4a_internal.h"
+
 extern const u8 gCgb3Vol[];
 
 #define BSS_CODE __attribute__((section(".bss.code")))

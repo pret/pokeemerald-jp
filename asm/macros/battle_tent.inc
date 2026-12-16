@@ -164,3 +164,4 @@
 	setvar VAR_0x8004, SLATEPORT_TENT_FUNC_GENERATE_RENTAL_MONS
 	special CallSlateportTentFunction
 	.endm
+

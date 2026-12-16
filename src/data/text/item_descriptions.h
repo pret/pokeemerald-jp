@@ -1317,6 +1317,7 @@ static const u8 sTM50Desc[] = _(
     "できるが　とくこうが\n"
     "ガクッと　さがってしまう");
 
+
 static const u8 sHM01Desc[] = _(
     "カマや　ツメなどの\n"
     "するどいもので　てきを\n"

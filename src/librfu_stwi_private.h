@@ -70,6 +70,7 @@ struct RfuIntrStruct
 };
 
 extern struct STWIStatus *gSTWIStatus;
+
 // librfu_sio32id
 u32 AgbRFU_checkID(u8 maxTries);
 

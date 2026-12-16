@@ -1,5 +1,6 @@
 MtPyre_4F_MapScripts::
 	.byte 0
+
 @ Seems like the scripts for the 4F and 5F were swapped
 
 MtPyre_5F_EventScript_Atsushi::

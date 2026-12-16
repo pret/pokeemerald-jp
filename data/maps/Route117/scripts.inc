@@ -9,7 +9,6 @@ Route117_OnTransition:
 Route117_EventScript_TryMoveDayCareMan::
 	goto_if_unset FLAG_PENDING_DAYCARE_EGG, Route117_EventScript_StopMoveDayCareMan
 	setobjectxyperm LOCALID_DAYCARE_MAN, 47, 6
-
 Route117_EventScript_StopMoveDayCareMan::
 	return
 

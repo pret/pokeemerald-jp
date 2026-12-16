@@ -629,33 +629,33 @@ static const u8 sPrizeBerryIds[][10] =
 
 static void (*const sLeaderFuncs[])(void) =
 {
-    [FUNC_INTRO]            = DoGameIntro,
-    [FUNC_INIT_COUNTDOWN]   = InitCountdown,
-    [FUNC_COUNTDOWN]        = DoCountdown,
-    [FUNC_WAIT_START]       = WaitGameStart,
-    [FUNC_PLAY_GAME]        = PlayGame_Leader,
-    [FUNC_INIT_RESULTS]     = InitResults_Leader,
-    [FUNC_RESULTS]          = DoResults,
-    [FUNC_ASK_PLAY_AGAIN]   = AskPlayAgain,
-    [FUNC_END_LINK]         = EndLink,
-    [FUNC_EXIT]             = ExitGame,
-    [FUNC_RESET_GAME]       = ResetGame,
+    [FUNC_INTRO]          = DoGameIntro,
+    [FUNC_INIT_COUNTDOWN] = InitCountdown,
+    [FUNC_COUNTDOWN]      = DoCountdown,
+    [FUNC_WAIT_START]     = WaitGameStart,
+    [FUNC_PLAY_GAME]      = PlayGame_Leader,
+    [FUNC_INIT_RESULTS]   = InitResults_Leader,
+    [FUNC_RESULTS]        = DoResults,
+    [FUNC_ASK_PLAY_AGAIN] = AskPlayAgain,
+    [FUNC_END_LINK]       = EndLink,
+    [FUNC_EXIT]           = ExitGame,
+    [FUNC_RESET_GAME]     = ResetGame,
     [FUNC_WAIT_END_GAME]  = WaitEndGame_Leader
 };
 
 static void (*const sMemberFuncs[])(void) =
 {
-    [FUNC_INTRO]            = DoGameIntro,
-    [FUNC_INIT_COUNTDOWN]   = InitCountdown,
-    [FUNC_COUNTDOWN]        = DoCountdown,
-    [FUNC_WAIT_START]       = WaitGameStart,
-    [FUNC_PLAY_GAME]        = PlayGame_Member,
-    [FUNC_INIT_RESULTS]     = InitResults_Member,
-    [FUNC_RESULTS]          = DoResults,
-    [FUNC_ASK_PLAY_AGAIN]   = AskPlayAgain,
-    [FUNC_END_LINK]         = EndLink,
-    [FUNC_EXIT]             = ExitGame,
-    [FUNC_RESET_GAME]       = ResetGame,
+    [FUNC_INTRO]          = DoGameIntro,
+    [FUNC_INIT_COUNTDOWN] = InitCountdown,
+    [FUNC_COUNTDOWN]      = DoCountdown,
+    [FUNC_WAIT_START]     = WaitGameStart,
+    [FUNC_PLAY_GAME]      = PlayGame_Member,
+    [FUNC_INIT_RESULTS]   = InitResults_Member,
+    [FUNC_RESULTS]        = DoResults,
+    [FUNC_ASK_PLAY_AGAIN] = AskPlayAgain,
+    [FUNC_END_LINK]       = EndLink,
+    [FUNC_EXIT]           = ExitGame,
+    [FUNC_RESET_GAME]     = ResetGame,
     [FUNC_WAIT_END_GAME]  = WaitEndGame_Member
 };
 
@@ -2931,9 +2931,11 @@ static const u8 sRecordNumYCoords[NUM_RECORD_TYPES][2] = {{26}, {42}, {72}};
 
 #define tState data[0]
 #define tWindowId data[1]
+
 static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
+
     switch (tState)
     {
     case 0:
@@ -2964,6 +2966,7 @@ static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
         break;
     }
 }
+
 #undef tState
 #undef tWindowId
 
@@ -3814,6 +3817,7 @@ static void CreateDodrioSprite(struct DodrioGame_MonInfo *monInfo, u8 playerId, 
 #define sUnused1 data[2]
 #define sUnused2 data[3]
 #define sUnused3 data[4]
+
 static void SpriteCB_Dodrio(struct Sprite *sprite)
 {
     switch (sprite->sState)
@@ -3881,7 +3885,7 @@ static u32 DoDodrioMissedAnim(struct Sprite *sprite)
 
 // Does the intro animation where the player's Dodrio
 // cycles through extending each head twice
-#define FRAMES_PER_STATE 13
+#define FRAMES_PER_STATE  13
 #define NUM_INTRO_PICK_STATES PICK_DISABLED // Cycle through 'Normal' and each head, but exclude the Disabled state
 
 static u32 DoDodrioIntroAnim(struct Sprite *sprite)
@@ -3901,6 +3905,7 @@ static u32 DoDodrioIntroAnim(struct Sprite *sprite)
     SetDodrioAnim(GetMultiplayerId(), pickState);
     return 0;
 }
+
 #undef sState
 #undef sTimer
 #undef sUnused1
@@ -3983,6 +3988,7 @@ static void CreateStatusBarSprites(void)
         for (i = 0; i < NUM_STATUS_SQUARES; i++)
             sStatusBar->spriteIds[i] = CreateSprite(&template, (i * 16) + 48, -8 - (i * 8), 0);
     }
+
     Free(ptr);
 }
 
@@ -4108,6 +4114,7 @@ static void LoadBerryGfx(void)
         struct SpriteSheet sheet = {ptr, 0x480, GFXTAG_BERRIES};
         LoadSpriteSheet(&sheet);
     }
+
     LoadSpritePalette(&pal);
     Free(ptr);
 }
@@ -4123,22 +4130,22 @@ static void CreateBerrySprites(void)
     {
         .tileTag = GFXTAG_BERRIES,
         .paletteTag = PALTAG_BERRIES,
-    .oam = &sOamData_Berry,
-    .anims = sAnims_Berry,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
+        .oam = &sOamData_Berry,
+        .anims = sAnims_Berry,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    };
     struct SpriteTemplate berryIcon =
-{
+    {
         .tileTag = GFXTAG_BERRIES,
         .paletteTag = PALTAG_BERRIES,
-    .oam = &sOamData_16x16_Priority0,
-    .anims = sAnims_Berry,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
+        .oam = &sOamData_16x16_Priority0,
+        .anims = sAnims_Berry,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    };
 
     // Create berry sprites that fall during gameplay
     for (i = 0; i < NUM_BERRY_COLUMNS; i++)
@@ -4244,18 +4251,18 @@ static void CreateCloudSprites(void)
 
     LZ77UnCompWram(sCloud_Gfx, ptr);
     if (ptr)
-{
+    {
         struct SpriteSheet sheet = {ptr, 0x400, GFXTAG_CLOUD};
         struct SpriteTemplate template =
         {
             .tileTag = GFXTAG_CLOUD,
             .paletteTag = PALTAG_CLOUD,
-    .oam = &sOamData_Cloud,
-    .anims = sAnims_Cloud,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_Cloud,
-};
+            .oam = &sOamData_Cloud,
+            .anims = sAnims_Cloud,
+            .images = NULL,
+            .affineAnims = gDummySpriteAffineAnimTable,
+            .callback = SpriteCB_Cloud,
+        };
 
         LoadSpriteSheet(&sheet);
         LoadSpritePalette(&pal);
@@ -4265,6 +4272,7 @@ static void CreateCloudSprites(void)
             *sCloudSpriteIds[i] = CreateSprite(&template, sCloudStartCoords[i][0], sCloudStartCoords[i][1], 4);
         }
     }
+
     Free(ptr);
 }
 

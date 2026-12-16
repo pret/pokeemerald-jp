@@ -3,6 +3,7 @@
 
 // The number of pitch tables there are for each pitch table size (see sPitchTables).
 #define NUM_BARD_PITCH_TABLES_PER_SIZE 5
+
 // JP selects a sound and volume for each character. Negative IDs control playback.
 struct BardSoundTemplate
 {

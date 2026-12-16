@@ -450,24 +450,168 @@ static const struct BgTemplate sBgTemplates[] =
 
 static const struct WindowTemplate sWindowTemplates[] =
 {
-    { .bg = 0, .tilemapLeft = 7,  .tilemapTop = 7,  .width = 16, .height = 4, .paletteNum = 15, .baseBlock = 30  },
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 15, .width = 10, .height = 4, .paletteNum = 15, .baseBlock = 94  },
-    { .bg = 0, .tilemapLeft = 1,  .tilemapTop = 5,  .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 134 },
-    { .bg = 0, .tilemapLeft = 8,  .tilemapTop = 5,  .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 146 },
-    { .bg = 0, .tilemapLeft = 1,  .tilemapTop = 10, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 158 },
-    { .bg = 0, .tilemapLeft = 8,  .tilemapTop = 10, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 170 },
-    { .bg = 0, .tilemapLeft = 1,  .tilemapTop = 15, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 182 },
-    { .bg = 0, .tilemapLeft = 8,  .tilemapTop = 15, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 194 },
-    { .bg = 0, .tilemapLeft = 16, .tilemapTop = 5,  .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 206 },
-    { .bg = 0, .tilemapLeft = 23, .tilemapTop = 5,  .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 218 },
-    { .bg = 0, .tilemapLeft = 16, .tilemapTop = 10, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 230 },
-    { .bg = 0, .tilemapLeft = 23, .tilemapTop = 10, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 242 },
-    { .bg = 0, .tilemapLeft = 16, .tilemapTop = 15, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 254 },
-    { .bg = 0, .tilemapLeft = 23, .tilemapTop = 15, .width = 6,  .height = 2, .paletteNum = 13, .baseBlock = 266 },
-    { .bg = 0, .tilemapLeft = 2,  .tilemapTop = 5,  .width = 12, .height = 2, .paletteNum = 13, .baseBlock = 278 },
-    { .bg = 0, .tilemapLeft = 3,  .tilemapTop = 8,  .width = 11, .height = 8, .paletteNum = 15, .baseBlock = 302 },
-    { .bg = 0, .tilemapLeft = 17, .tilemapTop = 5,  .width = 12, .height = 2, .paletteNum = 15, .baseBlock = 390 },
-    { .bg = 0, .tilemapLeft = 18, .tilemapTop = 8,  .width = 11, .height = 8, .paletteNum = 15, .baseBlock = 414 },
+    {
+        .bg = 0,
+        .tilemapLeft = 7,
+        .tilemapTop = 7,
+        .width = 16,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 30
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 19,
+        .tilemapTop = 15,
+        .width = 10,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 94
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 5,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 134
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 8,
+        .tilemapTop = 5,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 146
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 10,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 158
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 8,
+        .tilemapTop = 10,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 170
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 15,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 182
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 8,
+        .tilemapTop = 15,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 194
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 16,
+        .tilemapTop = 5,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 206
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 23,
+        .tilemapTop = 5,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 218
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 16,
+        .tilemapTop = 10,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 230
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 23,
+        .tilemapTop = 10,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 242
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 16,
+        .tilemapTop = 15,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 254
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 23,
+        .tilemapTop = 15,
+        .width = 6,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 266
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 5,
+        .width = 12,
+        .height = 2,
+        .paletteNum = 13,
+        .baseBlock = 278
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 8,
+        .width = 11,
+        .height = 8,
+        .paletteNum = 15,
+        .baseBlock = 302
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 17,
+        .tilemapTop = 5,
+        .width = 12,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 390
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 18,
+        .tilemapTop = 8,
+        .width = 11,
+        .height = 8,
+        .paletteNum = 15,
+        .baseBlock = 414
+    },
     DUMMY_WIN_TEMPLATE,
 };
 

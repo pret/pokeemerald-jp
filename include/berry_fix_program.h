@@ -9,6 +9,7 @@ enum {
     SCENE_TRANSMIT_FAILED,
     SCENE_BEGIN
 };
+
 void CB2_InitBerryFixProgram(void);
 void LoadBerryFixGraphics(u32 scene);
 

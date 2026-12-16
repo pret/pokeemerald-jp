@@ -649,6 +649,7 @@ SootopolisCity_Movement_UnusedPanBack:
 	walk_slow_diag_southwest
 	walk_slow_diag_southwest
 	step_end
+
 SootopolisCity_EventScript_CaveOfOriginExpert::
 	lock
 	faceplayer
@@ -852,6 +853,7 @@ SootopolisCity_EventScript_CitySign::
 EventScript_ClosedSootopolisDoor::
 	msgbox SootopolisCity_Text_DoorIsClosed, MSGBOX_SIGN
 	end
+
 SootopolisCity_EventScript_Steven::
 	lockall
 	applywaitmovement LOCALID_SOOTOPOLIS_STEVEN, Common_Movement_FacePlayer
@@ -1360,6 +1362,7 @@ SootopolisCity_Text_CitySign:
 
 SootopolisCity_Text_DoorIsClosed:
 	.string "とびらは　とざされて　いる！$"
+
 SootopolisCity_Text_PhysicallyFitLivingHere:
 	.string "うみに　もぐったり\n"
 	.string "かいだんを　のぼったり　おりたり⋯⋯\p"

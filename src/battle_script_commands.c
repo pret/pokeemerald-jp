@@ -720,8 +720,8 @@ static const struct SpriteTemplate sSpriteTemplate_MonIconOnLvlUpBanner =
 static const u16 sProtectSuccessRates[] = {USHRT_MAX, USHRT_MAX / 2, USHRT_MAX / 4, USHRT_MAX / 8};
 
 #define MIMIC_FORBIDDEN_END             0xFFFE
-#define METRONOME_FORBIDDEN_END 0xFFFF
-#define ASSIST_FORBIDDEN_END    0xFFFF
+#define METRONOME_FORBIDDEN_END         0xFFFF
+#define ASSIST_FORBIDDEN_END            0xFFFF
 
 static const u16 sMovesForbiddenToCopy[] =
 {
@@ -914,7 +914,7 @@ static const u8 sBattlePalaceNatureToFlavorTextId[NUM_NATURES] =
 };
 
 // The Japanese ROM retains this unreferenced turn label after the Palace tables.
-static const u8 sUnusedTurnText[]  = _("ターン");
+static const u8 sUnusedTurnText[] = _("ターン");
 
 static void Cmd_attackcanceler(void)
 {
@@ -2228,6 +2228,7 @@ u8 GetBattlerTurnOrderNum(u8 battler)
     gBattleCommunication[MOVE_EFFECT_BYTE] = 0; \
     return;                                     \
 }
+
 #define RESET_RETURN                            \
 {                                               \
     gBattleCommunication[MOVE_EFFECT_BYTE] = 0; \
@@ -7514,7 +7515,6 @@ static void Cmd_forcerandomswitch(void)
         #endif
         }
     }
-
     else
     {
         TryDoForceSwitchOut();

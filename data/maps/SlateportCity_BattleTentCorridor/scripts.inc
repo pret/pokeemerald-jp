@@ -2,6 +2,7 @@ SlateportCity_BattleTentCorridor_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SlateportCity_BattleTentCorridor_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SlateportCity_BattleTentCorridor_OnWarp
 	.byte 0
+
 	@ This is Slateport Tent's version of the Battle Factory Pre-Battle Room
 
 SlateportCity_BattleTentCorridor_OnWarp:
@@ -13,7 +14,6 @@ SlateportCity_BattleTentCorridor_EventScript_SetUpObjects::
 	goto_if_ne VAR_0x8006, 1, SlateportCity_BattleTentCorridor_EventScript_TurnPlayerNorth
 	setobjectxy LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, 2, 2
 	turnobject LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, DIR_SOUTH
-
 SlateportCity_BattleTentCorridor_EventScript_TurnPlayerNorth::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
@@ -35,7 +35,6 @@ SlateportCity_BattleTentCorridor_EventScript_EnterCorridor::
 	fadescreen FADE_TO_BLACK
 	slateporttent_rentmons
 	waitstate
-
 SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom::
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_RightThisWay, MSGBOX_DEFAULT
 	closemessage
@@ -58,7 +57,6 @@ SlateportCity_BattleTentCorridor_EventScript_ReturnToRoomFromBattle::
 	playfanfare MUS_HEAL
 	waitfanfare
 	special HealPlayerParty
-
 SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent::
 	frontier_get FRONTIER_DATA_BATTLE_NUM
 	call_if_eq VAR_RESULT, 1, SlateportCity_BattleTentCorridor_EventScript_ReadyFor2ndOpponent

@@ -36,8 +36,7 @@ static EWRAM_DATA struct MauvilleManStoryteller *sStorytellerPtr = NULL;
 static EWRAM_DATA u8 sStorytellerWindowId = 0;
 
 // The Japanese default song uses a different set of Easy Chat words.
-static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] =
-{
+static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] = {
     EC_WORD_YET,
     EC_WORD_DIET,
     EC_WORD_SISTER,
@@ -407,9 +406,10 @@ enum {
 #define tCharIndex          data[3]
 #define tLyricsIndex        data[4]
 #define tUseNewSongLyrics   data[5]
+
 // Takes a 16-bit easy chat word value and returns a value 0-4 (i.e. a value less than NUM_BARD_PITCH_TABLES_PER_SIZE).
 // The relationship between the easy chat word and the chosen pitch table is essentially arbitrary.
-#define WORD_TO_PITCH_TABLE_INDEX(a) (MOD(a, (NUM_BARD_PITCH_TABLES_PER_SIZE - 1)) + (((a) >> 3) & 1))
+#define WORD_TO_PITCH_TABLE_INDEX(a) ( MOD(a, (NUM_BARD_PITCH_TABLES_PER_SIZE-1)) + (((a) >> 3) & 1) )
 
 static void StartBardSong(bool8 useNewSongLyrics)
 {

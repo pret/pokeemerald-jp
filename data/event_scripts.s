@@ -576,8 +576,8 @@ gStdScripts_End::
 	.include "data/maps/Route119_WeatherInstitute_2F/scripts.inc"
 	.include "data/maps/Route119_House/scripts.inc"
 	.include "data/maps/Route124_DivingTreasureHuntersHouse/scripts.inc"
-	.include "data/scripts/std_msgbox.inc"
 
+	.include "data/scripts/std_msgbox.inc"
 	.include "data/scripts/trainer_battle.inc"
 	.include "data/scripts/new_game.inc"
 	.include "data/scripts/hall_of_fame.inc"
@@ -826,11 +826,9 @@ Common_EventScript_PlayerHandedOverTheItem::
 	.include "data/scripts/elite_four.inc"
 	.include "data/scripts/movement.inc"
 	.include "data/scripts/check_furniture.inc"
-
 	.include "data/text/record_mix.inc"
 	.include "data/text/pc.inc"
 	.include "data/text/pkmn_center_nurse.inc"
-
 	.include "data/text/mart_clerk.inc"
 	.include "data/text/obtain_item.inc"
 
@@ -959,9 +957,7 @@ gText_LegendaryFlewAway::
 	.string "{STR_VAR_1}は\nどこかへ　とびさって　いった！$"
 
 	.include "data/text/pc_transfer.inc"
-
 	.include "data/text/questionnaire.inc"
-
 	.include "data/text/abnormal_weather.inc"
 
 EventScript_SelectWithoutRegisteredItem::
@@ -1011,32 +1007,19 @@ Common_EventScript_LegendaryFlewAway::
 	end
 
 	.include "data/scripts/pc_transfer.inc"
-
 	.include "data/scripts/questionnaire.inc"
-
 	.include "data/scripts/abnormal_weather.inc"
-
 	.include "data/scripts/trainer_script.inc"
-
 	.include "data/scripts/berry_tree.inc"
-
 	.include "data/scripts/secret_base.inc"
-
 	.include "data/scripts/cable_club.inc"
-
 	.include "data/text/cable_club.inc"
-
 	.include "data/scripts/contest_hall.inc"
-
 	.include "data/text/contest_strings.inc"
-
 	.include "data/text/contest_link.inc"
-
 	.include "data/text/contest_painting.inc"
-
 	.include "data/text/trick_house_mechadolls.inc"
 	.include "data/scripts/tv.inc"
-
 	.include "data/text/tv/contest_interview.inc"
 	.include "data/text/tv/battle_tower_broadcast.inc"
 	.include "data/text/tv/pokemon_fan_club.inc"
@@ -1050,7 +1033,6 @@ Common_EventScript_LegendaryFlewAway::
 	.include "data/text/tv/smart_shopper.inc"
 	.include "data/text/tv/world_of_masters.inc"
 	.include "data/text/tv/todays_rival_trainer.inc"
-
 	.include "data/text/tv/trend_watcher.inc"
 	.include "data/text/tv/hoenn_treasure_investigators.inc"
 	.include "data/text/tv/find_that_gamer.inc"
@@ -1069,36 +1051,22 @@ Common_EventScript_LegendaryFlewAway::
 	.include "data/text/tv/gabby_and_ty.inc"
 	.include "data/text/tv/in_search_of_trainers.inc"
 	.include "data/text/tv/contest_lady_show.inc"
-
 	.include "data/scripts/interview.inc"
-
 	.include "data/scripts/gabby_and_ty.inc"
-
 	.include "data/text/tv/pokemon_news.inc"
-
 	.include "data/scripts/mauville_man.inc"
-
 	.include "data/scripts/field_move_scripts.inc"
-
 	.include "data/scripts/item_ball_scripts.inc"
-
 	.include "data/scripts/profile_man.inc"
-
 	.include "data/scripts/day_care.inc"
-
 	.include "data/scripts/flash.inc"
-
 	.include "data/scripts/players_house.inc"
-
 	.include "data/scripts/berry_blender.inc"
 	.include "data/text/mauville_man.inc"
 	.include "data/text/trainers.inc"
-
 	.include "data/scripts/repel.inc"
-
 	.include "data/scripts/safari_zone.inc"
 	.include "data/scripts/roulette.inc"
-
 	.include "data/text/pokedex_rating.inc"
 	.include "data/text/lottery_corner.inc"
 	.include "data/text/event_ticket_1.inc"

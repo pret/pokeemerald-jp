@@ -31,6 +31,7 @@ enum {
     MAINSTATE_FAILED,
     MAINSTATE_RETRY,
 };
+
 void CB2_InitBerryFixProgram(void)
 {
     u8 taskId;
@@ -66,89 +67,89 @@ static void Task_BerryFix(u8 taskId)
         case MAINSTATE_INIT:
             LoadBerryFixGraphics(SCENE_BEGIN);
             data[0] = MAINSTATE_BEGIN;
-        break;
+            break;
         case MAINSTATE_BEGIN:
             if (JOY_NEW(A_BUTTON))
-        {
+            {
                 LoadBerryFixGraphics(SCENE_ENSURE_CONNECT);
                 data[0] = MAINSTATE_CONNECT;
-        }
-        break;
+            }
+            break;
         case MAINSTATE_CONNECT:
             if (JOY_NEW(A_BUTTON))
-        {
+            {
                 LoadBerryFixGraphics(SCENE_TURN_OFF_POWER);
                 data[0] = MAINSTATE_INIT_MULTIBOOT;
-        }
-        break;
+            }
+            break;
         case MAINSTATE_INIT_MULTIBOOT:
-        gBerryFixProgram = gMultiBootProgram_BerryGlitchFix_Start;
-        gBerryFixProgramSize = gMultiBootProgram_BerryGlitchFix_End - gMultiBootProgram_BerryGlitchFix_Start;
-        gBerryFixMultiBoot.masterp = gMultiBootProgram_BerryGlitchFix_Start;
-        gBerryFixMultiBoot.server_type = 0;
-        MultiBootInit(&gBerryFixMultiBoot);
-        data[1] = 0;
+            gBerryFixProgram = gMultiBootProgram_BerryGlitchFix_Start;
+            gBerryFixProgramSize = gMultiBootProgram_BerryGlitchFix_End - gMultiBootProgram_BerryGlitchFix_Start;
+            gBerryFixMultiBoot.masterp = gMultiBootProgram_BerryGlitchFix_Start;
+            gBerryFixMultiBoot.server_type = 0;
+            MultiBootInit(&gBerryFixMultiBoot);
+            data[1] = 0;
             data[0] = MAINSTATE_MULTIBOOT;
-        break;
+            break;
         case MAINSTATE_MULTIBOOT:
-    {
-        u8 probeCount = gBerryFixMultiBoot.probe_count;
-        struct MultiBootParam *multiBoot = &gBerryFixMultiBoot;
-
-        if (probeCount == 0
-         && (multiBoot->response_bit & 2)
-         && (multiBoot->client_bit & 2))
         {
-            if (++data[1] > 180)
+            u8 probeCount = gBerryFixMultiBoot.probe_count;
+            struct MultiBootParam *multiBoot = &gBerryFixMultiBoot;
+
+            if (probeCount == 0
+             && (multiBoot->response_bit & 2)
+             && (multiBoot->client_bit & 2))
             {
+                if (++data[1] > 180)
+                {
                     LoadBerryFixGraphics(SCENE_TRANSMITTING);
-                MultiBootStartMaster(multiBoot,
+                    MultiBootStartMaster(multiBoot,
                                          gBerryFixProgram + ROM_HEADER_SIZE,
                                          gBerryFixProgramSize - ROM_HEADER_SIZE,
-                                     4,
-                                     1);
-                data[1] = probeCount;
+                                         4,
+                                         1);
+                    data[1] = probeCount;
                     data[0] = MAINSTATE_TRANSMIT;
-                break;
+                    break;
+                }
             }
-        }
-        else
-        {
-            data[1] = 0;
-        }
+            else
+            {
+                data[1] = 0;
+            }
 
-        gBerryFixResult = MultiBootMain(multiBoot);
-        break;
-    }
+            gBerryFixResult = MultiBootMain(multiBoot);
+            break;
+        }
         case MAINSTATE_TRANSMIT:
-        gBerryFixResult = MultiBootMain(&gBerryFixMultiBoot);
-        if (MultiBootCheckComplete(&gBerryFixMultiBoot))
-        {
+            gBerryFixResult = MultiBootMain(&gBerryFixMultiBoot);
+            if (MultiBootCheckComplete(&gBerryFixMultiBoot))
+            {
                 LoadBerryFixGraphics(SCENE_FOLLOW_INSTRUCT);
                 data[0] = MAINSTATE_FINISH;
-        }
-        else if (!(gBerryFixMultiBoot.client_bit & 2))
-        {
+            }
+            else if (!(gBerryFixMultiBoot.client_bit & 2))
+            {
                 data[0] = MAINSTATE_FAILED;
-        }
-        break;
+            }
+            break;
         case MAINSTATE_FINISH:
             data[0] = MAINSTATE_EXIT;
-        break;
+            break;
         case MAINSTATE_EXIT:
             if (JOY_NEW(A_BUTTON))
-        {
-            DestroyTask(taskId);
-            DoSoftReset();
-        }
-        break;
+            {
+                DestroyTask(taskId);
+                DoSoftReset();
+            }
+            break;
         case MAINSTATE_FAILED:
             LoadBerryFixGraphics(SCENE_TRANSMIT_FAILED);
             data[0] = MAINSTATE_RETRY;
-        break;
+            break;
         case MAINSTATE_RETRY:
             if (JOY_NEW(A_BUTTON))
                 data[0] = MAINSTATE_INIT;
-        break;
+            break;
     }
 }

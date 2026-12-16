@@ -55,6 +55,7 @@ EventScript_DoTVShow::
 	goto_if_ne VAR_RESULT, TRUE, EventScript_DoTVShow
 	goto EventScript_TurnOffTV
 	end
+
 EventScript_TurnOffTV::
 	special TurnOffTVScreen
 	setflag FLAG_SYS_TV_WATCH

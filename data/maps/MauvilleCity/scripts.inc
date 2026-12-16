@@ -441,6 +441,7 @@ MauvilleCity_EventScript_RegisterWallyCall::
 	clearflag FLAG_ENABLE_FIRST_WALLY_POKENAV_CALL
 	releaseall
 	end
+
 MauvilleCity_Text_UncleHesTooPeppy:
 	.string "おじさん“このこは　ポケモンの　おかげで\n"
 	.string "げんきに　なれたような　もんだけど\l"
@@ -526,6 +527,7 @@ MauvilleCity_Text_UncleVisitUsSometime:
 	.string "よかったら　シダケにも\n"
 	.string "あそびに　きてくれないか？\l"
 	.string "ミツルくん　きっと　よろこぶから$"
+
 
 MauvilleCity_Text_WallyPokenavCall:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"

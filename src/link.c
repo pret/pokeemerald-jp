@@ -652,7 +652,6 @@ static void ProcessRecvCmds(u8 unused)
     }
 }
 
-
 static void BuildSendCmd(u16 command)
 {
     switch (command)
@@ -1683,6 +1682,7 @@ static void CB2_PrintErrorMessage(void)
 }
 
 // TODO: there might be a file boundary here, let's name it
+
 bool8 GetSioMultiSI(void)
 {
     return (REG_SIOCNT & SIO_MULTI_SI) != 0;
@@ -1836,6 +1836,7 @@ void ResetSerial(void)
     EnableSerial();
     DisableSerial();
 }
+
 // link_main1.c
 
 u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENGTH])
@@ -2030,6 +2031,7 @@ static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
     }
     REG_IME = gLinkSavedIme;
 }
+
 // link_intr.c
 
 void LinkVSync(void)

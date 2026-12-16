@@ -685,6 +685,7 @@
 #define SIO_SCK_IN         0x0001 // Internal clock (clock master)
 #define SIO_IN_SCK_256K    0x0000 // Internal clock speed 256 KHz
 #define SIO_IN_SCK_2M      0x0002 //                        2 MHz
+
 #define SIO_MULTI_SI       0x0004 // Multi-player communication SI terminal
 #define SIO_MULTI_SD       0x0008 //                            SD terminal
 #define SIO_MULTI_BUSY     0x0080
@@ -699,6 +700,7 @@
 #define SIO_MULTI_SI_MASK  0x1
 #define SIO_MULTI_DI_SHIFT 3
 #define SIO_MULTI_DI_MASK  0x1
+
 // general-purpose I/O
 #define R_SIO_MASTER_MODE  0x0000 // Serial communication mode (SIOCNT selects the mode)
 #define R_DIRECT_MODE      0x8000 // General-purpose I/O mode

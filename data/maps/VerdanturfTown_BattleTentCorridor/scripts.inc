@@ -39,6 +39,7 @@ VerdanturfTown_BattleTentCorridor_Movement_AttendantEnterDoor:
 	set_invisible
 	step_end
 
+
 @ Leftover text from when this was a Contest Hall in R/S
 @ Unused
 VerdanturfTown_ContestHall_Text_WhichContestYouEntering:

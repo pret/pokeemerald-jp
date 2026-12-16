@@ -962,31 +962,69 @@ static const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail =
 
 static const struct BgTemplate sBgTemplates_Charges[] =
 {
-    { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 2, .mapBaseIndex = 29, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 28, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 }
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 3,
+        .mapBaseIndex = 28,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    }
 };
 
 static const union AnimCmd sAnim_ChasesAway_Groudon_Still[] =
 {
-    ANIMCMD_FRAME(0, 1), ANIMCMD_END
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_ChasesAway_Groudon_Moving[] =
 {
-    ANIMCMD_FRAME(0, 48), ANIMCMD_FRAME(64, 32), ANIMCMD_FRAME(0, 48),
-    ANIMCMD_FRAME(128, 32), ANIMCMD_JUMP(0)
+    ANIMCMD_FRAME(0, 48),
+    ANIMCMD_FRAME(64, 32),
+    ANIMCMD_FRAME(0, 48),
+    ANIMCMD_FRAME(128, 32),
+    ANIMCMD_JUMP(0)
 };
 
 static const union AnimCmd *const sAnims_ChasesAway_Groudon[] =
 {
-    sAnim_ChasesAway_Groudon_Still, sAnim_ChasesAway_Groudon_Moving
+    sAnim_ChasesAway_Groudon_Still,
+    sAnim_ChasesAway_Groudon_Moving
 };
 
 static const union AnimCmd sAnim_ChasesAway_GroudonTail[] =
 {
-    ANIMCMD_FRAME(0, 1), ANIMCMD_END
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
@@ -994,41 +1032,104 @@ static const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
     sAnim_ChasesAway_GroudonTail,
 };
 
-static const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] =
+{
+    ANIMCMD_FRAME(32, 1),
+    ANIMCMD_END
+};
 
 static const union AnimCmd *const sAnims_ChasesAway_Kyogre[] =
 {
-    sAnim_ChasesAway_Kyogre_Front, sAnim_ChasesAway_Kyogre_Back, sAnim_ChasesAway_Kyogre_Tail
+    sAnim_ChasesAway_Kyogre_Front,
+    sAnim_ChasesAway_Kyogre_Back,
+    sAnim_ChasesAway_Kyogre_Tail
 };
 
-static const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] = { ANIMCMD_FRAME(192, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] =
+{
+    ANIMCMD_FRAME(64, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] =
+{
+    ANIMCMD_FRAME(128, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] =
+{
+    ANIMCMD_FRAME(192, 1),
+    ANIMCMD_END
+};
 
 static const union AnimCmd *const sAnims_ChasesAway_Rayquaza[] =
 {
-    sAnim_ChasesAway_Rayquaza_FlyingDown, sAnim_ChasesAway_Rayquaza_Arriving,
-    sAnim_ChasesAway_Rayquaza_Floating, sAnim_ChasesAway_Rayquaza_Shouting
+    sAnim_ChasesAway_Rayquaza_FlyingDown,
+    sAnim_ChasesAway_Rayquaza_Arriving,
+    sAnim_ChasesAway_Rayquaza_Floating,
+    sAnim_ChasesAway_Rayquaza_Shouting
 };
 
-static const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
-static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] = { ANIMCMD_FRAME(48, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] =
+{
+    ANIMCMD_FRAME(32, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] =
+{
+    ANIMCMD_FRAME(48, 1),
+    ANIMCMD_END
+};
 
 static const union AnimCmd *const sAnims_ChasesAway_RayquazaTail[] =
 {
-    sAnim_ChasesAway_RayquazaTail_FlyingDown, sAnim_ChasesAway_RayquazaTail_Arriving,
-    sAnim_ChasesAway_RayquazaTail_Floating, sAnim_ChasesAway_RayquazaTail_Shouting
+    sAnim_ChasesAway_RayquazaTail_FlyingDown,
+    sAnim_ChasesAway_RayquazaTail_Arriving,
+    sAnim_ChasesAway_RayquazaTail_Floating,
+    sAnim_ChasesAway_RayquazaTail_Shouting
 };
 
 static const union AnimCmd sAnim_ChasesAway_KyogreSplash[] =
 {
-    ANIMCMD_FRAME(0, 8), ANIMCMD_FRAME(4, 8), ANIMCMD_FRAME(8, 8),
-    ANIMCMD_FRAME(12, 8), ANIMCMD_FRAME(16, 8), ANIMCMD_FRAME(20, 8), ANIMCMD_JUMP(0)
+    ANIMCMD_FRAME(0, 8),
+    ANIMCMD_FRAME(4, 8),
+    ANIMCMD_FRAME(8, 8),
+    ANIMCMD_FRAME(12, 8),
+    ANIMCMD_FRAME(16, 8),
+    ANIMCMD_FRAME(20, 8),
+    ANIMCMD_JUMP(0)
 };
 
 static const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] =
@@ -1180,7 +1281,7 @@ static const struct BgTemplate sBgTemplates_ChasesAway[] =
         .paletteMode = 0,
         .priority = 0,
         .baseTile = 0
-}
+    }
 };
 
 void DoRayquazaScene(u8 animId, bool8 endEarly, MainCallback exitCallback)

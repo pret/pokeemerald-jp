@@ -1,4 +1,5 @@
 #include "librfu_stwi_private.h"
+
 void STWI_intr_timer(void);
 u16 STWI_init(u8 request);
 s32 STWI_start_Command(void);

@@ -197,6 +197,7 @@ const u32 gNamingScreenCursorFilled_Gfx[]        = INCGFX_U32("graphics/naming_s
 
 // JP: Existing unreferenced zero data; its original purpose is not established.
 static const u8 sNamingScreenSpritePadding[0x20] = {0};
+
 static const u8 sPCIconOff_Gfx[] = INCGFX_U8("graphics/naming_screen/pc_icon_off.png", ".4bpp");
 static const u8 sPCIconOn_Gfx[] = INCGFX_U8("graphics/naming_screen/pc_icon_on.png", ".4bpp");
 static const u16 sKeyboard_Pal[] = INCGFX_U16("graphics/naming_screen/keyboard.pal", ".gbapal");
@@ -211,14 +212,15 @@ const u16 gNamingScreenMenu_Pal[6][16] =
     INCGFX_U16("graphics/naming_screen/buttons.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/cursor.pal", ".gbapal"),
 };
-const u32 gNamingScreenMenu_Gfx[]                = INCGFX_U32("graphics/naming_screen/menu.png", ".4bpp.lz");
+const u32 gNamingScreenMenu_Gfx[]                 = INCGFX_U32("graphics/naming_screen/menu.png", ".4bpp.lz");
 
 // JP: Existing unreferenced zero data; its original purpose is not established.
 static const u8 sUnusedNamingScreenMenuData[52] = {0};
-const u32 gNamingScreenBackground_Tilemap[]      = INCGFX_U32("graphics/naming_screen/background.bin", ".lz");
-const u32 gNamingScreenKeyboardHiragana_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_hiragana.bin", ".lz");
-const u32 gNamingScreenKeyboardKatakana_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_katakana.bin", ".lz");
-const u32 gNamingScreenKeyboardAlphabet_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_alphabet.bin", ".lz");
+
+const u32 gNamingScreenBackground_Tilemap[]       = INCGFX_U32("graphics/naming_screen/background.bin", ".lz");
+const u32 gNamingScreenKeyboardHiragana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_hiragana.bin", ".lz");
+const u32 gNamingScreenKeyboardKatakana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_katakana.bin", ".lz");
+const u32 gNamingScreenKeyboardAlphabet_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_alphabet.bin", ".lz");
 
 static const u8 *const sTransferredToPCMessages[] =
 {
@@ -1792,7 +1794,7 @@ static void DummyGenderIcon(void)
 
 static const u8 sGenderColors[2][3] =
 {
-    { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_BLUE, TEXT_COLOR_BLUE },
+    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_BLUE, TEXT_COLOR_BLUE},
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_RED}
 };
 

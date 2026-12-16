@@ -1,5 +1,6 @@
 #include "librfu_ll_private.h"
 #include "librfu_stwi_private.h"
+
 // If expanding the length of the player name and wireless link functionality is
 // desired, ensure that the name string is limited in size when it's copied from the
 // saveblock to any Rfu-related fields (e.g. in SetHostRfuUsername).

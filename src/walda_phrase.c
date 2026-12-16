@@ -105,6 +105,7 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
 // JP uses a 12-letter phrase.  Each letter contributes 6 bits, so the whole
 // phrase exactly fills the 9-byte (72-bit) wallpaper data array.
 #define BITS_PER_LETTER 6
+
 // Attempts to generate a wallpaper based on the given trainer id and phrase.
 // Returns TRUE if successful and sets the wallpaper results to the given pointers.
 // Returns FALSE if no wallpaper was generated (Walda "didn't like" the phrase).

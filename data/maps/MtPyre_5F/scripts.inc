@@ -1,5 +1,6 @@
 MtPyre_5F_MapScripts::
 	.byte 0
+
 @ Seems like the scripts for the 4F and 5F were swapped
 
 MtPyre_4F_EventScript_Tasha::

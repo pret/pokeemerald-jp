@@ -1,4 +1,5 @@
-const u8 gMoveNames[MOVES_COUNT][MOVE_NAME_LENGTH + 1] = {
+const u8 gMoveNames[MOVES_COUNT][MOVE_NAME_LENGTH + 1] =
+{
     [MOVE_NONE] = __("-$$$$$$$"),
     [MOVE_POUND] = __("はたく$$$$$"),
     [MOVE_KARATE_CHOP] = __("からてチョップ$"),

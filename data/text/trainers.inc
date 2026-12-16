@@ -241,6 +241,7 @@ Route103_Text_MarcosPostBattle:
 	.string "ギターを　ひいていたのに\l"
 	.string "こんなにも　あつまって　きたぜ！\p"
 	.string "ぷ　プロを　めざして　みるか！$"
+
 Route104_Text_GinaIntro:
 	.string "ナオ“よーし！\n"
 	.string "あたしたちの　ポケモンと　たたかうです！$"
@@ -418,6 +419,7 @@ Route104_Text_DarianDefeat:
 Route104_Text_DarianPostBattle:
 	.string "おい　なまえ　まけ　してるじゃないか\n"
 	.string "おれの　コイキングよ！$"
+
 Route105_Text_FosterIntro:
 	.string "この　あたりに\n"
 	.string "ふしぎな　いわが　あるらしいが\l"
@@ -520,6 +522,7 @@ Route105_Text_JosueDefeated:
 Route105_Text_JosuePostBattle:
 	.string "やっぱりさ　おれには\n"
 	.string "うみより　そらが　にあってるんだよ$"
+
 Route106_Text_ElliotIntro:
 	.string "うみづりと　かわづり\n"
 	.string "キミは　どっちが　すき？$"
@@ -583,6 +586,7 @@ Route106_Text_KylaDefeated:
 Route106_Text_KylaPostBattle:
 	.string "なみに　ゆられて　ただようのが　だいすき\n"
 	.string "あなたも　やってみない？$"
+
 Route107_Text_DarrinIntro:
 	.string "むにゃむにゃ⋯⋯\p"
 	.string "なみに　ゆられてたら　きもちよくなって\n"
@@ -696,6 +700,7 @@ Route107_Text_CamronPostBattle:
 	.string "こ　このあと　まだ\n"
 	.string "すいえい　ランニングが　のこっているぜ\l"
 	.string "だいじょうぶか　おれ⋯⋯？$"
+
 Route108_Text_JeromeIntro:
 	.string "オレの　ユメは　せかいに　ある\n"
 	.string "7つのうみ　すべてで　およぐこと！$"
@@ -781,6 +786,7 @@ Route108_Text_CarolinaPostBattle:
 	.string "せっかくの　うみ　だし\n"
 	.string "ピンクの　フリフリの　ビキニも\l"
 	.string "ちょっと　きてみたい⋯⋯$"
+
 Route109_Text_DavidIntro:
 	.string "うりゃーっ！！\n"
 	.string "みごとに　われた　ふっきんを　みろーっ！！$"
@@ -982,6 +988,7 @@ Route109_Text_ElijahPostBattle:
 	.string "こうはの　おれさまには\n"
 	.string "みなとまちが　おにあいだぜ！\l"
 	.string "カイナシティに　いってくるか$"
+
 Route110_Text_JacobIntro:
 	.string "おっと　あぶない！\n"
 	.string "バイク　レースに　なれてない　ようだな！$"
@@ -1208,6 +1215,7 @@ Route110_Text_KalebDefeated:
 Route110_Text_KalebPostBattle:
 	.string "おう　よしよし\n"
 	.string "よくやったよ　かわいい　おまえたち$"
+
 Route111_Text_DrewIntro:
 	.string "おっ！　ゴーゴーゴーグル　にあってるね！\n"
 	.string "でも　ぼくの　ほうが　にあってるだろ？\l"
@@ -1472,6 +1480,7 @@ Route111_Text_BiancaDefeat:
 Route111_Text_BiancaPostBattle:
 	.string "この　さきの　みちのりは\n"
 	.string "けっこう　ながいわよ！$"
+
 Route112_Text_BriceIntro:
 	.string "わっはっはっ！\n"
 	.string "どうだ？\l"
@@ -1567,6 +1576,7 @@ Route112_Text_ShaylaPostBattle:
 	.string "えっと　もし　よかったら\l"
 	.string "さっそく　2かいせん　と　おもって⋯⋯\l"
 	.string "ん？　いそがしいなら　いいわ$"
+
 Route113_Text_JaylenIntro:
 	.string "この　あたりが　わりと　すずしいの\n"
 	.string "なんでか　しってるかい？$"
@@ -1737,6 +1747,7 @@ Route113_Text_WyattPostBattle:
 	.string "はいしゃに　こえを　かけて　くれるって\n"
 	.string "いうんですか！\l"
 	.string "か　カッコいい　ですね！　ふん！$"
+
 Route114_Text_LennyIntro:
 	.string "やっほーっ！\p"
 	.string "⋯⋯\p"
@@ -1939,6 +1950,7 @@ Route114_Text_AngelinaPostBattle:
 	.string "しんか　させると\n"
 	.string "みためが　ものすごく　かわって\l"
 	.string "ビックリする　ポケモンが　いるよね！$"
+
 Route115_Text_TimothyIntro:
 	.string "ふむ⋯⋯\n"
 	.string "なかなか　できそうだな⋯⋯\l"
@@ -2110,6 +2122,7 @@ Route115_Text_MarlenePostBattle:
 	.string "ここで　ポケモンたちと\n"
 	.string "めいそうを　していたの！\l"
 	.string "でも　あまり　おちつかない　ところね$"
+
 Route116_Text_ClarkIntro:
 	.string "トンネルが　つうじて　いないなら\n"
 	.string "やまを　こえて　いけば　いいのだ！$"
@@ -2277,6 +2290,7 @@ Route116_Text_JohnsonDefeat:
 Route116_Text_JohnsonPostBattle:
 	.string "まけちゃった　から\n"
 	.string "ぼくの　たんパン　かしてあげても　いーよ！$"
+
 Route117_Text_IsaacIntro:
 	.string "オレが　そだてている　ポケモンと\n"
 	.string "しょうぶ　してくれないか？$"
@@ -2513,6 +2527,7 @@ Route117_Text_AishaDefeat:
 Route117_Text_AishaPostBattle:
 	.string "まけるかな？と　しんぱい　すると\n"
 	.string "よけいに　まけちゃうと　おもうのよね$"
+
 Route118_Text_RoseIntro:
 	.string "はなの　かおりは　ふしぎな　ちから\n"
 	.string "からだも　こころも　きれいに　なるわ$"
@@ -2629,6 +2644,7 @@ Route118_Text_DeandrePostBattle:
 	.string "ボクの　ポケモン　せんたい\n"
 	.string "カッコいい　だろー！\l"
 	.string "まね　しても　いーぜー！$"
+
 Route119_Text_BrentIntro:
 	.string "ボクらは　モノマネサークル！\n"
 	.string "キミの　うごきを　マネするよ！$"
@@ -2868,6 +2884,7 @@ Route119_Text_RachelPostBattle:
 	.string "パラソルが　おもく　ないかって？\n"
 	.string "キミの　バッグの　ほうが\l"
 	.string "いっぱい　はいってるじゃない$"
+
 Route120_Text_ColinIntro:
 	.string "そらを　とんでいる　ポケモンに\n"
 	.string "ダメージを　あたえる　ワザを　もってる？$"
@@ -3060,6 +3077,7 @@ Route120_Text_LeonelDefeat:
 Route120_Text_LeonelPostBattle:
 	.string "すきな　ポケモン　だけで\n"
 	.string "つよいって　いうのが　さいこうだね$"
+
 Route121_Text_VanessaIntro:
 	.string "あたしの　とっても　プリティな\n"
 	.string "ポケモンを　かわいがってよ！$"
@@ -3246,6 +3264,7 @@ Route121_Text_MarcelDefeat:
 Route121_Text_MarcelPostBattle:
 	.string "コンテストの　まえに\n"
 	.string "もうすこし　きたえないと　ダメかな$"
+
 Route123_Text_WendyIntro:
 	.string "あなたの　じつりょくが\n"
 	.string "どれほどの　ものか⋯⋯\l"
@@ -3490,6 +3509,7 @@ Route123_Text_KayleyDefeat:
 
 Route123_Text_KayleyPostBattle:
 	.string "こもの　づかいも　おしゃれの　ひけつよ！$"
+
 Route124_Text_SpencerIntro:
 	.string "おっと　みちに　まよったのか？\p"
 	.string "わたしの　ポケモンに　かてたら\n"
@@ -3677,6 +3697,7 @@ Route124_Text_IsabellaDefeat:
 Route124_Text_IsabellaPostBattle:
 	.string "きれいな　いろの　カケラが\n"
 	.string "この　あたりで　みつかることが　あるわよ$"
+
 Route125_Text_NolenIntro:
 	.string "キミが　やってくる　おとが\n"
 	.string "きこえて　いたから　まってたよ！$"
@@ -3814,6 +3835,7 @@ Route125_Text_AuronPostBattle:
 	.string "さっき　この　あたりで\n"
 	.string "こきたない　ビンを　ひろったんじゃ！\l"
 	.string "うみに　ゴミを　すてるとは　なっとらん！$"
+
 Route126_Text_BarryIntro:
 	.string "すいえいは　ぜんしん　うんどう！\n"
 	.string "たいりょくが　つくぞー！$"
@@ -3923,6 +3945,7 @@ Route126_Text_SiennaDefeat:
 Route126_Text_SiennaPostBattle:
 	.string "あつく　なっちゃった\n"
 	.string "ちょっと　もぐって　こようかな$"
+
 Route127_Text_CamdenIntro:
 	.string "オレと　しょうぶ　したいって\n"
 	.string "かおに　かいてあるぜ！$"
@@ -4034,6 +4057,7 @@ Route127_Text_AthenaPostBattle:
 	.string "あおい　いろに　かこまれていると\n"
 	.string "じかんが　すぎるのが\l"
 	.string "ゆっくりに　かんじられる　のよ$"
+
 Route128_Text_IsaiahIntro:
 	.string "サイユウシティは　まだ　とおい⋯⋯$"
 
@@ -4149,6 +4173,7 @@ Route128_Text_CarleeDefeat:
 Route128_Text_CarleePostBattle:
 	.string "そろそろ　もどって\n"
 	.string "ひやけどめ　ぬりなおさなきゃ$"
+
 Route129_Text_ChaseIntro:
 	.string "オレは　しょしんしゃ　トライアスリート\n"
 	.string "はじめての　レースで　きんちょう！$"
@@ -4205,6 +4230,7 @@ Route129_Text_ClarenceDefeat:
 Route129_Text_ClarencePostBattle:
 	.string "ポケモンリーグを　めざしてるのか？\n"
 	.string "がんばれ　がんばれよ！$"
+
 Route130_Text_RodneyIntro:
 	.string "うみの　ドまんなかで\n"
 	.string "トレーナーに　であうとは　めずらしいな\l"
@@ -4242,6 +4268,7 @@ Route130_Text_SantiagoDefeat:
 Route130_Text_SantiagoPostBattle:
 	.string "こうして　およいだり　しょうぶしたり⋯⋯\n"
 	.string "オレ　しあわせだなあー⋯⋯$"
+
 Route131_Text_RichardIntro:
 	.string "うみには　ポケモンが　たくさん　いるからね\n"
 	.string "およいで　わたるのも　くろう　するよ！$"
@@ -4356,6 +4383,7 @@ Route131_Text_KevinPostBattle:
 	.string "お　おこってない　おこってないよ！\p"
 	.string "⋯⋯ハハ　つよいね　きみは！\n"
 	.string "はっハッは！$"
+
 Route132_Text_GilbertIntro:
 	.string "ちいさい　ころは　よく　カゼを　ひいたけど\n"
 	.string "すいえいを　はじめて　こんなに　じょうぶ！$"
@@ -4452,6 +4480,7 @@ Route132_Text_DarcyDefeat:
 Route132_Text_DarcyPostBattle:
 	.string "とりあえず　そこの　おじいさんと　くんで\n"
 	.string "むこうの　チームに　いどんで　みようかな？$"
+
 Route133_Text_FranklinIntro:
 	.string "キミも　しおに　ながされて　きたの？\n"
 	.string "これも　なにかの　えんだね\l"
@@ -4535,6 +4564,7 @@ Route133_Text_ConorDefeat:
 Route133_Text_ConorPostBattle:
 	.string "まわりに　ながされず\n"
 	.string "しっかりした　おとなに　なんなさい！$"
+
 Route134_Text_JackIntro:
 	.string "およぎの　とくいな　ポケモンだって\n"
 	.string "ながされる　しおの　ながれだ！$"

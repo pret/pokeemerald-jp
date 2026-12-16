@@ -1,7 +1,6 @@
 FortreeCity_House5_MapScripts::
 	.byte 0
 
-
 FortreeCity_House5_EventScript_PokefanF::
 	msgbox FortreeCity_House5_Text_TreeHousesAreGreat, MSGBOX_NPC
 	end

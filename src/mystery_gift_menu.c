@@ -213,24 +213,20 @@ static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option = {
 };
 
 ALIGNED(4) const u8 gText_WonderCards[] = _("ふしぎなカード");
-
 ALIGNED(4) const u8 gText_WonderNews[] = _("ふしぎなニュース");
-
 ALIGNED(4) const u8 gText_WirelessCommunication[] = _("ジョイスポット");
-
 ALIGNED(4) const u8 gText_Friend2[] = _("ともだち");
-
 ALIGNED(4) const u8 gText_Exit3[] = _("やめる");
 
 static const struct ListMenuItem sListMenuItems_CardsOrNews[] = {
-    { gText_WonderCards, 0 },
-    { gText_WonderNews, 1 },
+    { gText_WonderCards,  0 },
+    { gText_WonderNews,   1 },
     { gText_Exit3,        LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_WirelessOrFriend[] = {
-    { gText_WirelessCommunication, 0 },
-    { gText_Friend2, 1 },
+    { gText_WirelessCommunication,  0 },
+    { gText_Friend2,                1 },
     { gText_Exit3,                  LIST_CANCEL }
 };
 
@@ -256,32 +252,30 @@ static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions = {
 };
 
 ALIGNED(4) const u8 gText_Receive[] = _("よみこむ");
-
 ALIGNED(4) const u8 gText_Send[] = _("おくる");
-
 ALIGNED(4) const u8 gText_Toss[] = _("すてる");
 
 static const struct ListMenuItem sListMenuItems_ReceiveSendToss[] = {
-    { gText_Receive, 0 },
-    { gText_Send, 1 },
-    { gText_Toss, 2 },
+    { gText_Receive,  0 },
+    { gText_Send,     1 },
+    { gText_Toss,     2 },
     { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_ReceiveToss[] = {
-    { gText_Receive, 0 },
-    { gText_Toss, 2 },
+    { gText_Receive,  0 },
+    { gText_Toss,     2 },
     { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_ReceiveSend[] = {
-    { gText_Receive, 0 },
-    { gText_Send, 1 },
+    { gText_Receive,  0 },
+    { gText_Send,     1 },
     { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_Receive[] = {
-    { gText_Receive, 0 },
+    { gText_Receive,  0 },
     { gText_Exit3,    LIST_CANCEL }
 };
 
@@ -386,11 +380,8 @@ ALIGNED(4) const u8 gText_DontHaveNewsNewOneInput[] = _("ふしぎなニュー�
 ALIGNED(4) const u8 gText_WhereShouldCardBeAccessed[] = _("どちらから　ふしぎなカードを\nよみこみ　ますか？");
 ALIGNED(4) const u8 gText_WhereShouldNewsBeAccessed[] = _("どちらから　ふしぎなニュースを\nよみこみ　ますか？$　　つうしん　たいき　ちゅう　です\n,,,Bボタンで　キャンセル　します");
 ALIGNED(4) const u8 gText_Communicating[] = _("つうしん　しています,,,");
-
 ALIGNED(4) const u8 gText_CommunicationCompleted[] = _("つうしんが　しゅうりょう　しました");
-
 ALIGNED(4) const u8 gText_CommunicationError[] = _("つうしんに　しっぱい　しました");
-
 ALIGNED(4) const u8 gText_CommunicationCanceled[] = _("つうしんを　キャンセル　しました");
 ALIGNED(4) const u8 gText_ThrowAwayWonderCard[] = _("いまの　ふしぎなカードを　すてて\nあたらしい　カードを　よみこみますか？");
 ALIGNED(4) const u8 gText_HaventReceivedCardsGift[] = _("まだ　カードの　おくりものを　もらって\nませんが　ほんとうに　よみこみますか？");
@@ -409,7 +400,6 @@ ALIGNED(4) const u8 gText_CantAcceptCardFromTrainer[] = _("この　あいて　
 ALIGNED(4) const u8 gText_CantAcceptNewsFromTrainer[] = _("この　あいて　からは　ニュースを\nうけとれません！");
 ALIGNED(4) const u8 gText_NothingSentOver[] = _("なにも　おくられて\nきません　でした");
 ALIGNED(4) const u8 gText_WhatToDoWithCards[] = _("カードを　どうしますか？");
-
 ALIGNED(4) const u8 gText_WhatToDoWithNews[] = _("ニュースを　どうしますか？");
 ALIGNED(4) const u8 gText_SendingWonderCard[] = _("ふしぎなカード　を\nおくって　います,,,");
 ALIGNED(4) const u8 gText_SendingWonderNews[] = _("ニュースを\nおくって　います,,,");
@@ -428,9 +418,7 @@ ALIGNED(4) const u8 gText_HaventReceivedGiftOkayToDiscard[] = _("おくりもの
 ALIGNED(4) const u8 gText_DataWillBeSaved[] = _("レポートを　かいています\nしばらく　おまちください");
 ALIGNED(4) const u8 gText_SaveCompletedPressA[] = _("レポートを　かきこみました！\nAボタンを　おしてください");
 ALIGNED(4) const u8 gText_WonderCardThrownAway[] = _("ふしぎなカードを　すてました");
-
 ALIGNED(4) const u8 gText_WonderNewsThrownAway[] = _("ニュースを　すてました");
-
 ALIGNED(4) const u8 gText_MysteryGift[] = _("ふしぎなおくりもの");
 
 ALIGNED(4) const u8 gText_PickOKExit[20] = _("{DPAD_UPDOWN}えらぶ　{A_BUTTON}けってい　{B_BUTTON}やめる");

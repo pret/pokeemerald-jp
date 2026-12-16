@@ -252,4 +252,5 @@ static const union
         { .songId = BARD_STOP, .volume = 0x0100 },   // 0xEF ▶
     },
 };
+
 #endif // GUARD_DATA_BARD_MUSIC_CHARACTERS_H

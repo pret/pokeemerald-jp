@@ -3,6 +3,7 @@
 #include "graphics.h"
 
 #include "data/graphics/berry_fix.h"
+
 static const struct {
     const u32 *gfx;
     const u32 *tilemap;

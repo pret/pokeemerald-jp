@@ -24,7 +24,8 @@ static const u8 sSassyNatureName[] = _("なまいき");
 static const u8 sCarefulNatureName[] = _("しんちょう");
 static const u8 sQuirkyNatureName[] = _("きまぐれ");
 
-const u8 *const gNatureNamePointers[NUM_NATURES] = {
+const u8 *const gNatureNamePointers[NUM_NATURES] =
+{
     [NATURE_HARDY] = sHardyNatureName,
     [NATURE_LONELY] = sLonelyNatureName,
     [NATURE_BRAVE] = sBraveNatureName,

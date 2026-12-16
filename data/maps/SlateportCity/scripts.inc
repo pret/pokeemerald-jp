@@ -129,6 +129,7 @@ SlateportCity_Pokemart_EnergyGuru:
 	.2byte ITEM_CALCIUM
 	.2byte ITEM_HP_UP
 	pokemartlistend
+
 SlateportCity_EventScript_EffortRibbonWoman::
 	lock
 	faceplayer
@@ -467,6 +468,7 @@ SlateportCity_PokemartDecor_Dolls:
 	.2byte DECOR_MARILL_DOLL
 	.2byte DECOR_SKITTY_DOLL
 	pokemartlistend
+
 SlateportCity_EventScript_ComeBackWithSecretPower::
 	msgbox gText_ComeBackWithSecretPower, MSGBOX_DEFAULT
 	release
@@ -500,6 +502,7 @@ SlateportCity_PokemartDecor:
 	.2byte DECOR_B_NOTE_MAT
 	.2byte DECOR_C_HIGH_NOTE_MAT
 	pokemartlistend
+
 SlateportCity_EventScript_PowerTMClerk::
 	lock
 	faceplayer
@@ -515,6 +518,7 @@ SlateportCity_Pokemart_PowerTMs:
 	.2byte ITEM_TM_HIDDEN_POWER
 	.2byte ITEM_TM_SECRET_POWER
 	pokemartlistend
+
 @ Scene with Capt Sterns interview and Team Aqua announcing plans to steal Submarine
 SlateportCity_EventScript_CaptStern::
 	lockall
@@ -621,6 +625,7 @@ SlateportCity_Movement_Unused:
 	walk_down
 	walk_in_place_faster_up
 	step_end
+
 SlateportCity_Movement_SternEnterHarbor:
 	walk_right
 	walk_up
@@ -679,6 +684,7 @@ SlateportCity_EventScript_BerryPowderClerk::
 	msgbox SlateportCity_Text_ExplainBerryPowder, MSGBOX_DEFAULT
 	release
 	end
+
 SlateportCity_EventScript_ReceivedPowderJar::
 	setvar VAR_0x8004, 1
 	specialvar VAR_RESULT, HasEnoughBerryPowder
@@ -713,6 +719,7 @@ SlateportCity_EventScript_ChooseBerryPowderItem::
 	case 11, SlateportCity_EventScript_CancelPowderItemSelect
 	case MULTI_B_PRESSED, SlateportCity_EventScript_CancelPowderItemSelect
 	end
+
 SlateportCity_EventScript_EnergyPowder::
 	bufferitemname STR_VAR_1, ITEM_ENERGY_POWDER
 	setvar VAR_0x8008, ITEM_ENERGY_POWDER
@@ -813,6 +820,7 @@ SlateportCity_EventScript_TryBuyBerryPowderItem::
 	special RemoveBerryPowderVendorMenu
 	release
 	end
+
 SlateportCity_EventScript_NoRoomForBerryPowderItem::
 	msgbox gText_TheBagIsFull, MSGBOX_DEFAULT
 	special RemoveBerryPowderVendorMenu
@@ -845,6 +853,7 @@ SlateportCity_EventScript_ScottBattleTentScene::
 	setvar VAR_SLATEPORT_OUTSIDE_MUSEUM_STATE, 3
 	releaseall
 	end
+
 SlateportCity_Movement_PushPlayerDown:
 	lock_facing_direction
 	walk_down
@@ -877,6 +886,7 @@ SlateportCity_EventScript_BerryCrushRankingsSign::
 	special ShowBerryCrushRankings
 	releaseall
 	end
+
 SlateportCity_Text_EnergyGuruSellWhatYouNeed:
 	.string "わし　がんばりや！\n"
 	.string "がんばって　いろいろ　うりますよ！$"

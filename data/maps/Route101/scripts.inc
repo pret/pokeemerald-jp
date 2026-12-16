@@ -117,6 +117,7 @@ Route101_Movement_ZigzagoonChase1:
 	walk_fast_right
 	walk_fast_up
 	step_end
+
 @ Leftover data? This command is unused.
 	step_end
 
@@ -176,6 +177,7 @@ Route101_Movement_BirchRunAway1:
 	walk_fast_up
 	walk_fast_up
 	step_end
+
 @ Leftover data? This command is unused.
 	step_end
 

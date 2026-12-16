@@ -28,7 +28,6 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-
 static void LinkPartnerHandleGetMonData(void);
 static void LinkPartnerHandleGetRawMonData(void);
 static void LinkPartnerHandleSetMonData(void);

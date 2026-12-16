@@ -382,7 +382,6 @@ static const u8 sBitTable[] = {
 // Additional A presses are counted depending on the number of players
 // The bonus of 5 is unobtainable
 static const u8 sSyncPressBonus[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 5 };
-
 ALIGNED(4)
 static const s8 sIntroOutroVibrationData[][7] =
 {
@@ -581,19 +580,19 @@ static const u32 sPressingSpeedConversionTable[] =
 
 const u16 gBerryCrush_Crusher_Pal[] = INCGFX_U16("graphics/berry_crush/crusher.png", ".gbapal");
 
-static const u16 sCrusherBase_Pal[] = INCGFX_U16("graphics/berry_crush/crusher_base.png", ".gbapal");
-static const u16 sEffects_Pal[] = INCGFX_U16("graphics/berry_crush/effects.pal", ".gbapal");
-static const u16 sTimerDigits_Pal[] = INCGFX_U16("graphics/berry_crush/timer_digits.png", ".gbapal");
+static const u16 sCrusherBase_Pal[]     = INCGFX_U16("graphics/berry_crush/crusher_base.png", ".gbapal");
+static const u16 sEffects_Pal[]         = INCGFX_U16("graphics/berry_crush/effects.pal", ".gbapal");
+static const u16 sTimerDigits_Pal[]     = INCGFX_U16("graphics/berry_crush/timer_digits.png", ".gbapal");
 
 const u32 gBerryCrush_Crusher_Gfx[] = INCGFX_U32("graphics/berry_crush/crusher.png", ".4bpp.lz");
 
-static const u32 sCrusherBase_Gfx[] = INCGFX_U32("graphics/berry_crush/crusher_base.png", ".4bpp.lz");
-static const u32 sImpact_Gfx[] = INCGFX_U32("graphics/berry_crush/impact.png", ".4bpp.lz");
-static const u32 sSparkle_Gfx[] = INCGFX_U32("graphics/berry_crush/sparkle.png", ".4bpp.lz");
-static const u32 sTimerDigits_Gfx[] = INCGFX_U32("graphics/berry_crush/timer_digits.png", ".4bpp.lz");
-static const u8 sCrusherTop_Tilemap[] = INCGFX_U8("graphics/berry_crush/crusher_top.bin", ".lz");
+static const u32 sCrusherBase_Gfx[]     = INCGFX_U32("graphics/berry_crush/crusher_base.png", ".4bpp.lz");
+static const u32 sImpact_Gfx[]          = INCGFX_U32("graphics/berry_crush/impact.png", ".4bpp.lz");
+static const u32 sSparkle_Gfx[]         = INCGFX_U32("graphics/berry_crush/sparkle.png", ".4bpp.lz");
+static const u32 sTimerDigits_Gfx[]     = INCGFX_U32("graphics/berry_crush/timer_digits.png", ".4bpp.lz");
+static const u8 sCrusherTop_Tilemap[]   = INCGFX_U8("graphics/berry_crush/crusher_top.bin", ".lz");
 static const u8 sContainerCap_Tilemap[] = INCGFX_U8("graphics/berry_crush/container_cap.bin", ".lz");
-static const u8 sBg_Tilemap[] = INCGFX_U8("graphics/berry_crush/bg.bin", ".lz");
+static const u8 sBg_Tilemap[]           = INCGFX_U8("graphics/berry_crush/bg.bin", ".lz");
 
 const u32 gBerryCrush_TextWindows_Tilemap[] = INCGFX_U32("graphics/berry_crush/text_windows.bin", ".lz");
 
@@ -965,7 +964,7 @@ static const u8 sBigSparkleThresholds[MAX_RFU_PLAYERS - 1] = {5, 7, 9, 12};
 
 static const u8 sReceivedPlayerBitmasks[] = {0x03, 0x07, 0x0F, 0x1F};
 
-static struct BerryCrushGame *GetBerryCrushGame(void)
+static struct BerryCrushGame * GetBerryCrushGame(void)
 {
     return sGame;
 }
@@ -998,6 +997,7 @@ static u32 QuitBerryCrush(MainCallback exitCallback)
         gRfu.errorParam1 = 0;                       \
         gRfu.errorState = RFU_ERROR_STATE_OCCURRED; \
     }
+
 void StartBerryCrush(MainCallback exitCallback)
 {
     u8 playerCount = 0;

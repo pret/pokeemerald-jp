@@ -2193,7 +2193,7 @@ ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
 // Table of move info icon offsets in the JP menu-info graphic.
 static const struct MenuInfoIcon sMenuInfoIcons[] =
 {   // { width, height, offset }
-    { 12, 12, 0x00 }, // Unused
+    { 12, 12, 0x00 },  // Unused
     [TYPE_NORMAL + 1]   = { 30, 12, 0x20 },
     [TYPE_FIGHTING + 1] = { 30, 12, 0x64 },
     [TYPE_FLYING + 1]   = { 30, 12, 0x60 },

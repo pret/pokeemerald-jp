@@ -69,10 +69,8 @@ Route111_EventScript_CheckSetSandstorm::
 	goto_if_gt VAR_TEMP_1, 72, Route111_EventScript_SetSandstorm
 	goto_if_gt VAR_TEMP_0, 2000, Route111_EventScript_EndCheckSetSandstorm
 	goto_if_lt VAR_TEMP_0, 8, Route111_EventScript_EndCheckSetSandstorm
-
 Route111_EventScript_SetSandstorm::
 	setweather WEATHER_SANDSTORM
-
 Route111_EventScript_EndCheckSetSandstorm::
 	return
 

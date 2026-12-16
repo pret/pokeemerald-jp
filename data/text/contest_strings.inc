@@ -339,7 +339,6 @@ gText_MonHasntMadeItsAppeal::
 	.string "アピール　していない！{PAUSE_UNTIL_PRESS}$"
 
 @ Unused
-
 gText_AnticipationSwelledForMonsAppealNext2::
 	.string "つぎの　{STR_VAR_1}の　アピールに\n"
 	.string "きたいが　たかまった！$"
@@ -746,7 +745,6 @@ gText_Contest_Toughness::
 	.string "たくましさ$"
 
 @ Unused
-
 gText_Tension::
 	.string "テンション$"
 

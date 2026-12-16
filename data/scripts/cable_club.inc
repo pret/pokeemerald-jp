@@ -363,7 +363,7 @@ CableClub_EventScript_AbortLinkIncorrectNumberOfBattlers::
 	switch VAR_0x8004
 	case USING_SINGLE_BATTLE, CableClub_EventScript_AbortLinkWrongNumberForSingleBattle
 	case USING_DOUBLE_BATTLE, CableClub_EventScript_AbortLinkWrongNumberForDoubleBattle
-	case USING_MULTI_BATTLE, CableClub_EventScript_AbortLinkNeedFourPlayers
+	case USING_MULTI_BATTLE,  CableClub_EventScript_AbortLinkNeedFourPlayers
 	goto CableClub_EventScript_AbortLinkIncorrectNumberOfParticipants
 	end
 
@@ -386,7 +386,7 @@ CableClub_EventScript_AbortLinkWrongNumberForSingleBattle::
 	end
 
 CableClub_EventScript_ConfirmNumberAndRestart::
-	special CloseLink @ Redundant
+	special CloseLink  @ Redundant
 	msgbox CableClub_Text_PleaseConfirmNumberAndRestart, MSGBOX_DEFAULT
 	release
 	end

@@ -43,7 +43,6 @@ SlateportCity_BattleTentLobby_EventScript_WonChallenge::
 	slateporttent_save 0
 	playse SE_SAVE
 	waitse
-
 SlateportCity_BattleTentLobby_EventScript_GivePrize::
 	msgbox SlateportCity_BattleTentLobby_Text_AwardYouThisPrize, MSGBOX_DEFAULT
 	slateporttent_giveprize
@@ -95,7 +94,6 @@ SlateportCity_BattleTentLobby_EventScript_Attendant::
 	goto_if_ne VAR_RESULT, ITEM_NONE, SlateportCity_BattleTentLobby_EventScript_GivePrize
 	special SavePlayerParty
 	msgbox SlateportCity_BattleTentLobby_Text_WelcomeToBattleTent, MSGBOX_DEFAULT
-
 SlateportCity_BattleTentLobby_EventScript_AskEnterChallenge::
 	message SlateportCity_BattleTentLobby_Text_TakeChallenge
 	waitmessage
@@ -128,7 +126,6 @@ SlateportCity_BattleTentLobby_EventScript_SaveBeforeChallenge::
 	setvar VAR_TEMP_CHALLENGE_STATUS, 255
 	goto_if_eq VAR_RESULT, 0, SlateportCity_BattleTentLobby_EventScript_CancelChallengeSaveFailed
 	setvar VAR_0x8006, 0
-
 SlateportCity_BattleTentLobby_EventScript_EnterChallenge::
 	msgbox SlateportCity_BattleTentLobby_Text_StepThisWay, MSGBOX_DEFAULT
 	closemessage
@@ -184,7 +181,6 @@ SlateportCity_BattleTentLobby_EventScript_CancelChallengeSaveFailed::
 
 SlateportCity_BattleTentLobby_EventScript_LoadPartyCancelChallenge::
 	special LoadPlayerParty
-
 SlateportCity_BattleTentLobby_EventScript_CancelChallenge::
 	msgbox SlateportCity_BattleTentLobby_Text_LookForwardToNextVisit, MSGBOX_DEFAULT
 	release

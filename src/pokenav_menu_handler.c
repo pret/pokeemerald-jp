@@ -40,6 +40,7 @@ static const u8 sLastCursorPositions[] =
     [POKENAV_MENU_TYPE_CONDITION]         = 2,
     [POKENAV_MENU_TYPE_CONDITION_SEARCH]  = 5
 };
+
 static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
 {
     [POKENAV_MENU_TYPE_DEFAULT] =
@@ -80,7 +81,6 @@ static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
         POKENAV_MENUITEM_CONDITION_SEARCH_CANCEL
     },
 };
-
 
 static u8 GetPokenavMainMenuType(void)
 {

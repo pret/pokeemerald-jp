@@ -199,8 +199,7 @@ static const u8 sText_EliteFourMatchCallDesc[] = _("してんのう");
 static const u8 sText_ChampionMatchCallDesc[] = _("チャンピオン");
 static const u8 sText_ProfBirchMatchCallDesc[] = _("ポケモンはかせ");
 
-static const match_call_text_data_t sMrStoneTextScripts[] =
-{
+static const match_call_text_data_t sMrStoneTextScripts[] = {
     { MatchCall_Text_MrStone1,  ALWAYS_AVAILABLE,                    FLAG_ENABLE_MR_STONE_POKENAV },
     { MatchCall_Text_MrStone2,  FLAG_ENABLE_MR_STONE_POKENAV,        NO_FLAG_TO_SET },
     { MatchCall_Text_MrStone3,  FLAG_DELIVERED_STEVEN_LETTER,        NO_FLAG_TO_SET },
@@ -225,8 +224,7 @@ static const struct MatchCallStructNPC sMrStoneMatchCallHeader =
     .textData = sMrStoneTextScripts
 };
 
-static const match_call_text_data_t sNormanTextScripts[] =
-{
+static const match_call_text_data_t sNormanTextScripts[] = {
     { MatchCall_Text_Norman1,                  FLAG_ENABLE_NORMAN_MATCH_CALL, NO_FLAG_TO_SET },
     { MatchCall_Text_Norman2,                  FLAG_DEFEATED_DEWFORD_GYM,     NO_FLAG_TO_SET },
     { MatchCall_Text_Norman3,                  FLAG_DEFEATED_LAVARIDGE_GYM,   NO_FLAG_TO_SET },
@@ -259,8 +257,7 @@ static const struct MatchCallBirch sProfBirchMatchCallHeader =
     .name = gText_ProfBirchMatchCallName
 };
 
-static const match_call_text_data_t sMomTextScripts[] =
-{
+static const match_call_text_data_t sMomTextScripts[] = {
     { MatchCall_Text_Mom1, ALWAYS_AVAILABLE,            NO_FLAG_TO_SET },
     { MatchCall_Text_Mom2, FLAG_DEFEATED_PETALBURG_GYM, NO_FLAG_TO_SET },
     { MatchCall_Text_Mom3, FLAG_SYS_GAME_CLEAR,         NO_FLAG_TO_SET },
@@ -277,8 +274,7 @@ static const struct MatchCallStructNPC sMomMatchCallHeader =
     .textData = sMomTextScripts
 };
 
-static const match_call_text_data_t sStevenTextScripts[] =
-{
+static const match_call_text_data_t sStevenTextScripts[] = {
     { MatchCall_Text_Steven1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Steven2, FLAG_RUSTURF_TUNNEL_OPENED,          NO_FLAG_TO_SET },
     { MatchCall_Text_Steven3, FLAG_RECEIVED_RED_OR_BLUE_ORB,       NO_FLAG_TO_SET },
@@ -299,8 +295,7 @@ static const struct MatchCallStructNPC sStevenMatchCallHeader =
     .textData = sStevenTextScripts
 };
 
-static const match_call_text_data_t sMayTextScripts[] =
-{
+static const match_call_text_data_t sMayTextScripts[] = {
     { MatchCall_Text_May1,  ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_May2,  FLAG_DEFEATED_DEWFORD_GYM,           NO_FLAG_TO_SET },
     { MatchCall_Text_May3,  FLAG_DELIVERED_DEVON_GOODS,          NO_FLAG_TO_SET },
@@ -329,8 +324,7 @@ static const struct MatchCallRival sMayMatchCallHeader =
     .textData = sMayTextScripts
 };
 
-static const match_call_text_data_t sBrendanTextScripts[] =
-{
+static const match_call_text_data_t sBrendanTextScripts[] = {
     { MatchCall_Text_Brendan1,  ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Brendan2,  FLAG_DEFEATED_DEWFORD_GYM,           NO_FLAG_TO_SET },
     { MatchCall_Text_Brendan3,  FLAG_DELIVERED_DEVON_GOODS,          NO_FLAG_TO_SET },
@@ -359,8 +353,7 @@ static const struct MatchCallRival sBrendanMatchCallHeader =
     .textData = sBrendanTextScripts
 };
 
-static const match_call_text_data_t sWallyTextScripts[] =
-{
+static const match_call_text_data_t sWallyTextScripts[] = {
     { MatchCall_Text_Wally1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Wally2, FLAG_RUSTURF_TUNNEL_OPENED,          NO_FLAG_TO_SET },
     { MatchCall_Text_Wally3, FLAG_DEFEATED_LAVARIDGE_GYM,         NO_FLAG_TO_SET },
@@ -371,8 +364,7 @@ static const match_call_text_data_t sWallyTextScripts[] =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallLocationOverride sWallyLocationData[] =
-{
+static const struct MatchCallLocationOverride sWallyLocationData[] = {
     { FLAG_HIDE_MAUVILLE_CITY_WALLY,          MAPSEC_VERDANTURF_TOWN },
     { FLAG_GROUDON_AWAKENED_MAGMA_HIDEOUT,    MAPSEC_NONE },
     { FLAG_HIDE_VICTORY_ROAD_ENTRANCE_WALLY,  MAPSEC_VICTORY_ROAD },
@@ -390,8 +382,7 @@ static const struct MatchCallWally sWallyMatchCallHeader =
     .locationData = sWallyLocationData
 };
 
-static const match_call_text_data_t sScottTextScripts[] =
-{
+static const match_call_text_data_t sScottTextScripts[] = {
     { MatchCall_Text_Scott1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Scott2, FLAG_DEFEATED_EVIL_TEAM_MT_CHIMNEY,  NO_FLAG_TO_SET },
     { MatchCall_Text_Scott3, FLAG_RECEIVED_CASTFORM,              NO_FLAG_TO_SET },
@@ -412,8 +403,7 @@ static const struct MatchCallStructNPC sScottMatchCallHeader =
     .textData = sScottTextScripts
 };
 
-static const match_call_text_data_t sRoxanneTextScripts[] =
-{
+static const match_call_text_data_t sRoxanneTextScripts[] = {
     { MatchCall_Text_Roxanne_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Roxanne_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Roxanne_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -432,8 +422,7 @@ static const struct MatchCallStructTrainer sRoxanneMatchCallHeader =
     .textData = sRoxanneTextScripts
 };
 
-static const match_call_text_data_t sBrawlyTextScripts[] =
-{
+static const match_call_text_data_t sBrawlyTextScripts[] = {
     { MatchCall_Text_Brawly_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Brawly_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Brawly_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -452,8 +441,7 @@ static const struct MatchCallStructTrainer sBrawlyMatchCallHeader =
     .textData = sBrawlyTextScripts
 };
 
-static const match_call_text_data_t sWattsonTextScripts[] =
-{
+static const match_call_text_data_t sWattsonTextScripts[] = {
     { MatchCall_Text_Wattson_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Wattson_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Wattson_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -472,8 +460,7 @@ static const struct MatchCallStructTrainer sWattsonMatchCallHeader =
     .textData = sWattsonTextScripts
 };
 
-static const match_call_text_data_t sFlanneryTextScripts[] =
-{
+static const match_call_text_data_t sFlanneryTextScripts[] = {
     { MatchCall_Text_Flannery_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Flannery_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Flannery_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -492,8 +479,7 @@ static const struct MatchCallStructTrainer sFlanneryMatchCallHeader =
     .textData = sFlanneryTextScripts
 };
 
-static const match_call_text_data_t sWinonaTextScripts[] =
-{
+static const match_call_text_data_t sWinonaTextScripts[] = {
     { MatchCall_Text_Winona_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Winona_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Winona_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -512,8 +498,7 @@ static const struct MatchCallStructTrainer sWinonaMatchCallHeader =
     .textData = sWinonaTextScripts
 };
 
-static const match_call_text_data_t sTateLizaTextScripts[] =
-{
+static const match_call_text_data_t sTateLizaTextScripts[] = {
     { MatchCall_Text_TateLiza_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_TateLiza_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_TateLiza_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -532,8 +517,7 @@ static const struct MatchCallStructTrainer sTateLizaMatchCallHeader =
     .textData = sTateLizaTextScripts
 };
 
-static const match_call_text_data_t sJuanTextScripts[] =
-{
+static const match_call_text_data_t sJuanTextScripts[] = {
     { MatchCall_Text_Juan_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Juan_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
     { MatchCall_Text_Juan_RematchReady,      ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -552,8 +536,7 @@ static const struct MatchCallStructTrainer sJuanMatchCallHeader =
     .textData = sJuanTextScripts
 };
 
-static const match_call_text_data_t sSidneyTextScripts[] =
-{
+static const match_call_text_data_t sSidneyTextScripts[] = {
     { MatchCall_Text_Sidney, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
@@ -569,8 +552,7 @@ static const struct MatchCallStructTrainer sSidneyMatchCallHeader =
     .textData = sSidneyTextScripts
 };
 
-static const match_call_text_data_t sPhoebeTextScripts[] =
-{
+static const match_call_text_data_t sPhoebeTextScripts[] = {
     { MatchCall_Text_Phoebe, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
@@ -586,8 +568,7 @@ static const struct MatchCallStructTrainer sPhoebeMatchCallHeader =
     .textData = sPhoebeTextScripts
 };
 
-static const match_call_text_data_t sGlaciaTextScripts[] =
-{
+static const match_call_text_data_t sGlaciaTextScripts[] = {
     { MatchCall_Text_Glacia, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
@@ -603,8 +584,7 @@ static const struct MatchCallStructTrainer sGlaciaMatchCallHeader =
     .textData = sGlaciaTextScripts
 };
 
-static const match_call_text_data_t sDrakeTextScripts[] =
-{
+static const match_call_text_data_t sDrakeTextScripts[] = {
     { MatchCall_Text_Drake, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
@@ -620,8 +600,7 @@ static const struct MatchCallStructTrainer sDrakeMatchCallHeader =
     .textData = sDrakeTextScripts
 };
 
-static const match_call_text_data_t sWallaceTextScripts[] =
-{
+static const match_call_text_data_t sWallaceTextScripts[] = {
     { MatchCall_Text_Wallace, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
@@ -637,8 +616,7 @@ static const struct MatchCallStructTrainer sWallaceMatchCallHeader =
     .textData = sWallaceTextScripts
 };
 
-static const match_call_t sMatchCallHeaders[] =
-{
+static const match_call_t sMatchCallHeaders[] = {
     [MC_HEADER_MR_STONE]   = {.npc    = &sMrStoneMatchCallHeader},
     [MC_HEADER_PROF_BIRCH] = {.birch  = &sProfBirchMatchCallHeader},
     [MC_HEADER_BRENDAN]    = {.rival  = &sBrendanMatchCallHeader},
@@ -791,6 +769,7 @@ s32 GetRematchIdxByTrainerIdx(s32 trainerIdx)
     }
     return -1;
 }
+
 bool32 MatchCall_GetEnabled(u32 idx)
 {
     match_call_t matchCall;
@@ -802,24 +781,28 @@ bool32 MatchCall_GetEnabled(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCallGetEnabledFuncs[i](matchCall);
 }
+
 static bool32 MatchCall_GetEnabled_NPC(match_call_t matchCall)
 {
     if (matchCall.npc->flag == 0xFFFF)
         return TRUE;
     return FlagGet(matchCall.npc->flag);
 }
+
 static bool32 MatchCall_GetEnabled_Trainer(match_call_t matchCall)
 {
     if (matchCall.trainer->flag == 0xFFFF)
         return TRUE;
     return FlagGet(matchCall.trainer->flag);
 }
+
 static bool32 MatchCall_GetEnabled_Wally(match_call_t matchCall)
 {
     if (matchCall.wally->flag == 0xFFFF)
         return TRUE;
     return FlagGet(matchCall.wally->flag);
 }
+
 static bool32 MatchCall_GetEnabled_Rival(match_call_t matchCall)
 {
     if (matchCall.rival->playerGender != gSaveBlock2Ptr->playerGender)
@@ -828,10 +811,12 @@ static bool32 MatchCall_GetEnabled_Rival(match_call_t matchCall)
         return TRUE;
     return FlagGet(matchCall.rival->flag);
 }
+
 static bool32 MatchCall_GetEnabled_Birch(match_call_t matchCall)
 {
     return FlagGet(matchCall.birch->flag);
 }
+
 mapsec_u8_t MatchCall_GetMapSec(u32 idx)
 {
     match_call_t matchCall;
@@ -843,14 +828,17 @@ mapsec_u8_t MatchCall_GetMapSec(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCallGetMapSecFuncs[i](matchCall);
 }
+
 static mapsec_u8_t MatchCall_GetMapSec_NPC(match_call_t matchCall)
 {
     return matchCall.npc->mapSec;
 }
+
 static mapsec_u8_t MatchCall_GetMapSec_Trainer(match_call_t matchCall)
 {
     return matchCall.trainer->mapSec;
 }
+
 static mapsec_u8_t MatchCall_GetMapSec_Wally(match_call_t matchCall)
 {
     s32 i;
@@ -862,14 +850,17 @@ static mapsec_u8_t MatchCall_GetMapSec_Wally(match_call_t matchCall)
     }
     return matchCall.wally->locationData[i].mapSec;
 }
+
 static mapsec_u8_t MatchCall_GetMapSec_Rival(match_call_t matchCall)
 {
     return MAPSEC_NONE;
 }
+
 static mapsec_u8_t MatchCall_GetMapSec_Birch(match_call_t matchCall)
 {
     return MAPSEC_NONE;
 }
+
 bool32 MatchCall_IsRematchable(u32 idx)
 {
     match_call_t matchCall;
@@ -881,28 +872,34 @@ bool32 MatchCall_IsRematchable(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCall_IsRematchableFunctions[i](matchCall);
 }
+
 static bool32 MatchCall_IsRematchable_NPC(match_call_t matchCall)
 {
     return FALSE;
 }
+
 static bool32 MatchCall_IsRematchable_Trainer(match_call_t matchCall)
 {
     if (matchCall.trainer->rematchTableIdx >= REMATCH_ELITE_FOUR_ENTRIES)
         return FALSE;
     return gSaveBlock1Ptr->trainerRematches[matchCall.trainer->rematchTableIdx] ? TRUE : FALSE;
 }
+
 static bool32 MatchCall_IsRematchable_Wally(match_call_t matchCall)
 {
     return gSaveBlock1Ptr->trainerRematches[matchCall.wally->rematchTableIdx] ? TRUE : FALSE;
 }
+
 static bool32 MatchCall_IsRematchable_Rival(match_call_t matchCall)
 {
     return FALSE;
 }
+
 static bool32 MatchCall_IsRematchable_Birch(match_call_t matchCall)
 {
     return FALSE;
 }
+
 bool32 MatchCall_HasCheckPage(u32 idx)
 {
     match_call_t matchCall;
@@ -921,26 +918,32 @@ bool32 MatchCall_HasCheckPage(u32 idx)
     }
     return FALSE;
 }
+
 static bool32 MatchCall_HasCheckPage_NPC(match_call_t matchCall)
 {
     return FALSE;
 }
+
 static bool32 MatchCall_HasCheckPage_Trainer(match_call_t matchCall)
 {
     return TRUE;
 }
+
 static bool32 MatchCall_HasCheckPage_Wally(match_call_t matchCall)
 {
     return TRUE;
 }
+
 static bool32 MatchCall_HasCheckPage_Rival(match_call_t matchCall)
 {
     return FALSE;
 }
+
 static bool32 MatchCall_HasCheckPage_Birch(match_call_t matchCall)
 {
     return FALSE;
 }
+
 u32 MatchCall_GetRematchTableIdx(u32 idx)
 {
     match_call_t matchCall;
@@ -952,6 +955,7 @@ u32 MatchCall_GetRematchTableIdx(u32 idx)
     i = MatchCallGetFunctionIndex(matchCall);
     return sMatchCall_GetRematchTableIdxFunctions[i](matchCall);
 }
+
 static u32 MatchCall_GetRematchTableIdx_NPC(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
@@ -971,10 +975,12 @@ static u32 MatchCall_GetRematchTableIdx_Rival(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
 }
+
 static u32 MatchCall_GetRematchTableIdx_Birch(match_call_t matchCall)
 {
     return REMATCH_TABLE_ENTRIES;
 }
+
 void MatchCall_GetMessage(u32 idx, u8 *dest)
 {
     match_call_t matchCall;
@@ -986,10 +992,12 @@ void MatchCall_GetMessage(u32 idx, u8 *dest)
     i = MatchCallGetFunctionIndex(matchCall);
     sMatchCall_GetMessageFunctions[i](matchCall, dest);
 }
+
 static void MatchCall_GetMessage_NPC(match_call_t matchCall, u8 *dest)
 {
     MatchCall_BufferCallMessageText(matchCall.npc->textData, dest);
 }
+
 // This is the one functional difference between MC_TYPE_TRAINER and MC_TYPE_LEADER
 static void MatchCall_GetMessage_Trainer(match_call_t matchCall, u8 *dest)
 {
@@ -998,18 +1006,22 @@ static void MatchCall_GetMessage_Trainer(match_call_t matchCall, u8 *dest)
     else
         MatchCall_BufferCallMessageTextByRematchTeam(matchCall.leader->textData, matchCall.leader->rematchTableIdx, dest);
 }
+
 static void MatchCall_GetMessage_Wally(match_call_t matchCall, u8 *dest)
 {
     MatchCall_BufferCallMessageText(matchCall.wally->textData, dest);
 }
+
 static void MatchCall_GetMessage_Rival(match_call_t matchCall, u8 *dest)
 {
     MatchCall_BufferCallMessageText(matchCall.rival->textData, dest);
 }
+
 static void MatchCall_GetMessage_Birch(match_call_t matchCall, u8 *dest)
 {
     BufferPokedexRatingForMatchCall(dest);
 }
+
 static void MatchCall_BufferCallMessageText(const match_call_text_data_t *textData, u8 *dest)
 {
     u32 i;
@@ -1064,6 +1076,7 @@ static void MatchCall_BufferCallMessageTextByRematchTeam(const match_call_text_d
         StringExpandPlaceholders(dest, textData[i].text);
     }
 }
+
 void MatchCall_GetNameAndDesc(u32 idx, const u8 **desc, const u8 **name)
 {
     match_call_t matchCall;
@@ -1075,11 +1088,13 @@ void MatchCall_GetNameAndDesc(u32 idx, const u8 **desc, const u8 **name)
     i = MatchCallGetFunctionIndex(matchCall);
     sMatchCall_GetNameAndDescFunctions[i](matchCall, desc, name);
 }
+
 static void MatchCall_GetNameAndDesc_NPC(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
     *desc = matchCall.npc->desc;
     *name = matchCall.npc->name;
 }
+
 static void MatchCall_GetNameAndDesc_Trainer(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
     match_call_t _matchCall = matchCall;
@@ -1089,27 +1104,32 @@ static void MatchCall_GetNameAndDesc_Trainer(match_call_t matchCall, const u8 **
         *name = _matchCall.trainer->name;
     *desc = _matchCall.trainer->desc;
 }
+
 static void MatchCall_GetNameAndDesc_Wally(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
     MatchCall_GetNameAndDescByRematchIdx(matchCall.wally->rematchTableIdx, desc, name);
     *desc = matchCall.wally->desc;
 }
+
 static void MatchCall_GetNameAndDesc_Rival(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
     *desc = matchCall.rival->desc;
     *name = matchCall.rival->name;
 }
+
 static void MatchCall_GetNameAndDesc_Birch(match_call_t matchCall, const u8 **desc, const u8 **name)
 {
     *desc = matchCall.birch->desc;
     *name = matchCall.birch->name;
 }
+
 static void MatchCall_GetNameAndDescByRematchIdx(u32 idx, const u8 **desc, const u8 **name)
 {
     const struct Trainer *trainer = gTrainers + GetTrainerIdxByRematchIdx(idx);
     *desc = gTrainerClassNames[trainer->trainerClass];
     *name = trainer->trainerName;
 }
+
 const u8 *MatchCall_GetOverrideFlavorText(u32 idx, u32 offset)
 {
     u32 i;
@@ -1137,6 +1157,7 @@ int MatchCall_GetOverrideFacilityClass(u32 idx)
     }
     return -1;
 }
+
 bool32 MatchCall_HasRematchId(u32 idx)
 {
     int i;
@@ -1149,6 +1170,7 @@ bool32 MatchCall_HasRematchId(u32 idx)
     }
     return FALSE;
 }
+
 void SetMatchCallRegisteredFlag(void)
 {
     int index = GetRematchIdxByTrainerIdx(gSpecialVar_0x8004);

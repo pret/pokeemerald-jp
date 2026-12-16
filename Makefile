@@ -74,6 +74,7 @@ OBJ_DIR_NAME := $(BUILD_DIR)/$(BUILD_NAME)
 MODERN_ROM_NAME := $(FILE_NAME)_modern.gba
 MODERN_OBJ_DIR_NAME := $(BUILD_DIR)/modern
 ASSETS_DIR_NAME := $(BUILD_DIR)/assets
+
 ELF_NAME := $(ROM_NAME:.gba=.elf)
 MAP_NAME := $(ROM_NAME:.gba=.map)
 MODERN_ELF_NAME := $(MODERN_ROM_NAME:.gba=.elf)
@@ -198,6 +199,7 @@ ifndef MAKE_RESTARTS
   endif
 endif
 endif
+
 # Collect sources
 C_SRCS_IN := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
 C_SRCS := $(foreach src,$(C_SRCS_IN),$(if $(findstring .inc.c,$(src)),,$(src)))
@@ -399,6 +401,7 @@ endif
 ifeq ($(MODERN),0)
 LD_SCRIPT := ld_script.ld
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
+
 C_LIBC_OBJS := $(addprefix $(OBJ_DIR)/,$(C_LIBC_SRCS:.c=.o))
 OLD_AGBCC := $(TOOLS_DIR)/agbcc/bin/old_agbcc$(EXE)
 $(shell mkdir -p $(sort $(dir $(C_LIBC_OBJS))))
@@ -422,6 +425,7 @@ TEXTBOX_ADDR = ($(GFX_BASE) + $(shell $(call textbox_symbol,$(C_BUILDDIR)/graphi
 TEXTBOX_USERS := $(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o)
 $(TEXTBOX_USERS): $(C_BUILDDIR)/graphics.o $(LD_SCRIPT)
 $(TEXTBOX_USERS): private CPPFLAGS += -DBATTLE_TEXTBOX_TILES_ADDR='$(TEXTBOX_ADDR)'
+
 # JP newlib uses the song header mus_end for _sbrk's end marker.
 # Replace only the ARM monitor member in a build-local copy of libc.
 $(OBJ_DIR)/libc.a: tools/agbcc/lib/libc.a $(C_LIBC_OBJS)

@@ -200,13 +200,13 @@ static const struct FontInfo sFontInfos[] =
 
 static const u8 sMenuCursorDimensions[][2] =
 {
-    [FONT_SMALL]        = { 8, 12 },
-    [FONT_NORMAL]       = { 8, 16 },
-    [FONT_SHORT]        = { 6, 12 },
-    [FONT_SHORT_COPY_1] = { 6, 12 },
-    [FONT_SHORT_COPY_2] = { 6, 12 },
-    [FONT_SHORT_COPY_3] = { 6, 12 },
-    [FONT_BRAILLE]      = { 8, 16 },
+    [FONT_SMALL]        = { 8,  12 },
+    [FONT_NORMAL]       = { 8,  16 },
+    [FONT_SHORT]        = { 6,  12 },
+    [FONT_SHORT_COPY_1] = { 6,  12 },
+    [FONT_SHORT_COPY_2] = { 6,  12 },
+    [FONT_SHORT_COPY_3] = { 6,  12 },
+    [FONT_BRAILLE]      = { 8,  16 },
     [FONT_BOLD]         = {}
 };
 
