@@ -21,9 +21,9 @@ const u8 gEasyChatWord_Red[] = _("あか");
 const u8 gEasyChatWord_Green[] = _("グリーン");
 const u8 gEasyChatWord_Bag[] = _("バッグ");
 const u8 gEasyChatWord_Flame[] = _("ファイア");
-const u8 gEasyChatWord_Gold[] = _("みどり");
+const u8 gEasyChatWord_GreenHiragana[] = _("みどり");
 const u8 gEasyChatWord_Leaf[] = _("リーフ");
-const u8 gEasyChatWord_Silver[] = _("レッド");
+const u8 gEasyChatWord_RedKatakana[] = _("レッド");
 const u8 gEasyChatWord_Emerald[] = _("エメラルド");
 
 const struct EasyChatWordInfo gEasyChatGroup_Trainer[] = {
@@ -162,12 +162,12 @@ const struct EasyChatWordInfo gEasyChatGroup_Trainer[] = {
     [EC_INDEX(EC_WORD_FLAME)] =
     {
         .text = gEasyChatWord_Flame,
-        .alphabeticalOrder = EC_INDEX(EC_WORD_GOLD),
+        .alphabeticalOrder = EC_INDEX(EC_WORD_GREEN_HIRAGANA),
         .enabled = FALSE,
     },
-    [EC_INDEX(EC_WORD_GOLD)] =
+    [EC_INDEX(EC_WORD_GREEN_HIRAGANA)] =
     {
-        .text = gEasyChatWord_Gold,
+        .text = gEasyChatWord_GreenHiragana,
         .alphabeticalOrder = EC_INDEX(EC_WORD_LEAF),
         .enabled = FALSE,
     },
@@ -177,10 +177,10 @@ const struct EasyChatWordInfo gEasyChatGroup_Trainer[] = {
         .alphabeticalOrder = EC_INDEX(EC_WORD_RUBY),
         .enabled = FALSE,
     },
-    [EC_INDEX(EC_WORD_SILVER)] =
+    [EC_INDEX(EC_WORD_RED_KATAKANA)] =
     {
-        .text = gEasyChatWord_Silver,
-        .alphabeticalOrder = EC_INDEX(EC_WORD_SILVER),
+        .text = gEasyChatWord_RedKatakana,
+        .alphabeticalOrder = EC_INDEX(EC_WORD_RED_KATAKANA),
         .enabled = FALSE,
     },
     [EC_INDEX(EC_WORD_EMERALD)] =
