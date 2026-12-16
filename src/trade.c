@@ -2028,7 +2028,7 @@ static void PrintPartyMonNickname(u8 whichParty, u8 windowIdOffset, u8 *nickname
 
     AddTextPrinterParameterized3(windowId, FONT_NORMAL, 0, 0, sTradeTextColors, 0, nickname);
     PutWindowTilemap(windowId);
-    CopyWindowToVram(windowId, 3);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
 static void PrintPartyNicknames(u8 whichParty)

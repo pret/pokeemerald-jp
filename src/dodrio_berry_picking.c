@@ -3378,7 +3378,7 @@ static const struct WindowTemplate sWindowTemplate_Dummy = DUMMY_WIN_TEMPLATE;
 static const struct WindowTemplate sWindowTemplates_Results[] =
 {
     {
-        .bg = 0,
+        .bg = BG_INTERFACE,
         .tilemapLeft = 1,
         .tilemapTop = 1,
         .width = 28,
@@ -3387,7 +3387,7 @@ static const struct WindowTemplate sWindowTemplates_Results[] =
         .baseBlock = 0x13,
     },
     {
-        .bg = 0,
+        .bg = BG_INTERFACE,
         .tilemapLeft = 1,
         .tilemapTop = 6,
         .width = 28,
@@ -3399,7 +3399,7 @@ static const struct WindowTemplate sWindowTemplates_Results[] =
 
 static const struct WindowTemplate sWindowTemplate_Prize =
 {
-    .bg = 0,
+    .bg = BG_INTERFACE,
     .tilemapLeft = 1,
     .tilemapTop = 6,
     .width = 28,
@@ -3416,7 +3416,7 @@ enum {
 static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
 {
     [WIN_PLAY_AGAIN] = {
-        .bg = 0,
+        .bg = BG_INTERFACE,
         .tilemapLeft = 1,
         .tilemapTop = 8,
         .width = 19,
@@ -3425,7 +3425,7 @@ static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
         .baseBlock = 0x13,
     },
     [WIN_YES_NO] = {
-        .bg = 0,
+        .bg = BG_INTERFACE,
         .tilemapLeft = 22,
         .tilemapTop = 7,
         .width = 6,
@@ -4509,9 +4509,9 @@ static const u8 *const sRankingTexts[MAX_RFU_PLAYERS] =
     gText_5Colon,
 };
 
-static const u16 sResultsXCoords[] = { 92, 132, 172, 220 };
-static const u16 sResultsYCoords[] = { 30, 45, 60, 75, 90 };
-static const u16 sRankingYCoords[] = { 12, 28, 44, 60, 76 };
+static const u16 sResultsXCoords[] = {92, 132, 172, 220};
+static const u16 sResultsYCoords[] = {30, 45, 60, 75, 90};
+static const u16 sRankingYCoords[] = {12, 28, 44, 60, 76};
 
 struct
 {
@@ -4604,7 +4604,7 @@ static void ShowNames(void)
     case 0:
         numPlayers = GetNumPlayers();
         coords = sNameWindowCoords[numPlayers - 1];
-        window.bg = 0;
+        window.bg = BG_INTERFACE;
         window.width = 7;
         window.height = 2;
         window.paletteNum = 13;

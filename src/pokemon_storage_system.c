@@ -1564,9 +1564,9 @@ static void Task_PCMainMenu(u8 taskId)
         {
         case MENU_NOTHING_CHOSEN:
             task->tNextOption = task->tSelectedOption;
-            if ((gMain.newKeys & DPAD_UP) && --task->tNextOption < 0)
+            if (JOY_NEW(DPAD_UP) && --task->tNextOption < 0)
                 task->tNextOption = OPTIONS_COUNT - 1;
-            if ((gMain.newKeys & DPAD_DOWN) && ++task->tNextOption > OPTIONS_COUNT - 1)
+            if (JOY_NEW(DPAD_DOWN) && ++task->tNextOption > OPTIONS_COUNT - 1)
                 task->tNextOption = 0;
 
             if (task->tSelectedOption != task->tNextOption)
@@ -1599,32 +1599,32 @@ static void Task_PCMainMenu(u8 taskId)
             }
             else
             {
-                FadeScreen(1, 0);
+                FadeScreen(FADE_TO_BLACK, 0);
                 task->tState = STATE_ENTER_PC;
             }
             break;
         }
         break;
     case STATE_ERROR_MSG:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON))
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
         {
             FillWindowPixelBuffer(0, PIXEL_FILL(1));
             AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
             task->tState = STATE_HANDLE_INPUT;
         }
-        else if (gMain.newKeys & DPAD_UP)
+        else if (JOY_NEW(DPAD_UP))
         {
             if (--task->tSelectedOption < 0)
-                task->tSelectedOption = 4;
+                task->tSelectedOption = OPTIONS_COUNT - 1;
             Menu_MoveCursor(-1);
             task->tSelectedOption = Menu_GetCursorPos();
             FillWindowPixelBuffer(0, PIXEL_FILL(1));
             AddTextPrinterParameterized2(0, FONT_NORMAL, sMainMenuTexts[task->tSelectedOption].desc, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
             task->tState = STATE_HANDLE_INPUT;
         }
-        else if (gMain.newKeys & DPAD_DOWN)
+        else if (JOY_NEW(DPAD_DOWN))
         {
-            if (++task->tSelectedOption > 3)
+            if (++task->tSelectedOption >= OPTIONS_COUNT - 1)
                 task->tSelectedOption = 0;
             Menu_MoveCursor(1);
             task->tSelectedOption = Menu_GetCursorPos();
@@ -1734,11 +1734,11 @@ void ResetPokemonStorageSystem(void)
     {
         u8 *dest = StringCopy(GetBoxNamePtr(boxId), gText_Box);
 
-        ConvertIntToDecimalStringN(dest, boxId + 1, 0, 2);
+        ConvertIntToDecimalStringN(dest, boxId + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
     }
 
     for (boxId = 0; boxId < TOTAL_BOXES_COUNT; boxId++)
-        SetBoxWallpaper(boxId, boxId % 4);
+        SetBoxWallpaper(boxId, boxId % (MAX_DEFAULT_WALLPAPER + 1));
 
     ResetWaldaWallpaper();
 }
@@ -1797,22 +1797,22 @@ static void DestroyChooseBoxMenuSprites(void)
 
 static bool8 HandleChooseBoxMenuInput(void)
 {
-    if (gMain.newKeys & B_BUTTON)
+    if (JOY_NEW(B_BUTTON))
     {
         PlaySE(SE_SELECT);
         return BOXID_CANCELED;
     }
-    if (gMain.newKeys & A_BUTTON)
+    if (JOY_NEW(A_BUTTON))
     {
         PlaySE(SE_SELECT);
         return sChooseBoxMenu->curBox;
     }
-    if (gMain.newKeys & DPAD_LEFT)
+    if (JOY_NEW(DPAD_LEFT))
     {
         PlaySE(SE_SELECT);
         ChooseBoxMenu_MoveLeft();
     }
-    else if (gMain.newKeys & DPAD_RIGHT)
+    else if (JOY_NEW(DPAD_RIGHT))
     {
         PlaySE(SE_SELECT);
         ChooseBoxMenu_MoveRight();
@@ -1907,7 +1907,7 @@ static void ChooseBoxMenu_DestroySprites(void)
 
 static void ChooseBoxMenu_MoveRight(void)
 {
-    if (++sChooseBoxMenu->curBox > 13)
+    if (++sChooseBoxMenu->curBox >= TOTAL_BOXES_COUNT)
         sChooseBoxMenu->curBox = 0;
     ChooseBoxMenu_PrintInfo();
 }
@@ -2026,14 +2026,14 @@ static void CB2_ReturnToPokeStorage(void)
 
 static void ResetAllBgCoords(void)
 {
-    SetGpuReg(0x10, 0);
-    SetGpuReg(0x12, 0);
-    SetGpuReg(0x14, 0);
-    SetGpuReg(0x16, 0);
-    SetGpuReg(0x18, 0);
-    SetGpuReg(0x1A, 0);
-    SetGpuReg(0x1C, 0);
-    SetGpuReg(0x1E, 0);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
 }
 
 static void ResetForPokeStorage(void)
@@ -2056,19 +2056,19 @@ static void ResetForPokeStorage(void)
 static void InitStartingPosData(void)
 {
     ClearSavedCursorPos();
-    sInPartyMenu = (sStorage->boxOption == 1);
+    sInPartyMenu = (sStorage->boxOption == OPTION_DEPOSIT);
     sDepositBoxId = 0;
 }
 
 static void SetMonIconTransparency(void)
 {
-    if (sStorage->boxOption == 3)
+    if (sStorage->boxOption == OPTION_MOVE_ITEMS)
     {
-        SetGpuReg(0x50, 0xFC << 6);
-        SetGpuReg(0x52, 0xB07);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(7, 11));
     }
 
-    SetGpuReg(0, 0xFA << 5);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_BG_ALL_ON | DISPCNT_OBJ_1D_MAP);
 }
 
 static void SetPokeStorageTask(TaskFunc newFunc)
@@ -2083,7 +2083,7 @@ static void Task_InitPokeStorage(u8 taskId)
     {
     case 0:
         SetVBlankCallback(NULL);
-        SetGpuReg(0, 0);
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
         ResetForPokeStorage();
         if (sStorage->isReopening)
         {
@@ -2111,10 +2111,10 @@ static void Task_InitPokeStorage(u8 taskId)
         }
         break;
     case 2:
-        PutWindowTilemap(0);
-        ClearWindowTilemap(1);
+        PutWindowTilemap(WIN_DISPLAY_INFO);
+        ClearWindowTilemap(WIN_MESSAGE);
         CpuFill32(0, (void *)VRAM, 0x200);
-        LoadUserWindowBorderGfx(1, 0xB, 0xE0);
+        LoadUserWindowBorderGfx(WIN_MESSAGE, 0xB, BG_PLTT_ID(14));
         break;
     case 3:
         ResetAllBgCoords();
@@ -2153,10 +2153,10 @@ static void Task_InitPokeStorage(u8 taskId)
         if (IsInitBoxActive())
             return;
 
-        if (sStorage->boxOption != 3)
+        if (sStorage->boxOption != OPTION_MOVE_ITEMS)
         {
-            sStorage->markMenu.baseTileTag = 0xD;
-            sStorage->markMenu.basePaletteTag = 0xDACE;
+            sStorage->markMenu.baseTileTag = GFXTAG_MARKING_MENU;
+            sStorage->markMenu.basePaletteTag = PALTAG_MARKING_MENU;
             InitMonMarkingsMenu(&sStorage->markMenu);
             BufferMonMarkingsMenuTiles();
         }
@@ -2170,12 +2170,12 @@ static void Task_InitPokeStorage(u8 taskId)
         SetMonIconTransparency();
         if (!sStorage->isReopening)
         {
-            BlendPalettes(-1, 16, 0);
+            BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
             SetPokeStorageTask(Task_ShowPokeStorage);
         }
         else
         {
-            BlendPalettes(-1, 16, 0);
+            BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
             SetPokeStorageTask(Task_ReshowPokeStorage);
         }
         SetVBlankCallback(VBlankCB_PokeStorage);
@@ -2192,7 +2192,7 @@ static void Task_ShowPokeStorage(u8 taskId)
     switch (sStorage->state)
     {
     case 0:
-        PlaySE(2);
+        PlaySE(SE_PC_LOGIN);
         ComputerScreenOpenEffect(20, 0, 1);
         sStorage->state++;
         break;
@@ -2466,7 +2466,7 @@ static void Task_PokeStorageMain(u8 taskId)
         }
         break;
     case MSTATE_WAIT_MSG:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             sStorage->state = MSTATE_HANDLE_INPUT;
@@ -2483,7 +2483,7 @@ static void Task_PokeStorageMain(u8 taskId)
         sStorage->state = MSTATE_WAIT_ERROR_MSG;
         break;
     case MSTATE_WAIT_ERROR_MSG:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -2539,7 +2539,7 @@ static void Task_HidePartyPokemon(u8 taskId)
     switch (sStorage->state)
     {
     case 0:
-        PlaySE(5);
+        PlaySE(SE_SELECT);
         SetUpHidePartyMenu();
         sStorage->state++;
         break;
@@ -2568,8 +2568,8 @@ static void Task_OnSelectedMon(u8 taskId)
     case 0:
         if (!IsDisplayMosaicActive())
         {
-            PlaySE(5);
-            if (sStorage->boxOption != 3)
+            PlaySE(SE_SELECT);
+            if (sStorage->boxOption != OPTION_MOVE_ITEMS)
                 PrintMessage(MSG_IS_SELECTED);
             else if (IsMovingItem() || sStorage->displayMonItemId != ITEM_NONE)
                 PrintMessage(MSG_IS_SELECTED2);
@@ -2587,46 +2587,46 @@ static void Task_OnSelectedMon(u8 taskId)
     case 2:
         switch (HandleMenuInput())
         {
-        case -1:
-        case 0:
+        case MENU_B_PRESSED:
+        case MENU_CANCEL:
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
-        case 3:
+        case MENU_MOVE:
             if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
             }
             else
             {
-                PlaySE(5);
+                PlaySE(SE_SELECT);
                 ClearBottomWindow();
                 SetPokeStorageTask(Task_MoveMon);
             }
             break;
-        case 5:
-            PlaySE(5);
+        case MENU_PLACE:
+            PlaySE(SE_SELECT);
             ClearBottomWindow();
             SetPokeStorageTask(Task_PlaceMon);
             break;
-        case 4:
+        case MENU_SHIFT:
             if (!CanShiftMon())
             {
                 sStorage->state = 3;
             }
             else
             {
-                PlaySE(5);
+                PlaySE(SE_SELECT);
                 ClearBottomWindow();
                 SetPokeStorageTask(Task_ShiftMon);
             }
             break;
-        case 2:
-            PlaySE(5);
+        case MENU_WITHDRAW:
+            PlaySE(SE_SELECT);
             ClearBottomWindow();
             SetPokeStorageTask(Task_WithdrawMon);
             break;
-        case 1:
+        case MENU_STORE:
             if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
@@ -2637,19 +2637,19 @@ static void Task_OnSelectedMon(u8 taskId)
             }
             else
             {
-                PlaySE(5);
+                PlaySE(SE_SELECT);
                 ClearBottomWindow();
                 SetPokeStorageTask(Task_DepositMenu);
             }
             break;
-        case 7:
+        case MENU_RELEASE:
             if (IsRemovingLastPartyMon())
             {
                 sStorage->state = 3;
             }
             else if (sStorage->displayMonIsEgg)
             {
-                sStorage->state = 5;
+                sStorage->state = 5; // Cannot release an Egg.
             }
             else if (ItemIsMail(sStorage->displayMonItemId))
             {
@@ -2657,59 +2657,59 @@ static void Task_OnSelectedMon(u8 taskId)
             }
             else
             {
-                PlaySE(5);
+                PlaySE(SE_SELECT);
                 SetPokeStorageTask(Task_ReleaseMon);
             }
             break;
-        case 6:
-            PlaySE(5);
+        case MENU_SUMMARY:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_ShowMonSummary);
             break;
-        case 8:
-            PlaySE(5);
+        case MENU_MARK:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_ShowMarkMenu);
             break;
-        case 12:
-            PlaySE(5);
+        case MENU_TAKE:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_TakeItemForMoving);
             break;
-        case 13:
-            PlaySE(5);
+        case MENU_GIVE:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_GiveMovingItemToMon);
             break;
-        case 16:
+        case MENU_BAG:
             SetPokeStorageTask(Task_ItemToBag);
             break;
-        case 15:
-            PlaySE(5);
+        case MENU_SWITCH:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_SwitchSelectedItem);
             break;
-        case 14:
-            PlaySE(5);
+        case MENU_GIVE_2:
+            PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_GiveItemFromBag);
             break;
-        case 17:
+        case MENU_INFO:
             SetPokeStorageTask(Task_ShowItemInfo);
             break;
         }
         break;
     case 3:
-        PlaySE(32);
+        PlaySE(SE_FAILURE);
         PrintMessage(MSG_LAST_POKE);
         sStorage->state = 6;
         break;
     case 5:
-        PlaySE(32);
+        PlaySE(SE_FAILURE);
         PrintMessage(MSG_CANT_RELEASE_EGG);
         sStorage->state = 6;
         break;
     case 4:
-        PlaySE(32);
+        PlaySE(SE_FAILURE);
         PrintMessage(MSG_PLEASE_REMOVE_MAIL);
         sStorage->state = 6;
         break;
     case 6:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -2794,7 +2794,7 @@ static void Task_WithdrawMon(u8 taskId)
         }
         break;
     case 1:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -2836,7 +2836,7 @@ static void Task_DepositMenu(u8 taskId)
     {
     case 0:
         PrintMessage(MSG_DEPOSIT_IN_WHICH_BOX);
-        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
+        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, GFXTAG_CHOOSE_BOX_MENU, PALTAG_MISC_1, 3, FALSE);
         CreateChooseBoxMenuSprites(sDepositBoxId);
         sStorage->state++;
         break;
@@ -2884,7 +2884,7 @@ static void Task_DepositMenu(u8 taskId)
         }
         break;
     case 4:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             PrintMessage(MSG_DEPOSIT_IN_WHICH_BOX);
             sStorage->state = 1;
@@ -2905,12 +2905,12 @@ static void Task_ReleaseMon(u8 taskId)
     case 1:
         switch (Menu_ProcessInputNoWrapClearOnChoose())
         {
-        case -1:
-        case 1:
+        case MENU_B_PRESSED:
+        case  1: // No
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
-        case 0:
+        case  0: // Yes
             ClearBottomWindow();
             InitCanReleaseMonVars();
             InitReleaseMon();
@@ -2946,14 +2946,14 @@ static void Task_ReleaseMon(u8 taskId)
         sStorage->state++;
         break;
     case 4:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             PrintMessage(MSG_BYE_BYE);
             sStorage->state++;
         }
         break;
     case 5:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             if (sInPartyMenu)
@@ -2985,14 +2985,14 @@ static void Task_ReleaseMon(u8 taskId)
         sStorage->state++;
         break;
     case 9:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             PrintMessage(MSG_SURPRISE);
             sStorage->state++;
         }
         break;
     case 10:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             ReshowReleaseMon();
@@ -3008,14 +3008,14 @@ static void Task_ReleaseMon(u8 taskId)
         }
         break;
     case 12:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             PrintMessage(MSG_WORRIED);
             sStorage->state++;
         }
         break;
     case 13:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -3108,7 +3108,7 @@ static void Task_GiveMovingItemToMon(u8 taskId)
         }
         break;
     case 3:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             sStorage->state++;
@@ -3147,7 +3147,7 @@ static void Task_ItemToBag(u8 taskId)
         }
         break;
     case 2:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             RefreshDisplayMon();
@@ -3160,7 +3160,7 @@ static void Task_ItemToBag(u8 taskId)
             SetPokeStorageTask(Task_PokeStorageMain);
         break;
     case 3:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -3200,7 +3200,7 @@ static void Task_SwitchSelectedItem(u8 taskId)
         }
         break;
     case 3:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             sStorage->state++;
@@ -3239,7 +3239,7 @@ static void Task_ShowItemInfo(u8 taskId)
             sStorage->state++;
         break;
     case 4:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             PlaySE(SE_WIN_OPEN);
             sStorage->state++;
@@ -3269,12 +3269,12 @@ static void Task_CloseBoxWhileHoldingItem(u8 taskId)
     case 1:
         switch (Menu_ProcessInputNoWrapClearOnChoose())
         {
-        case -1:
-        case 1:
+        case MENU_B_PRESSED:
+        case 1: // No
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
-        case 0:
+        case 0:// Yes
             if (AddBagItem(sStorage->movingItemId, 1) == TRUE)
             {
                 ClearBottomWindow();
@@ -3289,7 +3289,7 @@ static void Task_CloseBoxWhileHoldingItem(u8 taskId)
         }
         break;
     case 2:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             sStorage->state = 5;
@@ -3345,7 +3345,7 @@ static void Task_PrintCantStoreMail(u8 taskId)
             sStorage->state++;
         break;
     case 2:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             sStorage->state++;
@@ -3376,22 +3376,22 @@ static void Task_HandleBoxOptions(u8 taskId)
     case 2:
         switch (HandleMenuInput())
         {
-        case -1:
-        case 0:
+        case MENU_B_PRESSED:
+        case MENU_CANCEL:
             AnimateBoxScrollArrows(TRUE);
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
-        case 11:
+        case MENU_NAME:
             PlaySE(SE_SELECT);
             SetPokeStorageTask(Task_NameBox);
             break;
-        case 10:
+        case MENU_WALLPAPER:
             PlaySE(SE_SELECT);
             ClearBottomWindow();
             SetPokeStorageTask(Task_HandleWallpapers);
             break;
-        case 9:
+        case MENU_JUMP:
             PlaySE(SE_SELECT);
             ClearBottomWindow();
             SetPokeStorageTask(Task_JumpBox);
@@ -3418,23 +3418,23 @@ static void Task_HandleWallpapers(u8 taskId)
         sStorage->wallpaperSetId = HandleMenuInput();
         switch (sStorage->wallpaperSetId)
         {
-        case -1:
+        case MENU_B_PRESSED:
             AnimateBoxScrollArrows(TRUE);
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
-        case 18:
-        case 19:
-        case 20:
-        case 21:
+        case MENU_SCENERY_1:
+        case MENU_SCENERY_2:
+        case MENU_SCENERY_3:
+        case MENU_ETCETERA:
             PlaySE(SE_SELECT);
             RemoveMenu();
-            sStorage->wallpaperSetId -= 18;
+            sStorage->wallpaperSetId -= MENU_WALLPAPER_SETS_START;
             sStorage->state++;
             break;
-        case 22:
+        case MENU_FRIENDS:
             PlaySE(SE_SELECT);
-            sStorage->wallpaperId = 16;
+            sStorage->wallpaperId = WALLPAPER_FRIENDS;
             RemoveMenu();
             ClearBottomWindow();
             sStorage->state = 6;
@@ -3453,9 +3453,9 @@ static void Task_HandleWallpapers(u8 taskId)
         sStorage->wallpaperId = HandleMenuInput();
         switch (sStorage->wallpaperId)
         {
-        case -2:
+        case MENU_NOTHING_CHOSEN:
             break;
-        case -1:
+        case MENU_B_PRESSED:
             ClearBottomWindow();
             sStorage->state = 0;
             break;
@@ -3491,7 +3491,7 @@ static void Task_JumpBox(u8 taskId)
     {
     case 0:
         PrintMessage(MSG_JUMP_TO_WHICH_BOX);
-        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, 10, 0xDAC7, 3, FALSE);
+        LoadChooseBoxMenuGfx(&sStorage->chooseBoxMenu, GFXTAG_CHOOSE_BOX_MENU, PALTAG_MISC_1, 3, FALSE);
         CreateChooseBoxMenuSprites(StorageGetCurrentBox());
         sStorage->state++;
         break;
@@ -3614,7 +3614,7 @@ static void Task_OnCloseBoxPressed(u8 taskId)
         }
         break;
     case 1:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -3623,7 +3623,7 @@ static void Task_OnCloseBoxPressed(u8 taskId)
     case 2:
         switch (Menu_ProcessInputNoWrapClearOnChoose())
         {
-        case -1:
+        case MENU_B_PRESSED:
         case 1:
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -3675,7 +3675,7 @@ static void Task_OnBPressed(u8 taskId)
         }
         break;
     case 1:
-        if (gMain.newKeys & (A_BUTTON | B_BUTTON | DPAD_ANY))
+        if (JOY_NEW(A_BUTTON | B_BUTTON | DPAD_ANY))
         {
             ClearBottomWindow();
             SetPokeStorageTask(Task_PokeStorageMain);
@@ -3689,7 +3689,7 @@ static void Task_OnBPressed(u8 taskId)
             SetPokeStorageTask(Task_PokeStorageMain);
             break;
         case 1:
-        case -1:
+        case MENU_B_PRESSED:
             PlaySE(SE_PC_OFF);
             ClearBottomWindow();
             sStorage->state++;
@@ -3826,13 +3826,13 @@ static void LoadWaveformSpritePalette(void)
 
 static void InitPalettesAndSprites(void)
 {
-    LoadPalette(sInterface_Pal, BG_PLTT_ID(0), 0x20);
-    LoadPalette(sPkmnDataGray_Pal, BG_PLTT_ID(2), 0x20);
-    LoadPalette(sTextWindows_Pal, BG_PLTT_ID(15), 0x20);
+    LoadPalette(sInterface_Pal, BG_PLTT_ID(0), sizeof(sInterface_Pal));
+    LoadPalette(sPkmnDataGray_Pal, BG_PLTT_ID(2), sizeof(sPkmnDataGray_Pal));
+    LoadPalette(sTextWindows_Pal, BG_PLTT_ID(15), sizeof(sTextWindows_Pal));
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
-        LoadPalette(sScrollingBg_Pal, BG_PLTT_ID(3), 0x20);
+        LoadPalette(sScrollingBg_Pal, BG_PLTT_ID(3), sizeof(sScrollingBg_Pal));
     else
-        LoadPalette(sScrollingBgMoveItems_Pal, BG_PLTT_ID(3), 0x20);
+        LoadPalette(sScrollingBgMoveItems_Pal, BG_PLTT_ID(3), sizeof(sScrollingBgMoveItems_Pal));
 
     SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(1) | BGCNT_16COLOR | BGCNT_SCREENBASE(30));
     CreateDisplayMonSprite();
@@ -3843,12 +3843,12 @@ static void InitPalettesAndSprites(void)
 
 static void CreateMarkingComboSprite(void)
 {
-    sStorage->markingComboSprite = CreateMonMarkingComboSprite(0x10, 0xDAC8, NULL);
+    sStorage->markingComboSprite = CreateMonMarkingComboSprite(GFXTAG_MARKING_COMBO, PALTAG_MARKING_COMBO, NULL);
     sStorage->markingComboSprite->oam.priority = 1;
     sStorage->markingComboSprite->subpriority = 1;
     sStorage->markingComboSprite->x = 40;
     sStorage->markingComboSprite->y = 150;
-    sStorage->markingComboTilesPtr = (void *)OBJ_VRAM0 + 32 * GetSpriteTileStartByTag(0x10);
+    sStorage->markingComboTilesPtr = (void *) OBJ_VRAM0 + 32 * GetSpriteTileStartByTag(GFXTAG_MARKING_COMBO);
 }
 
 static void CreateWaveformSprites(void)
@@ -3909,8 +3909,8 @@ static void CreateDisplayMonSprite(void)
     u16 tileStart;
     u8 palSlot;
     u8 spriteId;
-    struct SpriteSheet sheet = {sStorage->tileBuffer, MON_PIC_SIZE, 2};
-    struct SpritePalette palette = {sStorage->displayMonPalBuffer, 0xDAC6};
+    struct SpriteSheet sheet = {sStorage->tileBuffer, MON_PIC_SIZE, GFXTAG_DISPLAY_MON};
+    struct SpritePalette palette = {sStorage->displayMonPalBuffer, PALTAG_DISPLAY_MON};
     struct SpriteTemplate template = sSpriteTemplate_DisplayMon;
 
     for (i = 0; i < MON_PIC_SIZE; i++)
@@ -3941,8 +3941,8 @@ static void CreateDisplayMonSprite(void)
 
     if (sStorage->displayMonSprite == NULL)
     {
-        FreeSpriteTilesByTag(2);
-        FreeSpritePaletteByTag(0xDAC6);
+        FreeSpriteTilesByTag(GFXTAG_DISPLAY_MON);
+        FreeSpritePaletteByTag(PALTAG_DISPLAY_MON);
     }
 }
 
@@ -3970,7 +3970,7 @@ static void PrintDisplayMonInfo(void)
     u16 i;
     u16 y;
 
-    FillWindowPixelBuffer(0, PIXEL_FILL(1));
+    FillWindowPixelBuffer(WIN_DISPLAY_INFO, PIXEL_FILL(1));
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
     {
         for (i = 0, y = 0; i < 3; i++, y += 13)
@@ -3985,7 +3985,7 @@ static void PrintDisplayMonInfo(void)
             AddTextPrinterParameterized(0, 1, &sStorage->displayMonNameText[i * 36], (i == 2) ? 4 : 0, y, 0xff, NULL);
     }
 
-    CopyWindowToVram(0, COPYWIN_GFX);
+    CopyWindowToVram(WIN_DISPLAY_INFO, COPYWIN_GFX);
     if (sStorage->displayMonSpecies != SPECIES_NONE)
     {
         UpdateMonMarkingTiles(sStorage->displayMonMarkings, sStorage->markingComboTilesPtr);
@@ -4246,7 +4246,7 @@ static void UpdateBoxToSendMons(void)
 static void InitPokeStorageBg0(void)
 {
     SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(29));
-    LoadUserWindowBorderGfx(1, 2, BG_PLTT_ID(13));
+    LoadUserWindowBorderGfx(WIN_MESSAGE, 2, BG_PLTT_ID(13));
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 20, 17);
     CopyBgTilemapBufferToVram(0);
 }
@@ -4285,11 +4285,11 @@ static void PrintMessage(u8 id)
     }
 
     DynamicPlaceholderTextUtil_ExpandPlaceholders(sStorage->messageText, sMessages[id].text);
-    FillWindowPixelBuffer(1, PIXEL_FILL(1));
+    FillWindowPixelBuffer(WIN_MESSAGE, PIXEL_FILL(1));
     AddTextPrinterParameterized(1, 1, sStorage->messageText, 0, 2, 0xff, NULL);
-    DrawTextBorderOuter(1, 2, 14);
-    PutWindowTilemap(1);
-    CopyWindowToVram(1, COPYWIN_GFX);
+    DrawTextBorderOuter(WIN_MESSAGE, 2, 14);
+    PutWindowTilemap(WIN_MESSAGE);
+    CopyWindowToVram(WIN_MESSAGE, COPYWIN_GFX);
     ScheduleBgCopyTilemapToVram(0);
 }
 
@@ -4301,7 +4301,7 @@ static void ShowYesNoWindow(s8 cursorPos)
 
 static void ClearBottomWindow(void)
 {
-    ClearStdWindowAndFrameToTransparent(1, 0);
+    ClearStdWindowAndFrameToTransparent(WIN_MESSAGE, FALSE);
     ScheduleBgCopyTilemapToVram(0);
 }
 
@@ -5125,7 +5125,7 @@ static struct Sprite *CreateMonIconSprite(u16 species, u32 personality, s16 x, s
     struct SpriteTemplate template = sSpriteTemplate_MonIcon;
 
     species = GetIconSpecies(species, personality);
-    template.paletteTag = 0xDAC0 + gMonIconPaletteIndices[species];
+    template.paletteTag = PALTAG_MON_ICON_0 + gMonIconPaletteIndices[species];
     tileNum = TryLoadMonIconTiles(species);
     if (tileNum == 0xFFFF)
         return NULL;
@@ -5353,7 +5353,7 @@ static void LoadWallpaperGfx(u8 boxId, s8 direction)
     }
 
     wallpaperId = GetBoxWallpaper(sStorage->wallpaperLoadBoxId);
-    if (wallpaperId != 16)
+    if (wallpaperId != WALLPAPER_FRIENDS)
     {
         wallpaper = &sWallpapers[wallpaperId];
         LZ77UnCompWram(wallpaper->tilemap, sStorage->wallpaperTilemap);
@@ -5462,8 +5462,8 @@ static void InitBoxTitle(u8 boxId)
 
     u16 wallpaperId = GetBoxWallpaper(boxId);
 
-    sStorage->boxTitlePal[14] = sBoxTitleColors[wallpaperId][0];
-    sStorage->boxTitlePal[15] = sBoxTitleColors[wallpaperId][1];
+    sStorage->boxTitlePal[14] = sBoxTitleColors[wallpaperId][0]; // Shadow color
+    sStorage->boxTitlePal[15] = sBoxTitleColors[wallpaperId][1]; // Text Color
     LoadSpritePalettes(palettes);
     sStorage->wallpaperPalBits = 0x3f0;
 
@@ -7792,8 +7792,8 @@ static void CreateCursorSprites(void)
 
     LoadSpriteSheets(spriteSheets);
     LoadSpritePalettes(spritePalettes);
-    sStorage->cursorPalNums[0] = IndexOfSpritePaletteTag(0xDACA);
-    sStorage->cursorPalNums[1] = IndexOfSpritePaletteTag(0xDAC7);
+    sStorage->cursorPalNums[0] = IndexOfSpritePaletteTag(PALTAG_MISC_2); // White hand, normal
+    sStorage->cursorPalNums[1] = IndexOfSpritePaletteTag(PALTAG_MISC_1); // Yellow hand, when auto-action is on
 
     GetCursorCoordsByPos(sCursorArea, sCursorPosition, &x, &y);
     spriteId = CreateSprite(&sSpriteTemplate_Cursor, x, y, 6);
@@ -9512,7 +9512,7 @@ static u8 GetBoxWallpaper(u8 boxId)
 
 static void SetBoxWallpaper(u8 boxId, u8 wallpaperId)
 {
-    if (boxId < TOTAL_BOXES_COUNT && wallpaperId <= 16)
+    if (boxId < TOTAL_BOXES_COUNT && wallpaperId < WALLPAPER_COUNT)
         gPokemonStoragePtr->boxWallpapers[boxId] = wallpaperId;
 }
 
