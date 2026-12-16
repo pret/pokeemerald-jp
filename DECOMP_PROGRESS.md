@@ -100,11 +100,11 @@
 ## 按模块复核的结果
 
 - 第 214 项 `src/intro.c` 的固拉多演出、烈空坐攻击和标题字母动画已还原为 C。三个函数共 1,692 字节，代码和只读数据的 809 处重定位目标均匹配。固拉多切换场景时的 Thumb 回调指针为 0x0816E085。盖欧卡演出 `Task_Scene3_Kyogre`（0x0816E13C–0x0816E4B8）也已还原为 C。保留调色板索引、短条件跳转和云层回调指针 0x0816E66D。
-- 第 30 项 `src/berry_crush.c` 最后三个裸函数 `PrintCrushingResults`、`Task_ShowRankings` 和 `Cmd_TabulateResults` 已还原为 C。保留日版字体、数字列宽和 13 像素行距。成绩计算函数末尾两字节由编译器自然对齐。排名循环使用 u16 计数器，每次递增后截断到 u8，已移除最后一处空约束。已核验全部 256 种按键速度小数输入、750 处重定位和凯那市排名牌调用链。
+- 第 30 项 `src/berry_crush.c` 最后三个裸函数 `PrintCrushingResults`、`Task_ShowRankings` 和 `Cmd_TabulateResults` 已还原为 C。保留日版字体、数字列宽和 13 像素行距。成绩计算函数末尾两字节由编译器自然对齐。排名循环使用 u16 计数器，每次递增后截断到 u8，已移除最后一处空约束。`Task_ShowRankings`（0x08021FC0）的按键速度换算已去除空循环，保留条件分支的花括号以匹配日版指令。已核验全部 256 种按键速度小数输入、750 处重定位和凯那市排名牌调用链。
 - 第 46 项 `src/battle_gfx_sfx_util.c` 最后一处裸函数 `BattleLoadSubstituteOrMonSpriteGfx`（0x0805E3F8–0x0805E510）已还原为 C。日版按位置选择正面或背面图，逐帧读取源指针并用 DMA3 复制三次，再加载调色板。显式检查循环结束条件，避免 agbcc 将调色板地址提前加载到循环外。两张图、调色板、全部代码和 531 处重定位均匹配。
 - 第 193 项 `src/battle_message.c` 最后一处裸函数 `SetPPNumbersPaletteInMoveSelection`（0x0814FB80–0x0814FBFC）已还原为 C。读取第一种颜色后，调色板指针改指向写入槽位，使 agbcc 分别加载 0x08D85604 和 0x08D85606 两个地址。已核验调色板全部 16 种颜色、四种 PP 状态的颜色对和对象的 923 处重定位。
 - 第 239 项 `src/battle_dome.c` 最后一个裸函数 `Task_ShowTourneyTree`（0x08193E00–0x08194490）已还原为 C。日版使用单一取消按钮和 64 像素姓名列。对象的 1,343 处重定位目标均匹配，四个回调指针的 Thumb 标志经链接后逐项核验。
-- 第 92 项 `src/title_screen.c` 的 20 个函数均已还原为 C。`Task_TitleScreenPhase2`（0x080AA528–0x080AA650）保留日版标志的横纵双轴滚动。用单次执行的循环组织每个坐标的两次寄存器写入，整个对象的代码、只读数据及 229 处重定位目标与转换前一致。
+- 第 92 项 `src/title_screen.c` 的 20 个函数均已还原为 C。`Task_TitleScreenPhase2`（0x080AA528–0x080AA650）保留日版标志的横纵双轴滚动。横坐标的两次寄存器写入仍使用单次循环，纵坐标已改为连续写入。整个对象的代码、只读数据及 229 处重定位目标与转换前一致。
 - 第 43 项 `src/battle_script_commands.c` 最后一处裸汇编 `Cmd_trymirrormove`（0x0804FD70–0x0804FED8）已还原为 C。沿用 US 的招式选择流程，用单次执行的循环组织招式筛选和读取，使 agbcc 保留 `gBattleStruct` 的地址。整个对象的代码、只读数据和 4,080 处重定位目标均与转换前一致。
 - 第 245 项 `src/frontier_util.c` 最后一处裸汇编 `FactoryPrintStreak`（0x081A2844–0x081A2924）已还原为 C。日版按图块坐标放置标签、连胜数和租借次数。整个对象的代码、只读数据及 812 处重定位目标与转换前一致。
 - 第 244 项 `src/apprentice.c` 最后一处裸汇编 `InitQuestionData`（0x081A0C9C–0x081A0EBC）已还原为 C。招式和道具问题共用队伍槽位与物种索引变量。整个对象的代码、只读数据及 595 处重定位目标与转换前一致。

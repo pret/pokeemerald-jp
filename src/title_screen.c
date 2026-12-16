@@ -791,12 +791,9 @@ static void Task_TitleScreenPhase2(u8 taskId)
         SetGpuReg(REG_OFFSET_BG2X_L, pos);
         SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
     } while (0);
-    do
-    {
-        pos = gTasks[taskId].tBg2Y * 256;
-        SetGpuReg(REG_OFFSET_BG2Y_L, pos);
-        SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
-    } while (0);
+    pos = gTasks[taskId].tBg2Y * 256;
+    SetGpuReg(REG_OFFSET_BG2Y_L, pos);
+    SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
 
     gTasks[taskId].data[5] = 15; // Unused
     gTasks[taskId].data[6] = 6;  // Unused

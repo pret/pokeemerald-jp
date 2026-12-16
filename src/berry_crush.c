@@ -1832,8 +1832,6 @@ static void Task_ShowRankings(u8 taskId)
             {
                 if (((tPressingSpeeds(i) & 0xFF) >> (7 - j)) & 1)
                 {
-                    // Keep agbcc from hoisting the shift count out of this loop.
-                    do {} while (0);
                     score += sPressingSpeedConversionTable[j];
                 }
             }
