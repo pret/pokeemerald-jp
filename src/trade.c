@@ -127,7 +127,7 @@ enum {
     GFXTAG_CHOOSE_PKMN_L,
     GFXTAG_CHOOSE_PKMN_M,
     GFXTAG_CHOOSE_PKMN_R,
-    GFXTAG_CHOOSE_PKMN_EMPTY_1, // 6 sprites to cover the full bottom bar, but only first 3 are needed
+    GFXTAG_CHOOSE_PKMN_EMPTY_1, // 6 sprites cover the full bottom bar
     GFXTAG_CHOOSE_PKMN_EMPTY_2,
     GFXTAG_CHOOSE_PKMN_EMPTY_3,
     NUM_MENU_TEXT_SPRITES
@@ -164,16 +164,14 @@ struct InGameTrade {
 
 static EWRAM_DATA u8 *sMenuTextTileBuffer = NULL;
 
-// Bytes 0-2 are used for the player's name text
-// Bytes 3-5 are used for the partner's name text
-// Byte 6 is used for the Cancel text
-// Bytes 7-12 are used for the Choose a Pokémon text
-// See the corresponding GFXTAGs in src/data/trade.h
+// Each entry points to 256 bytes of tiles for one menu text sprite.
+// Entries 0-2 hold the player's name, 3-5 the partner's name,
+// 6 the Cancel text, and 7-12 the Choose a Pokémon text.
 static EWRAM_DATA u8 *sMenuTextTileBuffers[NUM_MENU_TEXT_SPRITES] = {NULL};
 
 EWRAM_DATA struct Mail gTradeMail[PARTY_SIZE] = {0};
 EWRAM_DATA u8 gSelectedTradeMonPositions[2] = {0};
-static EWRAM_DATA struct TradeMenu {
+static EWRAM_DATA struct {
     u8 bg2hofs;
     u8 bg3hofs;
     u8 filler_2[38];
@@ -609,7 +607,7 @@ static void CB2_CreateTradeMenu(void)
             gMain.state++;
         break;
     case 12:
-        // Create player's name text sprites (JP inlines the 8px-font centering)
+        // Create player's name text sprites
         nameLen = StringLength(gSaveBlock2Ptr->playerName);
         xPos = 76 - nameLen * 4;
         for (i = 0; i < NUM_PLAYER_NAME_SPRITES; i++)
@@ -636,7 +634,7 @@ static void CB2_CreateTradeMenu(void)
         temp.tileTag += GFXTAG_CANCEL_L;
         CreateSprite(&temp, 224, 152, 1);
 
-        // Create Choose a Pokémon text sprites (JP creates all 6)
+        // Create Choose a Pokémon text sprites
         for (i = 0; i < NUM_CHOOSE_PKMN_SPRITES; i++)
         {
             temp = sSpriteTemplate_MenuText;
@@ -800,7 +798,7 @@ static void CB2_ReturnToTradeMenu(void)
             gMain.state++;
         break;
     case 12:
-        // Create player's name text sprites (JP inlines the 8px-font centering)
+        // Create player's name text sprites
         nameLen = StringLength(gSaveBlock2Ptr->playerName);
         xPos = 76 - nameLen * 4;
         for (i = 0; i < NUM_PLAYER_NAME_SPRITES; i++)
@@ -827,7 +825,7 @@ static void CB2_ReturnToTradeMenu(void)
         temp.tileTag += GFXTAG_CANCEL_L;
         CreateSprite(&temp, 224, 152, 1);
 
-        // Create Choose a Pokémon text sprites (JP creates all 6)
+        // Create Choose a Pokémon text sprites
         for (i = 0; i < NUM_CHOOSE_PKMN_SPRITES; i++)
         {
             temp = sSpriteTemplate_MenuText;
@@ -2721,12 +2719,12 @@ static void SetTradeBGAffine(void)
     struct BgAffineDstData affine;
 
     DoBgAffineSet(&affine, sTradeAnim->texX * 0x100, sTradeAnim->texY * 0x100, sTradeAnim->scrX, sTradeAnim->scrY, sTradeAnim->sXY, sTradeAnim->sXY, sTradeAnim->alpha);
-    SetGpuReg(REG_OFFSET_BG2PA, (u16)affine.pa);
-    SetGpuReg(REG_OFFSET_BG2PB, (u16)affine.pb);
-    SetGpuReg(REG_OFFSET_BG2PC, (u16)affine.pc);
-    SetGpuReg(REG_OFFSET_BG2PD, (u16)affine.pd);
-    SetGpuReg(REG_OFFSET_BG2X_L, (u16)affine.dx);
-    SetGpuReg(REG_OFFSET_BG2Y_L, (u16)affine.dy);
+    SetGpuReg(REG_OFFSET_BG2PA, affine.pa);
+    SetGpuReg(REG_OFFSET_BG2PB, affine.pb);
+    SetGpuReg(REG_OFFSET_BG2PC, affine.pc);
+    SetGpuReg(REG_OFFSET_BG2PD, affine.pd);
+    SetGpuReg(REG_OFFSET_BG2X_L, affine.dx);
+    SetGpuReg(REG_OFFSET_BG2Y_L, affine.dy);
 }
 
 static void SetTradeGpuRegs(void)
