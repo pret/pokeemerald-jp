@@ -1,4 +1,5 @@
 
+@ Slateport Market sale
 gPokeNewsTextSlateport_Upcoming::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"
@@ -42,6 +43,7 @@ gPokeNewsTextSlateport_Ending::
 	.string "いじょう\n"
 	.string "“ポケモン　ニュース”でした$"
 
+@ Game Corner special rate
 gPokeNewsTextGameCorner_Upcoming::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"
@@ -82,6 +84,7 @@ gPokeNewsTextGameCorner_Ending::
 	.string "いじょう\n"
 	.string "“ポケモン　ニュース”でした$"
 
+@ Lilycove Department Store sale
 gPokeNewsTextLilycove_Upcoming::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"
@@ -120,6 +123,7 @@ gPokeNewsTextLilycove_Ending::
 	.string "いじょう\n"
 	.string "“ポケモン　ニュース”でした$"
 
+@ Blend Master visit
 gPokeNewsTextBlendMaster_Upcoming::
 	.string "こんにちは\n"
 	.string "“ポケモン　ニュース”の　じかんです\p"
