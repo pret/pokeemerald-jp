@@ -3386,7 +3386,7 @@ static void Cmd_getexp(void)
                         // check if the Pokémon doesn't belong to the player
                         if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER && gBattleStruct->expGetterMonId >= 3)
                         {
-                            i = STRINGID_EMPTYSTRING4;
+                            i = STRINGID_EXPGAINEDNOBONUS;
                         }
                         else
                         {
@@ -3396,7 +3396,7 @@ static void Cmd_getexp(void)
                     }
                     else
                     {
-                        i = STRINGID_EMPTYSTRING4;
+                        i = STRINGID_EXPGAINEDNOBONUS;
                     }
 
                     // get exp getter battler
@@ -3415,7 +3415,7 @@ static void Cmd_getexp(void)
                     }
 
                     // JP combines the nickname-with-prefix placeholder and the
-                    // 'gained a boosted' string into a single text buffer.
+                    // normal or boosted EXP particle into one text buffer.
                     gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN;
                     gBattleTextBuff1[1] = B_BUFF_MON_NICK_WITH_PREFIX;
                     gBattleTextBuff1[2] = gBattleStruct->expGetterBattlerId;
