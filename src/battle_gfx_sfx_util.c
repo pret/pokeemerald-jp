@@ -1027,142 +1027,57 @@ void HandleSpeciesGfxDataChange(u8 battlerAtk, u8 battlerDef, bool8 castform)
     }
 }
 
-__attribute__((naked)) void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
+void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0805E4B4\n\t"
-        "	bl IsContest\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805E414\n\t"
-        "	movs r4, #0\n\t"
-        "	b _0805E41E\n\t"
-        "_0805E414:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_0805E41E:\n\t"
-        "	bl IsContest\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805E430\n\t"
-        "	ldr r0, _0805E42C\n\t"
-        "	b _0805E43E\n\t"
-        "	.align 2, 0\n\t"
-        "_0805E42C: .4byte gSubstituteDollBackGfx\n\t"
-        "_0805E430:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805E458\n\t"
-        "	ldr r0, _0805E450\n\t"
-        "_0805E43E:\n\t"
-        "	ldr r1, _0805E454\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	b _0805E46A\n\t"
-        "	.align 2, 0\n\t"
-        "_0805E450: .4byte gSubstituteDollFrontGfx\n\t"
-        "_0805E454: .4byte gMonSpritesGfxPtr\n\t"
-        "_0805E458:\n\t"
-        "	ldr r0, _0805E4A0\n\t"
-        "	ldr r1, _0805E4A4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl LZDecompressVram\n\t"
-        "_0805E46A:\n\t"
-        "	movs r3, #1\n\t"
-        "	lsls r6, r5, #4\n\t"
-        "	ldr r0, _0805E4A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	ldr r2, _0805E4A8\n\t"
-        "	ldr r5, _0805E4AC\n\t"
-        "_0805E47A:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r3, #0xb\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	str r5, [r2, #8]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _0805E47A\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r6, r0\n\t"
-        "	ldr r0, _0805E4B0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	b _0805E502\n\t"
-        "	.align 2, 0\n\t"
-        "_0805E4A0: .4byte gSubstituteDollBackGfx\n\t"
-        "_0805E4A4: .4byte gMonSpritesGfxPtr\n\t"
-        "_0805E4A8: .4byte 0x040000D4\n\t"
-        "_0805E4AC: .4byte 0x84000200\n\t"
-        "_0805E4B0: .4byte gSubstituteDollPal\n\t"
-        "_0805E4B4:\n\t"
-        "	bl IsContest\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805E502\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805E4EC\n\t"
-        "	ldr r1, _0805E4E4\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0805E4E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl BattleLoadOpponentMonSpriteGfx\n\t"
-        "	b _0805E502\n\t"
-        "	.align 2, 0\n\t"
-        "_0805E4E4: .4byte gBattlerPartyIndexes\n\t"
-        "_0805E4E8: .4byte gEnemyParty\n\t"
-        "_0805E4EC:\n\t"
-        "	ldr r1, _0805E508\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0805E50C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl BattleLoadPlayerMonSpriteGfx\n\t"
-        "_0805E502:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805E508: .4byte gBattlerPartyIndexes\n\t"
-        "_0805E50C: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 position;
+    s32 i;
+    u16 palOffset;
+    register u32 palBase asm("r6");
+    register void **sprites asm("r0");
+    void *volatile *slot;
+    register const u32 *pal asm("r0");
+
+    if (!loadMonSprite)
+    {
+        if (IsContest())
+            position = B_POSITION_PLAYER_LEFT;
+        else
+            position = GetBattlerPosition(battler);
+
+        if (IsContest())
+            LZDecompressVram(gSubstituteDollBackGfx, gMonSpritesGfxPtr->sprites.ptr[position]);
+        else if (GetBattlerSide(battler) != B_SIDE_PLAYER)
+            LZDecompressVram(gSubstituteDollFrontGfx, gMonSpritesGfxPtr->sprites.ptr[position]);
+        else
+            LZDecompressVram(gSubstituteDollBackGfx, gMonSpritesGfxPtr->sprites.ptr[position]);
+
+        // JP reads the sprite pointer for each DMA copy and loads the palette afterward.
+        i = 1;
+        palBase = PLTT_ID(battler);
+        sprites = gMonSpritesGfxPtr->sprites.ptr;
+        asm("" : "+r"(sprites) : "r"(i), "r"(palBase), "r"(battler));
+        slot = sprites + position;
+        for (; i < 4; i++)
+        {
+            void *src = *slot;
+            DmaCopy32Defvars(3, src, (u8 *)src + MON_PIC_SIZE * i, MON_PIC_SIZE);
+        }
+
+        palOffset = OBJ_PLTT_OFFSET + palBase;
+        pal = gSubstituteDollPal;
+        asm("" : "+r"(pal) : "r"(palOffset));
+        LoadCompressedPalette(pal, palOffset, PLTT_SIZE_4BPP);
+    }
+    else
+    {
+        if (!IsContest())
+        {
+            if (GetBattlerSide(battler) != B_SIDE_PLAYER)
+                BattleLoadOpponentMonSpriteGfx(&gEnemyParty[gBattlerPartyIndexes[battler]], battler);
+            else
+                BattleLoadPlayerMonSpriteGfx(&gPlayerParty[gBattlerPartyIndexes[battler]], battler);
+        }
+    }
 }
 
 void LoadBattleMonGfxAndAnimate(u8 battler, bool8 loadMonSprite, u8 spriteId)
