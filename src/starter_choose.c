@@ -572,15 +572,10 @@ static void CreateStarterPokemonLabel(u8 selection)
     u8 speciesName[12];
     struct WindowTemplate winTemplate;
     const u8 *categoryName;
-    u16 species;
-    u8 i;
-    u8 count;
-    u8 labelLeft;
-    u8 labelRight;
-    u8 labelTop;
-    u8 labelBottom;
+    u8 i, count;
+    u8 labelLeft, labelRight, labelTop, labelBottom;
+    u16 species = GetStarterPokemon(selection);
 
-    species = GetStarterPokemon(selection);
     categoryName = GetPokedexCategoryName(SpeciesToNationalPokedexNum(species));
 
     for (i = 0, count = 0; categoryName[i] != '\0' && i <= 4; i++, count++)

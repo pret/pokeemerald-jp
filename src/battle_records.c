@@ -32,8 +32,6 @@ static void CB2_ShowTrainerHillRecords(void);
 EWRAM_DATA u8 gRecordsWindowId = 0;
 EWRAM_DATA static u8 *sTilemapBuffer = NULL;
 
-// JP keeps the trainer-hill window graphics and window templates in ROM.
-
 static const u32 sTrainerHillWindowTileset[] = INCGFX_U32("graphics/trainer_hill/records_window.png", ".4bpp");
 static const u16 sTrainerHillWindowPalette[] = INCGFX_U16("graphics/trainer_hill/records_window.png", ".gbapal");
 static const u32 sTrainerHillWindowTilemap[] = INCBIN_U32("graphics/trainer_hill/records_window.bin");
@@ -66,7 +64,7 @@ static const struct WindowTemplate sTrainerHillRecordsWindowTemplates[] =
         .bg = 0,
         .tilemapLeft = 2,
         .tilemapTop = 1,
-        .width = 27, // JP window is one tile wider than US.
+        .width = 27,
         .height = 18,
         .paletteNum = 15,
         .baseBlock = 20

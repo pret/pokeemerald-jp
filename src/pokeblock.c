@@ -734,8 +734,12 @@ static void UpdatePokeblockList(void)
 
 static void PutPokeblockListMenuString(u8 *dst, u16 pkblId)
 {
+    u8 *txtPtr;
+
     memset(dst, CHAR_SPACE, sizeof(sPokeblockMenu->menuItemsStrings[0]));
-    *StringCopy(dst, gPokeblockNames[gSaveBlock1Ptr->pokeblocks[pkblId].color]) = CHAR_SPACE;
+    txtPtr = StringCopy(dst, gPokeblockNames[gSaveBlock1Ptr->pokeblocks[pkblId].color]);
+    *txtPtr = CHAR_SPACE;
+
     ConvertIntToDecimalStringN(gStringVar1, GetHighestPokeblocksFlavorLevel(&gSaveBlock1Ptr->pokeblocks[pkblId]), STR_CONV_MODE_LEFT_ALIGN, 3);
     StringExpandPlaceholders(dst + 9, gText_LvVar1);
 }
