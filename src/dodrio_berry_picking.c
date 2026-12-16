@@ -539,14 +539,17 @@ static const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 // difficulty of the players sharing that column is used.
 // This table is used to skip that check, and instead automatically use the
 // difficulty of the only player who can use the column.
-// The Japanese version keeps column 6 instead of column 7 in the last row.
 static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
 {
     {5},
     {4, 6},
     {3, 5, 7},
     {2, 4, 6, 8},
-    {1, 3, 5, 6, 9},
+#ifndef BUGFIX
+    {1, 3, 5, 6, 9}, // BUG: Column 6 is shared, 7 is not. As a result, the player in column 7 will have their difficulty influenced by their neighbors
+#else
+    {1, 3, 5, 7, 9},
+#endif
 };
 
 // Duplicate and unused gfx.
@@ -2328,7 +2331,12 @@ static u8 GetNewBerryId(u8 playerId, u8 column)
     u8 middlePlayer = sDodrioNeighborMap[numPlayersIdx][playerId][1];
     u8 rightPlayer = sDodrioNeighborMap[numPlayersIdx][playerId][2];
 
+#ifdef UBFIX
+    // The five-player row has no zero terminator.
+    for (i = 0; i < MAX_RFU_PLAYERS && sUnsharedColumns[numPlayersIdx][i] != 0; i++)
+#else
     for (i = 0; sUnsharedColumns[numPlayersIdx][i] != 0; i++)
+#endif
     {
         // If only one player can use this column, just use their difficulty
         if (column == sUnsharedColumns[numPlayersIdx][i])
@@ -2919,6 +2927,8 @@ void IsDodrioInParty(void)
     gSpecialVar_Result = FALSE;
 }
 
+#define NUM_RECORD_TYPES 3
+
 void ShowDodrioBerryPickingRecords(void)
 {
     u8 taskId = CreateTask(Task_ShowDodrioBerryPickingRecords, 0);
@@ -2935,8 +2945,6 @@ static const struct WindowTemplate sWindowTemplates_Records =
     .paletteNum = 15,
     .baseBlock = 0x1,
 };
-
-#define NUM_RECORD_TYPES 3
 
 static const u8 *const sRecordsTexts[NUM_RECORD_TYPES] = {gText_BerriesPicked, gText_BestScore, gText_BerriesInRowFivePlayers};
 static const u8 sRecordNumMaxDigits[NUM_RECORD_TYPES] = {4, 7, 4};
@@ -3941,9 +3949,6 @@ static u32 DoDodrioIntroAnim(struct Sprite *sprite)
 #undef sUnused2
 #undef sUnused3
 
-#undef FRAMES_PER_STATE
-#undef NUM_INTRO_PICK_STATES
-
 static void FreeDodrioSprites(u8 numPlayers)
 {
     u8 i;
@@ -4549,8 +4554,6 @@ struct
     {GFXFUNC_IDLE,               GfxIdle},
 };
 
-static const u8 sRankingOrder[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 4 };
-
 static void SetGfxFuncById(u8 funcId)
 {
     u8 i;
@@ -4681,10 +4684,8 @@ static void PrintRankedScores(u8 numPlayers_)
     u8 *name;
     u32 numWidth;
     u8 numString[32];
-    u8 playersByRanking[MAX_RFU_PLAYERS];
+    u8 playersByRanking[MAX_RFU_PLAYERS] = {0, 1, 2, 3, 4};
     struct DodrioGame_ScoreResults temp, scoreResults[MAX_RFU_PLAYERS];
-
-    memcpy(playersByRanking, sRankingOrder, MAX_RFU_PLAYERS); // JP copies the initial order from ROM
 
     // Get all players scores and rankings
     for (i = 0; i < numPlayers; i++)
@@ -4724,18 +4725,16 @@ static void PrintRankedScores(u8 numPlayers_)
         u8 colorsId = COLORID_GRAY;
         u8 playerId = playersByRanking[i];
         u32 points = scoreResults[playerId].score;
-        u8 y;
-        const u16 *yp;
 
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, sRankingTexts[scoreResults[playerId].ranking], 8, (y = *(const u8 *)(yp = &sRankingYCoords[0], yp + i)), TEXT_SKIP_DRAW, NULL); // JP reads the low byte of the u16 table
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, sRankingTexts[scoreResults[playerId].ranking], 8, sRankingYCoords[i], TEXT_SKIP_DRAW, NULL);
         if (playerId == GetMultiplayerId())
             colorsId = COLORID_BLUE;
         name = GetPlayerName(playerId);
-        AddTextPrinterParameterized3(sGfx->windowIds[1], FONT_SMALL, 28, y, sTextColorTable[colorsId], TEXT_SKIP_DRAW, name);
+        AddTextPrinterParameterized3(sGfx->windowIds[1], FONT_SMALL, 28, sRankingYCoords[i], sTextColorTable[colorsId], TEXT_SKIP_DRAW, name);
         ConvertIntToDecimalStringN(numString, points, STR_CONV_MODE_LEFT_ALIGN, 7);
         numWidth = GetStringWidth(FONT_SMALL, numString, -1);
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, numString, (u8)(145 - numWidth), y, TEXT_SKIP_DRAW, NULL);
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, gText_SpacePoints, 155, y, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, numString, 145 - numWidth, sRankingYCoords[i], TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, gText_SpacePoints, 155, sRankingYCoords[i], TEXT_SKIP_DRAW, NULL);
     }
 }
 

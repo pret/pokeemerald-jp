@@ -172,7 +172,7 @@ struct PokemonJump_Player
     u16 prevMonState;
     int jumpState;
     bool32 funcFinished;
-    u8 name[8];
+    u8 name[PLAYER_NAME_LENGTH + 1];
 };
 
 struct PokemonJumpGfx

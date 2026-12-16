@@ -1162,14 +1162,10 @@ static void SetNamesAndTextSpeed(struct BerryCrushGame *game)
         game->players[i].name[PLAYER_NAME_LENGTH] = EOS;
     }
 
-    if (i <= MAX_RFU_PLAYERS - 1)
+    for (; i < MAX_RFU_PLAYERS; i++)
     {
-        do
-        {
-            memset(game->players[i].name, 1, PLAYER_NAME_LENGTH);
-            game->players[i].name[PLAYER_NAME_LENGTH] = EOS;
-            i++;
-        } while (i <= MAX_RFU_PLAYERS - 1);
+        memset(game->players[i].name, 1, PLAYER_NAME_LENGTH);
+        game->players[i].name[PLAYER_NAME_LENGTH] = EOS;
     }
 
     switch (gSaveBlock2Ptr->optionsTextSpeed)
