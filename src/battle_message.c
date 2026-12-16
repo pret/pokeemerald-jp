@@ -2951,65 +2951,32 @@ void BattlePutTextOnWindow(const u8 *text, u8 windowId)
     AddTextPrinter(&printerTemplate, speed, NULL);
 }
 
-// agbcc combines the two palette base addresses. JP loads gPPTextPalette + 2 separately.
-__attribute__((naked)) void SetPPNumbersPaletteInMoveSelection(void)
+void SetPPNumbersPaletteInMoveSelection(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0814FBE0\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r1, r2, #9\n\t"
-        "	ldr r0, _0814FBE4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0814FBE8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl GetCurrentPPToMaxPPState\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r5, _0814FBEC\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r2, _0814FBF0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0xb8\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldr r1, _0814FBF4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r5, #0xb6\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldr r4, _0814FBF8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	subs r4, #2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0814FBE0: .4byte gActiveBattler\n\t"
-        "_0814FBE4: .4byte gBattleBufferA + 4\n\t"
-        "_0814FBE8: .4byte gMoveSelectionCursor\n\t"
-        "_0814FBEC: .4byte gPlttBufferUnfaded\n\t"
-        "_0814FBF0: .4byte gPPTextPalette\n\t"
-        "_0814FBF4: .4byte gPPTextPalette + 2\n\t"
-        "_0814FBF8: .4byte gPlttBufferFaded + 0xB8\n\t"
-        ".syntax divided\n\t"
-    );
+    struct ChooseMoveStruct *chooseMoveStruct = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+    register const u16 *palPtr asm("r2");
+    u16 *dst;
+    register const u16 *color asm("r1");
+    u16 value;
+    u32 offset;
+    u8 var = GetCurrentPPToMaxPPState(chooseMoveStruct->currentPP[gMoveSelectionCursor[gActiveBattler]],
+                         chooseMoveStruct->maxPP[gMoveSelectionCursor[gActiveBattler]]);
+
+    dst = gPlttBufferUnfaded;
+    offset = var * PLTT_SIZEOF(2);
+
+    // JP loads the second color from a separate base two bytes past gPPTextPalette.
+    palPtr = gPPTextPalette;
+    asm("" : "+r"(palPtr) : "r"(dst), "r"(offset));
+    color = (const u16 *)(offset + (u32)palPtr);
+    asm("" : "+r"(color));
+    value = *color;
+    dst[BG_PLTT_ID(5) + 12] = value;
+    value = *(const u16 *)((const u8 *)(gPPTextPalette + 1) + offset);
+    dst[BG_PLTT_ID(5) + 11] = value;
+
+    CpuCopy16(&gPlttBufferUnfaded[BG_PLTT_ID(5) + 12], &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
+    CpuCopy16(&gPlttBufferUnfaded[BG_PLTT_ID(5) + 11], &gPlttBufferFaded[BG_PLTT_ID(5) + 11], PLTT_SIZEOF(1));
 }
 
 u8 GetCurrentPPToMaxPPState(u8 currentPP, u8 maxPP)
