@@ -1461,8 +1461,8 @@ static void CB_ProcessMenuInput(void)
             // Selected Pokémon in player's party
             DrawTextBorderOuter(1, 1, 14);
             FillWindowPixelBuffer(1, PIXEL_FILL(1));
-            PrintMenuActionTextsAtTop(1, FONT_NORMAL, 16, 2, sSelectTradeMonActions);
-            InitMenuNormal(1, 1, 0, 2, 0x10, 2, 0); // JP: InitMenuInUpperLeftCornerNormal
+            PrintMenuActionTextsAtTop(1, FONT_NORMAL, 16, ARRAY_COUNT(sSelectTradeMonActions), sSelectTradeMonActions);
+            InitMenuNormal(1, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(sSelectTradeMonActions), 0);
             PutWindowTilemap(1);
             CopyWindowToVram(1, COPYWIN_FULL);
             sTradeMenu->callbackId = CB_SELECTED_MON;

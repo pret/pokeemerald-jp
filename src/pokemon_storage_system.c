@@ -3984,6 +3984,7 @@ static void LoadDisplayMonGfx(u16 species, u32 pid)
 
 static void PrintDisplayMonInfo(void)
 {
+    const u32 textOffset = offsetof(struct PokemonStorageSystemData, displayMonNameText);
     u16 i;
     u16 y;
 
@@ -3991,15 +3992,19 @@ static void PrintDisplayMonInfo(void)
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
     {
         for (i = 0, y = 0; i < 3; i++, y += 13)
-            AddTextPrinterParameterized(0, 1, &sStorage->displayMonNameText[i * 36], (i == 2) ? 4 : 0, y, 0xff, NULL);
+            AddTextPrinterParameterized(WIN_DISPLAY_INFO, FONT_NORMAL,
+                                        (u8 *)sStorage + textOffset + i * sizeof(sStorage->displayMonNameText),
+                                        (i == 2) ? 4 : 0, y, TEXT_SKIP_DRAW, NULL);
 
-        AddTextPrinterParameterized(0, 0, sStorage->displayMonItemName, 0, y + 2, 0xff, NULL);
+        AddTextPrinterParameterized(WIN_DISPLAY_INFO, FONT_SMALL, sStorage->displayMonItemName, 0, y + 2, TEXT_SKIP_DRAW, NULL);
     }
     else
     {
-        AddTextPrinterParameterized(0, 0, sStorage->displayMonItemName, 0, 0, 0xff, NULL);
+        AddTextPrinterParameterized(WIN_DISPLAY_INFO, FONT_SMALL, sStorage->displayMonItemName, 0, 0, TEXT_SKIP_DRAW, NULL);
         for (i = 0, y = 15; i < 3; i++, y += 13)
-            AddTextPrinterParameterized(0, 1, &sStorage->displayMonNameText[i * 36], (i == 2) ? 4 : 0, y, 0xff, NULL);
+            AddTextPrinterParameterized(WIN_DISPLAY_INFO, FONT_NORMAL,
+                                        (u8 *)sStorage + textOffset + i * sizeof(sStorage->displayMonNameText),
+                                        (i == 2) ? 4 : 0, y, TEXT_SKIP_DRAW, NULL);
     }
 
     CopyWindowToVram(WIN_DISPLAY_INFO, COPYWIN_GFX);
