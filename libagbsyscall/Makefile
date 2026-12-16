@@ -123,10 +123,14 @@ C_OBJS := $(addprefix $(C_OBJ_DIR)/,$(addsuffix .o,$(C_SYSCALLS)))
 
 all: $(C_OBJ_DIR)/$(LIB)
 
-$(C_OBJ_DIR)/$(LIB): $(C_OBJS)
-	$(AR) $(ARFLAGS) $@ $^
+# Recreate the archive so removed C replacements fall back to the BIOS wrappers.
+$(C_OBJ_DIR)/$(LIB): $(C_OBJS) libagbsyscall.c Makefile
+	@mkdir -p $(C_OBJ_DIR)
+	$(RM) $@
+	$(AR) $(ARFLAGS) $@ $(C_OBJS)
 
-$(C_OBJS): $(C_OBJ_DIR)/%.o: libagbsyscall.c Makefile ../include/gba/types.h ../include/gba/multiboot.h ../include/gba/syscall.h $(CC1)
+$(C_OBJS): $(C_OBJ_DIR)/%.o: libagbsyscall.c Makefile ../include/gba/types.h ../include/gba/multiboot.h ../include/gba/syscall.h \
+                             ../tools/agbcc/include/stdint.h ../tools/agbcc/include/limits.h $(CC1)
 	@mkdir -p $(C_OBJ_DIR)
 	@$(CPP) $(CPPFLAGS) -DL_$* $< | $(CC1) $(AGBCC_FLAGS) -o - - | cat - <(echo -e ".text\n\t.align\t2, 0") | $(AS) $(ASFLAGS) --defsym MODERN=0 -o $@ -
 endif
