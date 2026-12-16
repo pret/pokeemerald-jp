@@ -197,11 +197,11 @@ static const u32 sUnusedPokenavConditionMenu_Gfx[] = INCGFX_U32("graphics/pokena
 // JP retains bit 15 in three palette colors.
 static const u16 sUnusedPokenavConditionSearch_Pal[] =
 {
-    RGB(0, 28, 0) | 0x8000, RGB(31, 31, 31) | 0x8000, RGB(10, 10, 9), RGB(31, 18, 11),
+    RGB(0, 28, 0) | RGB_ALPHA, RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(31, 18, 11),
     RGB(31, 8, 4), RGB(22, 0, 0), RGB(24, 22, 31), RGB(13, 10, 27),
     RGB(10, 8, 20), RGB(31, 21, 20), RGB(30, 13, 13), RGB(25, 9, 8),
     RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(30, 24, 6), RGB(31, 31, 31) | 0x8000, RGB(10, 10, 9), RGB(18, 31, 12),
+    RGB(30, 24, 6), RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(18, 31, 12),
     RGB(4, 24, 13), RGB(9, 17, 7), RGB(30, 24, 6), RGB(31, 29, 12),
     RGB(28, 18, 0), RGB(25, 25, 24), RGB(19, 19, 19), RGB(15, 15, 16),
     RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),

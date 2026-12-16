@@ -704,13 +704,10 @@ static const u16 sBerryMasterWifePhrases[][2] = {
 };
 
 static const u16 sTriangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/triangle_cursor.png", ".gbapal");
-
 const u16 gEasyChatRectangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/rectangle_cursor.png", ".gbapal");
-
 static const u32 sTriangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/triangle_cursor.png", ".4bpp");
-
 // JP retains this unused palette between the Easy Chat cursor graphics.
-const u16 gEasyChatUnusedCursor_Pal[] = INCGFX_U16("graphics/easy_chat/unused_cursor.pal", ".gbapal");
+static const u16 sUnusedCursor_Pal[] = INCGFX_U16("graphics/easy_chat/unused_cursor.pal", ".gbapal");
 const u32 gEasyChatRectangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/rectangle_cursor.png", ".4bpp.lz");
 
 static const u32 sScrollIndicator_Gfx[] = INCGFX_U32("graphics/easy_chat/scroll_indicator.png", ".4bpp");
