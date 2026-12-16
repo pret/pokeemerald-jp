@@ -2190,7 +2190,7 @@ static void UNUSED DrawMonIconAtPos(u8 windowId, u16 speciesId, u32 personality,
 
 ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
 
-// Table of move info icon offsets in the JP menu-info graphic.
+// Table of move info icon offsets in graphics/interface/menu_info.png
 static const struct MenuInfoIcon sMenuInfoIcons[] =
 {   // { width, height, offset }
     { 12, 12, 0x00 },  // Unused
@@ -2217,11 +2217,10 @@ static const struct MenuInfoIcon sMenuInfoIcons[] =
     [MENU_INFO_ICON_ACCURACY]  = { 30, 12, 0xC0 },
     [MENU_INFO_ICON_PP]        = { 30, 12, 0xC4 },
     [MENU_INFO_ICON_EFFECT]    = { 30, 12, 0xC8 }, // Unused
-    [MENU_INFO_ICON_BALL_RED]  = {  8,  8, 0xCC },
-    [MENU_INFO_ICON_BALL_BLUE] = {  8,  8, 0xCD },
+    [MENU_INFO_ICON_BALL_RED]  = {  8,  8, 0xCC }, // For placed decorations in Secret Base
+    [MENU_INFO_ICON_BALL_BLUE] = {  8,  8, 0xCD }, // For placed decorations in player's room
 };
 
-// JP menu-info graphics retain their localized icon widths and palette data.
 const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
 const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
 const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");

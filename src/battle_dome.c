@@ -5450,22 +5450,15 @@ static void Task_ShowTourneyTree(u8 taskId)
                 }
             }
 
+            if (sTrainerNamePositions[i][0] == TOURNEYWIN_NAMES_LEFT)
             {
-                int x;
+                register int totalWidth asm("r1") = GetStringWidth(textPrinter.fontId, gDisplayedStringBattle, textPrinter.letterSpacing) + textPrinter.letterSpacing;
 
-                if (sTrainerNamePositions[i][0] == TOURNEYWIN_NAMES_LEFT)
-                {
-                    int width = GetStringWidth(textPrinter.fontId, gDisplayedStringBattle, textPrinter.letterSpacing);
-                    int spacing = textPrinter.letterSpacing;
-                    register int totalWidth asm("r1") = width + spacing;
-
-                    asm("" : "+r"(totalWidth));
-                    x = 64 - totalWidth;
-                }
-                else
-                    x = 4;
-                textPrinter.currentX = x;
+                asm("" : "+r"(totalWidth));
+                textPrinter.currentX = 64 - totalWidth;
             }
+            else
+                textPrinter.currentX = 4;
             textPrinter.currentChar = gDisplayedStringBattle;
             textPrinter.windowId = sTrainerNamePositions[i][0];
             textPrinter.currentY = sTrainerNamePositions[i][1];
@@ -5578,7 +5571,7 @@ static void Task_HandleStaticTourneyTreeInput(u8 taskId)
                 {
                     if (sTrainerNamePositions[i][0] == TOURNEYWIN_NAMES_LEFT)
                     {
-                        for (j = 0; j < 5 - StringLength(gDisplayedStringBattle); j++)
+                        for (j = 0; j < TRAINER_NAME_LENGTH - StringLength(gDisplayedStringBattle); j++)
                             gStringVar1[j] = CHAR_SPACE;
                         gStringVar1[j] = EOS;
                         StringAppend(gStringVar1, gDisplayedStringBattle);
