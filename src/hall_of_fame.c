@@ -1145,7 +1145,7 @@ static void HallOfFame_PrintMonInfo(struct HallofFameMon *currMon, u8 unused1, u
     {
         text[i] = currMon->nickname[i];
         i++;
-        if (i == 5)
+        if (i == POKEMON_NAME_LENGTH)
             break;
     }
     text[i] = EOS;
@@ -1218,7 +1218,7 @@ static void HallOfFame_PrintPlayerInfo(u8 unused1, u8 unused2)
     DrawStdFrameWithCustomTileAndPalette(1, FALSE, 0x21D, 13);
     AddTextPrinterParameterized4(1, FONT_NORMAL, 4, 3, 0, 0, sPlayerInfoTextColors, 0, gText_Name);
 
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < PLAYER_NAME_INPUT_LENGTH; i++)
     {
         text[i] = gSaveBlock2Ptr->playerName[i];
         if (text[i] == EOS)

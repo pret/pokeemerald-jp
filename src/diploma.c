@@ -131,12 +131,12 @@ const u8 gText_DiplomaEmpty[8] = _("{COLOR RED}{SHADOW LIGHT_RED}");
 
 static void DisplayDiplomaText(void)
 {
-    u8 buffer[12];
+    u8 buffer[6 + PLAYER_NAME_INPUT_LENGTH + 1];
     u8 i;
 
     PrintDiplomaText(gJPText_Player, 0, 2);
     StringCopy(buffer, gText_DiplomaEmpty);
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < PLAYER_NAME_INPUT_LENGTH; i++)
         buffer[i + 6] = gSaveBlock2Ptr->playerName[i];
     buffer[i + 6] = EOS;
     PrintDiplomaText(buffer, 0x30, 2);
