@@ -773,8 +773,6 @@ static void SetFunc_Leader(u8 funcId)
         sPokemonJump->players[i].funcFinished = FALSE;
 }
 
-// JP: this is the member-state receive loop that US keeps inside
-// RecvLinkData_Leader; JP has it as a standalone function.
 static void RecvLinkData_Leader(void)
 {
     int i;
@@ -1364,6 +1362,9 @@ static bool32 DoGameIntro(void)
     return TRUE;
 }
 
+// Update the vine and wait for player to input a jump
+// Returns false when vine reaches the 'hit' point, after
+// which input is ignored
 static bool32 HandleSwingRound(void)
 {
     UpdateVineState();
@@ -2090,6 +2091,7 @@ static void TryUpdateScore(void)
     }
 }
 
+// Returns FALSE if any player was hit by vine
 static bool32 UpdateVineHitStates(void)
 {
     int i;
@@ -2128,6 +2130,7 @@ static bool32 UpdateVineHitStates(void)
     return TRUE;
 }
 
+// Has everyone either jumped or been hit by the vine
 static bool32 AllPlayersJumpedOrHit(void)
 {
     int i;
@@ -2232,6 +2235,8 @@ static void ClearUnreadField(void)
     sPokemonJump->unused3 = 0;
 }
 
+// Bonuses given depend on the number of
+// players that jumped at the same time
 static const int sScoreBonuses[MAX_RFU_PLAYERS + 1] = {0, 0, 50, 100, 200, 500};
 
 static int GetScoreBonus(int numPlayers)
@@ -2578,6 +2583,7 @@ static const union AnimCmd *const sAnims_Vine[] =
     sAnims_Vine_Lowest
 };
 
+// Vine 2 needs its own set of anims because the graphic is twice as large
 static const union AnimCmd *const sAnims_VineTall[] =
 {
     sAnims_VineTall_Highest,
@@ -3630,6 +3636,7 @@ static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos)
     CreateYesNoMenuAtPos((struct WindowTemplate *)&window, 1, 2, 2, 1, 0xD, cursorPos);
 }
 
+// "Points" for jump score and "times" for number of jumps in a row
 static void PrintScoreSuffixes(void)
 {
     u8 color[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
@@ -3869,8 +3876,6 @@ static void PrintPokeJumpPlayerName(int multiplayerId, u8 bgColor, u8 fgColor, u
     u8 colors[3] = {bgColor, fgColor, shadow};
 
     FillWindowPixelBuffer(sPokemonJumpGfx->nameWindowIds[multiplayerId], 0);
-    // JP uses the small font (index 0) for the name labels; US FONT_NORMAL is
-    // index 0 there, so the constant is FONT_SMALL in JP's font enum.
     x = 64 - GetStringWidth(FONT_SMALL, GetPokeJumpPlayerName(multiplayerId), -1);
     x /= 2;
     AddTextPrinterParameterized3(sPokemonJumpGfx->nameWindowIds[multiplayerId], FONT_SMALL, x, 2, colors, TEXT_SKIP_DRAW, GetPokeJumpPlayerName(multiplayerId));
@@ -3983,7 +3988,8 @@ struct UnusedPacket
     u32 filler;
 };
 
-// Data packet that's never sent; no function reads it either.
+// Data packet that's never sent
+// No function to read it either
 
 static void UNUSED SendPacket_Unused(u32 data)
 {
@@ -4068,6 +4074,7 @@ static void SendPacket_MemberState(struct PokemonJump_Player *player, u8 funcId,
     Rfu_SendPacket(&packet);
 }
 
+// Used by the group leader to read the state of group members
 static bool32 RecvPacket_MemberStateToLeader(struct PokemonJump_Player *player, int multiplayerId, u8 *funcId, u16 *playAgainState)
 {
     struct MemberStatePacket packet;
@@ -4088,6 +4095,7 @@ static bool32 RecvPacket_MemberStateToLeader(struct PokemonJump_Player *player, 
     return TRUE;
 }
 
+// Used by group members to read the state of other group members
 static bool32 RecvPacket_MemberStateToMember(struct PokemonJump_Player *player, int multiplayerId)
 {
     struct MemberStatePacket packet;
@@ -4158,45 +4166,51 @@ static const struct WindowTemplate sWindowTemplate_Records =
     .width = 20,
     .height = 9,
     .paletteNum = 15,
-    .baseBlock = 1,
+    .baseBlock = 0x1,
 };
 
 static const u8 *const sRecordsTexts[] = {gText_JumpsInARow, gText_BestScore2, gText_ExcellentsInARow};
+
+#define tState data[0]
+#define tWindowId data[1]
 
 static void Task_ShowPokemonJumpRecords(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
 
-    switch (data[0])
+    switch (tState)
     {
     case 0:
-        data[1] = AddWindow(&sWindowTemplate_Records);
-        PrintRecordsText(data[1]);
-        CopyWindowToVram(data[1], COPYWIN_FULL);
-        data[0]++;
+        tWindowId = AddWindow(&sWindowTemplate_Records);
+        PrintRecordsText(tWindowId);
+        CopyWindowToVram(tWindowId, COPYWIN_FULL);
+        tState++;
         break;
     case 1:
         if (!IsDma3ManagerBusyWithBgCopy())
-            data[0]++;
+            tState++;
         break;
     case 2:
         if (JOY_NEW(A_BUTTON | B_BUTTON))
         {
-            rbox_fill_rectangle((u8)data[1]);
-            CopyWindowToVram(data[1], COPYWIN_MAP);
-            data[0]++;
+            rbox_fill_rectangle((u8)tWindowId);
+            CopyWindowToVram(tWindowId, COPYWIN_MAP);
+            tState++;
         }
         break;
     case 3:
         if (!IsDma3ManagerBusyWithBgCopy())
         {
-            RemoveWindow(data[1]);
+            RemoveWindow(tWindowId);
             DestroyTask(taskId);
             ScriptContext_Enable();
         }
         break;
     }
 }
+
+#undef tState
+#undef tWindowId
 
 static void PrintRecordsText(u16 windowId)
 {

@@ -422,6 +422,9 @@ static void Msg_SomeoneDroppedOut(void);
 static void StopGfxFuncs(void);
 static void GfxIdle(void);
 
+// For each player, the array is a list of all the columns starting with the column to their left
+// Only the range of active columns is read from the array (dependent on the number of players),
+// so the arrays are spaced such that the numbers in the center are where the data that's read starts and end.
 static const u8 sActiveColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
     { // 1 player (never used), columns 4-6.
@@ -452,6 +455,9 @@ static const u8 sActiveColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COL
     },
 };
 
+// A table for which falling berry column corresponds to which Dodrio head for each player
+// The numbers in each array are the column number for each head, {left, middle, right}
+// Dependent on the number of players
 static const u8 sDodrioHeadToColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     { // 1 player (never used)
@@ -481,6 +487,8 @@ static const u8 sDodrioHeadToColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
     },
 };
 
+// A table of player ids and their neighbor, dependent on the total number of players
+// {L, M, R}, where M is the player in question, L is their neighbor to the left, and R is their neighbor to the right
 static const u8 sDodrioNeighborMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     { // 1 player (never used)
@@ -526,6 +534,11 @@ static const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 
 #undef x
 
+// Each array contains the columns that belong solely to one player, dependent on the number of players
+// When determing how difficult the berries in a column should be, the highest
+// difficulty of the players sharing that column is used.
+// This table is used to skip that check, and instead automatically use the
+// difficulty of the only player who can use the column.
 // The Japanese version keeps column 6 instead of column 7 in the last row.
 static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
 {
@@ -536,6 +549,7 @@ static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
     {1, 3, 5, 6, 9},
 };
 
+// Duplicate and unused gfx.
 static const u32 sDuplicateGfx[] = INCBIN_U32("graphics/dodrio_berry_picking/tree_border.gbapal",
                                      "graphics/dodrio_berry_picking/bg.gbapal",
                                      "graphics/dodrio_berry_picking/dodrio.gbapal",
@@ -561,9 +575,14 @@ static const u8 sBerryFallDelays[][3] =
     { [BERRY_BLUE] = 22, [BERRY_GREEN] = 13, [BERRY_GOLD] =  7 },
 };
 
+// How far the outer tree borders should slide to reveal the game screen.
+// Dependent on how many players are playing.
+// Curiously the 2-player screen is narrower than the 1-player, though neither
+// gets used as there's a 3 player minimum
 ALIGNED(4)
 static const u8 sTreeBorderXPos[MAX_RFU_PLAYERS] = {8, 5, 8, 11, 15};
 
+// The number of berries eaten needed to progress to the next difficulty
 ALIGNED(4)
 static const u8 sDifficultyThresholds[NUM_DIFFICULTIES] = {5, 10, 20, 30, 50, 70, 100};
 
@@ -1846,6 +1865,9 @@ static void InitFirstWaveOfBerries(void)
     }
 }
 
+// This function checks every berry and resolves if it should be eaten or not.
+// It's run in a loop that handles moving each individual berry, which means
+// that every time any berry moves, every single berry is checked.
 static void HandlePickBerries(void)
 {
     u8 berryStart = sGame->berryColStart;
@@ -1853,6 +1875,7 @@ static void HandlePickBerries(void)
     u8 numPlayers = sGame->numPlayers;
     u8 i, j, k, column;
 
+    // Game is already over
     if (sGame->numGraySquares >= NUM_STATUS_SQUARES)
         return;
 
@@ -1861,14 +1884,20 @@ static void HandlePickBerries(void)
         u8 *pickState = &sGame->players[i].comm.pickState;
         if (*pickState != PICK_NONE && sGame->inputState[i] == INPUTSTATE_TRY_PICK)
         {
+            // Player is attempting to pick a berry
             for (j = berryStart; j < berryEnd; j++)
             {
                 column = sActiveColumnMap[0][0][j];
+
+                // Attempt has already been checked
                 if (sGame->playersAttemptingPick[column][0] == i
                  || sGame->playersAttemptingPick[column][1] == i)
                     break;
+
+                // Check berry pick attempt
                 if (TryPickBerry(i, *pickState, column) == TRUE)
                 {
+                    // Attempt was successful
                     for (k = 0; k < ARRAY_COUNT(sGame->playersAttemptingPick[0]); k++)
                     {
                         if (sGame->playersAttemptingPick[column][k] == PLAYER_NONE)
@@ -1906,15 +1935,19 @@ static void HandlePickBerries(void)
                 if (sGame->playersAttemptingPick[column][0] == PLAYER_NONE
                  && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
                 {
+                    // No players attempting to pick this berry
                     continue;
                 }
                 else if (sGame->playersAttemptingPick[column][0] != PLAYER_NONE
                       && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
                 {
+                    // One player attempting to pick this berry
                     playerIdPicked = sGame->playersAttemptingPick[column][0];
                 }
                 else
                 {
+                    // Two players attempting to pick this berry
+                    // Randomly give it to one of them
                     u8 playerId1 = sGame->playersAttemptingPick[column][0];
                     i = sGame->playersAttemptingPick[column][1];
                     if (!(Random() & 1))
@@ -1928,6 +1961,8 @@ static void HandlePickBerries(void)
                         playerIdMissed = playerId1;
                     }
                 }
+
+                // Eat berry
                 sGame->player.berries.fallDist[column] = EAT_FALL_DIST;
                 sGame->berryState[column] = BERRYSTATE_EATEN;
                 sGame->inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY;
@@ -2019,6 +2054,7 @@ static void UpdateFallingBerries(void)
             sGame->berriesFalling = TRUE;
             if (game->player.berries.fallDist[i] >= MAX_FALL_DIST)
             {
+                // Berry hit the ground
                 game->player.berries.fallDist[i] = MAX_FALL_DIST;
                 sGame->berryState[i] = BERRYSTATE_SQUISHED;
                 if (!sGame->playingSquishSound[i])
@@ -2038,6 +2074,7 @@ static void UpdateFallingBerries(void)
             }
             else
             {
+                // Berry is still falling
                 u8 delay;
                 delayStage = sGame->difficulty[GetPlayerIdAtColumn(i)] / NUM_DIFFICULTIES;
                 if (delayStage > 1)
@@ -2065,6 +2102,7 @@ static void UpdateFallingBerries(void)
         }
         else if (sGame->berryState[i] == BERRYSTATE_SQUISHED)
         {
+            // Berry has already hit the ground, wait and create a new berry
             if (++sGame->newBerryTimer[i] >= 20)
             {
                 if (sGame->numGraySquares < NUM_STATUS_SQUARES)
@@ -2151,6 +2189,7 @@ static void UpdateGame_Leader(void)
     UpdateStatusBarAnim(sGame->numGraySquares);
 }
 
+// Identical to UpdateGame_Leader
 static void UpdateGame_Member(void)
 {
     UpdateBerrySprites();
@@ -2263,6 +2302,9 @@ static u8 GetPlayerIdAtColumn(u8 column)
     return sPlayerIdAtColumn[sGame->numPlayers - 1][column];
 }
 
+// Get a berry id for when a new falling berry is created.
+// What type of berry it is depends on the current difficulty
+// level of players who can pick berries from that column.
 static u8 GetNewBerryId(u8 playerId, u8 column)
 {
     u8 i, highestDifficulty;
@@ -2290,6 +2332,7 @@ static u8 GetNewBerryId(u8 playerId, u8 column)
     return GetNewBerryIdByDifficulty(highestDifficulty, column);
 }
 
+// The berry types cycle through different distributions depending on the difficulty
 static u8 GetNewBerryIdByDifficulty(u8 difficulty, u8 column)
 {
     u8 prevBerryId = sGame->prevBerryIds[column];
@@ -2336,6 +2379,9 @@ static bool32 IsTotalBerriesMissedOver10(u16 berryResults[MAX_RFU_PLAYERS][NUM_B
         return FALSE;
 }
 
+// Despite being set up to take a berry id as an argument, this
+// function is only ever given BERRY_BLUE or BERRY_MISSED.
+// It reads the actual berry id (if necessary) from ids
 static void IncrementBerryResult(u8 berryIdArg, u8 column, u8 playerId)
 {
     u8 berryId;
@@ -2576,6 +2622,8 @@ static void TryUpdateRecords(void)
         gSaveBlock2Ptr->berryPick.berriesPickedInRow = sGame->maxBerriesPickedInRow;
 }
 
+// Enqueue the given state, and dequeue and return
+// the state that should be used next
 static u8 UpdatePickStateQueue(u8 pickState)
 {
     u8 i, nextState;
@@ -2587,6 +2635,8 @@ static u8 UpdatePickStateQueue(u8 pickState)
     return nextState;
 }
 
+// The player may extend their Dodrio's heads while they wait for
+// other players to respond to the "Play again?" prompt
 static void HandleWaitPlayAgainInput(void)
 {
     if (sGame->inputDelay[sGame->multiplayerId] == 0)
@@ -2773,6 +2823,7 @@ static void GetScoreResults(struct DodrioGame_ScoreResults *dst, u8 playerId)
     *dst = sGame->scoreResults[playerId];
 }
 
+// Returns where the specified player's score ranks, 0 being first (highest score)
 static u8 UNUSED GetScoreRanking(u8 playerId)
 {
     u8 i, ranking = 0;
@@ -2940,6 +2991,7 @@ static void PrintRecordsText(u8 windowId)
     PutWindowTilemap(windowId);
 }
 
+// Debug functions?
 static const u16 sDebug_BerryResults[MAX_RFU_PLAYERS][4] =
 {
     {
@@ -3345,9 +3397,14 @@ static const struct WindowTemplate sWindowTemplate_Prize =
     .baseBlock = 0x67,
 };
 
+enum {
+    WIN_PLAY_AGAIN,
+    WIN_YES_NO,
+};
+
 static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
 {
-    { // WIN_PLAY_AGAIN
+    [WIN_PLAY_AGAIN] = {
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 8,
@@ -3356,7 +3413,7 @@ static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
         .paletteNum = 13,
         .baseBlock = 0x13,
     },
-    { // WIN_YES_NO
+    [WIN_YES_NO] = {
         .bg = 0,
         .tilemapLeft = 22,
         .tilemapTop = 7,
@@ -3389,6 +3446,7 @@ static const struct WindowTemplate sWindowTemplate_CommStandby =
     .baseBlock = 0x13,
 };
 
+// Unused duplicate of sActiveColumnMap
 static const u8 sActiveColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
     {
@@ -3418,6 +3476,7 @@ static const u8 sActiveColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM
     },
 };
 
+// Unused duplicate of sDodrioHeadToColumnMap
 static const u8 sDodrioHeadToColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     {
@@ -3447,6 +3506,7 @@ static const u8 sDodrioHeadToColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYER
     },
 };
 
+// Unused duplicate of sDodrioNeighborMap
 static const u8 sDodrioNeighborMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     {
@@ -3487,7 +3547,7 @@ static const u8 sPlayerIdAtColumn_Duplicate[MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] 
     {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3},
 };
 
-// The Japanese version keeps column 6 instead of column 7 in the last row.
+// Unused duplicate of sUnsharedColumns
 static const u8 sUnsharedColumns_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
 {
     {5},
@@ -3531,6 +3591,7 @@ static const struct OamData sOamData_Dodrio =
     .affineParam = 0
 };
 
+// Used by the status bar and the results screen berry icons
 static const struct OamData sOamData_16x16_Priority0 =
 {
     .y = 0,
@@ -3788,6 +3849,7 @@ static void StartDodrioIntroAnim(u8 unused)
     sprite->sUnused3 = 0;
 }
 
+// Do animation where Dodrio shakes horizontally after reaching for a berry and missing
 static u32 DoDodrioMissedAnim(struct Sprite *sprite)
 {
     s8 x;
@@ -3817,6 +3879,8 @@ static u32 DoDodrioMissedAnim(struct Sprite *sprite)
     return 0;
 }
 
+// Does the intro animation where the player's Dodrio
+// cycles through extending each head twice
 #define FRAMES_PER_STATE 13
 #define NUM_INTRO_PICK_STATES PICK_DISABLED // Cycle through 'Normal' and each head, but exclude the Disabled state
 
@@ -3934,6 +3998,10 @@ static void FreeStatusBar(void)
     FREE_AND_SET_NULL(sStatusBar);
 }
 
+// Progress an animation where each square of the
+// status bar drops down into view, bounces up,
+// then settles into position.
+// Returns TRUE if the animation is complete
 static bool32 DoStatusBarIntro(void)
 {
     u8 i;
@@ -3966,6 +4034,9 @@ static bool32 DoStatusBarIntro(void)
         return TRUE;
 }
 
+// The status bar at the top changes color depending on the game performance.
+// The squares start out yellow. For every berry missed, a square is colored gray.
+// If there are 4 or fewer yellow squares left they also flash red
 static void UpdateStatusBarAnim(u8 numEmpty)
 {
     u8 i;
@@ -4361,6 +4432,7 @@ static void UNUSED FreeAllWindowBuffers_(void)
     FreeAllWindowBuffers();
 }
 
+// Data used by functions below.
 struct WinCoords
 {
     u8 left;
@@ -4804,46 +4876,51 @@ static void Msg_WantToPlayAgain(void)
     switch (sGfx->state)
     {
     case 0:
-        sGfx->windowIds[0] = AddWindow(&sWindowTemplates_PlayAgain[0]);
-        sGfx->windowIds[1] = AddWindow(&sWindowTemplates_PlayAgain[1]);
-        ClearWindowTilemap(sGfx->windowIds[0]);
-        ClearWindowTilemap(sGfx->windowIds[1]);
-        DrawMessageWindow(&sWindowTemplates_PlayAgain[0]);
-        DrawYesNoMessageWindow(&sWindowTemplates_PlayAgain[1]);
+        // Create windows
+        sGfx->windowIds[WIN_PLAY_AGAIN] = AddWindow(&sWindowTemplates_PlayAgain[WIN_PLAY_AGAIN]);
+        sGfx->windowIds[WIN_YES_NO] = AddWindow(&sWindowTemplates_PlayAgain[WIN_YES_NO]);
+        ClearWindowTilemap(sGfx->windowIds[WIN_PLAY_AGAIN]);
+        ClearWindowTilemap(sGfx->windowIds[WIN_YES_NO]);
+        DrawMessageWindow(&sWindowTemplates_PlayAgain[WIN_PLAY_AGAIN]);
+        DrawYesNoMessageWindow(&sWindowTemplates_PlayAgain[WIN_YES_NO]);
         sGfx->state++;
         sGfx->cursorSelection = PLAY_AGAIN_NONE;
         sGfx->playAgainState = PLAY_AGAIN_NONE;
         break;
     case 1:
-        FillWindowPixelBuffer(sGfx->windowIds[0], PIXEL_FILL(1));
-        FillWindowPixelBuffer(sGfx->windowIds[1], PIXEL_FILL(1));
-        AddTextPrinterParameterized(sGfx->windowIds[0], FONT_NORMAL, gText_WantToPlayAgain, 8, 6, TEXT_SKIP_DRAW, NULL); // JP x=8 y=6
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_Yes, 12, 2, TEXT_SKIP_DRAW, NULL); // JP x=12 y=2
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_No, 12, 18, TEXT_SKIP_DRAW, NULL); // JP x=12 y=18
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_SelectorArrow2, 2, 2, TEXT_SKIP_DRAW, NULL); // JP x=2 y=2
-        CopyWindowToVram(sGfx->windowIds[0], COPYWIN_GFX);
-        CopyWindowToVram(sGfx->windowIds[1], COPYWIN_GFX);
+        // Print text
+        FillWindowPixelBuffer(sGfx->windowIds[WIN_PLAY_AGAIN], PIXEL_FILL(1));
+        FillWindowPixelBuffer(sGfx->windowIds[WIN_YES_NO], PIXEL_FILL(1));
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_PLAY_AGAIN], FONT_NORMAL, gText_WantToPlayAgain, 8, 6, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_Yes, 12, 2, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_No, 12, 18, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_SelectorArrow2, 2, 2, TEXT_SKIP_DRAW, NULL);
+        CopyWindowToVram(sGfx->windowIds[WIN_PLAY_AGAIN], COPYWIN_GFX);
+        CopyWindowToVram(sGfx->windowIds[WIN_YES_NO], COPYWIN_GFX);
         sGfx->state++;
         break;
     case 2:
+        // Draw windows
         if (!IsDma3ManagerBusyWithBgCopy())
         {
-            PutWindowTilemap(sGfx->windowIds[0]);
-            PutWindowTilemap(sGfx->windowIds[1]);
+            PutWindowTilemap(sGfx->windowIds[WIN_PLAY_AGAIN]);
+            PutWindowTilemap(sGfx->windowIds[WIN_YES_NO]);
         }
         CopyBgTilemapBufferToVram(0);
         sGfx->state++;
         break;
     case 3:
+        // Handle input
         y = sGfx->cursorSelection;
         if (y == PLAY_AGAIN_NONE)
             y = PLAY_AGAIN_YES;
-        FillWindowPixelBuffer(sGfx->windowIds[1], PIXEL_FILL(1));
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_Yes, 12, 2, TEXT_SKIP_DRAW, NULL);
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_No, 12, 18, TEXT_SKIP_DRAW, NULL);
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_NORMAL, gText_SelectorArrow2, 2, ((y - 1) * 16) + 2, TEXT_SKIP_DRAW, NULL);
-        CopyWindowToVram(sGfx->windowIds[1], COPYWIN_FULL);
+        FillWindowPixelBuffer(sGfx->windowIds[WIN_YES_NO], PIXEL_FILL(1));
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_Yes, 12, 2, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_No, 12, 18, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[WIN_YES_NO], FONT_NORMAL, gText_SelectorArrow2, 2, ((y - 1) * 16) + 2, TEXT_SKIP_DRAW, NULL);
+        CopyWindowToVram(sGfx->windowIds[WIN_YES_NO], COPYWIN_FULL);
 
+        // Increment state only if A or B button have been pressed.
         if (JOY_NEW(A_BUTTON))
         {
             PlaySE(SE_SELECT);
@@ -4876,10 +4953,10 @@ static void Msg_WantToPlayAgain(void)
         break;
     default:
         sGfx->playAgainState = sGfx->cursorSelection;
-        ClearWindowTilemap(sGfx->windowIds[0]);
-        ClearWindowTilemap(sGfx->windowIds[1]);
-        RemoveWindow(sGfx->windowIds[0]);
-        RemoveWindow(sGfx->windowIds[1]);
+        ClearWindowTilemap(sGfx->windowIds[WIN_PLAY_AGAIN]);
+        ClearWindowTilemap(sGfx->windowIds[WIN_YES_NO]);
+        RemoveWindow(sGfx->windowIds[WIN_PLAY_AGAIN]);
+        RemoveWindow(sGfx->windowIds[WIN_YES_NO]);
         FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20);
         CopyBgTilemapBufferToVram(0);
         sGfx->finished = TRUE;

@@ -380,6 +380,7 @@ static const u8 sBitTable[] = {
     1 << 7
 };
 // Additional A presses are counted depending on the number of players
+// The bonus of 5 is unobtainable
 static const u8 sSyncPressBonus[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 5 };
 
 ALIGNED(4)
@@ -1298,6 +1299,8 @@ static s32 HideGameDisplay(void)
     case 1:
         if (!IsLinkTaskFinished())
             return 0;
+        // fall through
+        // This will call BeginNormalPaletteFade() twice.
     case 2:
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
         UpdatePaletteFade();
@@ -1342,6 +1345,7 @@ static s32 HideGameDisplay(void)
     return 0;
 }
 
+// Handles the crusher vibration and the timer
 static s32 UpdateGame(struct BerryCrushGame *game)
 {
     gSpriteCoordOffsetY = game->depth + game->vibration;
@@ -2438,6 +2442,7 @@ static void DrawPlayerNameWindows(struct BerryCrushGame *game)
         PutWindowTilemap(game->gfx.nameWindowIds[i]);
         if (i == game->localId)
         {
+            // Print the player's name
             AddTextPrinterParameterized4(
                 game->gfx.nameWindowIds[i],
                 FONT_NORMAL,
@@ -2452,6 +2457,7 @@ static void DrawPlayerNameWindows(struct BerryCrushGame *game)
         }
         else
         {
+            // Print a partner's name
             AddTextPrinterParameterized4(
                 game->gfx.nameWindowIds[i],
                 FONT_NORMAL,
@@ -2469,6 +2475,7 @@ static void DrawPlayerNameWindows(struct BerryCrushGame *game)
     CopyBgTilemapBufferToVram(0);
 }
 
+// Each player name window border uses a color that corresponds to a slot of the crusher lid
 static void CopyPlayerNameWindowGfxToBg(struct BerryCrushGame *game)
 {
     u8 i = 0;
