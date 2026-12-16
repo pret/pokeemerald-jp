@@ -107,15 +107,15 @@ static u8 GetMaxMultichoiceWidth(const struct MenuAction *actions, u8 count)
 
 static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos)
 {
+    u8 windowId;
     u8 count = sMultichoiceLists[multichoiceId].count;
     const struct MenuAction *actions = sMultichoiceLists[multichoiceId].list;
     u8 width = GetMaxMultichoiceWidth(actions, count);
-    u8 windowId;
+    u8 newWidth;
 
     // JP list menus add one tile; the grid menu below adds two.
-    width += 1;
-    windowId = CreateWindowFromRect(left, top, width, count * 2);
-
+    newWidth = width + 1;
+    windowId = CreateWindowFromRect(left, top, newWidth, count * 2);
     SetStandardWindowBorderStyle(windowId, FALSE);
     PrintMenuActionTextsWithSpacing(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, count, actions, 0, 0);
     InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, count, cursorPos);
@@ -265,19 +265,19 @@ bool8 ScriptMenu_MultichoiceGrid(u8 left, u8 top, u8 multichoiceId, bool8 ignore
     else
     {
         u8 taskId;
-        u8 rowCount, width;
+        u8 rowCount, newWidth;
 
         gSpecialVar_Result = 0xFF;
-        width = GetMaxMultichoiceWidth(sMultichoiceLists[multichoiceId].list, sMultichoiceLists[multichoiceId].count) + 2;
+        newWidth = GetMaxMultichoiceWidth(sMultichoiceLists[multichoiceId].list, sMultichoiceLists[multichoiceId].count) + 2;
         rowCount = sMultichoiceLists[multichoiceId].count / columnCount;
 
         taskId = CreateTask(Task_HandleMultichoiceGridInput, 80);
 
         gTasks[taskId].tIgnoreBPress = ignoreBPress;
-        gTasks[taskId].tWindowId = CreateWindowFromRect(left, top, width * columnCount, rowCount * 2);
+        gTasks[taskId].tWindowId = CreateWindowFromRect(left, top, newWidth * columnCount, rowCount * 2);
         SetStandardWindowBorderStyle(gTasks[taskId].tWindowId, FALSE);
-        PrintMenuActionGridText(gTasks[taskId].tWindowId, FONT_NORMAL, 8, 2, width * 8, 16, columnCount, rowCount, sMultichoiceLists[multichoiceId].list);
-        InitMenuGridDefaultCursorHeight(gTasks[taskId].tWindowId, FONT_NORMAL, 0, 2, width * 8, columnCount, rowCount, 0);
+        PrintMenuActionGridText(gTasks[taskId].tWindowId, FONT_NORMAL, 8, 2, newWidth * 8, 16, columnCount, rowCount, sMultichoiceLists[multichoiceId].list);
+        InitMenuGridDefaultCursorHeight(gTasks[taskId].tWindowId, FONT_NORMAL, 0, 2, newWidth * 8, columnCount, rowCount, 0);
         CopyWindowToVram(gTasks[taskId].tWindowId, COPYWIN_FULL);
         return TRUE;
     }
@@ -397,7 +397,7 @@ static void CreateLilycoveSSTidalMultichoice(void)
 
     for (i = 0; i < SSTIDAL_SELECTION_COUNT; i++)
     {
-        sLilycoveSSTidalSelections[i] |= 0xFF;
+        sLilycoveSSTidalSelections[i] = 0xFF;
     }
 
     GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH);
@@ -610,7 +610,7 @@ static bool8 IsPicboxClosed(void)
 
 u8 CreateWindowFromRect(u8 x, u8 y, u8 width, u8 height)
 {
-    struct WindowTemplate template = CreateWindowTemplate(0, x + 1, y + 1, width, height, 15, 0x5C);
+    struct WindowTemplate template = CreateWindowTemplate(0, x + 1, y + 1, width, height, 15, 92);
     u8 windowId = AddWindow(&template);
     PutWindowTilemap(windowId);
     return windowId;
