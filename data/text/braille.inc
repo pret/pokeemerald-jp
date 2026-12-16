@@ -6,52 +6,52 @@ Underwater_SealedChamber_Braille_GoUpHere:
 	@ 点字: ⠪⠪⠐⠟⠀⠁⠐⠡⠛
 	.braille "ココデ アガレ$"
 
-SealedChamber_OuterRoom_Braille_ABC:
+SealedChamber_OuterRoom_Braille_Aiueo:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠁⠃⠉⠋⠊
 	.braille "アイウエオ$"
 
-SealedChamber_OuterRoom_Braille_GHI:
+SealedChamber_OuterRoom_Braille_Kakikukeko:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠡⠣⠩⠫⠪
 	.braille "カキクケコ$"
 
-SealedChamber_OuterRoom_Braille_MNO:
+SealedChamber_OuterRoom_Braille_Sashisuseso:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠱⠳⠹⠻⠺
 	.braille "サシスセソ$"
 
-SealedChamber_OuterRoom_Braille_TUV:
+SealedChamber_OuterRoom_Braille_Tachitsuteto:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠕⠗⠝⠟⠞
 	.braille "タチツテト$"
 
-SealedChamber_OuterRoom_Braille_DEF:
+SealedChamber_OuterRoom_Braille_Naninuneno:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠅⠇⠍⠏⠎
 	.braille "ナニヌネノ$"
 
-SealedChamber_OuterRoom_Braille_JKL:
+SealedChamber_OuterRoom_Braille_Hahifuheho:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠥⠧⠭⠯⠮
 	.braille "ハヒフヘホ$"
 
-SealedChamber_OuterRoom_Braille_PQRS:
+SealedChamber_OuterRoom_Braille_Mamimumemo:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠵⠷⠽⠿⠾
 	.braille "マミムメモ$"
 
-SealedChamber_OuterRoom_Braille_Period:
+SealedChamber_OuterRoom_Braille_Yayuyo:
 	brailleformat 9, 6, 19, 13, 12, 9
 	@ 点字: ⠌⠬⠜
 	.braille "ヤユヨ$"
 
-SealedChamber_OuterRoom_Braille_WXYZ:
+SealedChamber_OuterRoom_Braille_Rarirurero:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠑⠓⠙⠛⠚
 	.braille "ラリルレロ$"
 
-SealedChamber_OuterRoom_Braille_Comma:
+SealedChamber_OuterRoom_Braille_Wawon:
 	brailleformat 9, 6, 19, 13, 12, 9
 	@ 点字: ⠄⠔⠴
 	.braille "ワヲン$"

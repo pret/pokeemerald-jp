@@ -26,63 +26,63 @@ SealedChamber_OuterRoom_EventScript_CloseInnerRoomEntrance::
 	setmetatile 11, 2, METATILE_Cave_SealedChamberBraille_Mid, TRUE
 	return
 
-SealedChamber_OuterRoom_EventScript_BrailleABC::
+SealedChamber_OuterRoom_EventScript_BrailleAiueo::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_ABC
+	braillemsgbox SealedChamber_OuterRoom_Braille_Aiueo
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleGHI::
+SealedChamber_OuterRoom_EventScript_BrailleKakikukeko::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_GHI
+	braillemsgbox SealedChamber_OuterRoom_Braille_Kakikukeko
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleMNO::
+SealedChamber_OuterRoom_EventScript_BrailleSashisuseso::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_MNO
+	braillemsgbox SealedChamber_OuterRoom_Braille_Sashisuseso
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleTUV::
+SealedChamber_OuterRoom_EventScript_BrailleTachitsuteto::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_TUV
+	braillemsgbox SealedChamber_OuterRoom_Braille_Tachitsuteto
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleDEF::
+SealedChamber_OuterRoom_EventScript_BrailleNaninuneno::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_DEF
+	braillemsgbox SealedChamber_OuterRoom_Braille_Naninuneno
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleJKL::
+SealedChamber_OuterRoom_EventScript_BrailleHahifuheho::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_JKL
+	braillemsgbox SealedChamber_OuterRoom_Braille_Hahifuheho
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BraillePQRS::
+SealedChamber_OuterRoom_EventScript_BrailleMamimumemo::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_PQRS
+	braillemsgbox SealedChamber_OuterRoom_Braille_Mamimumemo
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BraillePeriod::
+SealedChamber_OuterRoom_EventScript_BrailleYayuyo::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_Period
+	braillemsgbox SealedChamber_OuterRoom_Braille_Yayuyo
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleWXYZ::
+SealedChamber_OuterRoom_EventScript_BrailleRarirurero::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_WXYZ
+	braillemsgbox SealedChamber_OuterRoom_Braille_Rarirurero
 	releaseall
 	end
 
-SealedChamber_OuterRoom_EventScript_BrailleComma::
+SealedChamber_OuterRoom_EventScript_BrailleWawon::
 	lockall
-	braillemsgbox SealedChamber_OuterRoom_Braille_Comma
+	braillemsgbox SealedChamber_OuterRoom_Braille_Wawon
 	releaseall
 	end
 
