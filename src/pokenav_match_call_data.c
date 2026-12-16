@@ -176,28 +176,28 @@ static void MatchCall_GetNameAndDescByRematchIdx(u32, const u8 **, const u8 **);
 
 // .rodata
 
-static const u8 sText_MrStoneMatchCallDesc[] = _("デボンしゃちょう");
-static const u8 sText_MrStoneMatchCallName[] = _("ツワブキ");
-static const u8 sText_StevenMatchCallDesc[] = _("いしがかたいひと");
-static const u8 sText_StevenMatchCallName[] = _("ダイゴ");
-static const u8 sText_RivalMatchCallDesc[] = _("おとなりさん");
-static const u8 sText_NormanMatchCallDesc[] = _("つよくてたのもしい");
-static const u8 sText_MomMatchCallDesc[] = _("やさしくてきれい");
-static const u8 sText_WallyMatchCallDesc[] = _("ポケモンがだいすき");
-static const u8 sText_NormanMatchCallName[] = _("パパ");
-static const u8 sText_MomMatchCallName[] = _("ママ");
-static const u8 sText_ScottMatchCallDesc[] = _("しんしゅつきぼつ");
-static const u8 sText_ScottMatchCallName[] = _("エニシダ");
-static const u8 sText_RoxanneMatchCallDesc[] = _("いわのゆうとうせい");
-static const u8 sText_BrawlyMatchCallDesc[] = _("ビッグなウェーブ");
-static const u8 sText_WattsonMatchCallDesc[] = _("でんげきおやじ");
-static const u8 sText_FlanneryMatchCallDesc[] = _("じょうねつのひと");
-static const u8 sText_WinonaMatchCallDesc[] = _("せかいのとりつかい");
-static const u8 sText_TateLizaMatchCallDesc[] = _("しんぴてきなコンビ");
-static const u8 sText_JuanMatchCallDesc[] = _("みわくのダンディ");
-static const u8 sText_EliteFourMatchCallDesc[] = _("してんのう");
-static const u8 sText_ChampionMatchCallDesc[] = _("チャンピオン");
-static const u8 sText_ProfBirchMatchCallDesc[] = _("ポケモンはかせ");
+const u8 gText_MrStoneMatchCallDesc[] = _("デボンしゃちょう");
+const u8 gText_MrStoneMatchCallName[] = _("ツワブキ");
+const u8 gText_StevenMatchCallDesc[] = _("いしがかたいひと");
+const u8 gText_StevenMatchCallName[] = _("ダイゴ");
+const u8 gText_MayBrendanMatchCallDesc[] = _("おとなりさん");
+const u8 gText_NormanMatchCallDesc[] = _("つよくてたのもしい");
+const u8 gText_MomMatchCallDesc[] = _("やさしくてきれい");
+const u8 gText_WallyMatchCallDesc[] = _("ポケモンがだいすき");
+const u8 gText_NormanMatchCallName[] = _("パパ");
+const u8 gText_MomMatchCallName[] = _("ママ");
+const u8 gText_ScottMatchCallDesc[] = _("しんしゅつきぼつ");
+const u8 gText_ScottMatchCallName[] = _("エニシダ");
+const u8 gText_RoxanneMatchCallDesc[] = _("いわのゆうとうせい");
+const u8 gText_BrawlyMatchCallDesc[] = _("ビッグなウェーブ");
+const u8 gText_WattsonMatchCallDesc[] = _("でんげきおやじ");
+const u8 gText_FlanneryMatchCallDesc[] = _("じょうねつのひと");
+const u8 gText_WinonaMatchCallDesc[] = _("せかいのとりつかい");
+const u8 gText_TateLizaMatchCallDesc[] = _("しんぴてきなコンビ");
+const u8 gText_JuanMatchCallDesc[] = _("みわくのダンディ");
+const u8 gText_EliteFourMatchCallDesc[] = _("してんのう");
+const u8 gText_ChampionMatchCallDesc[] = _("チャンピオン");
+const u8 gText_ProfBirchMatchCallDesc[] = _("ポケモンはかせ");
 
 static const match_call_text_data_t sMrStoneTextScripts[] = {
     { MatchCall_Text_MrStone1,  ALWAYS_AVAILABLE,                    FLAG_ENABLE_MR_STONE_POKENAV },
@@ -219,8 +219,8 @@ static const struct MatchCallStructNPC sMrStoneMatchCallHeader =
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_RUSTBORO_CITY,
     .flag = 0xFFFF,
-    .desc = sText_MrStoneMatchCallDesc,
-    .name = sText_MrStoneMatchCallName,
+    .desc = gText_MrStoneMatchCallDesc,
+    .name = gText_MrStoneMatchCallName,
     .textData = sMrStoneTextScripts
 };
 
@@ -243,8 +243,8 @@ static const struct MatchCallStructTrainer sNormanMatchCallHeader =
     .mapSec = MAPSEC_PETALBURG_CITY,
     .flag = FLAG_ENABLE_NORMAN_MATCH_CALL,
     .rematchTableIdx = REMATCH_NORMAN,
-    .desc = sText_NormanMatchCallDesc,
-    .name = sText_NormanMatchCallName,
+    .desc = gText_NormanMatchCallDesc,
+    .name = gText_NormanMatchCallName,
     .textData = sNormanTextScripts
 };
 
@@ -253,7 +253,7 @@ static const struct MatchCallBirch sProfBirchMatchCallHeader =
     .type = MC_TYPE_BIRCH,
     .mapSec = 0,
     .flag = FLAG_ENABLE_PROF_BIRCH_MATCH_CALL,
-    .desc = sText_ProfBirchMatchCallDesc,
+    .desc = gText_ProfBirchMatchCallDesc,
     .name = gText_ProfBirchMatchCallName
 };
 
@@ -269,8 +269,8 @@ static const struct MatchCallStructNPC sMomMatchCallHeader =
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_LITTLEROOT_TOWN,
     .flag = FLAG_ENABLE_MOM_MATCH_CALL,
-    .desc = sText_MomMatchCallDesc,
-    .name = sText_MomMatchCallName,
+    .desc = gText_MomMatchCallDesc,
+    .name = gText_MomMatchCallName,
     .textData = sMomTextScripts
 };
 
@@ -290,8 +290,8 @@ static const struct MatchCallStructNPC sStevenMatchCallHeader =
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_NONE,
     .flag = FLAG_REGISTERED_STEVEN_POKENAV,
-    .desc = sText_StevenMatchCallDesc,
-    .name = sText_StevenMatchCallName,
+    .desc = gText_StevenMatchCallDesc,
+    .name = gText_StevenMatchCallName,
     .textData = sStevenTextScripts
 };
 
@@ -319,7 +319,7 @@ static const struct MatchCallRival sMayMatchCallHeader =
     .type = MC_TYPE_RIVAL,
     .playerGender = MALE,
     .flag = FLAG_ENABLE_RIVAL_MATCH_CALL,
-    .desc = sText_RivalMatchCallDesc,
+    .desc = gText_MayBrendanMatchCallDesc,
     .name = gText_ExpandedPlaceholder_May,
     .textData = sMayTextScripts
 };
@@ -348,7 +348,7 @@ static const struct MatchCallRival sBrendanMatchCallHeader =
     .type = MC_TYPE_RIVAL,
     .playerGender = FEMALE,
     .flag = FLAG_ENABLE_RIVAL_MATCH_CALL,
-    .desc = sText_RivalMatchCallDesc,
+    .desc = gText_MayBrendanMatchCallDesc,
     .name = gText_ExpandedPlaceholder_Brendan,
     .textData = sBrendanTextScripts
 };
@@ -377,7 +377,7 @@ static const struct MatchCallWally sWallyMatchCallHeader =
     .mapSec = 0,
     .flag = FLAG_ENABLE_WALLY_MATCH_CALL,
     .rematchTableIdx = REMATCH_WALLY_VR,
-    .desc = sText_WallyMatchCallDesc,
+    .desc = gText_WallyMatchCallDesc,
     .textData = sWallyTextScripts,
     .locationData = sWallyLocationData
 };
@@ -399,8 +399,8 @@ static const struct MatchCallStructNPC sScottMatchCallHeader =
     .type = 0,
     .mapSec = MAPSEC_NONE,
     .flag = FLAG_ENABLE_SCOTT_MATCH_CALL,
-    .desc = sText_ScottMatchCallDesc,
-    .name = sText_ScottMatchCallName,
+    .desc = gText_ScottMatchCallDesc,
+    .name = gText_ScottMatchCallName,
     .textData = sScottTextScripts
 };
 
@@ -418,7 +418,7 @@ static const struct MatchCallStructTrainer sRoxanneMatchCallHeader =
     .mapSec = MAPSEC_RUSTBORO_CITY,
     .flag = FLAG_ENABLE_ROXANNE_MATCH_CALL,
     .rematchTableIdx = REMATCH_ROXANNE,
-    .desc = sText_RoxanneMatchCallDesc,
+    .desc = gText_RoxanneMatchCallDesc,
     .name = NULL,
     .textData = sRoxanneTextScripts
 };
@@ -437,7 +437,7 @@ static const struct MatchCallStructTrainer sBrawlyMatchCallHeader =
     .mapSec = MAPSEC_DEWFORD_TOWN,
     .flag = FLAG_ENABLE_BRAWLY_MATCH_CALL,
     .rematchTableIdx = REMATCH_BRAWLY,
-    .desc = sText_BrawlyMatchCallDesc,
+    .desc = gText_BrawlyMatchCallDesc,
     .name = NULL,
     .textData = sBrawlyTextScripts
 };
@@ -456,7 +456,7 @@ static const struct MatchCallStructTrainer sWattsonMatchCallHeader =
     .mapSec = MAPSEC_MAUVILLE_CITY,
     .flag = FLAG_ENABLE_WATTSON_MATCH_CALL,
     .rematchTableIdx = REMATCH_WATTSON,
-    .desc = sText_WattsonMatchCallDesc,
+    .desc = gText_WattsonMatchCallDesc,
     .name = NULL,
     .textData = sWattsonTextScripts
 };
@@ -475,7 +475,7 @@ static const struct MatchCallStructTrainer sFlanneryMatchCallHeader =
     .mapSec = MAPSEC_LAVARIDGE_TOWN,
     .flag = FLAG_ENABLE_FLANNERY_MATCH_CALL,
     .rematchTableIdx = REMATCH_FLANNERY,
-    .desc = sText_FlanneryMatchCallDesc,
+    .desc = gText_FlanneryMatchCallDesc,
     .name = NULL,
     .textData = sFlanneryTextScripts
 };
@@ -494,7 +494,7 @@ static const struct MatchCallStructTrainer sWinonaMatchCallHeader =
     .mapSec = MAPSEC_FORTREE_CITY,
     .flag = FLAG_ENABLE_WINONA_MATCH_CALL,
     .rematchTableIdx = REMATCH_WINONA,
-    .desc = sText_WinonaMatchCallDesc,
+    .desc = gText_WinonaMatchCallDesc,
     .name = NULL,
     .textData = sWinonaTextScripts
 };
@@ -513,7 +513,7 @@ static const struct MatchCallStructTrainer sTateLizaMatchCallHeader =
     .mapSec = MAPSEC_MOSSDEEP_CITY,
     .flag = FLAG_ENABLE_TATE_AND_LIZA_MATCH_CALL,
     .rematchTableIdx = REMATCH_TATE_AND_LIZA,
-    .desc = sText_TateLizaMatchCallDesc,
+    .desc = gText_TateLizaMatchCallDesc,
     .name = NULL,
     .textData = sTateLizaTextScripts
 };
@@ -532,7 +532,7 @@ static const struct MatchCallStructTrainer sJuanMatchCallHeader =
     .mapSec = MAPSEC_SOOTOPOLIS_CITY,
     .flag = FLAG_ENABLE_JUAN_MATCH_CALL,
     .rematchTableIdx = REMATCH_JUAN,
-    .desc = sText_JuanMatchCallDesc,
+    .desc = gText_JuanMatchCallDesc,
     .name = NULL,
     .textData = sJuanTextScripts
 };
@@ -548,7 +548,7 @@ static const struct MatchCallStructTrainer sSidneyMatchCallHeader =
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
     .flag = FLAG_REGISTERED_SIDNEY,
     .rematchTableIdx = REMATCH_SIDNEY,
-    .desc = sText_EliteFourMatchCallDesc,
+    .desc = gText_EliteFourMatchCallDesc,
     .name = NULL,
     .textData = sSidneyTextScripts
 };
@@ -564,7 +564,7 @@ static const struct MatchCallStructTrainer sPhoebeMatchCallHeader =
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
     .flag = FLAG_REGISTERED_PHOEBE,
     .rematchTableIdx = REMATCH_PHOEBE,
-    .desc = sText_EliteFourMatchCallDesc,
+    .desc = gText_EliteFourMatchCallDesc,
     .name = NULL,
     .textData = sPhoebeTextScripts
 };
@@ -580,7 +580,7 @@ static const struct MatchCallStructTrainer sGlaciaMatchCallHeader =
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
     .flag = FLAG_REGISTERED_GLACIA,
     .rematchTableIdx = REMATCH_GLACIA,
-    .desc = sText_EliteFourMatchCallDesc,
+    .desc = gText_EliteFourMatchCallDesc,
     .name = NULL,
     .textData = sGlaciaTextScripts
 };
@@ -596,7 +596,7 @@ static const struct MatchCallStructTrainer sDrakeMatchCallHeader =
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
     .flag = FLAG_REGISTERED_DRAKE,
     .rematchTableIdx = REMATCH_DRAKE,
-    .desc = sText_EliteFourMatchCallDesc,
+    .desc = gText_EliteFourMatchCallDesc,
     .name = NULL,
     .textData = sDrakeTextScripts
 };
@@ -612,7 +612,7 @@ static const struct MatchCallStructTrainer sWallaceMatchCallHeader =
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
     .flag = FLAG_REGISTERED_WALLACE,
     .rematchTableIdx = REMATCH_WALLACE,
-    .desc = sText_ChampionMatchCallDesc,
+    .desc = gText_ChampionMatchCallDesc,
     .name = NULL,
     .textData = sWallaceTextScripts
 };
@@ -733,6 +733,8 @@ static const struct MatchCallCheckPageOverride sCheckPageOverrides[] = {
         .flavorTexts = MCFLAVOR(May)
     }
 };
+
+// .text
 
 static u32 MatchCallGetFunctionIndex(match_call_t matchCall)
 {
