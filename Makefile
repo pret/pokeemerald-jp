@@ -294,13 +294,13 @@ generated: $(AUTO_GEN_TARGETS)
 %.pal: ;
 %.wav: ;
 
-%.1bpp:   %.png  ; $(GFX) $< $@
-%.4bpp:   %.png  ; $(GFX) $< $@
-%.8bpp:   %.png  ; $(GFX) $< $@
-%.gbapal: %.pal  ; $(GFX) $< $@
-%.gbapal: %.png  ; $(GFX) $< $@
-%.lz:     %      ; $(GFX) $< $@
-%.rl:     %      ; $(GFX) $< $@
+%.1bpp:   %.png $(GFX)  ; $(GFX) $< $@
+%.4bpp:   %.png $(GFX)  ; $(GFX) $< $@
+%.8bpp:   %.png $(GFX)  ; $(GFX) $< $@
+%.gbapal: %.pal $(GFX)  ; $(GFX) $< $@
+%.gbapal: %.png $(GFX)  ; $(GFX) $< $@
+%.lz:     %     $(GFX)  ; $(GFX) $< $@
+%.rl:     %     $(GFX)  ; $(GFX) $< $@
 
 clean-generated:
 	@rm -f $(AUTO_GEN_TARGETS)
@@ -378,13 +378,13 @@ ifneq ($(NODEP),1)
 -include $(addprefix $(OBJ_DIR)/,$(DATA_ASM_SRCS:.s=.d))
 endif
 
-$(OBJ_DIR)/sym_bss.ld: sym_bss.txt
+$(OBJ_DIR)/sym_bss.ld: sym_bss.txt $(RAMSCRGEN)
 	$(RAMSCRGEN) .bss $< JAPANESE > $@
 
-$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJS) $(wildcard common_syms/*.txt)
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(RAMSCRGEN) $(C_OBJS) $(wildcard common_syms/*.txt)
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
-$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt
+$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN)
 	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
 
 # HINT: The '-x' prevents GCC from erroring on '-E' being used with a
