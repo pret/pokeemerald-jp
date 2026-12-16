@@ -3212,10 +3212,9 @@ static void SpriteCB_Flygon(struct Sprite *sprite)
 #define COLOR_CHANGES 9 // Number of stages for changing the letter color
 
 // Each color ramp has its own base address in the original palette loads.
-#define CopyLogoColor(timer, base, dest) do {                                \
+#define CopyLogoColor(timer, base, dest) do {                               \
     int offset = (timer) * 2;                                               \
-    const u16 *pal = &gIntroGameFreakTextFade_Pal[base];                    \
-    asm("" : "+r"(pal) : "r"(offset));                                      \
+    register const u16 *pal asm("r1") = &gIntroGameFreakTextFade_Pal[base]; \
     CpuCopy16((void *)(offset + (u32)pal), dest, PLTT_SIZEOF(1));           \
 } while (0)
 
