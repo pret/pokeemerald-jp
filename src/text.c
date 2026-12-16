@@ -590,8 +590,6 @@ static u16 FontFunc_ShortCopy3(struct TextPrinter *textPrinter)
     return RenderText(textPrinter);
 }
 
-
-
 void TextPrinterInitDownArrowCounters(struct TextPrinter *textPrinter)
 {
     struct TextPrinterSubStruct *subStruct = (struct TextPrinterSubStruct *)(&textPrinter->subStructFields);

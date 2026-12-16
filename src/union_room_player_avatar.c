@@ -319,6 +319,7 @@ static bool32 DespawnGroupLeader(u32 leaderId)
     if (sUnionObjWork == NULL)
         AGBAssert(sAssertFile_RfuUnionTool, 0x240, sAssertExpr_UnionObjWorkNotNull, TRUE);
     object->schedAnim = UNION_ROOM_SPAWN_OUT;
+
     if (object->state == 1)
         return TRUE;
     else

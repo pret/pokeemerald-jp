@@ -574,6 +574,7 @@ static void CreateStarterPokemonLabel(u8 selection)
     const u8 *categoryName;
     u8 i, count;
     u8 labelLeft, labelRight, labelTop, labelBottom;
+
     u16 species = GetStarterPokemon(selection);
 
     categoryName = GetPokedexCategoryName(SpeciesToNationalPokedexNum(species));

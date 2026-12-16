@@ -629,7 +629,6 @@ static void ConditionGraph_CalcLeftHalf(struct ConditionGraph *graph)
         graph->scanlineLeft[i - CONDITION_GRAPH_TOP_Y][0] = 0;
         graph->scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = 0;
     }
-
 }
 
 void ConditionGraph_CalcPositions(u8 *conditions, struct UCoords16 *positions)

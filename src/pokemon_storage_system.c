@@ -5770,12 +5770,9 @@ static void SpriteCB_Arrow(struct Sprite *sprite)
 #undef sSpeed
 
 // Arrows for Deposit/Jump Box selection
-
-// Arrows for Deposit/Jump Box selection
 static struct Sprite *CreateChooseBoxArrows(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_Arrow, x, y, subpriority);
-
     if (spriteId == MAX_SPRITES)
     {
         return NULL;

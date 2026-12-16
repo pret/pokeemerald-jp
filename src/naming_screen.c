@@ -920,6 +920,11 @@ static bool8 PageSwapAnimState_Done(struct Task *task)
 
 #undef tState
 #undef tFrameCount
+
+//--------------------------------------------------
+//
+//--------------------------------------------------
+
 #define tButtonId     data[0]
 #define tKeepFlashing data[1]
 #define tAllowFlash   data[2]
@@ -1031,6 +1036,8 @@ static void StartButtonFlash(struct Task *task, u8 button, bool8 keepFlashing)
 
 #undef tButtonId
 #undef tColor
+
+// Sprite data for the the cursor
 #define sX          data[0]
 #define sY          data[1]
 #define sPrevX      data[2]
@@ -1865,6 +1872,7 @@ static void DeleteTextCharacter(void)
     PlaySE(SE_BALL);
 }
 
+// Returns TRUE if the text entry is now full
 static bool8 AddTextCharacter(void)
 {
     s16 x;
