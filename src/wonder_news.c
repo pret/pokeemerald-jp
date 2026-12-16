@@ -1,3 +1,6 @@
+// JP retains the Wonder News reward assertion.
+#include "config.h"
+#undef NDEBUG
 #include "global.h"
 #include "mystery_gift.h"
 #include "random.h"
@@ -11,10 +14,6 @@
 // Only up to 5 rewards can be received in a short period. After this the player
 // must take 500 steps before any more rewards can be received.
 #define MAX_REWARD 5
-
-static const char sAssertFile[] = "menews_jisan.c";
-
-static const char sAssertExpr[] = "0";
 
 static u32 GetRewardItem(struct WonderNewsMetadata *);
 static u32 GetRewardType(struct WonderNewsMetadata *);
@@ -154,7 +153,7 @@ static u32 GetRewardType(struct WonderNewsMetadata *data)
             return NEWS_REWARD_SENT_SMALL;
         return NEWS_REWARD_SENT_BIG;
     default:
-        AGBAssert(sAssertFile, 0x180, sAssertExpr, TRUE);
+        AGB_ASSERT_EX(0, "menews_jisan.c", 384);
         return NEWS_REWARD_NONE;
     }
 }

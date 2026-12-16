@@ -384,10 +384,6 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
     },
 };
 
-static const char sEReaderToolFileName[] = "cereader_tool.c";
-static const char sEReaderTrainerHillDummyAssert[] = "ttdata->dummy == 0\0";
-static const char sEReaderTrainerHillIdAssert[] = "ttdata->id == 0";
-
 static u8 GetNextTrainerHillChallengeId(void)
 {
     return (gSaveBlock1Ptr->trainerHill.challengeId + 1) % 256;
@@ -447,9 +443,9 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
     int i;
 
     if (hillSet->dummy != 0)
-        AGBAssert(sEReaderToolFileName, 0xE1, sEReaderTrainerHillDummyAssert, TRUE);
+        AGBAssert("cereader_tool.c", 225, "ttdata->dummy == 0", TRUE);
     if (hillSet->id != 0)
-        AGBAssert(sEReaderToolFileName, 0xE2, sEReaderTrainerHillIdAssert, TRUE);
+        AGBAssert("cereader_tool.c", 226, "ttdata->id == 0", TRUE);
 
     memset(challenge, 0, SECTOR_SIZE);
     challenge->numTrainers = hillSet->numTrainers;

@@ -1,5 +1,7 @@
+// JP retains the card stat assertions.
+#include "config.h"
+#undef NDEBUG
 #include "global.h"
-#include "gba/isagbprint.h"
 #include "util.h"
 #include "main.h"
 #include "event_data.h"
@@ -251,9 +253,6 @@ static const u16 sReceivedGiftFlags[] =
     FLAG_WONDER_CARD_UNUSED_17,
 };
 
-static const char sMeventAssertFile[] = "mevent.c";
-static const char sMeventAssertExpr0[] = "0";
-
 bool32 IsSavedWonderCardGiftNotReceived(void)
 {
     u16 value = GetWonderCardFlagID();
@@ -482,7 +481,7 @@ u16 MysteryGift_GetCardStatFromLinkData(const struct MysteryGiftLinkGameData *da
     case CARD_STAT_MAX_STAMPS:
         return data->maxStamps;
     default:
-        AGBAssert(sMeventAssertFile, 0x34F, sMeventAssertExpr0, TRUE);
+        AGB_ASSERT_EX(0, "mevent.c", 847);
         return 0;
     }
 }
@@ -511,7 +510,7 @@ static void IncrementCardStat(u32 statType)
 
         if (stat == NULL)
         {
-            AGBAssert(sMeventAssertFile, 0x37A, sMeventAssertExpr0, TRUE);
+            AGB_ASSERT_EX(0, "mevent.c", 890);
         }
         else if (++(*stat) > MAX_WONDER_CARD_STAT)
         {
@@ -570,7 +569,7 @@ u16 MysteryGift_GetCardStat(u32 stat)
     }
     }
 
-    AGBAssert(sMeventAssertFile, 0x3A7, sMeventAssertExpr0, TRUE);
+    AGB_ASSERT_EX(0, "mevent.c", 935);
     return 0;
 }
 
@@ -620,7 +619,7 @@ void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId)
                                             ARRAY_COUNT(gSaveBlock1Ptr->mysteryGift.trainerIds[0]));
             break;
         default:
-            AGBAssert(sMeventAssertFile, 0x3F2, sMeventAssertExpr0, TRUE);
+            AGB_ASSERT_EX(0, "mevent.c", 1010);
             break;
         }
     }
