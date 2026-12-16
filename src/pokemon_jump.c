@@ -4193,7 +4193,7 @@ static void Task_ShowPokemonJumpRecords(u8 taskId)
     case 2:
         if (JOY_NEW(A_BUTTON | B_BUTTON))
         {
-            rbox_fill_rectangle((u8)tWindowId);
+            rbox_fill_rectangle(tWindowId);
             CopyWindowToVram(tWindowId, COPYWIN_MAP);
             tState++;
         }

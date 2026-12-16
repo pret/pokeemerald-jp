@@ -4598,7 +4598,7 @@ static void ShowNames(void)
         {
             colorsId = COLORID_GRAY;
             playerId = GetPlayerIdByPos(i);
-            left = (56 - GetStringWidth(FONT_SMALL, GetPlayerName(playerId), -1)) / 2u; // JP uses font id 0 here
+            left = (56 - GetStringWidth(FONT_SMALL, GetPlayerName(playerId), -1)) / 2u;
             window.tilemapLeft = coords->left;
             window.tilemapTop = coords->top;
             sGfx->windowIds[i] = AddWindow(&window);
@@ -4607,7 +4607,7 @@ static void ShowNames(void)
             if (playerId == GetMultiplayerId())
                 colorsId = COLORID_BLUE;
             name = GetPlayerName(playerId);
-            AddTextPrinterParameterized3(sGfx->windowIds[i], FONT_SMALL, (u8)left, 1, sTextColorTable[colorsId], -1, name); // JP uses font id 0 here
+            AddTextPrinterParameterized3(sGfx->windowIds[i], FONT_SMALL, left, 1, sTextColorTable[colorsId], TEXT_SKIP_DRAW, name);
             CopyWindowToVram(sGfx->windowIds[i], COPYWIN_GFX);
             window.baseBlock += 0xE;
             DrawMessageWindow(&window);
@@ -4620,7 +4620,7 @@ static void ShowNames(void)
             numPlayers = GetNumPlayers();
             for (i = 0; i < numPlayers; i++)
                 PutWindowTilemap(sGfx->windowIds[i]);
-            CopyBgTilemapBufferToVram(0);
+            CopyBgTilemapBufferToVram(BG_INTERFACE);
             sGfx->state++;
         }
         break;
@@ -4633,8 +4633,8 @@ static void ShowNames(void)
                 ClearWindowTilemap(sGfx->windowIds[i]);
                 RemoveWindow(sGfx->windowIds[i]);
             }
-            FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 0x1E, 0x14);
-            CopyBgTilemapBufferToVram(0);
+            FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+            CopyBgTilemapBufferToVram(BG_INTERFACE);
             sGfx->finished = TRUE;
         }
         break;
@@ -4698,11 +4698,11 @@ static void PrintRankedScores(u8 numPlayers_)
         if (playerId == GetMultiplayerId())
             colorsId = COLORID_BLUE;
         name = GetPlayerName(playerId);
-        AddTextPrinterParameterized3(sGfx->windowIds[1], FONT_SMALL, 28, y, sTextColorTable[colorsId], -1, name); // JP uses font id 0
+        AddTextPrinterParameterized3(sGfx->windowIds[1], FONT_SMALL, 28, y, sTextColorTable[colorsId], TEXT_SKIP_DRAW, name);
         ConvertIntToDecimalStringN(numString, points, STR_CONV_MODE_LEFT_ALIGN, 7);
-        numWidth = GetStringWidth(FONT_SMALL, numString, -1); // JP uses font id 0
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, numString, (u8)(145 - numWidth), y, TEXT_SKIP_DRAW, NULL); // JP fixed x
-        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, gText_SpacePoints, 155, y, TEXT_SKIP_DRAW, NULL); // JP fixed x
+        numWidth = GetStringWidth(FONT_SMALL, numString, -1);
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, numString, (u8)(145 - numWidth), y, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(sGfx->windowIds[1], FONT_SMALL, gText_SpacePoints, 155, y, TEXT_SKIP_DRAW, NULL);
     }
 }
 
@@ -4922,7 +4922,7 @@ static void Msg_WantToPlayAgain(void)
             PutWindowTilemap(sGfx->windowIds[WIN_PLAY_AGAIN]);
             PutWindowTilemap(sGfx->windowIds[WIN_YES_NO]);
         }
-        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->state++;
         break;
     case 3:
@@ -4973,8 +4973,8 @@ static void Msg_WantToPlayAgain(void)
         ClearWindowTilemap(sGfx->windowIds[WIN_YES_NO]);
         RemoveWindow(sGfx->windowIds[WIN_PLAY_AGAIN]);
         RemoveWindow(sGfx->windowIds[WIN_YES_NO]);
-        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20);
-        CopyBgTilemapBufferToVram(0);
+        FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->finished = TRUE;
         break;
     }
@@ -5024,14 +5024,14 @@ static void Msg_CommunicationStandby(void)
         break;
     case 1:
         FillWindowPixelBuffer(sGfx->windowIds[0], PIXEL_FILL(1));
-        AddTextPrinterParameterized(sGfx->windowIds[0], FONT_NORMAL, gText_CommunicationStandby3, 4, 6, TEXT_SKIP_DRAW, NULL); // JP x=4 y=6
+        AddTextPrinterParameterized(sGfx->windowIds[0], FONT_NORMAL, gText_CommunicationStandby3, 4, 6, TEXT_SKIP_DRAW, NULL);
         CopyWindowToVram(sGfx->windowIds[0], COPYWIN_GFX);
         sGfx->state++;
         break;
     case 2:
         if (!IsDma3ManagerBusyWithBgCopy())
             PutWindowTilemap(sGfx->windowIds[0]);
-        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->state++;
         break;
     default:
@@ -5064,14 +5064,14 @@ static void Msg_SomeoneDroppedOut(void)
         break;
     case 1:
         FillWindowPixelBuffer(sGfx->windowIds[0], PIXEL_FILL(1));
-        AddTextPrinterParameterized(sGfx->windowIds[0], FONT_NORMAL, gText_SomeoneDroppedOut, 2, 6, TEXT_SKIP_DRAW, NULL); // JP x=2 y=6
+        AddTextPrinterParameterized(sGfx->windowIds[0], FONT_NORMAL, gText_SomeoneDroppedOut, 2, 6, TEXT_SKIP_DRAW, NULL);
         CopyWindowToVram(sGfx->windowIds[0], COPYWIN_GFX);
         sGfx->state++;
         break;
     case 2:
         if (!IsDma3ManagerBusyWithBgCopy())
             PutWindowTilemap(sGfx->windowIds[0]);
-        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->state++;
         break;
     case 3:
@@ -5082,8 +5082,8 @@ static void Msg_SomeoneDroppedOut(void)
         sGfx->playAgainState = PLAY_AGAIN_DROPPED;
         ClearWindowTilemap(sGfx->windowIds[0]);
         RemoveWindow(sGfx->windowIds[0]);
-        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20);
-        CopyBgTilemapBufferToVram(0);
+        FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->finished = TRUE;
         break;
     }
