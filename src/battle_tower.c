@@ -3453,7 +3453,7 @@ u8 FacilityClassToGraphicsId(u8 facilityClass)
     }
 }
 
-bool32 ValidateBattleTowerRecord(u8 recordId)
+bool32 ValidateBattleTowerRecord(u8 recordId) // unused
 {
     s32 i;
     u32 *record = (u32 *)(&gSaveBlock2Ptr->frontier.towerRecords[recordId]);

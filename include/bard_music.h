@@ -26,4 +26,4 @@ void CalcWordPitch(struct WordInfo *word, u16 wordLen, u16 pitchTableIndex);
 void GetWordPhonemes(struct WordInfo *word, u8 charCode);
 void GetWordSounds(struct WordInfo *word);
 
-#endif // GUARD_BARD_MUSIC_H
+#endif //GUARD_BARD_MUSIC_H

@@ -720,7 +720,7 @@ u8 HandleSavingData(u8 saveType)
         // JP writes each of the five SaveBlock2/SaveBlock1 sectors in turn
         // with the ordinary sector writer (no erase/signature split).
         CopyPartyAndObjectsToSave();
-        for (i = SECTOR_ID_SAVEBLOCK2; i <= SECTOR_ID_SAVEBLOCK1_END; i++)
+        for(i = SECTOR_ID_SAVEBLOCK2; i <= SECTOR_ID_SAVEBLOCK1_END; i++)
             WriteSaveSectorOrSlot(i, gRamSaveSectorLocations);
         break;
     case SAVE_OVERWRITE_DIFFERENT_FILE:
