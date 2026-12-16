@@ -458,7 +458,7 @@ static bool32 HandleMysteryGiftOrEReaderSetup(s32 isEReader)
         ScanlineEffect_Stop();
         ResetBgsAndClearDma3BusyFlags(0);
 
-        InitBgsFromTemplates(0, sBGTemplates, 4);
+        InitBgsFromTemplates(0, sBGTemplates, ARRAY_COUNT(sBGTemplates));
         ChangeBgX(0, 0, BG_COORD_SET);
         ChangeBgY(0, 0, BG_COORD_SET);
         ChangeBgX(1, 0, BG_COORD_SET);

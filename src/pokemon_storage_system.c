@@ -2044,7 +2044,7 @@ static void ResetForPokeStorage(void)
     FreeAllSpritePalettes();
     ClearDma3Requests();
     gReservedSpriteTileCount = 0x280;
-    UnkUtil_Init(&sStorage->unkUtil, sStorage->unkUtilData, 8);
+    UnkUtil_Init(&sStorage->unkUtil, sStorage->unkUtilData, ARRAY_COUNT(sStorage->unkUtilData));
     gKeyRepeatStartDelay = 20;
     ClearScheduledBgCopiesToVram();
     TilemapUtil_Init(TILEMAPID_COUNT);
@@ -3063,14 +3063,14 @@ static void Task_TakeItemForMoving(u8 taskId)
         }
         break;
     case 1:
-        StartCursorAnim(2);
+        StartCursorAnim(CURSOR_ANIM_OPEN);
         TakeItemFromMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
         if (!IsItemIconAnimActive())
         {
-            StartCursorAnim(3);
+            StartCursorAnim(CURSOR_ANIM_FIST);
             ClearBottomWindow();
             RefreshDisplayMon();
             PrintDisplayMonInfo();
@@ -3093,14 +3093,14 @@ static void Task_GiveMovingItemToMon(u8 taskId)
         sStorage->state++;
         break;
     case 1:
-        StartCursorAnim(2);
+        StartCursorAnim(CURSOR_ANIM_OPEN);
         GiveItemToMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
         if (!IsItemIconAnimActive())
         {
-            StartCursorAnim(0);
+            StartCursorAnim(CURSOR_ANIM_BOUNCE);
             RefreshDisplayMon();
             PrintDisplayMonInfo();
             PrintMessage(MSG_ITEM_IS_HELD);
@@ -3185,14 +3185,14 @@ static void Task_SwitchSelectedItem(u8 taskId)
         }
         break;
     case 1:
-        StartCursorAnim(2);
+        StartCursorAnim(CURSOR_ANIM_OPEN);
         SwapItemsWithMon(sInPartyMenu ? CURSOR_AREA_IN_PARTY : CURSOR_AREA_IN_BOX, GetCursorPosition());
         sStorage->state++;
         break;
     case 2:
         if (!IsItemIconAnimActive())
         {
-            StartCursorAnim(3);
+            StartCursorAnim(CURSOR_ANIM_FIST);
             RefreshDisplayMon();
             PrintDisplayMonInfo();
             PrintMessage(MSG_CHANGED_TO_ITEM);
@@ -3302,7 +3302,7 @@ static void Task_CloseBoxWhileHoldingItem(u8 taskId)
     case 4:
         if (!IsItemIconAnimActive())
         {
-            StartCursorAnim(0);
+            StartCursorAnim(CURSOR_ANIM_BOUNCE);
             SetPokeStorageTask(Task_PokeStorageMain);
         }
         break;
@@ -3773,8 +3773,7 @@ static void FreePokeStorageData(void)
 {
     TilemapUtil_Free();
     MultiMove_Free();
-    Free(sStorage);
-    sStorage = NULL;
+    FREE_AND_SET_NULL(sStorage);
     FreeAllWindowBuffers();
 }
 
@@ -3803,7 +3802,7 @@ static void ScrollBackground(void)
 
 static void LoadPokeStorageMenuGfx(void)
 {
-    InitBgsFromTemplates(0, sBgTemplates, 4);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
     DecompressAndLoadBgGfxUsingHeap(1, gStorageSystemMenu_Gfx, 0, 0, 0);
     LZ77UnCompWram(sDisplayMenu_Tilemap, sStorage->displayMenuTilemapBuffer);
     SetBgTilemapBuffer(1, sStorage->displayMenuTilemapBuffer);
@@ -3857,7 +3856,7 @@ static void CreateWaveformSprites(void)
     struct SpriteSheet sheet = sSpriteSheet_Waveform;
 
     LoadSpriteSheet(&sheet);
-    for (i = 0; i < 2; i++)
+    for (i = 0; i < ARRAY_COUNT(sStorage->waveformSprites); i++)
     {
         u8 spriteId = CreateSprite(&sSpriteTemplate_Waveform, i * 63 + 8, 9, 2);
         sStorage->waveformSprites[i] = &gSprites[spriteId];
@@ -4004,14 +4003,16 @@ static void UpdateWaveformAnimation(void)
 
     if (sStorage->displayMonSpecies != SPECIES_NONE)
     {
+        // Start waveform animation and color "Pkmn Data"
         TilemapUtil_SetRect(TILEMAPID_PKMN_DATA, 0, 0, 8, 2);
-        for (i = 0; i < 2; i++)
+        for (i = 0; i < ARRAY_COUNT(sStorage->waveformSprites); i++)
             StartSpriteAnimIfDifferent(sStorage->waveformSprites[i], i * 2 + 1);
     }
     else
     {
+        // Stop waveform animation and gray out "Pkmn Data"
         TilemapUtil_SetRect(TILEMAPID_PKMN_DATA, 0, 2, 8, 2);
-        for (i = 0; i < 2; i++)
+        for (i = 0; i < ARRAY_COUNT(sStorage->waveformSprites); i++)
             StartSpriteAnim(sStorage->waveformSprites[i], i * 2);
     }
 
@@ -4368,7 +4369,7 @@ static void InitCursorItemIcon(void)
     if (sMovingItemId != ITEM_NONE)
     {
         InitItemIconInCursor(sMovingItemId);
-        StartCursorAnim(3);
+        StartCursorAnim(CURSOR_ANIM_FIST);
     }
 }
 
@@ -5980,12 +5981,12 @@ static void SetCursorPosition(u8 newCursorArea, u8 newCursorPosition)
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
     {
         if (sStorage->inBoxMovingMode == 0 && !sIsMonBeingMoved)
-            StartSpriteAnim(sStorage->cursorSprite, 1);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_STILL);
     }
     else
     {
         if (!IsMovingItem())
-            StartSpriteAnim(sStorage->cursorSprite, 1);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_STILL);
     }
 
     if (sStorage->boxOption == OPTION_MOVE_ITEMS)
@@ -6039,12 +6040,12 @@ static void DoCursorNewPosUpdate(void)
     if (sStorage->boxOption != OPTION_MOVE_ITEMS)
     {
         if (sStorage->inBoxMovingMode == 0 && !sIsMonBeingMoved)
-            StartSpriteAnim(sStorage->cursorSprite, 0);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_BOUNCE);
     }
     else
     {
         if (!IsMovingItem())
-            StartSpriteAnim(sStorage->cursorSprite, 0);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_BOUNCE);
     }
 
     TryRefreshDisplayMon();
@@ -6164,13 +6165,13 @@ static bool8 MonPlaceChange_Grab(void)
     case 0:
         if (sIsMonBeingMoved)
             return FALSE;
-        StartSpriteAnim(sStorage->cursorSprite, 2);
+        StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_OPEN);
         sStorage->monPlaceChangeState++;
         break;
     case 1:
         if (!MonPlaceChange_CursorDown())
         {
-            StartSpriteAnim(sStorage->cursorSprite, 3);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_FIST);
             MoveMon();
             sStorage->monPlaceChangeState++;
         }
@@ -6193,7 +6194,7 @@ static bool8 MonPlaceChange_Place(void)
     case 0:
         if (!MonPlaceChange_CursorDown())
         {
-            StartSpriteAnim(sStorage->cursorSprite, 2);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_OPEN);
             PlaceMon();
             sStorage->monPlaceChangeState++;
         }
@@ -6201,7 +6202,7 @@ static bool8 MonPlaceChange_Place(void)
     case 1:
         if (!MonPlaceChange_CursorUp())
         {
-            StartSpriteAnim(sStorage->cursorSprite, 0);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_BOUNCE);
             sStorage->monPlaceChangeState++;
         }
         break;
@@ -6228,14 +6229,14 @@ static bool8 MonPlaceChange_Shift(void)
         default:
             return FALSE;
         }
-        StartSpriteAnim(sStorage->cursorSprite, 2);
+        StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_OPEN);
         SaveMonSpriteAtPos(sStorage->shiftBoxId, sCursorPosition);
         sStorage->monPlaceChangeState++;
         break;
     case 1:
         if (!MoveShiftingMons())
         {
-            StartSpriteAnim(sStorage->cursorSprite, 3);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_FIST);
             SetShiftedMonData(sStorage->shiftBoxId, sCursorPosition);
             sStorage->monPlaceChangeState++;
         }
@@ -6416,13 +6417,13 @@ static bool8 TryStorePartyMonInBox(u8 boxId)
     if (boxId == StorageGetCurrentBox())
         CreateBoxMonIconAtPos(boxPosition);
 
-    StartSpriteAnim(sStorage->cursorSprite, 1);
+    StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_STILL);
     return TRUE;
 }
 
 static void ResetSelectionAfterDeposit(void)
 {
-    StartSpriteAnim(sStorage->cursorSprite, 0);
+    StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_BOUNCE);
     TryRefreshDisplayMon();
 }
 
@@ -6445,7 +6446,7 @@ static bool8 TryHideReleaseMon(void)
 {
     if (!TryHideReleaseMonSprite())
     {
-        StartSpriteAnim(sStorage->cursorSprite, 0);
+        StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_BOUNCE);
         return FALSE;
     }
     else
@@ -6478,7 +6479,7 @@ static void ReleaseMon(void)
 static void TrySetCursorFistAnim(void)
 {
     if (sIsMonBeingMoved)
-        StartSpriteAnim(sStorage->cursorSprite, 3);
+        StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_FIST);
 }
 
 static void GetRestrictedReleaseMoves(u16 *moves)
@@ -6774,17 +6775,17 @@ static bool8 IsMonBeingMoved(void)
 
 static bool8 IsCursorOnBoxTitle(void)
 {
-    return sCursorArea == CURSOR_AREA_BOX_TITLE;
+    return (sCursorArea == CURSOR_AREA_BOX_TITLE);
 }
 
 static bool8 IsCursorOnCloseBox(void)
 {
-    return sCursorArea == CURSOR_AREA_BUTTONS && sCursorPosition == 1;
+    return (sCursorArea == CURSOR_AREA_BUTTONS && sCursorPosition == 1);
 }
 
 static bool8 IsCursorInBox(void)
 {
-    return sCursorArea == CURSOR_AREA_IN_BOX;
+    return (sCursorArea == CURSOR_AREA_IN_BOX);
 }
 
 static void TryRefreshDisplayMon(void)
@@ -7803,7 +7804,7 @@ static void CreateCursorSprites(void)
         sStorage->cursorSprite->oam.paletteNum = sStorage->cursorPalNums[sAutoActionOn];
         sStorage->cursorSprite->oam.priority = 1;
         if (sIsMonBeingMoved)
-            StartSpriteAnim(sStorage->cursorSprite, 3);
+            StartSpriteAnim(sStorage->cursorSprite, CURSOR_ANIM_FIST);
     }
     else
     {
@@ -8152,7 +8153,7 @@ static bool8 MultiMove_Start(void)
         PutWindowTilemap(sStorage->multiMoveWindowId);
         CopyWindowToVram8Bit(sStorage->multiMoveWindowId, COPYWIN_FULL);
         BlendPalettes(0x3F00, 8, RGB_WHITE);
-        StartCursorAnim(2);
+        StartCursorAnim(CURSOR_ANIM_OPEN);
         SetGpuRegBits(REG_OFFSET_BG0CNT, BGCNT_256COLOR);
         sMultiMove->state++;
         break;
@@ -8178,7 +8179,7 @@ static bool8 MultiMove_Cancel(void)
         break;
     case 1:
         MultiMove_ResetBg();
-        StartCursorAnim(0);
+        StartCursorAnim(CURSOR_ANIM_BOUNCE);
         sMultiMove->state++;
         break;
     case 2:
@@ -8233,7 +8234,7 @@ static bool8 MultiMove_GrabSelection(void)
     case 1:
         if (!DoMonPlaceChange())
         {
-            StartCursorAnim(3);
+            StartCursorAnim(CURSOR_ANIM_FIST);
             MultiMove_InitMove(0, Q_8_8(1), 8);
             InitMultiMonPlaceChange(TRUE);
             sMultiMove->state++;
@@ -8275,7 +8276,7 @@ static bool8 MultiMove_PlaceMons(void)
         if (!DoMonPlaceChange() && !MultiMove_UpdateMove())
         {
             MultiMove_CreatePlacedMonIcons();
-            StartCursorAnim(2);
+            StartCursorAnim(CURSOR_ANIM_OPEN);
             InitMultiMonPlaceChange(TRUE);
             HideBg(0);
             sMultiMove->state++;
@@ -8284,7 +8285,7 @@ static bool8 MultiMove_PlaceMons(void)
     case 2:
         if (!DoMonPlaceChange())
         {
-            StartCursorAnim(0);
+            StartCursorAnim(CURSOR_ANIM_BOUNCE);
             MultiMove_ResetBg();
             sMultiMove->state++;
         }
