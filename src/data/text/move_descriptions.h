@@ -1,6 +1,6 @@
 // The JP ROM stores fixed-width records instead of a pointer table.
 
-const u8 gMoveDescriptions[MOVES_COUNT - 1][JP_MOVE_DESCRIPTION_LENGTH] =
+const u8 gMoveDescriptions[MOVES_COUNT - 1][MOVE_DESCRIPTION_SIZE] =
 {
     [MOVE_POUND - 1] = _(
         "てや　しっぽなどを　つかい\n"

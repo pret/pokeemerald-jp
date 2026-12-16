@@ -27,9 +27,9 @@ struct PokedexEntry
     /*0x0C*/ const u8 *description;
     /*0x10*/ u16 unused;
     /*0x12*/ u16 pokemonScale;
-    /*0x14*/ s16 pokemonOffset;
+    /*0x14*/ u16 pokemonOffset;
     /*0x16*/ u16 trainerScale;
-    /*0x18*/ s16 trainerOffset;
+    /*0x18*/ u16 trainerOffset;
 };  /*size = 0x1C*/
 
 extern const struct PokedexEntry gPokedexEntries[];
