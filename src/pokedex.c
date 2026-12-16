@@ -81,15 +81,15 @@ enum
 
 enum
 {
-    NAME_ABC = 1,
-    NAME_DEF,
-    NAME_GHI,
-    NAME_JKL,
-    NAME_MNO,
-    NAME_PQR,
-    NAME_STU,
-    NAME_VWX,
-    NAME_YZ,
+    NAME_A_ROW = 1,
+    NAME_KA_ROW,
+    NAME_SA_ROW,
+    NAME_TA_ROW,
+    NAME_NA_ROW,
+    NAME_HA_ROW,
+    NAME_MA_ROW,
+    NAME_RA_ROW,
+    NAME_YA_WA_ROWS,
 };
 
 enum {
@@ -1019,15 +1019,15 @@ const u32 gPokedexSearchMenuHoenn_Tilemap[] = INCGFX_U32("graphics/pokedex/searc
 static const u8 sLetterSearchRanges[][4] =
 {
     {}, // Name not specified, shouldn't be reached
-    [NAME_ABC] = {CHAR_KATAKANA_A, 5, 0x00, 0}, // ア-オ
-    [NAME_DEF] = {CHAR_KATAKANA_KA, 5, CHAR_KATAKANA_GA, 5}, // カ-コ / ガ-ゴ
-    [NAME_GHI] = {CHAR_KATAKANA_SA, 5, CHAR_KATAKANA_ZA, 5}, // サ-ソ / ザ-ゾ
-    [NAME_JKL] = {CHAR_KATAKANA_TA, 5, CHAR_KATAKANA_DA, 5}, // タ-ト / ダ-ド
-    [NAME_MNO] = {CHAR_KATAKANA_NA, 5, 0x00, 0}, // ナ-ノ
-    [NAME_PQR] = {CHAR_KATAKANA_HA, 5, CHAR_KATAKANA_BA, 10}, // ハ-ホ / バ-ボ・パ-ポ
-    [NAME_STU] = {CHAR_KATAKANA_MA, 5, 0x00, 0}, // マ-モ
-    [NAME_VWX] = {CHAR_KATAKANA_RA, 5, 0x00, 0}, // ラ-ロ
-    [NAME_YZ]  = {CHAR_KATAKANA_YA, 3, CHAR_KATAKANA_WA, 3}, // ヤ-ヨ / ワ-ン
+    [NAME_A_ROW]      = {CHAR_KATAKANA_A, 5, 0x00, 0}, // ア-オ
+    [NAME_KA_ROW]     = {CHAR_KATAKANA_KA, 5, CHAR_KATAKANA_GA, 5}, // カ-コ / ガ-ゴ
+    [NAME_SA_ROW]     = {CHAR_KATAKANA_SA, 5, CHAR_KATAKANA_ZA, 5}, // サ-ソ / ザ-ゾ
+    [NAME_TA_ROW]     = {CHAR_KATAKANA_TA, 5, CHAR_KATAKANA_DA, 5}, // タ-ト / ダ-ド
+    [NAME_NA_ROW]     = {CHAR_KATAKANA_NA, 5, 0x00, 0}, // ナ-ノ
+    [NAME_HA_ROW]     = {CHAR_KATAKANA_HA, 5, CHAR_KATAKANA_BA, 10}, // ハ-ホ / バ-ボ・パ-ポ
+    [NAME_MA_ROW]     = {CHAR_KATAKANA_MA, 5, 0x00, 0}, // マ-モ
+    [NAME_RA_ROW]     = {CHAR_KATAKANA_RA, 5, 0x00, 0}, // ラ-ロ
+    [NAME_YA_WA_ROWS] = {CHAR_KATAKANA_YA, 3, CHAR_KATAKANA_WA, 3}, // ヤ-ヨ / ワ-ン
 };
 
 static const struct SearchMenuTopBarItem sSearchMenuTopBarItems[SEARCH_TOPBAR_COUNT] =
@@ -1353,7 +1353,7 @@ static const struct SearchOptionText sDexModeOptions[] =
 static const struct SearchOptionText sDexOrderOptions[] =
 {
     [ORDER_NUMERICAL]    = {gText_DexSortNumericalDescription, gText_DexSortNumericalTitle},
-    [ORDER_ALPHABETICAL] = {gText_DexSortAtoZDescription,      gText_DexSortAtoZTitle},
+    [ORDER_ALPHABETICAL] = {gText_DexSortGojuonDescription,    gText_DexSortGojuonTitle},
     [ORDER_HEAVIEST]     = {gText_DexSortHeaviestDescription,  gText_DexSortHeaviestTitle},
     [ORDER_LIGHTEST]     = {gText_DexSortLightestDescription,  gText_DexSortLightestTitle},
     [ORDER_TALLEST]      = {gText_DexSortTallestDescription,   gText_DexSortTallestTitle},
@@ -1364,15 +1364,15 @@ static const struct SearchOptionText sDexOrderOptions[] =
 static const struct SearchOptionText sDexSearchNameOptions[] =
 {
     {gText_DexEmptyString, gText_DexSearchDontSpecify},
-    [NAME_ABC] = {gText_DexEmptyString, gText_DexSearchAlphaABC},
-    [NAME_DEF] = {gText_DexEmptyString, gText_DexSearchAlphaDEF},
-    [NAME_GHI] = {gText_DexEmptyString, gText_DexSearchAlphaGHI},
-    [NAME_JKL] = {gText_DexEmptyString, gText_DexSearchAlphaJKL},
-    [NAME_MNO] = {gText_DexEmptyString, gText_DexSearchAlphaMNO},
-    [NAME_PQR] = {gText_DexEmptyString, gText_DexSearchAlphaPQR},
-    [NAME_STU] = {gText_DexEmptyString, gText_DexSearchAlphaSTU},
-    [NAME_VWX] = {gText_DexEmptyString, gText_DexSearchAlphaVWX},
-    [NAME_YZ]  = {gText_DexEmptyString, gText_DexSearchAlphaYZ},
+    [NAME_A_ROW]      = {gText_DexEmptyString, gText_DexSearchKanaARow},
+    [NAME_KA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaKaRow},
+    [NAME_SA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaSaRow},
+    [NAME_TA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaTaRow},
+    [NAME_NA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaNaRow},
+    [NAME_HA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaHaRow},
+    [NAME_MA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaMaRow},
+    [NAME_RA_ROW]     = {gText_DexEmptyString, gText_DexSearchKanaRaRow},
+    [NAME_YA_WA_ROWS] = {gText_DexEmptyString, gText_DexSearchKanaYaWaRows},
     {},
 };
 
@@ -4592,7 +4592,7 @@ static u16 CreateSizeScreenTrainerPic(u16 species, s16 x, s16 y, s8 paletteSlot)
     return CreateTrainerPicSprite(species, TRUE, x, y, paletteSlot, TAG_NONE);
 }
 
-static int DoPokedexSearch(u8 dexMode, u8 order, u8 abcGroup, u8 bodyColor, u8 type1, u8 type2)
+static int DoPokedexSearch(u8 dexMode, u8 order, u8 kanaGroup, u8 bodyColor, u8 type1, u8 type2)
 {
     u16 species;
     u16 i;
@@ -4612,7 +4612,7 @@ static int DoPokedexSearch(u8 dexMode, u8 order, u8 abcGroup, u8 bodyColor, u8 t
     sPokedexView->pokemonListCount = resultsCount;
 
     // Search by name
-    if (abcGroup != 0xFF)
+    if (kanaGroup != 0xFF)
     {
         for (i = 0, resultsCount = 0; i < sPokedexView->pokemonListCount; i++)
         {
@@ -4620,7 +4620,7 @@ static int DoPokedexSearch(u8 dexMode, u8 order, u8 abcGroup, u8 bodyColor, u8 t
 
             species = NationalPokedexNumToSpecies(sPokedexView->pokedexList[i].dexNum);
             firstLetter = gSpeciesNames[species][0];
-            if (LETTER_IN_RANGE_FIRST(firstLetter, abcGroup) || LETTER_IN_RANGE_SECOND(firstLetter, abcGroup))
+            if (LETTER_IN_RANGE_FIRST(firstLetter, kanaGroup) || LETTER_IN_RANGE_SECOND(firstLetter, kanaGroup))
             {
                 sPokedexView->pokedexList[resultsCount] = sPokedexView->pokedexList[i];
                 resultsCount++;
@@ -5023,12 +5023,12 @@ static void Task_StartPokedexSearch(u8 taskId)
 {
     u8 dexMode = GetSearchModeSelection(taskId, SEARCH_MODE);
     u8 order = GetSearchModeSelection(taskId, SEARCH_ORDER);
-    u8 abcGroup = GetSearchModeSelection(taskId, SEARCH_NAME);
+    u8 kanaGroup = GetSearchModeSelection(taskId, SEARCH_NAME);
     u8 bodyColor = GetSearchModeSelection(taskId, SEARCH_COLOR);
     u8 type1 = GetSearchModeSelection(taskId, SEARCH_TYPE_LEFT);
     u8 type2 = GetSearchModeSelection(taskId, SEARCH_TYPE_RIGHT);
 
-    DoPokedexSearch(dexMode, order, abcGroup, bodyColor, type1, type2);
+    DoPokedexSearch(dexMode, order, kanaGroup, bodyColor, type1, type2);
     gTasks[taskId].func = Task_WaitAndCompleteSearch;
 }
 
