@@ -178,40 +178,27 @@ static u32 HandleRibbonsMonListInput_WaitListInit(struct Pokenav_RibbonsMonList 
 static u32 HandleRibbonsMonListInput(struct Pokenav_RibbonsMonList *list)
 {
     if (JOY_REPEAT(DPAD_UP))
-    {
         return RIBBONS_MON_LIST_FUNC_MOVE_UP;
-    }
-    else if (JOY_REPEAT(DPAD_DOWN))
-    {
+    if (JOY_REPEAT(DPAD_DOWN))
         return RIBBONS_MON_LIST_FUNC_MOVE_DOWN;
-    }
-    else if (JOY_NEW(DPAD_LEFT))
-    {
+    if (JOY_NEW(DPAD_LEFT))
         return RIBBONS_MON_LIST_FUNC_PAGE_UP;
-    }
-    else if (JOY_NEW(DPAD_RIGHT))
-    {
+    if (JOY_NEW(DPAD_RIGHT))
         return RIBBONS_MON_LIST_FUNC_PAGE_DOWN;
-    }
-    else if (JOY_NEW(B_BUTTON))
+    if (JOY_NEW(B_BUTTON))
     {
-        // Exiting back to main ribbons-mon list
-        list->saveMonList = FALSE;
+        list->saveMonList = 0;
         list->callback = RibbonsMonMenu_ReturnToMainMenu;
         return RIBBONS_MON_LIST_FUNC_EXIT;
     }
-    else if (JOY_NEW(A_BUTTON))
+    if (JOY_NEW(A_BUTTON))
     {
-        // Opening the ribbons summary screen
         list->monList->currIndex = PokenavList_GetSelectedIndex();
-        list->saveMonList = TRUE;
+        list->saveMonList = 1;
         list->callback = RibbonsMonMenu_ToSummaryScreen;
         return RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY;
     }
-    else
-    {
-        return RIBBONS_MON_LIST_FUNC_NONE;
-    }
+    return RIBBONS_MON_LIST_FUNC_NONE;
 }
 
 static u32 RibbonsMonMenu_ReturnToMainMenu(struct Pokenav_RibbonsMonList *list)

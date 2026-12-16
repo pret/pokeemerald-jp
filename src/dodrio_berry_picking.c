@@ -3446,7 +3446,7 @@ static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
         .height = 4,
         .paletteNum = 13,
         .baseBlock = 0x4C,
-    },
+    }
 };
 
 static const struct WindowTemplate sWindowTemplate_DroppedOut =

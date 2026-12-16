@@ -286,19 +286,19 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .bg = 1,
         .tilemapLeft = 3,
         .tilemapTop = 10,
-        .width = KBCOL_COUNT,
+        .width = 19,
         .height = 8,
         .paletteNum = 10,
-        .baseBlock = 0x030,
+        .baseBlock = 0x030
     },
     [WIN_KB_PAGE_2] = {
         .bg = 2,
         .tilemapLeft = 3,
         .tilemapTop = 10,
-        .width = KBCOL_COUNT,
+        .width = 19,
         .height = 8,
         .paletteNum = 10,
-        .baseBlock = 0x0C8,
+        .baseBlock = 0x0C8
     },
     [WIN_TEXT_ENTRY] = {
         .bg = 3,
@@ -307,7 +307,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = 17,
         .height = 2,
         .paletteNum = 10,
-        .baseBlock = 0x030,
+        .baseBlock = 0x030
     },
     [WIN_TEXT_ENTRY_BOX] = {
         .bg = 3,
@@ -316,7 +316,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = 17,
         .height = 2,
         .paletteNum = 10,
-        .baseBlock = 0x052,
+        .baseBlock = 0x052
     },
     [WIN_BANNER] = {
         .bg = 0,
@@ -325,7 +325,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = DISPLAY_TILE_WIDTH,
         .height = 2,
         .paletteNum = 11,
-        .baseBlock = 0x074,
+        .baseBlock = 0x074
     },
     DUMMY_WIN_TEMPLATE
 };
