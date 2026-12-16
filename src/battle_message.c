@@ -1315,9 +1315,9 @@ const u8 gText_Are[] = _("は\n");
 const u8 gText_Are2[] = _("は\l");
 const u8 gText_BadEgg[] = _("ダメタマゴ");
 const u8 gText_BattleWallyName[] = _("ミツル");
-const u8 gText_Win[] = _("{HIGHLIGHT 0}かち");
-const u8 gText_Loss[] = _("{HIGHLIGHT 0}まけ");
-const u8 gText_Draw[] = _("{HIGHLIGHT 0}ひきわけ");
+const u8 gText_Win[] = _("{HIGHLIGHT TRANSPARENT}かち");
+const u8 gText_Loss[] = _("{HIGHLIGHT TRANSPARENT}まけ");
+const u8 gText_Draw[] = _("{HIGHLIGHT TRANSPARENT}ひきわけ");
 static const u8 sText_SpaceIs[] = _("は");
 static const u8 sText_ApostropheS[] = _("の");
 
