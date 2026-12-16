@@ -332,61 +332,75 @@ static void BufferCardText(void)
     u16 charsUntilStat;
     u16 stats[3] = {0, 0, 0};
 
+    // Copy title/subtitle text
     memcpy(sWonderCardData->titleText, sWonderCardData->card.titleText, WONDER_CARD_TITLE_LENGTH);
     sWonderCardData->titleText[WONDER_CARD_TITLE_LENGTH] = EOS;
     memcpy(sWonderCardData->subtitleText, sWonderCardData->card.subtitleText, WONDER_CARD_SUBTITLE_LENGTH);
     sWonderCardData->subtitleText[WONDER_CARD_SUBTITLE_LENGTH] = EOS;
 
+    // Copy card id number
     if (sWonderCardData->card.idNumber > 999999)
         sWonderCardData->card.idNumber = 999999;
     ConvertIntToDecimalStringN(sWonderCardData->idNumberText, sWonderCardData->card.idNumber, STR_CONV_MODE_LEFT_ALIGN, 6);
 
+    // Copy body text
     for (i = 0; i < WONDER_CARD_BODY_TEXT_LINES; i++)
     {
         memcpy(sWonderCardData->bodyText[i], sWonderCardData->card.bodyText[i], WONDER_CARD_BODY_LENGTH);
         sWonderCardData->bodyText[i][WONDER_CARD_BODY_LENGTH] = EOS;
     }
 
+    // Copy footer line 1
     memcpy(sWonderCardData->footerLine1Text, sWonderCardData->card.footerLine1Text, WONDER_CARD_FOOTER_LENGTH);
     sWonderCardData->footerLine1Text[WONDER_CARD_FOOTER_LENGTH] = EOS;
 
+    // Copy footer line 2
     switch (sWonderCardData->card.type)
     {
     case CARD_TYPE_GIFT:
         memcpy(sWonderCardData->giftText, sWonderCardData->card.footerLine2Text, WONDER_CARD_FOOTER_LENGTH);
-        sWonderCardData->giftText[WONDER_CARD_FOOTER_LENGTH] |= EOS;
+        sWonderCardData->giftText[WONDER_CARD_FOOTER_LENGTH] = EOS;
         break;
     case CARD_TYPE_STAMP:
-        sWonderCardData->giftText[0] |= EOS;
+        sWonderCardData->giftText[0] = EOS;
         break;
     case CARD_TYPE_LINK_STAT:
-        sWonderCardData->giftText[0] |= EOS;
+        sWonderCardData->giftText[0] = EOS;
+
+        // Load stats
         stats[0] = sWonderCardData->cardMetadata.battlesWon < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.battlesWon : MAX_WONDER_CARD_STAT;
         stats[1] = sWonderCardData->cardMetadata.battlesLost < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.battlesLost : MAX_WONDER_CARD_STAT;
         stats[2] = sWonderCardData->cardMetadata.numTrades < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.numTrades : MAX_WONDER_CARD_STAT;
 
+        // Init stat text arrays
         for (i = 0; i < ARRAY_COUNT(sWonderCardData->statTextData); i++)
         {
             memset(sWonderCardData->statTextData[i].statNumberText, EOS, sizeof(sWonderCardData->statTextData[i].statNumberText));
             memset(sWonderCardData->statTextData[i].statText,       EOS, sizeof(sWonderCardData->statTextData[i].statText));
         }
 
+        // Copy stat texts
         for (i = 0, charsUntilStat = 0; i < WONDER_CARD_FOOTER_LENGTH; i++)
         {
             if (sWonderCardData->card.footerLine2Text[i] != CHAR_DYNAMIC)
             {
+                // Regular text, just copy as is
                 sWonderCardData->statTextData[sWonderCardData->statFooterWidth].statText[charsUntilStat] = sWonderCardData->card.footerLine2Text[i];
                 charsUntilStat++;
             }
             else
             {
+                // Dynamic char encountered
+                // These are used to give the id of which stat to print
                 u8 id = sWonderCardData->card.footerLine2Text[i + 1];
                 if (id >= ARRAY_COUNT(stats))
                 {
+                    // Invalid stat id, skip ahead
                     i += 2;
                 }
                 else
                 {
+                    // Copy stat number
                     ConvertIntToDecimalStringN(sWonderCardData->statTextData[sWonderCardData->statFooterWidth].statNumberText, stats[id], STR_CONV_MODE_LEADING_ZEROS, 3);
                     sWonderCardData->statTextData[sWonderCardData->statFooterWidth].width = sWonderCardData->card.footerLine2Text[i + 2];
                     if (sWonderCardData->statTextData[sWonderCardData->statFooterWidth].width
@@ -415,29 +429,42 @@ static void DrawCardWindow(u8 whichWindow)
     {
     case CARD_WIN_HEADER:
     {
+        // Print card title/subtitle
         u8 x;
-
-        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 0, 1, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], i, sWonderCardData->titleText);
+        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 0, 1, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], 0, sWonderCardData->titleText);
         x = (u8)(WONDER_CARD_SUBTITLE_LENGTH * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH))
                - StringLength(sWonderCardData->subtitleText) * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)));
-        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, x, 0x11, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], i, sWonderCardData->subtitleText);
+        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, x, 17, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], 0, sWonderCardData->subtitleText);
 
+        // Print id number
         if (sWonderCardData->card.idNumber != 0)
         {
             x = (u8)(((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)) * WONDER_CARD_SUBTITLE_LENGTH + 6);
-            AddTextPrinterParameterized3(windowId, FONT_SMALL, x, 0x11, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], i, sWonderCardData->idNumberText);
+            AddTextPrinterParameterized3(windowId, FONT_SMALL, x, 17, sCard_TextColorTable[sWonderCardData->gfx->titleTextPal], 0, sWonderCardData->idNumberText);
         }
         break;
     }
     case CARD_WIN_BODY:
+        // Print body text
         for (; i < WONDER_CARD_BODY_TEXT_LINES; i++)
-            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, (u8)(i * 16 + 2), sCard_TextColorTable[sWonderCardData->gfx->bodyTextPal], 0, sWonderCardData->bodyText[i]);
+            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, 16 * i + 2, sCard_TextColorTable[sWonderCardData->gfx->bodyTextPal], 0, sWonderCardData->bodyText[i]);
         break;
     case CARD_WIN_FOOTER:
-        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, sCard_FooterTextOffsets[sWonderCardData->card.type], sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], i, sWonderCardData->footerLine1Text);
+        // Print footer line 1
+        AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2,
+                                     sCard_FooterTextOffsets[sWonderCardData->card.type],
+                                     sCard_TextColorTable[sWonderCardData->gfx->footerTextPal],
+                                     0, sWonderCardData->footerLine1Text);
+
+        // Print footer line 2
         if (sWonderCardData->card.type != CARD_TYPE_LINK_STAT)
         {
-            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], i, sWonderCardData->giftText);
+            // Print gift text
+            // Odd that CARD_TYPE_STAMP is not ignored, it has empty text for this
+            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2,
+                                         16 + sCard_FooterTextOffsets[sWonderCardData->card.type],
+                                         sCard_TextColorTable[sWonderCardData->gfx->footerTextPal],
+                                         0, sWonderCardData->giftText);
         }
         else
         {
@@ -448,12 +475,16 @@ static void DrawCardWindow(u8 whichWindow)
             {
                 if (sWonderCardData->statTextData[i].statNumberText[0] != EOS)
                 {
+                    // Print stat number
                     xMinusGap = x - 0x18;
                     x = xMinusGap - sWonderCardData->statTextData[i].width;
-                    AddTextPrinterParameterized3(windowId, FONT_SMALL, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statNumberText);
+                    AddTextPrinterParameterized3(windowId, FONT_SMALL, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 16,
+                                                 sCard_TextColorTable[sWonderCardData->gfx->footerTextPal],
+                                                 0, sWonderCardData->statTextData[i].statNumberText);
                 }
+                // Print stat text
                 x = x - (StringLength(sWonderCardData->statTextData[i].statText) * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)));
-                AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statText);
+                AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 16, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statText);
             }
         }
         break;
@@ -849,9 +880,11 @@ static void BufferNewsText(void)
 {
     u8 i = 0;
 
+    // Copy title text
     memcpy(sWonderNewsData->titleText, sWonderNewsData->news.titleText, WONDER_NEWS_TEXT_LENGTH);
     sWonderNewsData->titleText[WONDER_NEWS_TEXT_LENGTH] = EOS;
 
+    // Copy body text
     for (; i < WONDER_NEWS_BODY_TEXT_LINES; i++)
     {
         memcpy(sWonderNewsData->bodyText[i], sWonderNewsData->news.bodyText[i], WONDER_NEWS_TEXT_LENGTH);
@@ -873,11 +906,16 @@ static void DrawNewsWindows(void)
     FillWindowPixelBuffer(sWonderNewsData->windowIds[NEWS_WIN_TITLE], 0);
     FillWindowPixelBuffer(sWonderNewsData->windowIds[NEWS_WIN_BODY], 0);
 
+    // Print title text
     x = (u8)(0x71 - (StringLength(sWonderNewsData->titleText) * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)) >> 1));
-    AddTextPrinterParameterized3(sWonderNewsData->windowIds[NEWS_WIN_TITLE], FONT_SHORT_COPY_1, x, 6, sNews_TextColorTable[sWonderNewsData->gfx->titleTextPal], i, sWonderNewsData->titleText);
+    AddTextPrinterParameterized3(sWonderNewsData->windowIds[NEWS_WIN_TITLE], FONT_SHORT_COPY_1, x, 6, sNews_TextColorTable[sWonderNewsData->gfx->titleTextPal], 0, sWonderNewsData->titleText);
 
+    // Print body text
     for (; i < WONDER_NEWS_BODY_TEXT_LINES; i++)
-        AddTextPrinterParameterized3(sWonderNewsData->windowIds[NEWS_WIN_BODY], FONT_SHORT_COPY_1, 3, (u8)(i * 16 + 4), sNews_TextColorTable[sWonderNewsData->gfx->bodyTextPal], 0, sWonderNewsData->bodyText[i]);
+        AddTextPrinterParameterized3(sWonderNewsData->windowIds[NEWS_WIN_BODY], FONT_SHORT_COPY_1, 3,
+                                     16 * i + 4,
+                                     sNews_TextColorTable[sWonderNewsData->gfx->bodyTextPal],
+                                     0, sWonderNewsData->bodyText[i]);
 
     CopyWindowToVram(sWonderNewsData->windowIds[NEWS_WIN_TITLE], COPYWIN_FULL);
     CopyWindowToVram(sWonderNewsData->windowIds[NEWS_WIN_BODY], COPYWIN_FULL);

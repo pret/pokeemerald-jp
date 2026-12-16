@@ -423,12 +423,12 @@ ALIGNED(4) const u8 gText_MysteryGift[] = _("ふしぎなおくりもの");
 
 ALIGNED(4) const u8 gText_PickOKExit[20] = _("{DPAD_UPDOWN}えらぶ　{A_BUTTON}けってい　{B_BUTTON}やめる");
 
-static const u8 sTextColors_Header[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
-static const u8 sTextColors_Header_Copy[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
+ALIGNED(2) static const u8 sTextColors_Header[]      = { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,     TEXT_COLOR_DARK_GRAY };
+ALIGNED(2) static const u8 sTextColors_Header_Copy[] = { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,     TEXT_COLOR_DARK_GRAY };
 
 // JP uses the first three kana bytes as the colors for messages and menu prompts.
-ALIGNED(4) static const u8 sText_Test[]  = _("あいうテスト");
-static const u8 sUnusedText_EonTicket[]  = _("むげんのチケット");
+ALIGNED(4) static const u8 sMG_Ereader_TextColor_2[] = _("あいうテスト");
+static const u8 sUnusedText_EonTicket[] = _("むげんのチケット");
 
 static void VBlankCB_MysteryGiftEReader(void)
 {
@@ -604,7 +604,7 @@ void MG_AddMessageTextPrinter(const u8 *str)
 {
     StringExpandPlaceholders(gStringVar4, str);
     FillWindowPixelBuffer(WIN_MSG, 0x11);
-    AddTextPrinterParameterized4(WIN_MSG, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
+    AddTextPrinterParameterized4(WIN_MSG, FONT_NORMAL, 2, 2, 0, 1, sMG_Ereader_TextColor_2, 0, gStringVar4);
     DrawTextBorderOuter(WIN_MSG, 0x001, 0xF);
     PutWindowTilemap(WIN_MSG);
     CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
@@ -722,7 +722,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
         else
             *windowId = AddWindow(&sWindowTemplate_YesNoMsg);
         FillWindowPixelBuffer(*windowId, 0x11);
-        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
+        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sMG_Ereader_TextColor_2, 0, gStringVar4);
         DrawTextBorderOuter(*windowId, 0x001, 0x0F);
         CopyWindowToVram(*windowId, COPYWIN_GFX);
         PutWindowTilemap(*windowId);
@@ -774,7 +774,7 @@ static s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss,
             StringExpandPlaceholders(gStringVar4, gText_WhatToDoWithNews);
         *windowId = AddWindow(&sWindowTemplate_GiftSelect);
         FillWindowPixelBuffer(*windowId, 0x11);
-        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
+        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sMG_Ereader_TextColor_2, 0, gStringVar4);
         DrawTextBorderOuter(*windowId, 0x001, 0x0F);
         CopyWindowToVram(*windowId, COPYWIN_GFX);
         PutWindowTilemap(*windowId);
