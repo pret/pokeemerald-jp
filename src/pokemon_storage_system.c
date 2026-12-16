@@ -1840,7 +1840,7 @@ static void ChooseBoxMenu_CreateSprites(u8 curBox)
         0, 0, &oamData, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy
     };
     {
-        u8 text[4];
+        u8 text[sizeof(sText_OutOf30)];
 
         memcpy(text, sText_OutOf30, sizeof(text));
         sChooseBoxMenu->curBox = curBox;
@@ -1928,23 +1928,25 @@ static void ChooseBoxMenu_MoveLeft(void)
 
 static void ChooseBoxMenu_PrintInfo(void)
 {
-    u8 numMons = CountMonsInBox(sChooseBoxMenu->curBox);
+    u8 numInBox = CountMonsInBox(sChooseBoxMenu->curBox);
     u8 *str = StringCopy(sChooseBoxMenu->boxName, GetBoxNamePtr(sChooseBoxMenu->curBox));
 
-    while (str < sChooseBoxMenu->boxName + 8)
-        *str++ = 0;
+    // Print box name
+    while (str < sChooseBoxMenu->boxName + BOX_NAME_LENGTH)
+        *str++ = CHAR_SPACE;
     *str = EOS;
-
     ChooseBoxMenu_PrintText(sChooseBoxMenu->boxName, 0, 1);
-    ConvertIntToDecimalStringN(sChooseBoxMenu->boxName, numMons, 1, 2);
+
+    // Print the count next to the fixed /30 suffix
+    ConvertIntToDecimalStringN(sChooseBoxMenu->boxName, numInBox, STR_CONV_MODE_RIGHT_ALIGN, 2);
     ChooseBoxMenu_PrintText(sChooseBoxMenu->boxName, 3, 3);
 }
 
 static void ChooseBoxMenu_PrintText(u8 *str, u16 x, u16 y)
 {
     DrawTextWindowWithColors(str,
-                 (void *)(0x06010000 + (GetSpriteTileStartByTag(sChooseBoxMenu->tileTag) << 5) + (y << 8) + (x << 5)),
-                 0x100, 4, 0xF, 0xE, sChooseBoxMenu->unused2);
+                             (void *)OBJ_VRAM0 + (GetSpriteTileStartByTag(sChooseBoxMenu->tileTag) * 32) + y * 0x100 + x * 32,
+                             0x100, TEXT_COLOR_RED, TEXT_DYNAMIC_COLOR_6, TEXT_DYNAMIC_COLOR_5, sChooseBoxMenu->unused2);
 }
 
 static void SpriteCB_ChooseBoxArrow(struct Sprite *sprite)
