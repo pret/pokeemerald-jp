@@ -4241,17 +4241,24 @@ static void UNUSED UnusedSetSpritePos(u8 spriteId)
     gSprites[spriteId].y = 50;
 }
 
-static const u8 sCloudDurations[] = { 0x1E, 0x14 };
+// Gamefreak made a mistake there and goes out of bounds for the data array as it holds 8 elements
+// in turn overwriting sprite's subpriority and subsprites fields.
+#ifdef UBFIX
+    #define sFrozen data[1]
+#else
+    #define sFrozen data[10]
+#endif // UBFIX
 
 static void SpriteCB_Cloud(struct Sprite *sprite)
 {
     u8 i;
+    static const u8 moveDelays[] = {30, 20};
 
-    if (sprite->data[10] != TRUE)
+    if (sprite->sFrozen != TRUE)
     {
         for (i = 0; i < NUM_CLOUDS; i++)
         {
-            if (++sCloudSpriteIds[i][1] > sCloudDurations[i])
+            if (++sCloudSpriteIds[i][1] > moveDelays[i])
             {
                 sprite->x--;
                 sCloudSpriteIds[i][1] = 0;
@@ -4305,7 +4312,7 @@ static void ResetCloudPos(void)
     for (i = 0; i < NUM_CLOUDS; i++)
     {
         struct Sprite *sprite = &gSprites[*sCloudSpriteIds[i]];
-        sprite->data[10] = 1;
+        sprite->sFrozen = TRUE;
         sprite->x = sCloudStartCoords[i][0];
         sprite->y = sCloudStartCoords[i][1];
     }
@@ -4316,8 +4323,8 @@ static void StartCloudMovement(void)
     u8 i;
     for (i = 0; i < NUM_CLOUDS; i++)
     {
-        u16 spriteId = *sCloudSpriteIds[i];
-        gSprites[spriteId].data[10] = 0;
+        struct Sprite *sprite = &gSprites[*sCloudSpriteIds[i]];
+        sprite->sFrozen = FALSE;
     }
 }
 
@@ -4339,6 +4346,8 @@ static void SetCloudInvisibility(bool8 invisible)
     for (i = 0; i < NUM_CLOUDS; i++)
         gSprites[*sCloudSpriteIds[i]].invisible = invisible;
 }
+
+#undef sFrozen
 
 static s16 GetDodrioXPos(u8 playerId, u8 numPlayers)
 {
