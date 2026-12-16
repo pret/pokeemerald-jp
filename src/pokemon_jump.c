@@ -1,6 +1,4 @@
 #include "global.h"
-#include "window.h"
-#include "constants/species.h"
 #include "malloc.h"
 #include "battle_anim.h"
 #include "bg.h"
@@ -1677,16 +1675,15 @@ static void Task_CommunicateMonInfo(u8 taskId)
     }
 }
 
-#undef tState
-#undef tNumReceived
-#undef tReceivedPacket
-
 static void SetTaskWithPokeJumpStruct(TaskFunc func, u8 taskPriority)
 {
     u8 taskId = CreateTask(func, taskPriority);
     SetWordTaskArg(taskId, DATAIDX_GAME_STRUCT, (u32)sPokemonJump);
 }
 
+#undef tState
+#undef tNumReceived
+#undef tReceivedPacket
 #undef DATAIDX_GAME_STRUCT
 
 static void InitVineState(void)
@@ -2394,6 +2391,10 @@ static const struct SpritePalette sSpritePalettes[] =
 };
 
 static const struct OamData sOamData_JumpMon;
+static const struct SpriteTemplate sSpriteTemplate_Vine1;
+static const struct SpriteTemplate sSpriteTemplate_Vine2;
+static const struct SpriteTemplate sSpriteTemplate_Vine3;
+static const struct SpriteTemplate sSpriteTemplate_Vine4;
 
 static const struct SpriteTemplate sSpriteTemplate_JumpMon =
 {
@@ -2415,11 +2416,6 @@ static const s16 sVineYCoords[VINE_SPRITES_PER_SIDE][NUM_VINESTATES] =
 };
 
 static const s16 sVineXCoords[VINE_SPRITES_PER_SIDE * 2] = {16, 40, 72, 104, 136, 168, 200, 224};
-
-static const struct SpriteTemplate sSpriteTemplate_Vine1;
-static const struct SpriteTemplate sSpriteTemplate_Vine2;
-static const struct SpriteTemplate sSpriteTemplate_Vine3;
-static const struct SpriteTemplate sSpriteTemplate_Vine4;
 
 static const struct SpriteTemplate *const sSpriteTemplates_Vine[VINE_SPRITES_PER_SIDE] =
 {
@@ -3102,9 +3098,25 @@ static const struct BgTemplate sBgTemplates[] =
 
 static const struct WindowTemplate sWindowTemplates[] =
 {
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x13 },
-    { .bg = 0, .tilemapLeft = 8, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x17 },
-    { .bg = 255, .tilemapLeft = 0, .tilemapTop = 0, .width = 0, .height = 0, .paletteNum = 0, .baseBlock = 0x0 },
+    [WIN_POINTS] = {
+        .bg = BG_INTERFACE,
+        .tilemapLeft = 19,
+        .tilemapTop = 0,
+        .width = 2,
+        .height = 2,
+        .paletteNum = 2,
+        .baseBlock = 0x13,
+    },
+    [WIN_TIMES] = {
+        .bg = BG_INTERFACE,
+        .tilemapLeft = 8,
+        .tilemapTop = 0,
+        .width = 2,
+        .height = 2,
+        .paletteNum = 2,
+        .baseBlock = 0x17,
+    },
+    DUMMY_WIN_TEMPLATE,
 };
 
 struct
@@ -3308,7 +3320,7 @@ static void Msg_WantToPlayAgain(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PutWindowTilemap(sPokemonJumpGfx->msgWindowId);
-            DrawTextBorderOuter((u8)sPokemonJumpGfx->msgWindowId, 1, 14);
+            DrawTextBorderOuter(sPokemonJumpGfx->msgWindowId, 1, 14);
             CreatePokeJumpYesNoMenu(23, 7, 0);
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             sPokemonJumpGfx->mainState++;
@@ -3335,7 +3347,7 @@ static void Msg_SavingDontTurnOff(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PutWindowTilemap(sPokemonJumpGfx->msgWindowId);
-            DrawTextBorderOuter((u8)sPokemonJumpGfx->msgWindowId, 1, 14);
+            DrawTextBorderOuter(sPokemonJumpGfx->msgWindowId, 1, 14);
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             sPokemonJumpGfx->mainState++;
         }
@@ -3378,7 +3390,7 @@ static void Msg_SomeoneDroppedOut(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PutWindowTilemap(sPokemonJumpGfx->msgWindowId);
-            DrawTextBorderOuter((u8)sPokemonJumpGfx->msgWindowId, 1, 14);
+            DrawTextBorderOuter(sPokemonJumpGfx->msgWindowId, 1, 14);
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             sPokemonJumpGfx->mainState++;
         }
@@ -3404,7 +3416,7 @@ static void Msg_CommunicationStandby(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PutWindowTilemap(sPokemonJumpGfx->msgWindowId);
-            DrawTextBorderOuter((u8)sPokemonJumpGfx->msgWindowId, 1, 14);
+            DrawTextBorderOuter(sPokemonJumpGfx->msgWindowId, 1, 14);
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             sPokemonJumpGfx->mainState++;
         }
@@ -3581,16 +3593,7 @@ static s8 HandlePlayAgainInput(void)
 static u32 AddMessageWindow(u32 left, u32 top, u32 width, u32 height)
 {
     u32 windowId;
-    struct PokeJumpWindowTemplate
-    {
-        u8 bg;
-        u8 tilemapLeft;
-        u8 tilemapTop;
-        u8 width;
-        u8 height;
-        u8 paletteNum : 8;
-        u16 baseBlock : 16;
-    } window;
+    struct WindowTemplate window;
 
     window.bg = BG_INTERFACE;
     window.tilemapLeft = left;
@@ -3600,23 +3603,14 @@ static u32 AddMessageWindow(u32 left, u32 top, u32 width, u32 height)
     window.paletteNum = 15;
     window.baseBlock = 0x33;
 
-    windowId = AddWindow((struct WindowTemplate *)&window);
+    windowId = AddWindow(&window);
     FillWindowPixelBuffer(windowId, 0x11);
     return windowId;
 }
 
 static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos)
 {
-    struct PokeJumpWindowTemplate
-    {
-        u8 bg;
-        u8 tilemapLeft;
-        u8 tilemapTop;
-        u8 width;
-        u8 height;
-        u8 paletteNum : 8;
-        u16 baseBlock : 16;
-    } window;
+    struct WindowTemplate window;
 
     window.bg = BG_INTERFACE;
     window.tilemapLeft = left;
@@ -3626,7 +3620,7 @@ static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos)
     window.paletteNum = 2;
     window.baseBlock = 0x1B;
 
-    CreateYesNoMenuAtPos((struct WindowTemplate *)&window, 1, 2, 2, 1, 0xD, cursorPos);
+    CreateYesNoMenuAtPos(&window, FONT_NORMAL, 2, 2, 1, 0xD, cursorPos);
 }
 
 // "Points" for jump score and "times" for number of jumps in a row
@@ -3830,16 +3824,7 @@ static int IsMonIntroBounceActive(void)
 
 static void AddPlayerNameWindows(void)
 {
-    struct PokeJumpWindowTemplate
-    {
-        u8 bg;
-        u8 tilemapLeft;
-        u8 tilemapTop;
-        u8 width;
-        u8 height;
-        u8 paletteNum : 8;
-        u16 baseBlock : 16;
-    } window;
+    struct WindowTemplate window;
     int i, playersCount = GetNumPokeJumpPlayers();
     const u16 *winCoords = sPlayerNameWindowCoords[playersCount - 2];
 
@@ -3853,7 +3838,7 @@ static void AddPlayerNameWindows(void)
     {
         window.tilemapLeft = winCoords[0];
         window.tilemapTop = winCoords[1];
-        sPokemonJumpGfx->nameWindowIds[i] = AddWindow((struct WindowTemplate *)&window);
+        sPokemonJumpGfx->nameWindowIds[i] = AddWindow(&window);
         ClearWindowTilemap(sPokemonJumpGfx->nameWindowIds[i]);
         window.baseBlock += 0x10;
         winCoords += 2;
