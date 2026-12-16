@@ -1862,24 +1862,31 @@ static void Task_Scene3_StartGroudon(u8 taskId)
 #define INTRO3_RAW_PTR(palId)(((void *) &gIntro3Bg_Pal) + palId)
 
 // Keep a low register live across a signed halfword load in agbcc.
-// Only reserve r2 explicitly where the load needs r1 for its byte offset.
-#define INTRO_LOAD(value, ...) ({                      \
-    register int reserved __VA_ARGS__;                 \
-    int result;                                        \
-    asm volatile("" : "=l"(reserved));                 \
-    result = (value);                                  \
-    asm volatile("" : : "r"(result), "r"(reserved));   \
-    result;                                            \
+#define INTRO_LOAD_WITH_SCRATCH(value, scratch) ({   \
+    int result;                                      \
+    asm volatile("" : "=l"(scratch));                \
+    result = (value);                                \
+    asm volatile("" : : "r"(result), "r"(scratch));  \
+    result;                                          \
+})
+
+#define INTRO_LOAD(value) ({                         \
+    int reserved;                                    \
+    INTRO_LOAD_WITH_SCRATCH(value, reserved);        \
 })
 
 static void Task_Scene3_Groudon(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
+    u32 scratch;
 
     tTimer++;
     if ((tState >= 1 && tState <= 7) && tTimer % 2 == 0)
         tYShake ^= 3;
     PanFadeAndZoomScreen(tScreenX, tScreenY + tYShake, tZoom, 0);
+
+    // Keep a low register live through the palette index load in case 3.
+    asm volatile("" : "=l"(scratch));
     switch (tState)
     {
     case 0:
@@ -1898,8 +1905,8 @@ static void Task_Scene3_Groudon(u8 taskId)
             tDelay = 2;
             {
                 s32 offset = tPalIdx;
-                register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
-                CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
+                scratch = (u32)gIntro3Bg_Pal;
+                CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
             tPalIdx += 2;
             if (tPalIdx == 0x1EC)
@@ -1918,9 +1925,10 @@ static void Task_Scene3_Groudon(u8 taskId)
         {
             tDelay = 2;
             {
-                s32 offset = INTRO_LOAD(tPalIdx, asm("r2"));
-                register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
-                CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
+                s32 offset = tPalIdx;
+                asm volatile("" : : "r"(offset), "r"(scratch));
+                scratch = (u32)gIntro3Bg_Pal;
+                CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
             tPalIdx -= 2;
             if (tPalIdx == 0x1E0)
@@ -1935,8 +1943,8 @@ static void Task_Scene3_Groudon(u8 taskId)
         {
             {
                 int start = -96;
-                register int x asm("r0") = start;
-                asm volatile("" : : "r"(start), "r"(x));
+                int x = start;
+                asm volatile("" : "+l"(start), "+r"(x));
                 tScreenX = x;
             }
             tScreenY = 169;
@@ -2089,13 +2097,12 @@ static void Task_Scene3_LoadKyogre(u8 taskId)
 static void Task_Scene3_Kyogre(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
-
-    register int scratch asm("r2");
+    u32 scratch;
 
     PanFadeAndZoomScreen(tScreenX, tScreenY, tZoom, 0);
 
-    // Reserve r2 through the angle load in case 11 without extending the short branch in case 9.
-    asm volatile("" : "=r"(scratch));
+    // Keep a low register live through the angle load in case 11.
+    asm volatile("" : "=l"(scratch));
     switch (tState)
     {
     case 0:
@@ -2183,9 +2190,11 @@ static void Task_Scene3_Kyogre(u8 taskId)
         {
             tDelay = 4;
             {
-                register u32 start asm("r2") = 0x1E2;
-                u32 idx = start;
-                asm volatile("" : : "r"(start), "r"(idx));
+                u32 idx;
+
+                scratch = 0x1E2;
+                idx = scratch;
+                asm volatile("" : "+l"(scratch), "+r"(idx));
                 tPalIdx = idx;
             }
             tState++;
@@ -2197,8 +2206,8 @@ static void Task_Scene3_Kyogre(u8 taskId)
             tDelay = 4;
             {
                 s32 offset = tPalIdx;
-                register const u8 *pal asm("r2") = (const u8 *)gIntro3Bg_Pal;
-                CpuCopy16((void *)(offset + (u32)pal), &gPlttBufferFaded[BG_PLTT_ID(2) + 15], PLTT_SIZEOF(1));
+                scratch = (u32)gIntro3Bg_Pal;
+                CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(2) + 15], PLTT_SIZEOF(1));
             }
             tPalIdx += 2;
             if (tPalIdx == 0x1EE)
@@ -2639,6 +2648,7 @@ static void Task_EndIntroMovie(u8 taskId)
 
 static void Task_RayquazaAttack(u8 taskId)
 {
+    // Cases 1 and 2 can reuse taskId. Only case 5 needs it after dispatch.
     u8 spriteId;
     s16 *data = gTasks[taskId].data;
     data[2]++;
@@ -2668,7 +2678,7 @@ static void Task_RayquazaAttack(u8 taskId)
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD(data[1], asm("r2")) == 6)
+            if (INTRO_LOAD_WITH_SCRATCH(data[1], taskId) == 6)
             {
                 tState++;
                 data[3] = 10;
@@ -2689,7 +2699,7 @@ static void Task_RayquazaAttack(u8 taskId)
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD(data[1], asm("r2")) == 6)
+            if (INTRO_LOAD_WITH_SCRATCH(data[1], taskId) == 6)
             {
                 spriteId = CreateSprite(&sSpriteTemplate_RayquazaOrb, 120, 88, 15);
                 PlaySE(SE_INTRO_BLAST);
@@ -3328,6 +3338,7 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
 
 #undef CopyLogoColor
 #undef INTRO_LOAD
+#undef INTRO_LOAD_WITH_SCRATCH
 
 static void SpriteCB_GameFreakLogo(struct Sprite *sprite)
 {
