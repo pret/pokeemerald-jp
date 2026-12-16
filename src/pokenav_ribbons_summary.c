@@ -14,6 +14,107 @@
 #include "window.h"
 #include "constants/songs.h"
 
+enum
+{
+    RIBBONS_SUMMARY_FUNC_NONE,
+    RIBBONS_SUMMARY_FUNC_SWITCH_MONS,
+    RIBBONS_SUMMARY_FUNC_SELECT_RIBBON,
+    RIBBONS_SUMMARY_FUNC_EXPANDED_CURSOR_MOVE,
+    RIBBONS_SUMMARY_FUNC_EXPANDED_CANCEL,
+    RIBBONS_SUMMARY_FUNC_EXIT,
+};
+
+#define GFXTAG_RIBBON_ICONS_BIG 9
+
+#define PALTAG_RIBBON_ICONS_1 15
+#define PALTAG_RIBBON_ICONS_2 16
+#define PALTAG_RIBBON_ICONS_3 17
+#define PALTAG_RIBBON_ICONS_4 18
+#define PALTAG_RIBBON_ICONS_5 19
+
+#define RIBBONS_PER_ROW 9
+#define GIFT_RIBBON_ROW (1 + (FIRST_GIFT_RIBBON / RIBBONS_PER_ROW)) // Gift ribbons start on a new row after the normal ribbons.
+#define GIFT_RIBBON_START_POS (RIBBONS_PER_ROW * GIFT_RIBBON_ROW)
+
+#define MON_SPRITE_X_ON  40
+#define MON_SPRITE_X_OFF -32
+#define MON_SPRITE_Y     104
+
+struct Pokenav_RibbonsSummaryList
+{
+    u8 unused1[8];
+    struct PokenavMonList *monList;
+    u16 selectedPos;
+    u16 normalRibbonLastRowStart;
+    u16 numNormalRibbons;
+    u16 numGiftRibbons;
+    u32 ribbonIds[FIRST_GIFT_RIBBON];
+    u32 giftRibbonIds[NUM_GIFT_RIBBONS];
+    u32 unused2;
+    u32 (*callback)(struct Pokenav_RibbonsSummaryList *);
+};
+
+struct Pokenav_RibbonsSummaryMenu
+{
+    u32 (*callback)(void);
+    u32 loopedTaskId;
+    u16 nameWindowId;
+    u16 ribbonCountWindowId;
+    u16 listIdxWindowId;
+    u16 listCountWindowId;
+    u16 monSpriteId;
+    struct Sprite *bigRibbonSprite;
+    u32 unused;
+    u8 tilemapBuffers[2][BG_SCREEN_SIZE];
+};
+
+// Used for the initial drawing of the ribbons
+static u32 sRibbonDraw_Total;
+static u32 sRibbonDraw_Current;
+
+static void PrintCurrentMonRibbonCount(struct Pokenav_RibbonsSummaryMenu *);
+static void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *);
+static void PrintRibbonsMonListIndex(struct Pokenav_RibbonsSummaryMenu *);
+static void ZoomOutSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
+static void UpdateAndZoomInSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
+static void PrintRibbonNameAndDescription(struct Pokenav_RibbonsSummaryMenu *);
+static void ResetSpritesAndDrawMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
+static void PrintRibbonsMonListCount(s32);
+static void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *);
+static void DestroyRibbonsMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
+static void SlideMonSpriteOff(struct Pokenav_RibbonsSummaryMenu *);
+static void SlideMonSpriteOn(struct Pokenav_RibbonsSummaryMenu *);
+static void AddRibbonCountWindow(struct Pokenav_RibbonsSummaryMenu *);
+static void CreateBigRibbonSprite(struct Pokenav_RibbonsSummaryMenu *);
+static void AddRibbonSummaryMonNameWindow(struct Pokenav_RibbonsSummaryMenu *);
+static void DrawAllRibbonsSmall(struct Pokenav_RibbonsSummaryMenu *);
+static bool32 IsRibbonAnimating(struct Pokenav_RibbonsSummaryMenu *);
+static bool32 IsMonSpriteAnimating(struct Pokenav_RibbonsSummaryMenu *);
+static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *);
+static u32 HandleExpandedRibbonInput(struct Pokenav_RibbonsSummaryList *);
+static u32 RibbonsSummaryHandleInput(struct Pokenav_RibbonsSummaryList *);
+static u32 ReturnToRibbonsListFromSummary(struct Pokenav_RibbonsSummaryList *);
+static bool32 TrySelectRibbonUp(struct Pokenav_RibbonsSummaryList *);
+static bool32 TrySelectRibbonRight(struct Pokenav_RibbonsSummaryList *);
+static bool32 TrySelectRibbonLeft(struct Pokenav_RibbonsSummaryList *);
+static bool32 TrySelectRibbonDown(struct Pokenav_RibbonsSummaryList *);
+static bool32 GetCurrentLoopedTaskActive(void);
+static u32 GetRibbonsSummaryCurrentIndex(void);
+static u32 GetRibbonsSummaryMonListCount(void);
+static u16 DrawRibbonsMonFrontPic(s32, s32);
+static void StartMonSpriteSlide(struct Sprite *, s32, s32, s32);
+static void SpriteCB_MonSpriteSlide(struct Sprite *);
+static void ClearRibbonsSummaryBg(void);
+static void BufferSmallRibbonGfxData(u16 *, u32);
+static void DrawRibbonSmall(u32, u32);
+static void SpriteCB_WaitForRibbonAnimation(struct Sprite *);
+static u32 LoopedTask_OpenRibbonsSummaryMenu(s32);
+static u32 LoopedTask_SwitchRibbonsSummaryMon(s32);
+static u32 LoopedTask_ExpandSelectedRibbon(s32);
+static u32 LoopedTask_MoveRibbonsCursorExpanded(s32);
+static u32 LoopedTask_ShrinkExpandedRibbon(s32);
+static u32 LoopedTask_ExitRibbonsSummaryMenu(s32);
+
 struct
 {
     u8 numBits; // The number of bits needed to represent numRibbons
@@ -57,19 +158,6 @@ static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.
 static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
 static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
 
-static u32 sRibbonDraw_Total;
-static u32 sRibbonDraw_Current;
-
-enum
-{
-    RIBBONS_SUMMARY_FUNC_NONE,
-    RIBBONS_SUMMARY_FUNC_SWITCH_MONS,
-    RIBBONS_SUMMARY_FUNC_SELECT_RIBBON,
-    RIBBONS_SUMMARY_FUNC_EXPANDED_CURSOR_MOVE,
-    RIBBONS_SUMMARY_FUNC_EXPANDED_CANCEL,
-    RIBBONS_SUMMARY_FUNC_EXIT,
-};
-
 static const struct BgTemplate sBgTemplates[] =
 {
     {
@@ -91,12 +179,6 @@ static const struct BgTemplate sBgTemplates[] =
         .baseTile = 0
     }
 };
-
-static u32 LoopedTask_SwitchRibbonsSummaryMon(s32);
-static u32 LoopedTask_ExpandSelectedRibbon(s32);
-static u32 LoopedTask_MoveRibbonsCursorExpanded(s32);
-static u32 LoopedTask_ShrinkExpandedRibbon(s32);
-static u32 LoopedTask_ExitRibbonsSummaryMenu(s32);
 
 static const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
 {
@@ -155,14 +237,6 @@ static const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
         .baseBlock = 0x72,
     },
 };
-
-#define GFXTAG_RIBBON_ICONS_BIG 9
-
-#define PALTAG_RIBBON_ICONS_1 15
-#define PALTAG_RIBBON_ICONS_2 16
-#define PALTAG_RIBBON_ICONS_3 17
-#define PALTAG_RIBBON_ICONS_4 18
-#define PALTAG_RIBBON_ICONS_5 19
 
 // Below correspond to a ribbon icon in ribbons/icons.png and ribbons/icons_big.png; 0 at top, 11 at bottom
 enum {
@@ -293,87 +367,6 @@ static const struct SpriteTemplate sSpriteTemplate_RibbonIconBig =
     .affineAnims = sAffineAnims_RibbonIconBig,
     .callback = SpriteCallbackDummy,
 };
-
-#define RIBBONS_PER_ROW 9
-#define GIFT_RIBBON_ROW (1 + (FIRST_GIFT_RIBBON / RIBBONS_PER_ROW)) // Gift ribbons start on a new row after the normal ribbons.
-#define GIFT_RIBBON_START_POS (RIBBONS_PER_ROW * GIFT_RIBBON_ROW)
-
-#define MON_SPRITE_X_ON  40
-#define MON_SPRITE_X_OFF -32
-#define MON_SPRITE_Y     104
-
-struct Pokenav_RibbonsSummaryList
-{
-    u8 unused1[8];
-    struct PokenavMonList *monList;
-    u16 selectedPos;
-    u16 normalRibbonLastRowStart;
-    u16 numNormalRibbons;
-    u16 numGiftRibbons;
-    u32 ribbonIds[FIRST_GIFT_RIBBON];
-    u32 giftRibbonIds[NUM_GIFT_RIBBONS];
-    u32 unused2;
-    u32 (*callback)(struct Pokenav_RibbonsSummaryList *);
-};
-
-struct Pokenav_RibbonsSummaryMenu
-{
-    u32 (*callback)(void);
-    u32 loopedTaskId;
-    u16 nameWindowId;
-    u16 ribbonCountWindowId;
-    u16 listIdxWindowId;
-    u16 listCountWindowId;
-    u16 monSpriteId;
-    struct Sprite *bigRibbonSprite;
-    u32 unused;
-    u8 tilemapBuffers[2][BG_SCREEN_SIZE];
-};
-
-// Used for the initial drawing of the ribbons
-
-static void PrintCurrentMonRibbonCount(struct Pokenav_RibbonsSummaryMenu *);
-static void PrintRibbbonsSummaryMonInfo(struct Pokenav_RibbonsSummaryMenu *);
-static void PrintRibbonsMonListIndex(struct Pokenav_RibbonsSummaryMenu *);
-static void ZoomOutSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
-static void UpdateAndZoomInSelectedRibbon(struct Pokenav_RibbonsSummaryMenu *);
-static void PrintRibbonNameAndDescription(struct Pokenav_RibbonsSummaryMenu *);
-static void ResetSpritesAndDrawMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
-static void PrintRibbonsMonListCount(s32);
-static void AddRibbonListIndexWindow(struct Pokenav_RibbonsSummaryMenu *);
-static void DestroyRibbonsMonFrontPic(struct Pokenav_RibbonsSummaryMenu *);
-static void SlideMonSpriteOff(struct Pokenav_RibbonsSummaryMenu *);
-static void SlideMonSpriteOn(struct Pokenav_RibbonsSummaryMenu *);
-static void AddRibbonCountWindow(struct Pokenav_RibbonsSummaryMenu *);
-static void CreateBigRibbonSprite(struct Pokenav_RibbonsSummaryMenu *);
-static void AddRibbonSummaryMonNameWindow(struct Pokenav_RibbonsSummaryMenu *);
-static void DrawAllRibbonsSmall(struct Pokenav_RibbonsSummaryMenu *);
-static bool32 IsRibbonAnimating(struct Pokenav_RibbonsSummaryMenu *);
-static bool32 IsMonSpriteAnimating(struct Pokenav_RibbonsSummaryMenu *);
-static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *);
-static u32 HandleExpandedRibbonInput(struct Pokenav_RibbonsSummaryList *);
-static u32 RibbonsSummaryHandleInput(struct Pokenav_RibbonsSummaryList *);
-static u32 ReturnToRibbonsListFromSummary(struct Pokenav_RibbonsSummaryList *);
-static bool32 TrySelectRibbonUp(struct Pokenav_RibbonsSummaryList *);
-static bool32 TrySelectRibbonRight(struct Pokenav_RibbonsSummaryList *);
-static bool32 TrySelectRibbonLeft(struct Pokenav_RibbonsSummaryList *);
-static bool32 TrySelectRibbonDown(struct Pokenav_RibbonsSummaryList *);
-static bool32 GetCurrentLoopedTaskActive(void);
-static u32 GetRibbonsSummaryCurrentIndex(void);
-static u32 GetRibbonsSummaryMonListCount(void);
-static u16 DrawRibbonsMonFrontPic(s32, s32);
-static void StartMonSpriteSlide(struct Sprite *, s32, s32, s32);
-static void SpriteCB_MonSpriteSlide(struct Sprite *);
-static void ClearRibbonsSummaryBg(void);
-static void BufferSmallRibbonGfxData(u16 *, u32);
-static void DrawRibbonSmall(u32, u32);
-static void SpriteCB_WaitForRibbonAnimation(struct Sprite *);
-static u32 LoopedTask_OpenRibbonsSummaryMenu(s32);
-static u32 LoopedTask_SwitchRibbonsSummaryMon(s32);
-static u32 LoopedTask_ExpandSelectedRibbon(s32);
-static u32 LoopedTask_MoveRibbonsCursorExpanded(s32);
-static u32 LoopedTask_ShrinkExpandedRibbon(s32);
-static u32 LoopedTask_ExitRibbonsSummaryMenu(s32);
 
 bool32 PokenavCallback_Init_RibbonsSummaryMenu(void)
 {
