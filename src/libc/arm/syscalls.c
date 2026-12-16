@@ -1,8 +1,3 @@
-#include "../rom_init.h"
-
-const char gArmMonitorTerminalName[4] = ":tt";
-const char gSbrkHeapStackCollision[36] = "_sbrk: Heap and stack collision\n";
-
 #include <reent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -14,6 +9,7 @@ const char gSbrkHeapStackCollision[36] = "_sbrk: Heap and stack collision\n";
 #include <sys/time.h>
 #include <sys/times.h>
 
+#define STATIC_ASSERT(expr, id) typedef char id[(expr) ? 1 : -1]
 #define FILE_HANDLE_OFFSET 0x20
 #define MAX_OPEN_FILES 20
 
@@ -22,6 +18,9 @@ typedef struct
     int handle;
     int pos;
 } poslog;
+
+const char gArmMonitorTerminalName[4] = ":tt";
+const char gSbrkHeapStackCollision[36] = "_sbrk: Heap and stack collision\n";
 
 // The JP monitor uses the address of the mus_end song header as its heap base.
 extern char mus_end[];
@@ -33,8 +32,8 @@ static int monitor_stdout;
 static int monitor_stderr;
 static poslog openfiles[MAX_OPEN_FILES];
 
-LIBC_INIT_ASSERT(sizeof(poslog) == 8, LibcMonitorPoslogJpSize);
-LIBC_INIT_ASSERT(sizeof(openfiles) == 0xA0, LibcMonitorOpenFilesJpSize);
+STATIC_ASSERT(sizeof(poslog) == 8, LibcMonitorPoslogJpSize);
+STATIC_ASSERT(sizeof(openfiles) == 0xA0, LibcMonitorOpenFilesJpSize);
 
 // Thumb Angel monitor calls use r0 for the reason and result, r1 for the argument.
 #define AngelSWI 0xAB

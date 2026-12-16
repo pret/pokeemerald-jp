@@ -408,11 +408,11 @@ $(shell mkdir -p $(sort $(dir $(C_LIBC_OBJS))))
 $(C_LIBC_OBJS): Makefile $(OLD_AGBCC) $(PREPROC)
 $(C_BUILDDIR)/libc/%.o: CC1 := $(OLD_AGBCC)
 $(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
-$(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc/include -nostdinc -undef -iquote include
+$(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc/include -nostdinc -undef
 
 $(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools
 	@mkdir -p $(dir $@)
-	$(CPP) -M -MT $(patsubst %.d,%.o,$@) -MT $@ $(CPPFLAGS) -x c $< > $@
+	$(CPP) -M -MP -MT $(patsubst %.d,%.o,$@) -MT $@ $(CPPFLAGS) -x c $< > $@
 ifneq ($(NODEP),1)
 -include $(C_LIBC_OBJS:.o=.d)
 endif
