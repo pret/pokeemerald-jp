@@ -3226,6 +3226,7 @@ static void SpriteCB_Flygon(struct Sprite *sprite)
 static void SpriteCB_LogoLetter(struct Sprite *sprite)
 {
     u32 pal;
+    s16 timer;
 
     switch (sprite->sState)
     {
@@ -3256,10 +3257,11 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
         if (sprite->sColorDelay == 0)
         {
             sprite->sColorDelay = 2;
-            if (sprite->sTimer != 0)
+            timer = sprite->sTimer;
+            if (timer != 0)
             {
-                CopyLogoColor(pal, sprite->sTimer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
+                CopyLogoColor(pal, timer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
+                CopyLogoColor(pal, sprite->sTimer, 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
                 CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
                 sprite->sTimer--;
             }
@@ -3285,10 +3287,11 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
         else
         {
             sprite->sColorDelay = 2;
-            if (sprite->sTimer <= COLOR_CHANGES)
+            timer = sprite->sTimer;
+            if (timer <= COLOR_CHANGES)
             {
-                CopyLogoColor(pal, sprite->sTimer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
+                CopyLogoColor(pal, timer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
+                CopyLogoColor(pal, sprite->sTimer, 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
                 CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
                 sprite->sTimer++;
             }
