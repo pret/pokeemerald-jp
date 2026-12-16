@@ -635,33 +635,26 @@ static void Task_CryDriverTest(u8 taskId)
         cryIndex = sSoundCheckState[CRY_TEST_VOICE] % 128;
         cryBank = sSoundCheckState[CRY_TEST_VOICE] / 128;
 
+        #define GET_CRY(speciesIndex, tableId, reversed) \
+            ((reversed) ? &gCryTable_Reverse[(128 * (tableId)) + (speciesIndex)] : &gCryTable[(128 * (tableId)) + (speciesIndex)])
+
         switch (cryBank)
         {
         case 0:
-            if (sSoundCheckReverseCry)
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable_Reverse[cryIndex]);
-            else
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable[cryIndex]);
+            sSoundCheckCryPlayer = SetPokemonCryTone(GET_CRY(cryIndex, 0, sSoundCheckReverseCry));
             break;
         case 1:
-            if (sSoundCheckReverseCry)
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable_Reverse[1 * 128 + cryIndex]);
-            else
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable[1 * 128 + cryIndex]);
+            sSoundCheckCryPlayer = SetPokemonCryTone(GET_CRY(cryIndex, 1, sSoundCheckReverseCry));
             break;
         case 2:
-            if (sSoundCheckReverseCry)
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable_Reverse[2 * 128 + cryIndex]);
-            else
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable[2 * 128 + cryIndex]);
+            sSoundCheckCryPlayer = SetPokemonCryTone(GET_CRY(cryIndex, 2, sSoundCheckReverseCry));
             break;
         case 3:
-            if (sSoundCheckReverseCry)
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable_Reverse[3 * 128 + cryIndex]);
-            else
-                sSoundCheckCryPlayer = SetPokemonCryTone(&gCryTable[3 * 128 + cryIndex]);
+            sSoundCheckCryPlayer = SetPokemonCryTone(GET_CRY(cryIndex, 3, sSoundCheckReverseCry));
             break;
         }
+
+        #undef GET_CRY
     }
 
     if (sSoundCheckCryPlayer)
