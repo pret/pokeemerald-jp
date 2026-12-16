@@ -348,6 +348,9 @@ static void SetUpDataStruct(void)
         }
         else
         {
+            // This copy depends on the floor data for each challenge being directly after the
+            // challenge header data, and for the field 'floors' in sHillData to come directly
+            // after the field 'challenge'.
             CpuCopy32(&sChallenge_JPDefault, &sHillData->challenge, sizeof(sHillData->challenge) + sizeof(sHillData->floors));
             ResetTrainerHillRecordIfChallengeChanged();
         }

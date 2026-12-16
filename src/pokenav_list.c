@@ -746,7 +746,7 @@ static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState,
         [CHECK_PAGE_INTRO_2]  = 7
     };
 
-    u32 r7 = (list->listWindow.unkA + lineOffsets[checkPageEntry]) & 0xF;
+    u32 r6 = (list->listWindow.unkA + lineOffsets[checkPageEntry]) & 0xF;
     const u8 *str = GetMatchCallFlavorText(windowState->windowTopIndex, checkPageEntry);
 
     if (str != NULL)
@@ -756,8 +756,8 @@ static void PrintMatchCallFlavorText(struct PokenavListWindowState *windowState,
 
     if (str != NULL)
     {
-        AddTextPrinterParameterized(list->listWindow.windowId, FONT_NORMAL, list->itemTextBuffer, 0, (r7 << 4) + 2, TEXT_SKIP_DRAW, NULL);
-        CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_GFX, 0, r7 * 2, list->listWindow.width, 2);
+        AddTextPrinterParameterized(list->listWindow.windowId, FONT_NORMAL, list->itemTextBuffer, 0, (r6 << 4) + 2, TEXT_SKIP_DRAW, NULL);
+        CopyWindowRectToVram(list->listWindow.windowId, COPYWIN_GFX, 0, r6 * 2, list->listWindow.width, 2);
     }
 }
 

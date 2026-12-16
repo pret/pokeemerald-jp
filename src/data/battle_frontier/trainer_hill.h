@@ -6,7 +6,7 @@
 
 // WARNING: While not referenced directly, the floor data in this file is referenced by virtue
 //          of coming after its corresponding challenge (see SetUpDataStruct in trainer_hill.c).
-//          Do not insert data between a pair of 'sChallenge_Mode' and 'sFloors_Mode'.
+//          Do not insert data between 'sChallenge_JPDefault' and 'sFloors_JPDefault'.
 
 static const struct TrainerHillChallenge sChallenge_JPDefault = {
     .numTrainers = NUM_TRAINER_HILL_TRAINERS_JP,
