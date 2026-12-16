@@ -1219,8 +1219,7 @@ static void Chat_Switch(void)
         default:
             StartDisplaySubtask(CHATDISPLAY_FUNC_HIDE_KB_SWAP_MENU, 0);
             shouldSwitchPages = TRUE;
-            // The JP swap menu does not allow switching to the 5th page.
-            if (sChat->currentPage == input || input == 5)
+            if (sChat->currentPage == input || input == UNION_ROOM_KB_PAGE_COUNT)
                 shouldSwitchPages = FALSE;
             break;
         case MENU_NOTHING_CHOSEN:
