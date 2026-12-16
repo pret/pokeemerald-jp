@@ -6638,180 +6638,54 @@ static void Cmd_tryhealhalfhealth(void)
         gBattlescriptCurrInstr += 6;
 }
 
-static __attribute__((naked)) void Cmd_trymirrormove(void)
+static void Cmd_trymirrormove(void)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r2, _0804FE10\n\t"
-        "	ldr r0, _0804FE14\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	add r0, sp, #4\n\t"
-        "_0804FD86:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	subs r0, #2\n\t"
-        "	cmp r0, sp\n\t"
-        "	bge _0804FD86\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r5, r1\n\t"
-        "	bge _0804FDDC\n\t"
-        "	ldr r0, _0804FE18\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	ldr r2, _0804FE1C\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	mov r2, sp\n\t"
-        "	ldr r0, _0804FE14\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "_0804FDAC:\n\t"
-        "	cmp r5, r6\n\t"
-        "	beq _0804FDD4\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0xe0\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, #0xe1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r3, r0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0804FDD4\n\t"
-        "	cmp r3, sb\n\t"
-        "	beq _0804FDD4\n\t"
-        "	strh r3, [r2]\n\t"
-        "	adds r2, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "_0804FDD4:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, r7\n\t"
-        "	blt _0804FDAC\n\t"
-        "_0804FDDC:\n\t"
-        "	ldr r1, _0804FE18\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x98\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, #0x99\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r3, r0\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0804FE2C\n\t"
-        "	ldr r0, _0804FE1C\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _0804FE2C\n\t"
-        "	ldr r2, _0804FE20\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _0804FE24\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r4, _0804FE28\n\t"
-        "	strh r3, [r4]\n\t"
-        "	b _0804FE56\n\t"
-        "	.align 2, 0\n\t"
-        "_0804FE10: .4byte gBattlersCount\n\t"
-        "_0804FE14: .4byte gBattleStruct\n\t"
-        "_0804FE18: .4byte gBattlerAttacker\n\t"
-        "_0804FE1C: .4byte 0x0000FFFF\n\t"
-        "_0804FE20: .4byte gHitMarker\n\t"
-        "_0804FE24: .4byte 0xFFFFFBFF\n\t"
-        "_0804FE28: .4byte gCurrentMove\n\t"
-        "_0804FE2C:\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0804FE9C\n\t"
-        "	ldr r2, _0804FE80\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _0804FE84\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r4, _0804FE88\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4]\n\t"
-        "_0804FE56:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMoveTarget\n\t"
-        "	ldr r1, _0804FE8C\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r5, _0804FE90\n\t"
-        "	ldr r3, _0804FE94\n\t"
-        "	ldr r2, _0804FE98\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _0804FEBA\n\t"
-        "	.align 2, 0\n\t"
-        "_0804FE80: .4byte gHitMarker\n\t"
-        "_0804FE84: .4byte 0xFFFFFBFF\n\t"
-        "_0804FE88: .4byte gCurrentMove\n\t"
-        "_0804FE8C: .4byte gBattlerTarget\n\t"
-        "_0804FE90: .4byte gBattlescriptCurrInstr\n\t"
-        "_0804FE94: .4byte gBattleScriptsForMoveEffects\n\t"
-        "_0804FE98: .4byte gBattleMoves\n\t"
-        "_0804FE9C:\n\t"
-        "	ldr r2, _0804FECC\n\t"
-        "	ldr r0, _0804FED0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _0804FED4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "_0804FEBA:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0804FECC: .4byte gSpecialStatuses\n\t"
-        "_0804FED0: .4byte gBattlerAttacker\n\t"
-        "_0804FED4: .4byte gBattlescriptCurrInstr\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 validMovesCount;
+    s32 i;
+    u16 move;
+    u16 validMoves[MAX_BATTLERS_COUNT];
+
+    for (i = 0; i < (MAX_BATTLERS_COUNT - 1); i++) // -1 to exclude the user
+        validMoves[i] = MOVE_NONE;
+
+    for (validMovesCount = 0, i = 0; i < gBattlersCount; i++)
+    {
+        if (i != gBattlerAttacker)
+        {
+            move = T1_READ_16(i * 2 + gBattlerAttacker * 8 + gBattleStruct->lastTakenMoveFrom);
+
+            if (move != MOVE_NONE && move != MOVE_UNAVAILABLE)
+            {
+                validMoves[validMovesCount] = move;
+                validMovesCount++;
+            }
+        }
+    }
+
+    // Keep the address of gBattleStruct live across the loop in agbcc.
+    asm volatile("" : : "r"(&gBattleStruct));
+    move = T1_READ_16(gBattleStruct->lastTakenMove + gBattlerAttacker * 2);
+
+    if (move != MOVE_NONE && move != MOVE_UNAVAILABLE)
+    {
+        gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
+        gCurrentMove = move;
+        gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
+        gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
+    }
+    else if (validMovesCount != 0)
+    {
+        gHitMarker &= ~HITMARKER_ATTACKSTRING_PRINTED;
+        i = Random() % validMovesCount;
+        gCurrentMove = validMoves[i];
+        gBattlerTarget = GetMoveTarget(gCurrentMove, NO_TARGET_OVERRIDE);
+        gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];
+    }
+    else // no valid moves found
+    {
+        gSpecialStatuses[gBattlerAttacker].ppNotAffectedByPressure = TRUE;
+        gBattlescriptCurrInstr++;
+    }
 }
 
 static void Cmd_setrain(void)
