@@ -4726,6 +4726,30 @@ static void ClearSearchMenuRect(u8 x, u8 y, u8 right, u8 bottom)
     FillWindowPixelRect(0, PIXEL_FILL(0), x * 8, y * 8, (right + 1 - x) * 8, (bottom + 1 - y) * 8);
 }
 
+#define EraseAndPrintSearchTextBox(str)                 \
+    do                                                  \
+    {                                                   \
+        ClearSearchMenuRect(0, 14, 29, 19);             \
+        PrintSearchText(str, 2, 15);                    \
+    } while (0)
+
+static inline void EraseSelectorArrow(u32 y)
+{
+    ClearSearchMenuRect(18, y * 2 + 1, 18, y * 2 + 2);
+}
+
+#define PrintSelectorArrow(y) PrintSearchText(gText_SelectorArrow, 18, (y) * 2 + 1)
+
+static inline void PrintSearchParameterTitle(u32 y, const u8 *str)
+{
+    PrintSearchText(str, 19, y * 2 + 1);
+}
+
+static inline void ClearSearchParameterBoxText(void)
+{
+    ClearSearchMenuRect(18, 1, 28, 12);
+}
+
 // Search task data
 #define tTopBarItem             data[0]
 #define tMenuItem               data[1]
@@ -4947,8 +4971,7 @@ static void Task_HandleSearchMenuInput(u8 taskId)
             }
             else
             {
-                ClearSearchMenuRect(0, 14, 29, 19);
-                PrintSearchText(gText_SearchingPleaseWait, 2, 15);
+                EraseAndPrintSearchTextBox(gText_SearchingPleaseWait);
                 gTasks[taskId].func = Task_StartPokedexSearch;
                 PlaySE(SE_DEX_SEARCH);
                 CopyWindowToVram(0, COPYWIN_GFX);
@@ -5016,14 +5039,12 @@ static void Task_WaitAndCompleteSearch(u8 taskId)
         if (sPokedexView->pokemonListCount != 0)
         {
             PlaySE(SE_SUCCESS);
-            ClearSearchMenuRect(0, 14, 29, 19);
-            PrintSearchText(gText_SearchCompleted, 2, 15);
+            EraseAndPrintSearchTextBox(gText_SearchCompleted);
         }
         else
         {
             PlaySE(SE_FAILURE);
-            ClearSearchMenuRect(0, 14, 29, 19);
-            PrintSearchText(gText_NoMatchingPkmnWereFound, 2, 15);
+            EraseAndPrintSearchTextBox(gText_NoMatchingPkmnWereFound);
         }
         gTasks[taskId].func = Task_SearchCompleteWaitForInput;
         CopyWindowToVram(0, COPYWIN_GFX);
@@ -5064,7 +5085,7 @@ static void Task_SelectSearchMenuItem(u8 taskId)
     gTasks[taskId].tCursorPos = *cursorPos;
     gTasks[taskId].tScrollOffset = *scrollOffset;
     PrintSearchParameterText(taskId);
-    PrintSearchText(gText_SelectorArrow, 18, *cursorPos * 2 + 1);
+    PrintSelectorArrow(*cursorPos);
     gTasks[taskId].func = Task_HandleSearchParameterInput;
     CopyWindowToVram(0, COPYWIN_GFX);
     CopyBgTilemapBufferToVram(3);
@@ -5088,7 +5109,7 @@ static void Task_HandleSearchParameterInput(u8 taskId)
     if (JOY_NEW(A_BUTTON))
     {
         PlaySE(SE_PIN);
-        ClearSearchMenuRect(18, 1, 28, 12);
+        ClearSearchParameterBoxText();
         DrawOrEraseSearchParameterBox(TRUE);
         gTasks[taskId].func = Task_SwitchToSearchMenu;
         CopyWindowToVram(0, COPYWIN_GFX);
@@ -5098,7 +5119,7 @@ static void Task_HandleSearchParameterInput(u8 taskId)
     if (JOY_NEW(B_BUTTON))
     {
         PlaySE(SE_BALL);
-        ClearSearchMenuRect(18, 1, 28, 12);
+        ClearSearchParameterBoxText();
         DrawOrEraseSearchParameterBox(TRUE);
         *cursorPos = gTasks[taskId].tCursorPos;
         *scrollOffset = gTasks[taskId].tScrollOffset;
@@ -5113,9 +5134,9 @@ static void Task_HandleSearchParameterInput(u8 taskId)
         if (*cursorPos != 0)
         {
             // Move cursor up
-            ClearSearchMenuRect(18, *cursorPos * 2 + 1, 18, *cursorPos * 2 + 2);
+            EraseSelectorArrow(*cursorPos);
             (*cursorPos)--;
-            PrintSearchText(gText_SelectorArrow, 18, *cursorPos * 2 + 1);
+            PrintSelectorArrow(*cursorPos);
             moved = TRUE;
         }
         else if (*scrollOffset != 0)
@@ -5123,14 +5144,13 @@ static void Task_HandleSearchParameterInput(u8 taskId)
             // Scroll up
             (*scrollOffset)--;
             PrintSearchParameterText(taskId);
-            PrintSearchText(gText_SelectorArrow, 18, *cursorPos * 2 + 1);
+            PrintSelectorArrow(*cursorPos);
             moved = TRUE;
         }
         if (moved)
         {
             PlaySE(SE_SELECT);
-            ClearSearchMenuRect(0, 14, 29, 19);
-            PrintSearchText(texts[*cursorPos + *scrollOffset].description, 2, 15);
+            EraseAndPrintSearchTextBox(texts[*cursorPos + *scrollOffset].description);
             CopyWindowToVram(0, COPYWIN_GFX);
         }
         return;
@@ -5140,9 +5160,9 @@ static void Task_HandleSearchParameterInput(u8 taskId)
         if (*cursorPos < MAX_SEARCH_PARAM_CURSOR_POS && *cursorPos < maxOption)
         {
             // Move cursor down
-            ClearSearchMenuRect(18, *cursorPos * 2 + 1, 18, *cursorPos * 2 + 2);
+            EraseSelectorArrow(*cursorPos);
             (*cursorPos)++;
-            PrintSearchText(gText_SelectorArrow, 18, *cursorPos * 2 + 1);
+            PrintSelectorArrow(*cursorPos);
             moved = TRUE;
         }
         else if (maxOption > MAX_SEARCH_PARAM_CURSOR_POS && *scrollOffset < maxOption - MAX_SEARCH_PARAM_CURSOR_POS)
@@ -5150,14 +5170,13 @@ static void Task_HandleSearchParameterInput(u8 taskId)
             // Scroll down
             (*scrollOffset)++;
             PrintSearchParameterText(taskId);
-            PrintSearchText(gText_SelectorArrow, 18, MAX_SEARCH_PARAM_CURSOR_POS * 2 + 1);
+            PrintSelectorArrow(5);
             moved = TRUE;
         }
         if (moved)
         {
             PlaySE(SE_SELECT);
-            ClearSearchMenuRect(0, 14, 29, 19);
-            PrintSearchText(texts[*cursorPos + *scrollOffset].description, 2, 15);
+            EraseAndPrintSearchTextBox(texts[*cursorPos + *scrollOffset].description);
             CopyWindowToVram(0, COPYWIN_GFX);
         }
         return;
@@ -5293,8 +5312,7 @@ static void SetInitialSearchMenuBgHighlights(u8 topBarItem)
 static void HighlightSelectedSearchTopBarItem(u8 topBarItem)
 {
     SetInitialSearchMenuBgHighlights(topBarItem);
-    ClearSearchMenuRect(0, 14, 29, 19);
-    PrintSearchText(sSearchMenuTopBarItems[topBarItem].description, 2, 15);
+    EraseAndPrintSearchTextBox(sSearchMenuTopBarItems[topBarItem].description);
 }
 
 static void HighlightSelectedSearchMenuItem(u8 topBarItem, u8 menuItem)
@@ -5326,8 +5344,7 @@ static void HighlightSelectedSearchMenuItem(u8 topBarItem, u8 menuItem)
         DrawSearchMenuItemBgHighlight(SEARCH_BG_OK, FALSE, FALSE);
         break;
     }
-    ClearSearchMenuRect(0, 14, 29, 19);
-    PrintSearchText(sSearchMenuItems[menuItem].description, 2, 15);
+    EraseAndPrintSearchTextBox(sSearchMenuItems[menuItem].description);
 }
 
 // Prints the currently selected search parameters in the search menu selection boxes
@@ -5405,13 +5422,12 @@ static void PrintSearchParameterText(u8 taskId)
     u16 i;
     u16 j;
 
-    ClearSearchMenuRect(18, 1, 28, 12);
+    ClearSearchParameterBoxText();
 
     for (i = 0, j = *scrollOffset; i < MAX_SEARCH_PARAM_ON_SCREEN && texts[j].title != NULL; i++, j++)
-        PrintSearchText(texts[j].title, 19, i * 2 + 1);
+        PrintSearchParameterTitle(i, texts[j].title);
 
-    ClearSearchMenuRect(0, 14, 29, 19);
-    PrintSearchText(texts[*cursorPos + *scrollOffset].description, 2, 15);
+    EraseAndPrintSearchTextBox(texts[*cursorPos + *scrollOffset].description);
 }
 
 static u8 GetSearchModeSelection(u8 taskId, u8 option)
