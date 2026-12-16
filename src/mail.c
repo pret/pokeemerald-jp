@@ -57,23 +57,23 @@ struct MailGraphics
 // JP uses eight 24-byte message lines and two tilemap buffers.
 struct MailRead
 {
-    /*0x000*/ u8 message[8][24];
-    /*0x0C0*/ u8 playerName[12];
-    /*0x0CC*/ MainCallback exitCallback;
-    /*0x0D0*/ MainCallback callback;
-    /*0x0D4*/ struct Mail *mail;
-    /*0x0D8*/ bool8 hasText;
-    /*0x0D9*/ u8 signatureWidth;
-    /*0x0DA*/ u8 mailType;
-    /*0x0DB*/ u8 iconType;
-    /*0x0DC*/ u8 monIconSpriteId;
-    /*0x0DD*/ u8 language;
-    /*0x0DE*/ bool8 international;
-    /*0x0E0*/ u8 * (*parserSingle)(u8 *dest, u16 word);
-    /*0x0E4*/ u8 * (*parserMultiple)(u8 *dest, const u16 *src, u16 length1, u16 length2);
-    /*0x0E8*/ const struct MailLayout *layout;
-    /*0x0EC*/ u8 bg1TilemapBuffer[0x1000];
-    /*0x10EC*/ u8 bg2TilemapBuffer[0x1000];
+    /*0x0000*/ u8 message[8][24];
+    /*0x00c0*/ u8 playerName[12];
+    /*0x00cc*/ MainCallback exitCallback;
+    /*0x00d0*/ MainCallback callback;
+    /*0x00d4*/ struct Mail *mail;
+    /*0x00d8*/ bool8 hasText;
+    /*0x00d9*/ u8 signatureXPos;
+    /*0x00da*/ u8 mailType;
+    /*0x00db*/ u8 iconType;
+    /*0x00dc*/ u8 monIconSpriteId;
+    /*0x00dd*/ u8 language;
+    /*0x00de*/ bool8 international;
+    /*0x00e0*/ u8 * (*parserSingle)(u8 *dest, u16 word);
+    /*0x00e4*/ u8 * (*parserMultiple)(u8 *dest, const u16 *src, u16 length1, u16 length2);
+    /*0x00e8*/ const struct MailLayout *layout;
+    /*0x00ec*/ u8 bg1TilemapBuffer[0x1000];
+    /*0x10ec*/ u8 bg2TilemapBuffer[0x1000];
 };
 
 static EWRAM_DATA struct MailRead *sMailRead = NULL;
@@ -114,7 +114,7 @@ static const struct WindowTemplate sWindowTemplates[] = {
         .width = 24,
         .height = 10,
         .paletteNum = 15,
-        .baseBlock = 1,
+        .baseBlock = 1
     },
     {
         .bg = 0,
@@ -123,9 +123,9 @@ static const struct WindowTemplate sWindowTemplates[] = {
         .width = 13,
         .height = 3,
         .paletteNum = 15,
-        .baseBlock = 0xF2,
+        .baseBlock = 0xF2
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const u8 sTextColors[] = {
@@ -452,8 +452,6 @@ static const struct MailLayout sMailLayouts_Tall[] = {
     },
 };
 
-static const u8 sMailFromText[] = _("　より");
-
 void ReadMail(struct Mail *mail, MainCallback exitCallback, bool8 hasText)
 {
     u16 buffer[2];
@@ -652,9 +650,7 @@ static void BufferMailText(void)
     u16 i;
     u8 numWords;
     u8 *ptr;
-    u8 fromText[sizeof(sMailFromText)];
-
-    memcpy(fromText, sMailFromText, sizeof(fromText));
+    u8 fromText[] = _("　より");
 
     // Convert the easy chat words to strings line by line and buffer them to message
     numWords = 0;
@@ -669,11 +665,11 @@ static void BufferMailText(void)
     if (!sMailRead->international)
     {
         StringCopy(ptr, fromText);
-        sMailRead->signatureWidth = sMailRead->layout->signatureWidth - (StringLength(sMailRead->playerName) * 8 - 96);
+        sMailRead->signatureXPos = sMailRead->layout->signatureWidth - (StringLength(sMailRead->playerName) * 8 - 96);
     }
     else
     {
-        sMailRead->signatureWidth = sMailRead->layout->signatureWidth;
+        sMailRead->signatureXPos = sMailRead->layout->signatureWidth;
     }
 }
 
@@ -695,9 +691,9 @@ static void PrintMailText(void)
         AddTextPrinterParameterized3(0, FONT_NORMAL, sMailRead->layout->lines[i].xOffset + sMailRead->layout->wordsXPos, y + sMailRead->layout->wordsYPos, sTextColors, 0, sMailRead->message[i]);
         y += sMailRead->layout->lines[i].height;
     }
-    // JP prints the signature in window 1 directly from playerName (the
-    // "From" text was already appended by BufferMailText).
-    AddTextPrinterParameterized3(1, FONT_NORMAL, sMailRead->signatureWidth, sMailRead->layout->signatureYPos, sTextColors, 0, sMailRead->playerName);
+
+    // BufferMailText appends the JP signature suffix before positioning the name in window 1.
+    AddTextPrinterParameterized3(1, FONT_NORMAL, sMailRead->signatureXPos, sMailRead->layout->signatureYPos, sTextColors, 0, sMailRead->playerName);
     CopyWindowToVram(0, COPYWIN_FULL);
     CopyWindowToVram(1, COPYWIN_FULL);
 }
