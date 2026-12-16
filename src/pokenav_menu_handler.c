@@ -84,7 +84,7 @@ static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
 
 static u8 GetPokenavMainMenuType(void)
 {
-    u8 menuType = FlagGet(FLAG_ADDED_MATCH_CALL_TO_POKENAV) != 0;
+    u8 menuType = FlagGet(FLAG_ADDED_MATCH_CALL_TO_POKENAV) ? POKENAV_MENU_TYPE_UNLOCK_MC : POKENAV_MENU_TYPE_DEFAULT;
 
     if (FlagGet(FLAG_SYS_RIBBON_GET))
         menuType = POKENAV_MENU_TYPE_UNLOCK_MC_RIBBONS;

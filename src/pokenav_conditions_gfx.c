@@ -183,9 +183,8 @@ void CreateConditionGraphMenuLoopedTask(s32 id)
 
 u32 IsConditionGraphMenuLoopedTaskActive(void)
 {
-    // JP: POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX, callback at +0x1810
-    u8 *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
-    return ((bool32 (*)(void))*(u32 *)(gfx + 0x1810))();
+    struct Pokenav_ConditionMenuGfx *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
+    return menu->callback();
 }
 
 static u32 GetConditionGraphMenuLoopedTaskActive(void)

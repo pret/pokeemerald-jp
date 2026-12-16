@@ -59,8 +59,8 @@ static u32 LoopedTask_RibbonsListMovePageUp(s32);
 static u32 LoopedTask_RibbonsListMovePageDown(s32);
 static u32 LoopedTask_RibbonsListReturnToMainMenu(s32);
 static u32 LoopedTask_RibbonsListOpenSummary(s32);
-static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *);
 static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *);
+static void UpdateIndexNumberDisplay(struct Pokenav_RibbonsMonMenu *);
 static void CreateRibbonMonsList(void);
 static void BufferRibbonMonInfoText(struct PokenavListItem *, u8 *);
 
@@ -441,11 +441,11 @@ static u32 LoopedTask_OpenRibbonsMonList(s32 state)
     switch (state)
     {
     case 0:
-        InitBgTemplates(sMonRibbonListBgTemplates, 2);
+        InitBgTemplates(sMonRibbonListBgTemplates, ARRAY_COUNT(sMonRibbonListBgTemplates));
         DecompressAndCopyTileDataToVram(1, sMonRibbonListFrameTiles, 0, 0, 0);
         SetBgTilemapBuffer(1, menu->buff);
         CopyToBgTilemapBuffer(1, sMonRibbonListFrameTilemap, 0, 0);
-        CopyPaletteIntoBufferUnfaded(sMonRibbonListFramePal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
+        CopyPaletteIntoBufferUnfaded(sMonRibbonListFramePal, BG_PLTT_ID(1), sizeof(sMonRibbonListFramePal));
         CopyBgTilemapBufferToVram(1);
         return LT_INC_AND_PAUSE;
     case 1:
@@ -460,13 +460,13 @@ static u32 LoopedTask_OpenRibbonsMonList(s32 state)
     case 2:
         if (FreeTempTileDataBuffersIfPossible())
             return LT_PAUSE;
-        CopyPaletteIntoBufferUnfaded(sMonRibbonListUi_Pal, BG_PLTT_ID(2), PLTT_SIZE_4BPP);
+        CopyPaletteIntoBufferUnfaded(sMonRibbonListUi_Pal, BG_PLTT_ID(2), sizeof(sMonRibbonListUi_Pal));
         CreateRibbonMonsList();
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsCreatePokenavListTaskActive())
             return LT_PAUSE;
-        DrawListIndexNumber(menu);
+        AddRibbonsMonListWindow(menu);
         return LT_INC_AND_PAUSE;
     case 4:
         if (FreeTempTileDataBuffersIfPossible())
@@ -493,7 +493,7 @@ static u32 LoopedTask_OpenRibbonsMonList(s32 state)
 
 static u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
 {
-    struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
+    struct Pokenav_RibbonsMonMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
     {
     case 0:
@@ -513,7 +513,7 @@ static u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        AddRibbonsMonListWindow(ptr);
+        UpdateIndexNumberDisplay(menu);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -525,7 +525,7 @@ static u32 LoopedTask_RibbonsListMoveCursorUp(s32 state)
 
 static u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
 {
-    struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
+    struct Pokenav_RibbonsMonMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
     {
     case 0:
@@ -545,7 +545,7 @@ static u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        AddRibbonsMonListWindow(ptr);
+        UpdateIndexNumberDisplay(menu);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -557,7 +557,7 @@ static u32 LoopedTask_RibbonsListMoveCursorDown(s32 state)
 
 static u32 LoopedTask_RibbonsListMovePageUp(s32 state)
 {
-    struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
+    struct Pokenav_RibbonsMonMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
     {
     case 0:
@@ -577,7 +577,7 @@ static u32 LoopedTask_RibbonsListMovePageUp(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        AddRibbonsMonListWindow(ptr);
+        UpdateIndexNumberDisplay(menu);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -589,7 +589,7 @@ static u32 LoopedTask_RibbonsListMovePageUp(s32 state)
 
 static u32 LoopedTask_RibbonsListMovePageDown(s32 state)
 {
-    struct Pokenav_RibbonsMonMenu *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
+    struct Pokenav_RibbonsMonMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
     switch (state)
     {
     case 0:
@@ -609,7 +609,7 @@ static u32 LoopedTask_RibbonsListMovePageDown(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        AddRibbonsMonListWindow(ptr);
+        UpdateIndexNumberDisplay(menu);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -655,7 +655,7 @@ static u32 LoopedTask_RibbonsListOpenSummary(s32 state)
     return LT_FINISH;
 }
 
-static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *menu)
+static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *menu)
 {
     s32 listCount;
     menu->winid = AddWindow(&sRibbonsMonListWindowTemplate);
@@ -667,10 +667,10 @@ static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *menu)
     DynamicPlaceholderTextUtil_ExpandPlaceholders(gStringVar2, sText_RibbonsMonListCount);
     AddTextPrinterParameterized(menu->winid, FONT_NORMAL, gStringVar2, 0, 2, TEXT_SKIP_DRAW, NULL);
     CopyWindowToVram(menu->winid, COPYWIN_MAP);
-    AddRibbonsMonListWindow(menu);
+    UpdateIndexNumberDisplay(menu);
 }
 
-static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *menu)
+static void UpdateIndexNumberDisplay(struct Pokenav_RibbonsMonMenu *menu)
 {
     s32 listIndex = PokenavList_GetSelectedIndex();
 
@@ -684,7 +684,7 @@ static void CreateRibbonMonsList(void)
     struct PokenavListTemplate template;
     template.list = (struct PokenavListItem *)GetMonRibbonMonListData();
     template.count = GetRibbonsMonListCount();
-    template.itemSize = 4;
+    template.itemSize = sizeof(struct PokenavListItem);
     template.startIndex = GetRibbonListMenuCurrIndex();
     template.item_X = 0xE;
     template.windowWidth = 0x10;
@@ -713,10 +713,10 @@ static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest)
     }
     else
     {
-        struct BoxPokemon *boxMon = GetBoxedMonPtr(item->boxId, item->monId);
-        gender = GetBoxMonGender(boxMon);
-        level = GetLevelFromBoxMonExp(boxMon);
-        GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar3);
+        struct BoxPokemon *mon = GetBoxedMonPtr(item->boxId, item->monId);
+        gender = GetBoxMonGender(mon);
+        level = GetLevelFromBoxMonExp(mon);
+        GetBoxMonData(mon, MON_DATA_NICKNAME, gStringVar3);
     }
 
     StringGet_Nickname(gStringVar3);

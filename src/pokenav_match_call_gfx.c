@@ -122,7 +122,7 @@ static const u16 sListWindow_Pal[] = INCGFX_U16("graphics/pokenav/match_call/lis
 static const u16 sPokeball_Pal[] = INCGFX_U16("graphics/pokenav/match_call/pokeball.pal", ".gbapal");
 static const u32 sPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/pokeball.png", ".4bpp.lz");
 
-static const struct BgTemplate sMatchCallBgTemplates[] =
+static const struct BgTemplate sMatchCallBgTemplates[3] =
 {
     {
         .bg = 1,

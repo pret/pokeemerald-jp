@@ -11,6 +11,7 @@
 #include "sound.h"
 #include "string_util.h"
 #include "strings.h"
+#include "constants/characters.h"
 #include "constants/songs.h"
 
 struct Pokenav_MatchCallMenu
@@ -402,7 +403,7 @@ void BufferMatchCallNameAndDesc(struct PokenavMatchCallEntry *matchCallEntry, u8
     const u8 *trainerName;
     const u8 *className;
 
-    StringFill(str, 0, 0xf);
+    StringFill(str, CHAR_SPACE, 15);
     if (!matchCallEntry->isSpecialTrainer)
     {
         int index = GetTrainerIdxByRematchIdx(matchCallEntry->headerId);
@@ -419,10 +420,10 @@ void BufferMatchCallNameAndDesc(struct PokenavMatchCallEntry *matchCallEntry, u8
     if (className && trainerName)
     {
         u8 *s = StringCopy(str, className);
-        *s = 0;
-        s = StringCopy(str + 0xa, trainerName);
-        *s = 0;
-        str[0xf] = 0xFF;
+        *s = CHAR_SPACE;
+        s = StringCopy(str + 10, trainerName);
+        *s = CHAR_SPACE;
+        str[15] = EOS;
     }
 }
 

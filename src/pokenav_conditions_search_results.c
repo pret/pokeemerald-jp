@@ -487,7 +487,7 @@ static u32 LoopedTask_OpenConditionSearchResults(s32 state)
 
 static u32 LoopedTask_MoveSearchListCursorUp(s32 state)
 {
-    struct Pokenav_SearchResultsGfx *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
+    struct Pokenav_SearchResultsGfx *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
     switch (state)
     {
     case 0:
@@ -507,7 +507,7 @@ static u32 LoopedTask_MoveSearchListCursorUp(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        PrintSearchResultListMenuItems(ptr);
+        PrintSearchResultListMenuItems(gfx);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -519,7 +519,7 @@ static u32 LoopedTask_MoveSearchListCursorUp(s32 state)
 
 static u32 LoopedTask_MoveSearchListCursorDown(s32 state)
 {
-    struct Pokenav_SearchResultsGfx *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
+    struct Pokenav_SearchResultsGfx *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
     switch (state)
     {
     case 0:
@@ -539,7 +539,7 @@ static u32 LoopedTask_MoveSearchListCursorDown(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        PrintSearchResultListMenuItems(ptr);
+        PrintSearchResultListMenuItems(gfx);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -551,7 +551,7 @@ static u32 LoopedTask_MoveSearchListCursorDown(s32 state)
 
 static u32 LoopedTask_MoveSearchListPageUp(s32 state)
 {
-    struct Pokenav_SearchResultsGfx *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
+    struct Pokenav_SearchResultsGfx *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
     switch (state)
     {
     case 0:
@@ -571,7 +571,7 @@ static u32 LoopedTask_MoveSearchListPageUp(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        PrintSearchResultListMenuItems(ptr);
+        PrintSearchResultListMenuItems(gfx);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -583,7 +583,7 @@ static u32 LoopedTask_MoveSearchListPageUp(s32 state)
 
 static u32 LoopedTask_MoveSearchListPageDown(s32 state)
 {
-    struct Pokenav_SearchResultsGfx *ptr = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
+    struct Pokenav_SearchResultsGfx *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS_GFX);
     switch (state)
     {
     case 0:
@@ -603,7 +603,7 @@ static u32 LoopedTask_MoveSearchListPageDown(s32 state)
             return LT_PAUSE;
         // fallthrough
     case 2:
-        PrintSearchResultListMenuItems(ptr);
+        PrintSearchResultListMenuItems(gfx);
         return LT_INC_AND_PAUSE;
     case 3:
         if (IsDma3ManagerBusyWithBgCopy())
@@ -664,7 +664,7 @@ static void PrintSearchResultListMenuItems(struct Pokenav_SearchResultsGfx *gfx)
     DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gStringVar1);
     ConvertIntToDecimalStringN(gStringVar1, rank, STR_CONV_MODE_RIGHT_ALIGN, 3);
     DynamicPlaceholderTextUtil_ExpandPlaceholders(gStringVar2, gText_NumberIndex);
-    AddTextPrinterParameterized(gfx->winid, FONT_NORMAL, gStringVar2, 0, 2, 0xFF, NULL);
+    AddTextPrinterParameterized(gfx->winid, FONT_NORMAL, gStringVar2, 0, 2, TEXT_SKIP_DRAW, NULL);
     CopyWindowToVram(gfx->winid, COPYWIN_GFX);
 }
 
@@ -702,10 +702,10 @@ static void BufferSearchMonListItem(struct PokenavMonListItem *item, u8 *dest)
     }
     else
     {
-        struct BoxPokemon *boxMon = GetBoxedMonPtr(item->boxId, item->monId);
-        gender = GetBoxMonGender(boxMon);
-        level = GetLevelFromBoxMonExp(boxMon);
-        GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar3);
+        struct BoxPokemon *mon = GetBoxedMonPtr(item->boxId, item->monId);
+        gender = GetBoxMonGender(mon);
+        level = GetLevelFromBoxMonExp(mon);
+        GetBoxMonData(mon, MON_DATA_NICKNAME, gStringVar3);
     }
 
     StringGet_Nickname(gStringVar3);
