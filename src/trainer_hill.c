@@ -39,7 +39,6 @@ struct FloorTrainers
 {
     u8 name[HILL_TRAINERS_PER_FLOOR][PLAYER_NAME_LENGTH + 1];
     u8 facilityClass[HILL_TRAINERS_PER_FLOOR];
-    u8 padding[2];
 };
 
 static EWRAM_DATA struct {

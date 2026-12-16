@@ -910,7 +910,7 @@ struct WonderCard
     u8 bodyText[WONDER_CARD_BODY_TEXT_LINES][WONDER_CARD_BODY_LENGTH];
     u8 footerLine1Text[WONDER_CARD_FOOTER_LENGTH];
     u8 footerLine2Text[WONDER_CARD_FOOTER_LENGTH];
-    u8 padding[3]; // JP card is 0xA4 bytes
+    //u8 padding[3];
 };
 
 struct WonderCardMetadata

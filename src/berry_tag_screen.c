@@ -45,7 +45,6 @@ struct BerryTagScreenStruct
     u8 berrySpriteId;
     u8 flavorCircleIds[FLAVOR_COUNT];
     u16 gfxState;
-    u16 unused; // The JP allocation is 0x180C bytes.
 };
 
 // EWRAM vars
