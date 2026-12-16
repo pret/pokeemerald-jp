@@ -1861,11 +1861,12 @@ static void Task_Scene3_StartGroudon(u8 taskId)
 // Treats gIntro3Bg_Pal as u8* and iterates by 1
 #define INTRO3_RAW_PTR(palId)(((void *) &gIntro3Bg_Pal) + palId)
 
-// Keep one scratch register live across a signed halfword load in agbcc.
-#define INTRO_LOAD(value, reg) ({                      \
-    register int reserved asm(reg);                    \
+// Keep a low register live across a signed halfword load in agbcc.
+// Only reserve r2 explicitly where the load needs r1 for its byte offset.
+#define INTRO_LOAD(value, ...) ({                      \
+    register int reserved __VA_ARGS__;                 \
     int result;                                        \
-    asm volatile("" : "=r"(reserved));                 \
+    asm volatile("" : "=l"(reserved));                 \
     result = (value);                                  \
     asm volatile("" : : "r"(result), "r"(reserved));   \
     result;                                            \
@@ -1917,7 +1918,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         {
             tDelay = 2;
             {
-                s32 offset = INTRO_LOAD(tPalIdx, "r2");
+                s32 offset = INTRO_LOAD(tPalIdx, asm("r2"));
                 register u32 pal asm("r2") = (u32)gIntro3Bg_Pal;
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
@@ -2650,7 +2651,7 @@ static void Task_RayquazaAttack(u8 taskId)
             CpuCopy16(INTRO3_RAW_PTR(0x1A2 + data[1] * 2), &gPlttBufferFaded[BG_PLTT_ID(5) + 14], PLTT_SIZEOF(1));
             data[1]++;
         }
-        if (INTRO_LOAD(data[1], "r1") == 6)
+        if (INTRO_LOAD(data[1]) == 6)
         {
             tState++;
             data[1] = 0;
@@ -2667,7 +2668,7 @@ static void Task_RayquazaAttack(u8 taskId)
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD(data[1], "r2") == 6)
+            if (INTRO_LOAD(data[1], asm("r2")) == 6)
             {
                 tState++;
                 data[3] = 10;
@@ -2688,7 +2689,7 @@ static void Task_RayquazaAttack(u8 taskId)
                 CpuCopy16((void *)(offset + pal), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
                 data[1]++;
             }
-            if (INTRO_LOAD(data[1], "r2") == 6)
+            if (INTRO_LOAD(data[1], asm("r2")) == 6)
             {
                 spriteId = CreateSprite(&sSpriteTemplate_RayquazaOrb, 120, 88, 15);
                 PlaySE(SE_INTRO_BLAST);
@@ -3258,15 +3259,15 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
             if (sprite->sTimer != 0)
             {
                 CopyLogoColor(pal, sprite->sTimer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
                 sprite->sTimer--;
             }
             else
             {
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
                 sprite->sState++;
             }
         }
@@ -3287,8 +3288,8 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
             if (sprite->sTimer <= COLOR_CHANGES)
             {
                 CopyLogoColor(pal, sprite->sTimer, 0, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 15]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
-                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer, "r1"), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 16, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 4]);
+                CopyLogoColor(pal, INTRO_LOAD(sprite->sTimer), 32, &gPlttBufferFaded[OBJ_PLTT_ID(1) + 10]);
                 sprite->sTimer++;
             }
             else

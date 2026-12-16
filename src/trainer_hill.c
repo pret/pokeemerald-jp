@@ -609,7 +609,7 @@ void PrintOnTrainerHillRecordsWindow(void)
     AddTextPrinterParameterized3(0, FONT_NORMAL, 0, 120, sRecordWinColors, 0, gText_TimeCleared);
 
     numFloors = sHillData->challenge.numFloors;
-    asm volatile("" : : "l"(sRecordWinColors) : "r6", "r8", "r9", "r10");
+    asm volatile("" : : "g"(sRecordWinColors) : "r6", "r8", "r9", "r10");
     total = GetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime);
     minutes = total / (60 * 60);
     total %= 60 * 60;
