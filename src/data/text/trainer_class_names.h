@@ -1,4 +1,4 @@
-const u8 gTrainerClassNames[][TRAINER_CLASS_NAME_LENGTH + 1] = {
+const u8 gTrainerClassNames[][11] = {
     [TRAINER_CLASS_PKMN_TRAINER_1] = _("ポケモントレーナー"),
     [TRAINER_CLASS_PKMN_TRAINER_2] = _("ポケモントレーナー"),
     [TRAINER_CLASS_HIKER] = _("やまおとこ"),

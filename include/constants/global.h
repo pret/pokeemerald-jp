@@ -117,7 +117,6 @@
 #define ABILITY_DESCRIPTION_LENGTH 18
 #define TRAINER_NAME_LENGTH 5
 #define TRAINER_NAME_STORAGE_LENGTH 10 // In-game trades retain the full OT name field.
-#define TRAINER_CLASS_NAME_LENGTH 10
 
 #define MAX_STAMP_CARD_STAMPS 7
 
