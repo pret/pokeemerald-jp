@@ -874,7 +874,7 @@ struct TrainerHillSave
                u16 hasLost:1;
                u16 maybeECardScanDuringChallenge:1;
                u16 field_3D6E_0f:1;
-               u16 mode:2; // HILL_MODE_*
+               u16 unused:2;
                //u16 padding:8;
 };
 
@@ -1065,7 +1065,7 @@ struct SaveBlock1
     /*0x31F8*/ struct EnigmaBerry enigmaBerry;
     /*0x322C*/ struct MysteryGiftSave mysteryGift;
     /*0x3414*/ u8 unused_3414[0x304];
-    /*0x3718*/ u32 trainerHillTimes[NUM_TRAINER_HILL_MODES];
+    /*0x3718*/ u8 unk_3718[0x10];
     /*0x3728*/ struct RamScript ramScript;
     /*0x3B14*/ struct RecordMixingGift recordMixingGift;
     /*0x3B24*/ u8 seen2[NUM_DEX_FLAG_BYTES];

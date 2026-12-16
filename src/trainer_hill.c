@@ -208,7 +208,6 @@ const u8 gText_TrainerHill2F[] = _("2F");
 const u8 gText_TrainerHill3F[] = _("3F");
 const u8 gText_TrainerHill4F[] = _("4F");
 
-// Unused
 static const u8 *const sFloorStrings[] =
 {
     gText_TrainerHill1F,
@@ -261,7 +260,7 @@ static const u32 sNextFloorMapNum[NUM_TRAINER_HILL_FLOORS] =
 static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] =
 {
     {0, 1, 2},
-    {3, 4, 5},
+    {3, 4, 5}
 };
 
 void CallTrainerHillFunction(void)
@@ -440,6 +439,8 @@ static void GiveChallengePrize(void)
     }
 }
 
+// If bestTime > timer, the challenge was completed faster and its a new record
+// Otherwise the owner says it was a slow time and to complete it faster next time
 static void CheckFinalTime(void)
 {
     if (gSaveBlock1Ptr->trainerHill.checkedFinalTime)
@@ -514,6 +515,9 @@ static void BufferChallengeTime(void)
     ConvertIntToDecimalStringN(gStringVar3, secondsFraction, STR_CONV_MODE_LEADING_ZEROS, 2);
 }
 
+// Returns TRUE if all 4 floors are used
+// Returns FALSE otherwise, and buffers the number of floors used
+// The only time fewer than all 4 floors are used is for the JP-exclusive E-Reader and Default modes
 static void GetAllFloorsUsed(void)
 {
     SetUpDataStruct();
@@ -660,6 +664,8 @@ void PrintOnTrainerHillRecordsWindow(void)
     FreeDataStruct();
 }
 
+// Leftover from Fire Red / Leaf Green as in these games,
+// the timer had to be xored by the encryption key in Sav2.
 static u32 GetTimerValue(u32 *src)
 {
     return *src;
@@ -844,6 +850,8 @@ const struct WarpEvent* SetWarpDestinationTrainerHill4F(void)
     return &header->events->warps[1];
 }
 
+// For warping from the roof in challenges where the 4F is not the final challenge floor
+// This would only occur in the JP-exclusive Default and E-Reader challenges
 const struct WarpEvent* SetWarpDestinationTrainerHillFinalFloor(u8 warpEventId)
 {
     u8 numFloors;
@@ -948,6 +956,9 @@ void FillHillTrainersParties(void)
     CreateNPCTrainerHillParty(gTrainerBattleOpponent_B, PARTY_SIZE / 2);
 }
 
+// This function is unused, but my best guess is
+// it was supposed to return AI scripts for trainer
+// hill trainers.
 u32 GetTrainerHillAIFlags(void)
 {
     return (AI_SCRIPT_CHECK_BAD_MOVE | AI_SCRIPT_TRY_TO_FAINT | AI_SCRIPT_CHECK_VIABILITY);
@@ -1039,6 +1050,7 @@ static void GetChallengeWon(void)
         gSpecialVar_Result = TRUE;
 }
 
+// Determines which prize list to use from the set of prize lists.
 static u8 GetPrizeListId(bool8 allowTMs)
 {
     u8 prizeListId, i, modBy;
@@ -1068,6 +1080,10 @@ static u16 GetPrizeItemId(void)
     const u16 *prizeList;
     s32 trainerNumSum = 0, prizeListSetId, minutes, id;
 
+    // First determine which set of prize lists to use. The sets of lists only differ in
+    // what TMs they can offer as the "grand prize" for a time under 12 minutes.
+    // Which set of lists gets used is based on the sum of all the trainer numbers for that
+    // challenge.
     for (i = 0; i < NUM_TRAINER_HILL_FLOORS; i++)
     {
         trainerNumSum += sHillData->floors[i].trainerNum1;
@@ -1076,6 +1092,7 @@ static u16 GetPrizeItemId(void)
     prizeListSetId = trainerNumSum / 256;
     prizeListSetId %= (int)ARRAY_COUNT(sPrizeListSets);
 
+    // Now get which prize list to use from the set. See GetPrizeListId for details.
     if (FlagGet(FLAG_SYS_GAME_CLEAR) && sHillData->challenge.numTrainers == NUM_TRAINER_HILL_TRAINERS)
         i = GetPrizeListId(TRUE);
     else
