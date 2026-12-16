@@ -2998,7 +2998,8 @@ static u32 Cmd_HandleTimeUp(struct BerryCrushGame *game, u8 *args)
 
 static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
 {
-    u8 i, j, tempPlayerId;
+    u16 i;
+    u8 j, tempPlayerId;
     s32 temp1, temp2;
     u16 tempStat;
 
@@ -3019,7 +3020,7 @@ static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
     case 2:
         if (GetBlockReceivedStatus() != sReceivedPlayerBitmasks[game->playerCount - 2])
             return 0;
-        for (i = 0; i < game->playerCount; i++)
+        for (i = 0; i < game->playerCount; i = (u8)(i + 1))
             game->players[i].timePressingA = gBlockRecvBuffer[i][0];
 
         game->cmdTimer = 0;
@@ -3058,7 +3059,7 @@ static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
         // Choose random second results page
         game->results.randomPageId = Random() % NUM_RANDOM_RESULTS_PAGES;
 
-        for (i = 0; i < game->playerCount; i++)
+        for (i = 0; i < game->playerCount; i = (u8)(i + 1))
         {
             game->results.playerIdsRanked[RESULTS_PAGE_PRESSES][i] = i;
             game->results.playerIdsRanked[RESULTS_PAGE_RANDOM][i] = i;
@@ -3130,9 +3131,7 @@ static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
         }
         break;
     case 4:
-        // Keep the game pointer in r8 across the ranking loops in agbcc.
-        asm volatile("" : : : "r7");
-        for (i = 0; i < game->playerCount - 1; i++)
+        for (i = 0; i < game->playerCount - 1; i = (u8)(i + 1))
         {
             for (j = game->playerCount - 1; j > i; j--)
             {
