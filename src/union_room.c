@@ -1351,7 +1351,7 @@ static bool32 IsPartnerActivityAcceptable(u32 activity, u32 linkGroup)
         return TRUE;
 
     // JP retains the original 23-entry guard for its 22-entry table.
-    if (linkGroup < (NUM_LINK_GROUP_TYPES + 1))
+    if (linkGroup <= ARRAY_COUNT(sAcceptedActivityIds))
     {
         const u8 *bytes = sAcceptedActivityIds[linkGroup];
 

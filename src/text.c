@@ -1094,7 +1094,7 @@ static u32 (*GetFontWidthFunc(u8 fontId))(u16)
 {
     u32 i;
 
-    for (i = 0; i < 6; ++i)
+    for (i = 0; i < ARRAY_COUNT(sGlyphWidthFuncs); ++i)
     {
         if (fontId == sGlyphWidthFuncs[i].fontId)
             return sGlyphWidthFuncs[i].func;
