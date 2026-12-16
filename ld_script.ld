@@ -3,6 +3,10 @@ ENTRY(Start)
 gNumMusicPlayers = 4;
 gMaxLines = 0;
 
+/* In JP, _sbrk's initial heap pointer matches the address of mus_end.
+   It is unclear whether the game ever uses this pointer into ROM. */
+PROVIDE(end = mus_end);
+
 INCLUDE "memory.ld"
 
 /* Modify the following load addresses as needed to make more room. Alternately, delete both the
@@ -1086,7 +1090,6 @@ SECTIONS {
         sound/songs/midi/mus_encounter_champion.o(.rodata);
         sound/songs/midi/mus_credits.o(.rodata);
         sound/songs/midi/mus_end.o(.rodata);
-        PROVIDE(end = mus_end); /* JP newlib heap base for _sbrk. */
         sound/songs/midi/mus_b_frontier.o(.rodata);
         sound/songs/midi/mus_b_arena.o(.rodata);
         sound/songs/midi/mus_obtain_b_points.o(.rodata);

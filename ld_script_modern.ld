@@ -3,6 +3,10 @@ ENTRY(Start)
 gNumMusicPlayers = 4;
 gMaxLines = 0;
 
+/* In JP, _sbrk's initial heap pointer matches the address of mus_end.
+   It is unclear whether the game ever uses this pointer into ROM. */
+PROVIDE(end = mus_end);
+
 INCLUDE "memory.ld"
 
 SECTIONS {
@@ -81,7 +85,6 @@ SECTIONS {
     ALIGN(4)
     {
         sound/songs/*.o(.rodata);
-        PROVIDE(end = mus_end); /* JP heap base for _sbrk. */
     } > ROM =0
 
     lib_rodata :
