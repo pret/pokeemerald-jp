@@ -95,7 +95,7 @@ static bool32 IsCurrentPhraseEmpty(void);
 static u16 GetSelectedGroupIndex(void);
 static u8 GetUnlockedEasyChatGroupId(u8);
 static void SetSelectedWordGroup(bool32, u16);
-static u16 GetSelectedAlphabetGroupId(void);
+static int GetSelectedAlphabetGroupId(void);
 static u16 GetNumWordsInSelectedGroup(void);
 static void SetSelectedWord(u16);
 static u16 GetSelectedWordIndex(void);
@@ -339,6 +339,8 @@ enum {
 #define NUM_ALPHABET_COLUMNS    14
 #define NUM_GROUP_NAME_COLUMNS  3
 #define NUM_WORD_SELECT_COLUMNS 3
+
+#define MAX_SHORT_BATTLE_WORD_LENGTH 6
 
 enum {
     FRAMEID_GENERAL_2x2,
@@ -1229,7 +1231,7 @@ const u8 gEasyChatGroupName_Lifestyle[] = _("せいかつ");
 const u8 gEasyChatGroupName_Hobbies[] = _("しゅみ");
 const u8 gEasyChatGroupName_Time[] = _("じかん");
 const u8 gEasyChatGroupName_Misc[] = _("あれこれ");
-const u8 gEasyChatGroupName_Adjectives[] = _("くりかえし");
+const u8 gEasyChatGroupName_RepeatedWords[] = _("くりかえし");
 const u8 gEasyChatGroupName_Events[] = _("イベント");
 const u8 gEasyChatGroupName_Move1[] = _("わざ1");
 const u8 gEasyChatGroupName_Move2[] = _("わざ2");
@@ -1253,7 +1255,7 @@ static const u8 *const sEasyChatGroupNamePointers[EC_NUM_GROUPS] = {
     [EC_GROUP_HOBBIES]          = gEasyChatGroupName_Hobbies,
     [EC_GROUP_TIME]             = gEasyChatGroupName_Time,
     [EC_GROUP_MISC]             = gEasyChatGroupName_Misc,
-    [EC_GROUP_ADJECTIVES]       = gEasyChatGroupName_Adjectives,
+    [EC_GROUP_ADJECTIVES]       = gEasyChatGroupName_RepeatedWords,
     [EC_GROUP_EVENTS]           = gEasyChatGroupName_Events,
     [EC_GROUP_MOVE_1]           = gEasyChatGroupName_Move1,
     [EC_GROUP_MOVE_2]           = gEasyChatGroupName_Move2,
@@ -1282,9 +1284,6 @@ static const u16 sRestrictedWordSpecies[] = {
 #define tExitCallback data[TASKIDX_EXIT_CALLBACK] // Occupies 4 and 5
 #define tFuncId       data[6]
 #define tPersonType   data[7]
-
-#define sDelayTimer    data[0]
-#define sAnimateCursor data[1]
 
 void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType)
 {
@@ -1644,7 +1643,7 @@ static bool8 InitEasyChatScreenStruct(u8 type, u16 *words, u8 displayedPersonTyp
     sEasyChatScreen->mainCursorRow = 0;
     sEasyChatScreen->inAlphabetMode = FALSE;
     sEasyChatScreen->displayedPersonType = displayedPersonType;
-    sEasyChatScreen->restrictWordLength = 0;
+    sEasyChatScreen->restrictWordLength = FALSE;
     templateId = GetEachChatScreenTemplateId(type);
     if (type == EASY_CHAT_TYPE_QUIZ_QUESTION)
     {
@@ -2586,17 +2585,17 @@ static u16 GetSelectedGroupIndex(void)
 }
 
 // The first two blocks have five columns each. The shorter kana rows share the last block with Others.
-static u16 GetSelectedAlphabetGroupId(void)
+static int GetSelectedAlphabetGroupId(void)
 {
     if (sEasyChatScreen->keyboardColumn < 5)
         return (u16)(sEasyChatScreen->keyboardRow * 5 + 1 + sEasyChatScreen->keyboardColumn);
     if (sEasyChatScreen->keyboardColumn < 10)
     {
-        if (sEasyChatScreen->keyboardRow < 3)
+        if (sEasyChatScreen->keyboardRow < NUM_ALPHABET_ROWS - 1)
             return (u16)(sEasyChatScreen->keyboardRow * 5 + sEasyChatScreen->keyboardColumn + 16);
         return (u16)(sEasyChatScreen->keyboardColumn + 34);
     }
-    if (sEasyChatScreen->keyboardColumn < 13)
+    if (sEasyChatScreen->keyboardColumn < NUM_ALPHABET_COLUMNS - 1)
     {
         if (sEasyChatScreen->keyboardRow == 0)
             return (u16)(sEasyChatScreen->keyboardColumn + 26);
@@ -3000,7 +2999,7 @@ static void UpdateWordLengthRestriction(void)
     if (sEasyChatScreen->type >= EASY_CHAT_TYPE_BATTLE_START && sEasyChatScreen->type <= EASY_CHAT_TYPE_BATTLE_LOST)
     {
         sEasyChatScreen->restrictWordLength = FALSE;
-        if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[GetWordIndexToReplace()]) > 6)
+        if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[GetWordIndexToReplace()]) > MAX_SHORT_BATTLE_WORD_LENGTH)
             return;
 
         index = sEasyChatScreen->mainCursorRow * sEasyChatScreen->numColumns;
@@ -3008,7 +3007,7 @@ static void UpdateWordLengthRestriction(void)
         {
             if (i != sEasyChatScreen->mainCursorColumn)
             {
-                if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[index]) <= 6)
+                if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[index]) <= MAX_SHORT_BATTLE_WORD_LENGTH)
                     return;
             }
             index++;
@@ -3019,7 +3018,7 @@ static void UpdateWordLengthRestriction(void)
 
 static bool32 IsWordTooLong(u16 easyChatWord)
 {
-    if (sEasyChatScreen->restrictWordLength && GetEasyChatWordStringLength(easyChatWord) > 6)
+    if (sEasyChatScreen->restrictWordLength && GetEasyChatWordStringLength(easyChatWord) > MAX_SHORT_BATTLE_WORD_LENGTH)
         return TRUE;
     return FALSE;
 }
@@ -4576,6 +4575,9 @@ static void LoadEasyChatGfx(void)
         LoadCompressedSpriteSheet(&sCompressedSpriteSheets[i]);
 }
 
+#define sDelayTimer    data[0]
+#define sAnimateCursor data[1]
+
 static void CreateMainCursorSprite(void)
 {
     u8 frameId = GetEasyChatScreenFrameId();
@@ -4678,7 +4680,7 @@ static void SetRectangleCursorPos_AlphabetMode(s8 column, s8 row)
             StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_LETTER);
             sScreenControl->rectangleCursorSprite->x = (column + (s8)(column / 5)) * 8 + 20;
             sScreenControl->rectangleCursorSprite->y = row * 16 + 96;
-            if (column > 12)
+            if (column >= NUM_ALPHABET_COLUMNS - 1)
                 sScreenControl->rectangleCursorSprite->x += 8;
         }
     }

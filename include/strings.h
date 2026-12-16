@@ -2657,7 +2657,7 @@ extern const u8 gEasyChatGroupName_Lifestyle[];
 extern const u8 gEasyChatGroupName_Hobbies[];
 extern const u8 gEasyChatGroupName_Time[];
 extern const u8 gEasyChatGroupName_Misc[];
-extern const u8 gEasyChatGroupName_Adjectives[];
+extern const u8 gEasyChatGroupName_RepeatedWords[];
 extern const u8 gEasyChatGroupName_Events[];
 extern const u8 gEasyChatGroupName_Move1[];
 extern const u8 gEasyChatGroupName_Move2[];
