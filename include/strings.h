@@ -905,6 +905,7 @@ extern const u8 gText_TeachWhichMoveToPkmn[];
 extern const u8 gText_MoveRelearnerGiveUp[];
 extern const u8 gText_MoveRelearnerTeachMoveConfirm[];
 extern const u8 gText_MoveRelearnerBattleMoves[];
+extern const u8 gText_MoveRelearnerType[];
 extern const u8 gText_MoveRelearnerPP[];
 extern const u8 gText_MoveRelearnerPower[];
 extern const u8 gText_MoveRelearnerAccuracy[];
@@ -2043,9 +2044,6 @@ extern const u8 gText_JustOnePkmn[];
 
 // battle main
 extern const u8 gText_LinkStandby3[];
-extern const u8 gText_RecordBattleToPass[];
-extern const u8 gText_BattleYesNoChoice[];
-extern const u8 gText_BattleRecordedOnPass[];
 extern const u8 BattleFrontier_BattleTowerBattleRoom_Text_RecordCouldntBeSaved[];
 extern const u8 gText_Poison[];
 extern const u8 gText_Sleep[];
@@ -2673,6 +2671,10 @@ extern const u8 gEasyChatGroupName_TrendySaying[];
 extern const u8 gEasyChatGroupName_Pokemon2[];
 
 // Text Input Strings
+extern const u8 gText_EasyChatKeyboard_Hiragana1[];
+extern const u8 gText_EasyChatKeyboard_Hiragana2[];
+extern const u8 gText_EasyChatKeyboard_Hiragana3[];
+extern const u8 gText_EasyChatKeyboard_Hiragana4[];
 extern const u8 gText_NamingScreenInstructions[];
 extern const u8 gText_NamingScreenKeyboard_Katakana1[];
 extern const u8 gText_NamingScreenKeyboard_Katakana2[];
@@ -2686,12 +2688,6 @@ extern const u8 gText_NamingScreenKeyboard_LatinUpper1[];
 extern const u8 gText_NamingScreenKeyboard_LatinUpper2[];
 extern const u8 gText_NamingScreenKeyboard_LatinLower1[];
 extern const u8 gText_NamingScreenKeyboard_LatinLower2[];
-extern const u8 gText_EasyChatKeyboard_Hiragana1[];
-extern const u8 gText_EasyChatKeyboard_Hiragana2[];
-extern const u8 gText_EasyChatKeyboard_Hiragana3[];
-extern const u8 gText_EasyChatKeyboard_Hiragana4[];
-
-// Union Room Chat keyboard
 extern const u8 gText_UnionRoomChatKeyboard_Hiragana1[];
 extern const u8 gText_UnionRoomChatKeyboard_Hiragana2[];
 extern const u8 gText_UnionRoomChatKeyboard_Hiragana3[];
@@ -2890,10 +2886,6 @@ extern const u8 gText_JumpsInARow[];
 extern const u8 gText_BestScore2[];
 extern const u8 gText_ExcellentsInARow[];
 
-// Egg hatch
-extern const u8 gText_HatchedFromEgg[];
-extern const u8 gText_NicknameHatchPrompt[];
-
 // Berry crush
 extern const u8 gText_Var1Berry[];
 extern const u8 gText_XDotY[];
@@ -3036,8 +3028,5 @@ extern const u8 gText_YourName[];
 extern const u8 gText_BoxName[];
 extern const u8 gText_PkmnsNickname[];
 extern const u8 gText_TellHimTheWords[];
-
-extern const u8 gText_MoveRelearnerType[];
-extern const u8 gText_Peekaboo[];
 
 #endif // GUARD_STRINGS_H
