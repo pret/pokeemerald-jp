@@ -20,7 +20,6 @@
 #include "trainer_hill.h"
 #include "window.h"
 #include "constants/battle_dome.h"
-#include "constants/characters.h"
 #include "constants/battle_string_ids.h"
 #include "constants/frontier_util.h"
 #include "constants/items.h"

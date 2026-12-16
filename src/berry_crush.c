@@ -34,7 +34,6 @@
 #include "trig.h"
 #include "window.h"
 #include "constants/items.h"
-#include "constants/game_stat.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
 

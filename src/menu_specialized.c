@@ -7,6 +7,7 @@
 #include "gpu_regs.h"
 #include "graphics.h"
 #include "menu.h"
+#include "menu.h"
 #include "menu_specialized.h"
 #include "move_relearner.h"
 #include "palette.h"

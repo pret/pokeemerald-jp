@@ -24,7 +24,6 @@
 #include "text_window.h"
 #include "union_room_chat.h"
 #include "window.h"
-#include "constants/characters.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
 

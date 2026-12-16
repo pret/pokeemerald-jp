@@ -1,5 +1,4 @@
 #include "global.h"
-#include "pokemon.h"
 #include "text.h"
 #include "malloc.h"
 #include "bg.h"

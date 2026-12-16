@@ -1,7 +1,6 @@
 #include "global.h"
 #include "bard_music.h"
 #include "m4a.h"
-#include "gba/m4a_internal.h"
 #include "constants/characters.h"
 #include "constants/songs.h"
 
