@@ -48,7 +48,6 @@ COMMON_DATA bool8 gDisableTextPrinters = FALSE;
 COMMON_DATA struct TextGlyph gCurGlyph = {0};
 COMMON_DATA TextFlags gTextFlags = {0};
 
-// JP 0x0829BEB8: Each four-pixel row indexes sFontHalfRowLookupTable.
 static const u8 sFontHalfRowOffsets[] =
 {
     0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00,
@@ -1410,9 +1409,11 @@ u8 GetMenuCursorDimensionByFont(u8 fontId, u8 whichDimension)
 
 static void DecompressGlyph_Small(u16 glyphId)
 {
-    const u8 *glyphs = ((const u8 *)gFontSmallJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    const u16 *glyphs;
+
+    glyphs = gFontSmallJapaneseGlyphs + (0x100 * (glyphId >> 0x4)) + (0x8 * (glyphId & 0xF));
     DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
     gCurGlyph.width = 8;
     gCurGlyph.height = 12;
 }
@@ -1424,9 +1425,11 @@ static u32 GetGlyphWidth_Small(u16 glyphId)
 
 static void DecompressGlyph_Normal(u16 glyphId)
 {
-    const u8 *glyphs = ((const u8 *)gFontNormalJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    const u16 *glyphs;
+
+    glyphs = gFontNormalJapaneseGlyphs + (0x100 * (glyphId >> 0x4)) + (0x8 * (glyphId % 0x10));
     DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
     gCurGlyph.width = 8;
     gCurGlyph.height = 16;
 }
@@ -1438,28 +1441,29 @@ static u32 GetGlyphWidth_Normal(u16 glyphId)
 
 static void DecompressGlyph_Short(u16 glyphId)
 {
+    const u16 *glyphs;
+
     if (glyphId == 0)
     {
         u8 color = GetLastTextColor(2);
         s32 i = 0;
-        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
-        u32 v = (color << 4) | color;
-        for (; i < 0x80; i++)
+        uintptr_t glyphBuffer = (uintptr_t)&gCurGlyph;
+        u32 fillValue = (color << 4) | color;
+
+        for (; i < (s32)(sizeof(gCurGlyph.gfxBufferTop) + sizeof(gCurGlyph.gfxBufferBottom)); i++)
         {
-            *(u8 *)((u32)i + (u32)buf) = v;
+            *(u8 *)(i + glyphBuffer) = fillValue;
             gCurGlyph.width = 10;
             gCurGlyph.height = 12;
         }
     }
     else
     {
-        u32 hi = (glyphId >> 3) * 0x200;
-        u32 lo = (glyphId & 7) * 0x20;
-        const u8 *glyphs = ((const u8 *)gFontShortJapaneseGlyphs) + hi + lo;
+        glyphs = gFontShortJapaneseGlyphs + (0x100 * (glyphId >> 0x3)) + (0x10 * (glyphId & 0x7));
         DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
-        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
-        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        DecompressGlyphTile(glyphs + 0x8, gCurGlyph.gfxBufferTop + 8);
+        DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);    // gCurGlyph + 0x40
+        DecompressGlyphTile(glyphs + 0x88, gCurGlyph.gfxBufferBottom + 8);    // gCurGlyph + 0x60
         gCurGlyph.width = gFontShortJapaneseGlyphWidths[glyphId];
         gCurGlyph.height = 12;
     }
@@ -1474,28 +1478,29 @@ static u32 GetGlyphWidth_Short(u16 glyphId)
 
 static void DecompressGlyph_ShortCopy1(u16 glyphId)
 {
+    const u16 *glyphs;
+
     if (glyphId == 0)
     {
         u8 color = GetLastTextColor(2);
         s32 i = 0;
-        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
-        u32 v = (color << 4) | color;
-        for (; i < 0x80; i++)
+        uintptr_t glyphBuffer = (uintptr_t)&gCurGlyph;
+        u32 fillValue = (color << 4) | color;
+
+        for (; i < (s32)(sizeof(gCurGlyph.gfxBufferTop) + sizeof(gCurGlyph.gfxBufferBottom)); i++)
         {
-            *(u8 *)((u32)i + (u32)buf) = v;
+            *(u8 *)(i + glyphBuffer) = fillValue;
             gCurGlyph.width = 10;
             gCurGlyph.height = 12;
         }
     }
     else
     {
-        u32 hi = (glyphId >> 3) * 0x200;
-        u32 lo = (glyphId & 7) * 0x20;
-        const u8 *glyphs = ((const u8 *)gFontShortJapaneseGlyphs) + hi + lo;
+        glyphs = gFontShortJapaneseGlyphs + (0x100 * (glyphId >> 0x3)) + (0x10 * (glyphId & 0x7));
         DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
-        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
-        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        DecompressGlyphTile(glyphs + 0x8, gCurGlyph.gfxBufferTop + 8);
+        DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x88, gCurGlyph.gfxBufferBottom + 8);
         gCurGlyph.width = 10;
         gCurGlyph.height = 12;
     }
@@ -1508,28 +1513,29 @@ static u32 GetGlyphWidth_ShortCopy1(u16 glyphId)
 
 static void DecompressGlyph_FRLGMale(u16 glyphId)
 {
+    const u16 *glyphs;
+
     if (glyphId == 0)
     {
         u8 color = GetLastTextColor(2);
         s32 i = 0;
-        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
-        u32 v = (color << 4) | color;
-        for (; i < 0x80; i++)
+        uintptr_t glyphBuffer = (uintptr_t)&gCurGlyph;
+        u32 fillValue = (color << 4) | color;
+
+        for (; i < (s32)(sizeof(gCurGlyph.gfxBufferTop) + sizeof(gCurGlyph.gfxBufferBottom)); i++)
         {
-            *(u8 *)((u32)i + (u32)buf) = v;
+            *(u8 *)(i + glyphBuffer) = fillValue;
             gCurGlyph.width = 10;
             gCurGlyph.height = 12;
         }
     }
     else
     {
-        u32 hi = (glyphId >> 3) * 0x200;
-        u32 lo = (glyphId & 7) * 0x20;
-        const u8 *glyphs = ((const u8 *)gFontFRLGMaleJapaneseGlyphs) + hi + lo;
+        glyphs = gFontFRLGMaleJapaneseGlyphs + (0x100 * (glyphId >> 0x3)) + (0x10 * (glyphId & 0x7));
         DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
-        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
-        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        DecompressGlyphTile(glyphs + 0x8, gCurGlyph.gfxBufferTop + 8);
+        DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x88, gCurGlyph.gfxBufferBottom + 8);
         gCurGlyph.width = gFontFRLGMaleJapaneseGlyphWidths[glyphId];
         gCurGlyph.height = 12;
     }
@@ -1544,28 +1550,29 @@ static u32 GetGlyphWidth_FRLGMale(u16 glyphId)
 
 static void DecompressGlyph_FRLGFemale(u16 glyphId)
 {
+    const u16 *glyphs;
+
     if (glyphId == 0)
     {
         u8 color = GetLastTextColor(2);
         s32 i = 0;
-        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
-        u32 v = (color << 4) | color;
-        for (; i < 0x80; i++)
+        uintptr_t glyphBuffer = (uintptr_t)&gCurGlyph;
+        u32 fillValue = (color << 4) | color;
+
+        for (; i < (s32)(sizeof(gCurGlyph.gfxBufferTop) + sizeof(gCurGlyph.gfxBufferBottom)); i++)
         {
-            *(u8 *)((u32)i + (u32)buf) = v;
+            *(u8 *)(i + glyphBuffer) = fillValue;
             gCurGlyph.width = 10;
             gCurGlyph.height = 12;
         }
     }
     else
     {
-        u32 hi = (glyphId >> 3) * 0x200;
-        u32 lo = (glyphId & 7) * 0x20;
-        const u8 *glyphs = ((const u8 *)gFontFRLGFemaleJapaneseGlyphs) + hi + lo;
+        glyphs = gFontFRLGFemaleJapaneseGlyphs + (0x100 * (glyphId >> 0x3)) + (0x10 * (glyphId & 0x7));
         DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
-        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
-        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        DecompressGlyphTile(glyphs + 0x8, gCurGlyph.gfxBufferTop + 8);
+        DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x88, gCurGlyph.gfxBufferBottom + 8);
         gCurGlyph.width = gFontFRLGFemaleJapaneseGlyphWidths[glyphId];
         gCurGlyph.height = 12;
     }
@@ -1580,9 +1587,11 @@ static u32 GetGlyphWidth_FRLGFemale(u16 glyphId)
 
 static void DecompressGlyph_Bold(u16 glyphId)
 {
-    const u8 *glyphs = ((const u8 *)gFontBoldJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    const u16 *glyphs;
+
+    glyphs = gFontBoldJapaneseGlyphs + (0x100 * (glyphId >> 4)) + (0x8 * (glyphId & 0xF));
     DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
-    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    DecompressGlyphTile(glyphs + 0x80, gCurGlyph.gfxBufferBottom);
     gCurGlyph.width = 8;
     gCurGlyph.height = 12;
 }
