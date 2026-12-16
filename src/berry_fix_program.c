@@ -8,9 +8,6 @@
 #include "m4a.h"
 #include "berry_fix_program.h"
 
-extern const u8 gMultiBootProgram_BerryGlitchFix_Start[0x348C];
-extern const u8 gMultiBootProgram_BerryGlitchFix_End[];
-
 COMMON_DATA const u8 *gBerryFixProgram = NULL;
 COMMON_DATA s32 gBerryFixResult = 0;
 COMMON_DATA u32 gBerryFixProgramSize = 0;
@@ -18,6 +15,9 @@ COMMON_DATA struct MultiBootParam gBerryFixMultiBoot = {0};
 
 static void Task_BerryFix(u8 taskId);
 static void CB2_RunBerryFixTasks(void);
+
+extern const u8 gMultiBootProgram_BerryGlitchFix_Start[0x348C];
+extern const u8 gMultiBootProgram_BerryGlitchFix_End[];
 
 enum {
     MAINSTATE_INIT,
