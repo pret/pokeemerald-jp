@@ -785,13 +785,10 @@ static void Task_TitleScreenPhase2(u8 taskId)
         gTasks[taskId].tBg2Y++;
 
     // Slide Pokémon logo up and left
-    do
-    {
-        pos = gTasks[taskId].tBg2X * 256;
-        SetGpuReg(REG_OFFSET_BG2X_L, pos);
-        SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
-    } while (0);
-    pos = gTasks[taskId].tBg2Y * 256;
+    pos = (u32)gTasks[taskId].tBg2X << 8;
+    SetGpuReg(REG_OFFSET_BG2X_L, pos);
+    SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
+    pos = (u32)gTasks[taskId].tBg2Y << 8;
     SetGpuReg(REG_OFFSET_BG2Y_L, pos);
     SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
 
