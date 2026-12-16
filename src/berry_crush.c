@@ -1287,7 +1287,6 @@ static s32 ShowGameDisplay(void)
 static s32 HideGameDisplay(void)
 {
     struct BerryCrushGame *game = GetBerryCrushGame();
-
     if (!game)
         return -1;
 

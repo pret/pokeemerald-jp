@@ -1677,6 +1677,7 @@ static void CB2_PrintErrorMessage(void)
             }
         }
     }
+
     if (gMain.state != 160)
         gMain.state++;
 }

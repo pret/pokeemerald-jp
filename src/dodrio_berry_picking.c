@@ -1924,14 +1924,17 @@ static void HandlePickBerries(void)
         {
             s32 delayRemaining;
             u8 playerIdPicked, delayStage = sGame->difficulty[GetPlayerIdAtColumn(column)] / NUM_DIFFICULTIES;
-            if (delayStage > 1)
-                delayStage = 2;
+            if (delayStage >= ARRAY_COUNT(sBerryFallDelays) - 1)
+                delayStage = ARRAY_COUNT(sBerryFallDelays) - 1;
+
             delayRemaining = sBerryFallDelays[delayStage][sGame->players[0].berries.ids[column]] - sGame->fallTimer[column];
             if (delayRemaining < 6)
                 sGame->eatTimer[column] += delayRemaining;
+
             if (++sGame->eatTimer[column] >= 6)
             {
                 sGame->eatTimer[column] = 0;
+
                 if (sGame->playersAttemptingPick[column][0] == PLAYER_NONE
                  && sGame->playersAttemptingPick[column][1] == PLAYER_NONE)
                 {
@@ -1949,7 +1952,7 @@ static void HandlePickBerries(void)
                     // Two players attempting to pick this berry
                     // Randomly give it to one of them
                     u8 playerId1 = sGame->playersAttemptingPick[column][0];
-                    i = sGame->playersAttemptingPick[column][1];
+                    i = sGame->playersAttemptingPick[column][1]; // playerId2. Have to re-use the variable to match.
                     if (!(Random() & 1))
                     {
                         playerIdPicked = playerId1;
@@ -1968,13 +1971,14 @@ static void HandlePickBerries(void)
                 sGame->inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY;
                 sGame->berryEatenBy[column] = playerIdPicked;
                 sGame->players[playerIdPicked].comm.ateBerry = TRUE;
-                sGame->players[playerIdMissed].comm.missedBerry = TRUE;
+                sGame->players[playerIdMissed].comm.missedBerry = TRUE; // UB: playerIdMissed can be PLAYER_NONE here, which is out of bounds
+
                 sGame->berriesEaten[playerIdPicked]++;
                 IncrementBerryResult(0, column, playerIdPicked);
                 UpdateBerriesPickedInRow(TRUE);
                 TryIncrementDifficulty(playerIdPicked);
                 sGame->prevBerryIds[column] = sGame->player.berries.ids[column];
-                sGame->player.berries.ids[column] = BERRY_MISSED;
+                sGame->player.berries.ids[column] = BERRY_MISSED; // Just to clear berry id, wasn't actually missed
                 sGame->playersAttemptingPick[column][0] = PLAYER_NONE;
                 sGame->playersAttemptingPick[column][1] = PLAYER_NONE;
             }
@@ -2052,6 +2056,7 @@ static void UpdateFallingBerries(void)
         if (sGame->berryState[i] == BERRYSTATE_NONE || sGame->berryState[i] == BERRYSTATE_PICKED)
         {
             sGame->berriesFalling = TRUE;
+
             if (game->player.berries.fallDist[i] >= MAX_FALL_DIST)
             {
                 // Berry hit the ground
@@ -2068,6 +2073,7 @@ static void UpdateFallingBerries(void)
                     sGame->playingSquishSound[i] = FALSE;
                     if (sGame->numGraySquares < NUM_STATUS_SQUARES)
                         sGame->numGraySquares++;
+
                     IncrementBerryResult(BERRY_MISSED, i, 0);
                     UpdateBerriesPickedInRow(FALSE);
                 }
@@ -2077,8 +2083,9 @@ static void UpdateFallingBerries(void)
                 // Berry is still falling
                 u8 delay;
                 delayStage = sGame->difficulty[GetPlayerIdAtColumn(i)] / NUM_DIFFICULTIES;
-                if (delayStage > 1)
-                    delayStage = 2;
+                if (delayStage >= ARRAY_COUNT(sBerryFallDelays) - 1)
+                    delayStage = ARRAY_COUNT(sBerryFallDelays) - 1;
+
                 delay = sBerryFallDelays[delayStage][game->player.berries.ids[i]];
                 if (++sGame->fallTimer[i] >= delay)
                 {
@@ -2090,6 +2097,7 @@ static void UpdateFallingBerries(void)
         }
         else if (sGame->berryState[i] == BERRYSTATE_EATEN)
         {
+            // Berry has been eaten, wait and create a new berry
             if (++sGame->newBerryTimer[i] >= 20)
             {
                 sGame->players[sGame->berryEatenBy[i]].comm.ateBerry = FALSE;
