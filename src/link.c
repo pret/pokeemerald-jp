@@ -214,6 +214,7 @@ static const struct BgTemplate sLinkErrorBgTemplates[] = {
         .priority = 1
     }
 };
+
 static const struct WindowTemplate sLinkErrorWindowTemplates[] = {
     [WIN_LINK_ERROR_TOP] = {
         .bg = 0,
@@ -1993,6 +1994,7 @@ static void EnqueueSendCmd(u16 *sendCmd)
     REG_IME = gLinkSavedIme;
     gLastSendQueueCount = gLink.sendQueue.count;
 }
+
 
 static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
 {

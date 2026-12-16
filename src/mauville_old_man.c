@@ -347,7 +347,6 @@ static void InitGiddyTaleList(void)
         }
     }
 }
-
 static void ResetBardFlag(void)
 {
     (&gSaveBlock1Ptr->oldMan.bard)->hasChangedSong = FALSE;
@@ -1003,6 +1002,7 @@ static void StorytellerSetPlayerName(u32 player, const u8 *src)
     memcpy(name, src, PLAYER_NAME_LENGTH);
 }
 
+
 static void StorytellerRecordNewStat(u32 player, u32 stat)
 {
     sStorytellerPtr->gameStatIDs[player] = stat;
@@ -1162,3 +1162,4 @@ bool8 Script_StorytellerInitializeRandomStat(void)
     sStorytellerPtr = &gSaveBlock1Ptr->oldMan.storyteller;
     return StorytellerInitializeRandomStat();
 }
+

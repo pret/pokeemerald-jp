@@ -96,6 +96,7 @@ static const struct MysteryGiftClientCmd sClientScript_DynamicSuccess[] = {
     {CLI_RETURN, CLI_MSG_BUFFER_SUCCESS}
 };
 
+
 //==================
 // Server scripts
 //==================

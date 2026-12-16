@@ -224,12 +224,14 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
         DecompressAndCopyTileDataToVram(2, sConditionGraphData_Gfx, 0, 0, 0);
         return LT_INC_AND_PAUSE;
     case 3:
-        if (FreeTempTileDataBuffersIfPossible())
+         if (FreeTempTileDataBuffersIfPossible())
             return LT_PAUSE;
+
         LZ77UnCompVram(gPokenavCondition_Tilemap, menu->tilemapBuffers[0]);
         SetBgTilemapBuffer(3, menu->tilemapBuffers[0]);
         if (IsConditionMenuSearchMode() == TRUE)
             CopyToBgTilemapBufferRect(3, gPokenavOptions_Tilemap, 0, 5, 9, 4);
+
         CopyBgTilemapBufferToVram(3);
         CopyPaletteIntoBufferUnfaded(gPokenavCondition_Pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
         CopyPaletteIntoBufferUnfaded(gConditionText_Pal, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
@@ -238,6 +240,7 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
     case 4:
         if (FreeTempTileDataBuffersIfPossible())
             return LT_PAUSE;
+
         LZ77UnCompVram(sConditionGraphData_Tilemap, menu->tilemapBuffers[2]);
         SetBgTilemapBuffer(2, menu->tilemapBuffers[2]);
         CopyBgTilemapBufferToVram(2);
@@ -254,6 +257,7 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
     case 6:
         if (FreeTempTileDataBuffersIfPossible())
             return LT_PAUSE;
+
         menu->nameGenderWindowId = AddWindow(&sMonNameGenderWindowTemplate);
         if (IsConditionMenuSearchMode() == TRUE)
         {
@@ -333,10 +337,12 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
             ResetConditionSparkleSprites(menu->conditionSparkleSprites);
             if (IsConditionMenuSearchMode() == TRUE || GetConditionGraphCurrentListIndex() != GetMonListCount())
                 CreateConditionSparkleSprites(menu->conditionSparkleSprites, menu->monPicSpriteId, GetNumConditionMonSparkles());
+
             return LT_FINISH;
         }
         return LT_PAUSE;
     }
+
     return LT_FINISH;
 }
 
@@ -372,6 +378,7 @@ static u32 LoopedTask_ExitConditionGraphMenu(s32 state)
 
     return LT_FINISH;
 }
+
 static u32 LoopedTask_TransitionMons(s32 state)
 {
     struct Pokenav_ConditionMenuGfx *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);

@@ -194,6 +194,7 @@ const u32 gFrontierPassCancelButtonHighlighted_Tilemap[] = INCBIN_U32("graphics/
 static const u32 sBattleRecord_Tilemap[]         = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
 const u32 gFrontierPassMapAndCard_Gfx[]                  = INCGFX_U32("graphics/frontier_pass/map_and_card.png", ".8bpp.lz");
 static const u32 sMapAndCard_Zooming_Tilemap[]   = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
+
 static const s16 sBgAffineCoords[][2] =
 {
     [CURSOR_AREA_MAP - 1]  = {216,  32},
@@ -532,6 +533,7 @@ static const struct SpriteTemplate sSpriteTemplate_PlayerHead =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_PlayerHead,
 };
+
 static const u8 *const sPassAreaDescriptions[CURSOR_AREA_COUNT + 1] =
 {
     [CURSOR_AREA_NOTHING]        = gText_ThereIsNoBattleRecord, // NOTHING is re-used for CURSOR_AREA_RECORD when no Record is present
@@ -611,7 +613,7 @@ static void LeaveFrontierPass(void)
 
 static u32 AllocateFrontierPassData(MainCallback callback)
 {
-    // This variable is a MAPSEC initially, but is recycled as a
+    // This variable is a MAPSEC initially, but is recycled as a 
     // bare integer near the end of the function.
     mapsec_u8_t i;
 

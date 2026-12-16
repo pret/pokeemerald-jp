@@ -890,7 +890,6 @@ static const u8 *const *const sFrontierBrainPlayerWonTexts[] =
 };
 
 // code
-
 void CallFrontierUtilFunc(void)
 {
     sFrontierUtilFuncs[gSpecialVar_0x8004]();
@@ -2037,6 +2036,7 @@ static u8 AppendCaughtBannedMonSpeciesName(u16 species, u8 count)
             break;
         }
     }
+
     return count;
 }
 

@@ -2828,7 +2828,6 @@ extern const u8 gText_PeopleCommunicating[];
 extern const u8 gText_CommStandbyAwaitingOtherPlayer[];
 extern const u8 gText_RefusedBattle[];
 extern const u8 gText_BattleWasRefused[];
-
 extern const u8 gText_QuitChatting[];
 extern const u8 gText_RegisterTextWhere[];
 extern const u8 gText_RegisterTextHere[];

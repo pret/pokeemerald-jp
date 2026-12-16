@@ -37,6 +37,7 @@ u8 *StringCopy_Nickname(u8 *dest, const u8 *src)
         if (src[i] == EOS)
             return &dest[i];
     }
+
     dest[i] = EOS;
     return &dest[i];
 }
@@ -65,6 +66,7 @@ u8 *StringCopy_PlayerName(u8 *dest, const u8 *src)
         if (src[i] == EOS)
             return &dest[i];
     }
+
     dest[i] = EOS;
     return &dest[i];
 }

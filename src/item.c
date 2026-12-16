@@ -628,7 +628,7 @@ void MoveItemSlotInList(struct ItemSlot *itemSlots, u32 from, u32 to)
         for (i = (s16)from; i > (s16)to; i--)
             itemSlots[i] = itemSlots[i - 1];
     }
-
+    
     itemSlots[to] = firstSlot;
 }
 

@@ -306,6 +306,7 @@ static bool32 SpawnGroupLeader(u32 leaderId, u32 gender, u32 id)
         AGBAssert(sAssertFile_RfuUnionTool, 0x230, sAssertExpr_UnionObjWorkNotNull, TRUE);
     object->schedAnim = UNION_ROOM_SPAWN_IN;
     object->gfxId = GetUnionRoomPlayerGraphicsId(gender, id);
+
     if (object->state == 0)
         return TRUE;
     else

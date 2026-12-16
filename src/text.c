@@ -1104,7 +1104,6 @@ static u32 (*GetFontWidthFunc(u8 fontId))(u16)
     return NULL;
 }
 
-
 s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
 {
     u32 (*func)(u16);

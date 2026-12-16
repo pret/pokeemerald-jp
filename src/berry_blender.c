@@ -450,6 +450,7 @@ static const u8 sPlayerIdMap[BLENDER_MAX_PLAYERS - 1][BLENDER_MAX_PLAYERS] =
     {        0, 1, 2,         3}  // 4 Players
 };
 
+
 // Blender arrow positions:
 //
 //           0x0000 (limit 0x10000)

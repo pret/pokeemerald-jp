@@ -4021,6 +4021,7 @@ static u32 ConvPartnerUnameAndGetWhetherMetAlready(struct RfuPlayer *player)
 static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *list, bool8 overrideGender, u8 playerIdx, u32 playerGender)
 {
     bool32 metBefore;
+
     struct RfuPlayer *player = &list->players[playerIdx];
 
     if (!player->rfu.data.startedActivity && !overrideGender)
@@ -4112,8 +4113,7 @@ static void TradeBoardListMenuItemPrintFunc(u8 windowId, u32 itemId, u8 y)
         j = 0;
         for (i = 0; i < MAX_UNION_ROOM_LEADERS; i++)
         {
-            if (leader->playerList->players[i].groupScheduledAnim == UNION_ROOM_SPAWN_IN
-             && leader->playerList->players[i].rfu.data.tradeSpecies != SPECIES_NONE)
+            if (leader->playerList->players[i].groupScheduledAnim == UNION_ROOM_SPAWN_IN && leader->playerList->players[i].rfu.data.tradeSpecies != SPECIES_NONE)
                 j++;
 
             if (j == itemId + 1)
@@ -4133,8 +4133,7 @@ static s32 GetIndexOfNthTradeBoardOffer(struct RfuPlayer *players, s32 n)
 
     for (i = 0; i < MAX_UNION_ROOM_LEADERS; i++)
     {
-        if (players[i].groupScheduledAnim == UNION_ROOM_SPAWN_IN
-         && players[i].rfu.data.tradeSpecies != SPECIES_NONE)
+        if (players[i].groupScheduledAnim == UNION_ROOM_SPAWN_IN && players[i].rfu.data.tradeSpecies != SPECIES_NONE)
             j++;
 
         if (j == n + 1)

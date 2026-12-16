@@ -281,7 +281,6 @@ s32 WonderCard_Exit(void)
 {
     if (sWonderCardData == NULL)
         return -1;
-
     switch (sWonderCardData->enterExitState)
     {
     case 0:
@@ -323,7 +322,6 @@ s32 WonderCard_Exit(void)
         }
         return 0;
     }
-
     sWonderCardData->enterExitState++;
     return 0;
 }
@@ -370,7 +368,7 @@ static void BufferCardText(void)
         for (i = 0; i < ARRAY_COUNT(sWonderCardData->statTextData); i++)
         {
             memset(sWonderCardData->statTextData[i].statNumberText, EOS, sizeof(sWonderCardData->statTextData[i].statNumberText));
-            memset(sWonderCardData->statTextData[i].statText, EOS, sizeof(sWonderCardData->statTextData[i].statText));
+            memset(sWonderCardData->statTextData[i].statText,       EOS, sizeof(sWonderCardData->statTextData[i].statText));
         }
 
         for (i = 0, charsUntilStat = 0; i < WONDER_CARD_FOOTER_LENGTH; i++)
@@ -411,10 +409,8 @@ static void DrawCardWindow(u8 whichWindow)
 {
     s8 i = 0;
     s32 windowId = sWonderCardData->windowIds[whichWindow];
-
     PutWindowTilemap(windowId);
     FillWindowPixelBuffer(windowId, 0);
-
     switch (whichWindow)
     {
     case CARD_WIN_HEADER:
@@ -462,7 +458,6 @@ static void DrawCardWindow(u8 whichWindow)
         }
         break;
     }
-
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
@@ -730,7 +725,6 @@ s32 WonderNews_Exit(void)
 {
     if (sWonderNewsData == NULL)
         return -1;
-
     switch (sWonderNewsData->enterExitState)
     {
     case 0:
@@ -786,7 +780,6 @@ s32 WonderNews_Exit(void)
         }
         return 0;
     }
-
     sWonderNewsData->enterExitState++;
     return 0;
 }
@@ -800,6 +793,7 @@ void WonderNews_RemoveScrollIndicatorArrowPair(void)
         sWonderNewsData->arrowsRemoved = TRUE;
     }
 }
+
 
 void WonderNews_AddScrollIndicatorArrowPair(void)
 {
@@ -865,7 +859,6 @@ static void BufferNewsText(void)
         if (i > 7 && sWonderNewsData->bodyText[i][0] != EOS)
             sWonderNewsData->scrollEnd++;
     }
-
     sWonderNewsData->arrowsTemplate = sNews_ArrowsTemplate;
     sWonderNewsData->arrowsTemplate.fullyDownThreshold = sWonderNewsData->scrollEnd;
 }

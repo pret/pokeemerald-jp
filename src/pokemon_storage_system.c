@@ -1060,7 +1060,6 @@ static const struct SpriteSheet sSpriteSheet_Waveform =
 };
 
 static const struct OamData sOamData_DisplayMon;
-
 static const struct SpriteTemplate sSpriteTemplate_DisplayMon =
 {
     .tileTag = GFXTAG_DISPLAY_MON,
@@ -1200,7 +1199,6 @@ static const struct SpriteTemplate sSpriteTemplate_Waveform =
 };
 
 static const struct OamData sOamData_MonIcon;
-
 static const struct SpriteTemplate sSpriteTemplate_MonIcon =
 {
     .tileTag = GFXTAG_MON_ICON,
@@ -1562,7 +1560,7 @@ static void Task_PCMainMenu(u8 taskId)
         break;
     case STATE_HANDLE_INPUT:
         task->tInput = Menu_ProcessInput();
-        switch (task->tInput)
+        switch(task->tInput)
         {
         case MENU_NOTHING_CHOSEN:
             task->tNextOption = task->tSelectedOption;
@@ -1697,7 +1695,6 @@ static s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 
 {
     s16 i;
     s16 direction;
-
     if (mode == 0 || mode == 1)
         direction = 1;
     else
@@ -1719,7 +1716,6 @@ static s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 
                 return i;
         }
     }
-
     return -1;
 }
 
@@ -1734,7 +1730,6 @@ void ResetPokemonStorageSystem(void)
         for (boxPosition = 0; boxPosition < IN_BOX_COUNT; boxPosition++)
             ZeroBoxMonAt(boxId, boxPosition);
     }
-
     for (boxId = 0; boxId < TOTAL_BOXES_COUNT; boxId++)
     {
         u8 *dest = StringCopy(GetBoxNamePtr(boxId), gText_Box);
@@ -1767,7 +1762,7 @@ static void LoadChooseBoxMenuGfx(struct ChooseBoxMenu *menu, u16 tileTag, u16 pa
     struct SpriteSheet sheets[] =
     {
         {sChooseBoxMenuCenter_Gfx, 0x800, tileTag},
-        {sChooseBoxMenuSides_Gfx, 0x180, tileTag + 1},
+        {sChooseBoxMenuSides_Gfx,  0x180, tileTag + 1},
         {}
     };
 
@@ -1822,7 +1817,6 @@ static bool8 HandleChooseBoxMenuInput(void)
         PlaySE(SE_SELECT);
         ChooseBoxMenu_MoveRight();
     }
-
     return BOXID_NONE_CHOSEN;
 }
 
@@ -1832,7 +1826,6 @@ static void ChooseBoxMenu_CreateSprites(u8 boxId)
     u8 spriteId;
     struct SpriteTemplate template;
     struct OamData oamData = {};
-
     oamData.size = SPRITE_SIZE(64x64);
     oamData.paletteNum = 1;
     template = (struct SpriteTemplate){
@@ -1916,7 +1909,6 @@ static void ChooseBoxMenu_MoveRight(void)
 {
     if (++sChooseBoxMenu->curBox > 13)
         sChooseBoxMenu->curBox = 0;
-
     ChooseBoxMenu_PrintInfo();
 }
 
@@ -3420,7 +3412,7 @@ static void Task_HandleWallpapers(u8 taskId)
         break;
     case 1:
         if (!IsMenuLoading())
-            sStorage->state++;
+             sStorage->state++;
         break;
     case 2:
         sStorage->wallpaperSetId = HandleMenuInput();
@@ -3944,7 +3936,7 @@ static void CreateDisplayMonSprite(void)
 
         sStorage->displayMonSprite = &gSprites[spriteId];
         sStorage->displayMonPalOffset = OBJ_PLTT_ID(palSlot);
-        sStorage->displayMonTilePtr = (void *)OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP;
+        sStorage->displayMonTilePtr = (void *) OBJ_VRAM0 + tileStart * TILE_SIZE_4BPP;
     } while (0);
 
     if (sStorage->displayMonSprite == NULL)
@@ -6405,7 +6397,6 @@ static void SetShiftedMonData(u8 boxId, u8 position)
 static bool8 TryStorePartyMonInBox(u8 boxId)
 {
     s16 boxPosition = GetFirstFreeBoxSpot(boxId);
-
     if (boxPosition == -1)
         return FALSE;
 
@@ -6878,6 +6869,7 @@ static void SetDisplayMonData(const void *data, u8 mode)
                 sStorage->displayMonIsEgg = TRUE;
             else
                 sStorage->displayMonIsEgg = GetBoxMonData(boxMon, MON_DATA_IS_EGG);
+
 
             GetBoxMonData(boxMon, MON_DATA_NICKNAME, sStorage->displayMonName);
             StringGet_Nickname(sStorage->displayMonName);
@@ -7739,7 +7731,6 @@ static void CreateCursorSprites(void)
         .size = SPRITE_SIZE(32x32),
         .priority = 1,
     };
-
     static const struct OamData sOamData_CursorShadow =
     {
         .shape = SPRITE_SHAPE(16x16),
@@ -7753,19 +7744,16 @@ static void CreateCursorSprites(void)
         ANIMCMD_FRAME(16, 30),
         ANIMCMD_JUMP(0)
     };
-
     static const union AnimCmd sAnim_Cursor_Still[] =
     {
         ANIMCMD_FRAME(0, 5),
         ANIMCMD_END
     };
-
     static const union AnimCmd sAnim_Cursor_Open[] =
     {
         ANIMCMD_FRAME(32, 5),
         ANIMCMD_END
     };
-
     static const union AnimCmd sAnim_Cursor_Fist[] =
     {
         ANIMCMD_FRAME(48, 5),
@@ -9370,6 +9358,7 @@ static void SpriteCB_ItemIcon_HideParty(struct Sprite *sprite)
 #undef sItemIconId
 #undef sCursorArea
 #undef sCursorPos
+
 
 //------------------------------------------------------------------------------
 //  SECTION: General utility

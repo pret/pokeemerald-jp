@@ -393,6 +393,7 @@ static const match_call_text_data_t sScottTextScripts[] = {
     MATCH_CALL_TEXT_END
 };
 
+
 static const struct MatchCallStructNPC sScottMatchCallHeader =
 {
     .type = 0,
@@ -758,6 +759,7 @@ u32 GetTrainerIdxByRematchIdx(u32 rematchIdx)
 {
     return gRematchTable[rematchIdx].trainerIds[0];
 }
+
 s32 GetRematchIdxByTrainerIdx(s32 trainerIdx)
 {
     s32 rematchIdx;
@@ -1025,7 +1027,6 @@ static void MatchCall_GetMessage_Birch(match_call_t matchCall, u8 *dest)
 static void MatchCall_BufferCallMessageText(const match_call_text_data_t *textData, u8 *dest)
 {
     u32 i;
-
     for (i = 0; textData[i].text != NULL; i++)
     {
         if (textData[i].availabilityFlag != ALWAYS_AVAILABLE && !FlagGet(textData[i].availabilityFlag))
@@ -1146,6 +1147,7 @@ const u8 *MatchCall_GetOverrideFlavorText(u32 idx, u32 offset)
     }
     return NULL;
 }
+
 int MatchCall_GetOverrideFacilityClass(u32 idx)
 {
     u32 i;

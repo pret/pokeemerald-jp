@@ -553,7 +553,7 @@ void Menu_LoadStdPalAt(u16 offset)
     LoadPalette(gStandardMenuPalette, offset, STD_WINDOW_PALETTE_SIZE);
 }
 
-static UNUSED const u16 *Menu_GetStdPal(void)
+static UNUSED const u16* Menu_GetStdPal(void)
 {
     return gStandardMenuPalette;
 }

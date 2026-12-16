@@ -757,6 +757,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
         RemoveWindow(*windowId);
         return MENU_B_PRESSED;
     }
+
     return MENU_NOTHING_CHOSEN;
 }
 
@@ -812,6 +813,7 @@ static s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss,
         RemoveWindow(*windowId);
         return LIST_CANCEL;
     }
+
     return LIST_NOTHING_CHOSEN;
 }
 
@@ -1435,7 +1437,6 @@ static void Task_MysteryGift(u8 taskId)
     {
         // A Wonder Card/News has been selected, handle its menu
         u32 result;
-
         if (!data->isWonderNews)
         {
             if (IsSendingSavedWonderCardAllowed())

@@ -480,7 +480,6 @@ static u8 UNUSED MailboxMenu_GetWindowId(u8 windowIdx)
 u8 MailboxMenu_CreateList(struct PlayerPCItemPageStruct *page)
 {
     u16 i;
-
     for (i = 0; i < page->count; i++)
     {
         sMailboxList[i].name = gSaveBlock1Ptr->mail[PARTY_SIZE + i].playerName;
@@ -1310,6 +1309,7 @@ void LoadConditionSelectionIcons(struct SpriteSheet *sheets, struct SpriteTempla
 
     for (i = 0; i < 4; i++)
         *(sheets++) = dataSheets[i];
+
     *template = dataTemplate;
     for (i = 0; i < 3; i++)
         *(pals++) = dataPals[i];
@@ -1544,6 +1544,7 @@ void DrawLevelUpWindowPg1(u16 windowId, u16 *statsBefore, u16 *statsAfter, u8 bg
 
     for (i = 0; i < NUM_STATS; i++)
     {
+
         AddTextPrinterParameterized3(windowId,
                                      FONT_NORMAL,
                                      0,

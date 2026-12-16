@@ -465,6 +465,7 @@ static const u8 sTextColorTable[][3] =
     [COLORID_RED]        = {TEXT_COLOR_WHITE,       TEXT_COLOR_RED,        TEXT_COLOR_LIGHT_RED},
 };
 
+
 static const struct WindowTemplate sWindowTemplate_Rankings =
 {
     .bg = 0,
@@ -1155,7 +1156,6 @@ static void MainTask(u8 taskId)
 static void SetNamesAndTextSpeed(struct BerryCrushGame *game)
 {
     u8 i;
-
     for (i = 0; i < game->playerCount; i++)
     {
         memcpy(game->players[i].name, gLinkPlayers[i].name, PLAYER_NAME_LENGTH);
@@ -1798,8 +1798,8 @@ static void CloseResultsWindow(struct BerryCrushGame *game)
     DrawPlayerNameWindows(game);
 }
 
-#define tState data[0]
-#define tWindowId data[1]
+#define tState             data[0]
+#define tWindowId          data[1]
 #define tPressingSpeeds(i) data[2 + (i)] // data[2]-[5], for different group sizes
 
 static void Task_ShowRankings(u8 taskId)

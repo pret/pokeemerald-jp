@@ -267,7 +267,6 @@ bool32 IsRegionMapLoopedTaskActive(void)
     return state->isTaskActiveCB();
 }
 
-
 void FreeRegionMapSubstruct2(void)
 {
     struct Pokenav_RegionMapGfx *state = GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM);

@@ -101,6 +101,7 @@ static const struct BgTemplate sConditionSearchResultBgTemplates[] =
         .baseTile = 0
     }
 };
+
 static const LoopedTask sSearchResultLoopTaskFuncs[] =
 {
     [CONDITION_SEARCH_FUNC_NONE]       = NULL,
@@ -706,6 +707,7 @@ static void BufferSearchMonListItem(struct PokenavMonListItem *item, u8 *dest)
         level = GetLevelFromBoxMonExp(boxMon);
         GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar3);
     }
+
     StringGet_Nickname(gStringVar3);
     StringCopyPadded(gStringVar1, gStringVar3, 0, 5);
     ConvertIntToDecimalStringN(gStringVar3, level, 0, 3);

@@ -270,7 +270,9 @@ bool8 ScriptMenu_MultichoiceGrid(u8 left, u8 top, u8 multichoiceId, bool8 ignore
         gSpecialVar_Result = 0xFF;
         width = GetMaxMultichoiceWidth(sMultichoiceLists[multichoiceId].list, sMultichoiceLists[multichoiceId].count) + 2;
         rowCount = sMultichoiceLists[multichoiceId].count / columnCount;
+
         taskId = CreateTask(Task_HandleMultichoiceGridInput, 80);
+
         gTasks[taskId].tIgnoreBPress = ignoreBPress;
         gTasks[taskId].tWindowId = CreateWindowFromRect(left, top, width * columnCount, rowCount * 2);
         SetStandardWindowBorderStyle(gTasks[taskId].tWindowId, FALSE);

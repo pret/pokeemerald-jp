@@ -96,6 +96,7 @@ static const struct BgTemplate sMonRibbonListBgTemplates[] =
         .baseTile = 0
     }
 };
+
 static const LoopedTask sRibbonsMonMenuLoopTaskFuncs[] =
 {
     [RIBBONS_MON_LIST_FUNC_NONE]                 = NULL,
@@ -657,7 +658,6 @@ static u32 LoopedTask_RibbonsListOpenSummary(s32 state)
 static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *menu)
 {
     s32 listCount;
-
     menu->winid = AddWindow(&sRibbonsMonListWindowTemplate);
     PutWindowTilemap(menu->winid);
     listCount = GetRibbonsMonListCount();
@@ -682,7 +682,6 @@ static void AddRibbonsMonListWindow(struct Pokenav_RibbonsMonMenu *menu)
 static void CreateRibbonMonsList(void)
 {
     struct PokenavListTemplate template;
-
     template.list = (struct PokenavListItem *)GetMonRibbonMonListData();
     template.count = GetRibbonsMonListCount();
     template.itemSize = 4;
@@ -719,6 +718,7 @@ static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest)
         level = GetLevelFromBoxMonExp(boxMon);
         GetBoxMonData(boxMon, MON_DATA_NICKNAME, gStringVar3);
     }
+
     StringGet_Nickname(gStringVar3);
     StringCopyPadded(gStringVar1, gStringVar3, CHAR_SPACE, 5);
     ConvertIntToDecimalStringN(gStringVar3, level, STR_CONV_MODE_LEFT_ALIGN, 3);

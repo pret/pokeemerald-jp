@@ -1034,7 +1034,6 @@ static void SetActiveMenuOptions(void)
     sTradeMenu->optionsActive[PARTY_SIZE * 2] = TRUE;
 }
 
-
 // why not just use memcpy?
 static void Trade_Memcpy(void *dest, const void *src, u32 size)
 {
@@ -1096,7 +1095,7 @@ static bool8 BufferTradeParties(void)
     case 8:
         if (_GetBlockReceivedStatus() == 3)
         {
-            Trade_Memcpy(&gEnemyParty[2], gBlockRecvBuffer[id ^ 1], 2 * sizeof(struct Pokemon));
+            Trade_Memcpy(&gEnemyParty[2], gBlockRecvBuffer[id ^ 1],  2 * sizeof(struct Pokemon));
             TradeResetReceivedFlags();
             sTradeMenu->bufferPartyState++;
         }
@@ -1640,7 +1639,6 @@ static void CB_ProcessConfirmTradeInput(void)
     }
 }
 
-
 // Only when choosing Yes to cancel, when No is chosen all are redrawn anyway
 static void RestoreNicknamesCoveredByYesNo(void)
 {
@@ -1951,6 +1949,7 @@ static void DrawSelectedMonScreen(u8 whichParty)
         break;
     }
 }
+
 static u8 GetMonNicknameWidth(u8 *str, u8 whichParty, u8 partyIdx)
 {
     u8 gender;
@@ -2108,7 +2107,6 @@ static void ShowTradePartyMonIcons(u8 whichParty)
         gSprites[sTradeMenu->partySpriteIds[whichParty][i]].y2 = 0;
     }
 }
-
 
 static void PrintTradePartnerPartyNicknames(void)
 {
@@ -2654,7 +2652,6 @@ int CanSpinTradeMon(struct Pokemon *mon, u16 monIdx)
         return CAN_TRADE_MON;
 }
 
-
 static void SpriteCB_LinkMonGlow(struct Sprite *sprite)
 {
     if (++sprite->data[0] == 10)
@@ -3077,13 +3074,13 @@ static void CB2_InitInGameTrade(void)
         SetMainCallback2(CB2_InGameTrade);
         break;
     }
+
     RunTasks();
     RunTextPrinters();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-
 
 static void UpdatePokedexForReceivedMon(u8 partyIdx)
 {
@@ -3373,7 +3370,6 @@ static bool8 DoTradeAnim(void)
 // Below are the states for the main switch in DoTradeAnim_Cable and DoTradeAnim_Wireless
 // When DoTradeAnim_Wireless has a unique version of a state used by DoTradeAnim_Cable, it adds the below modifier
 #define STATE_WIRELESS 100
-
 enum {
     STATE_START,
     STATE_MON_SLIDE_IN,

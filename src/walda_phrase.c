@@ -88,7 +88,6 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
     u16 backgroundClr, foregroundClr;
     u8 patternId, iconId;
     u16 trainerId = GetTrainerId(gSaveBlock2Ptr->playerTrainerId);
-
     gSpecialVar_Result = TryCalculateWallpaper(&backgroundClr, &foregroundClr, &iconId, &patternId, trainerId, GetWaldaPhrasePtr());
 
     if (gSpecialVar_Result)
@@ -142,7 +141,7 @@ static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *
         SetWallpaperDataFromLetter(data, charsByTableId, BITS_PER_LETTER * i, TO_BIT_OFFSET(i), BITS_PER_LETTER);
 
     // Perform some relatively arbitrary changes to the wallpaper data using the last byte (KEY)
-    RotateWallpaperDataLeft(data, NUM_WALLPAPER_DATA_BYTES, 21);
+    RotateWallpaperDataLeft(data, NUM_WALLPAPER_DATA_BYTES,     21);
     RotateWallpaperDataLeft(data, NUM_WALLPAPER_DATA_BYTES - 1, KEY & 0xF);
     MaskWallpaperData(data, NUM_WALLPAPER_DATA_BYTES - 1, KEY >> 4);
 
@@ -155,6 +154,7 @@ static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *
     // Successful phrase, save resulting wallpaper
     memcpy(backgroundClr, &BG_COLOR_LO, 2);
     memcpy(foregroundClr, &FG_COLOR_LO, 2);
+
     *iconId = ICON_ID;
     *patternId = PATTERN_ID;
 

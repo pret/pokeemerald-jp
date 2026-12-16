@@ -307,7 +307,6 @@ bool32 IsMatchCallLoopedTaskActive(void)
     return gfx->isTaskActiveCB();
 }
 
-
 void FreeMatchCallSubstruct2(void)
 {
     struct Pokenav_MatchCallGfx *gfx = GetSubstructPtr(POKENAV_SUBSTRUCT_MATCH_CALL_OPEN);

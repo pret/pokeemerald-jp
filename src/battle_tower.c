@@ -2793,7 +2793,9 @@ static void AwardBattleTowerRibbons(void)
             TryPutSpotTheCutiesOnAir(&gSaveBlock1Ptr->playerParty[ribbons[0].partyIndex], ribbonType);
         }
     }
-}// This is a leftover debugging function that is used to populate the E-Reader
+}
+
+// This is a leftover debugging function that is used to populate the E-Reader
 // trainer with the player's current data.
 static void UNUSED FillEReaderTrainerWithPlayerData(void)
 {

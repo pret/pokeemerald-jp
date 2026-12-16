@@ -2249,6 +2249,7 @@ static bool32 AllPlayersReadyToStart(void)
         if (sGame->readyToStart[i] == FALSE)
             return FALSE;
     }
+
     return TRUE;
 }
 
@@ -2982,7 +2983,6 @@ static void PrintRecordsText(u8 windowId)
 {
     s32 i, x, numWidth;
     s32 recordNums[NUM_RECORD_TYPES];
-
     recordNums[0] = gSaveBlock2Ptr->berryPick.berriesPicked;
     recordNums[1] = gSaveBlock2Ptr->berryPick.bestScore;
     recordNums[2] = gSaveBlock2Ptr->berryPick.berriesPickedInRow;
@@ -3659,21 +3659,25 @@ static const union AnimCmd sAnim_Dodrio_Normal[] =
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Dodrio_PickRight[] =
 {
     ANIMCMD_FRAME(64, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Dodrio_PickMiddle[] =
 {
     ANIMCMD_FRAME(128, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Dodrio_PickLeft[] =
 {
     ANIMCMD_FRAME(192, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Dodrio_Down[] =
 {
     ANIMCMD_FRAME(256, 20),
@@ -3695,11 +3699,13 @@ static const union AnimCmd sAnims_StatusBar_Yellow[] =
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnims_StatusBar_Gray[] =
 {
     ANIMCMD_FRAME(4, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnims_StatusBar_Red[] =
 {
     ANIMCMD_FRAME(8, 20),
@@ -3718,41 +3724,49 @@ static const union AnimCmd sAnim_Berry_Blue[] =
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_Green[] =
 {
     ANIMCMD_FRAME(4, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_Gold[] =
 {
     ANIMCMD_FRAME(8, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_BlueSquished[] =
 {
     ANIMCMD_FRAME(12, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_GreenSquished[] =
 {
     ANIMCMD_FRAME(16, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_GoldSquished[] =
 {
     ANIMCMD_FRAME(20, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_Eaten[] =
 {
     ANIMCMD_FRAME(24, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_Empty1[] =
 {
     ANIMCMD_FRAME(28, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd sAnim_Berry_Empty2[] =
 {
     ANIMCMD_FRAME(32, 20),
@@ -3780,6 +3794,7 @@ static const union AnimCmd sAnim_Cloud[] =
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_JUMP(0)
 };
+
 static const union AnimCmd *const sAnims_Cloud[] =
 {
     sAnim_Cloud

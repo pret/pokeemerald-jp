@@ -84,7 +84,6 @@ TrainerHill_Entrance_EventScript_ExitChallengeECard::
 	lockall
 	applymovement LOCALID_PLAYER, TrainerHill_Entrance_Movement_PlayerFaceAttendant
 	msgbox TrainerHill_Entrance_Text_MovedReceptionHereForSwitch, MSGBOX_DEFAULT
-
 TrainerHill_Entrance_EventScript_PlayerExitChallenge::
 	closemessage
 	applymovement LOCALID_PLAYER, TrainerHill_Entrance_Movement_PushPlayerBackFromCounter
@@ -92,7 +91,6 @@ TrainerHill_Entrance_EventScript_PlayerExitChallenge::
 	setvar VAR_TRAINER_HILL_IS_ACTIVE, 0
 	special HealPlayerParty
 	releaseall
-
 TrainerHill_Entrance_EventScript_EndExitChallenge::
 	end
 
@@ -114,7 +112,6 @@ TrainerHill_Entrance_EventScript_Attendant::
 
 TrainerHill_Entrance_EventScript_ThanksForPlaying::
 	msgbox TrainerHill_Entrance_Text_ThankYouForPlaying, MSGBOX_DEFAULT
-
 TrainerHill_Entrance_EventScript_AttendantEnd::
 	release
 	end
@@ -132,7 +129,6 @@ TrainerHill_Entrance_EventScript_EntryTrigger::
 
 TrainerHill_Entrance_EventScript_AllFloorsUsed::
 	msgbox TrainerHill_Entrance_Text_TrainersInEveryRoom, MSGBOX_DEFAULT
-
 TrainerHill_Entrance_EventScript_AskChallengeTrainers::
 	message TrainerHill_Entrance_Text_LikeToChallengeTrainers
 	waitmessage

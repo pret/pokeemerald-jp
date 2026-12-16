@@ -2064,6 +2064,7 @@ static u32 GetLimitedMessageStartPos(void)
     {
         if (*str == CHAR_EXTRA_SYMBOL)
             str++;
+
         str++;
         pos++;
     }

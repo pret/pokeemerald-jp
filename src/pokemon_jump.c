@@ -1755,7 +1755,6 @@ static int GetVineSpeed(void)
 }
 
 static const u16 sVineBaseSpeeds[] = {26, 31, 36, 41, 46, 51, 56, 61};
-
 static const u16 sVineSpeedDelays[] = {0, 1, 1, 2};
 
 static void UpdateVineSpeed(void)
@@ -2373,11 +2372,8 @@ static const u16 sPokeJumpPal1[] = INCGFX_U16("graphics/pokemon_jump/pal1.pal", 
 static const u16 sPokeJumpPal2[] = INCGFX_U16("graphics/pokemon_jump/pal2.pal", ".gbapal");
 
 static const u32 sVine1_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine1.png", ".4bpp.lz");
-
 static const u32 sVine2_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine2.png", ".4bpp.lz");
-
 static const u32 sVine3_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine3.png", ".4bpp.lz");
-
 static const u32 sVine4_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine4.png", ".4bpp.lz");
 
 static const u32 sStar_Gfx[] = INCGFX_U32("graphics/pokemon_jump/star.png", ".4bpp.lz");
@@ -2604,6 +2600,7 @@ static const struct SpriteTemplate sSpriteTemplate_Vine1 =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
+
 static const struct SpriteTemplate sSpriteTemplate_Vine2 =
 {
     .tileTag = GFXTAG_VINE2,
@@ -2614,6 +2611,7 @@ static const struct SpriteTemplate sSpriteTemplate_Vine2 =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
+
 static const struct SpriteTemplate sSpriteTemplate_Vine3 =
 {
     .tileTag = GFXTAG_VINE3,
@@ -2624,6 +2622,7 @@ static const struct SpriteTemplate sSpriteTemplate_Vine3 =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
+
 static const struct SpriteTemplate sSpriteTemplate_Vine4 =
 {
     .tileTag = GFXTAG_VINE4,
@@ -3050,21 +3049,15 @@ static void InitPokeJumpGfx(struct PokemonJumpGfx *jumpGfx)
 static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_jump/interface.pal", ".gbapal");
 
 static const u16 sBg_Pal[] = INCGFX_U16("graphics/pokemon_jump/bg.png", ".gbapal");
-
 static const u32 sBg_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bg.png", ".4bpp.lz", "-num_tiles 63 -Wnum_tiles");
-
 static const u32 sBg_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bg.bin", ".lz");
 
 static const u16 sVenusaur_Pal[] = INCGFX_U16("graphics/pokemon_jump/venusaur.png", ".gbapal");
-
 static const u32 sVenusaur_Gfx[] = INCGFX_U32("graphics/pokemon_jump/venusaur.png", ".4bpp.lz");
-
 static const u32 sVenusaur_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/venusaur.bin", ".lz");
 
 static const u16 sBonuses_Pal[] = INCGFX_U16("graphics/pokemon_jump/bonuses.png", ".gbapal");
-
 static const u32 sBonuses_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bonuses.png", ".4bpp.lz");
-
 static const u32 sBonuses_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bonuses.bin", ".lz");
 
 static const struct BgTemplate sBgTemplates[] =
@@ -3673,7 +3666,6 @@ static const u8 sVenusaurStates[] = {
 };
 
 static const struct CompressedSpriteSheet sSpriteSheet_Digits = {gMinigameDigits_Gfx, 0, TAG_DIGITS};
-
 static const struct SpritePalette sSpritePalette_Digits = {gMinigameDigits_Pal, TAG_DIGITS};
 
 static const u16 sPlayerNameWindowCoords_2Players[] = {
@@ -3990,7 +3982,6 @@ struct UnusedPacket
 
 // Data packet that's never sent
 // No function to read it either
-
 static void UNUSED SendPacket_Unused(u32 data)
 {
     struct UnusedPacket packet;

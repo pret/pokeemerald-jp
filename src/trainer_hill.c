@@ -578,6 +578,7 @@ static void IsTrainerHillChallengeActive(void)
 
 static void UNUSED TrainerHillDummy_Unused(void)
 {
+
 }
 
 static void ResetTrainerHillRecordIfChallengeChanged(void)
@@ -1099,4 +1100,3 @@ static u16 GetPrizeItemId(void)
 
     return prizeList[id];
 }
-
