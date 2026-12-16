@@ -1663,371 +1663,76 @@ static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 baseX, u8 
     }
 }
 
-// JP 0x08021ABC: the semantic C form is 0x31c rather than 0x320 and diverges
-// at +0x0a from agbcc's saved-register/local allocation (676 differing bytes).
-// Retain the byte-exact asm until a matching C shape is demonstrated.
-static __attribute__((naked)) void PrintCrushingResults(struct BerryCrushGame *game)
+static void PrintCrushingResults(struct BerryCrushGame *game)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r2, #0x68\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	movs r4, #0xd3\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	add r4, r8\n\t"
-        "	mov sb, r4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetWindowAttribute\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	movs r1, #0xda\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r0, #0x92\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	ldrh r1, [r2, #4]\n\t"
-        "	bl FramesToMinSec\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r4, _08021CF4\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r1, _08021CF8\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r4, _08021CFC\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	movs r1, #0xae\n\t"
-        "	subs r0, r1, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldr r1, _08021CF4\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #0x29\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r0, #0x95\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	ldr r0, _08021D00\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _08021D04\n\t"
-        "	movs r1, #0x96\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, r8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r5, _08021D08\n\t"
-        "	ldr r1, _08021D0C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	mov r4, sb\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, _08021CF4\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r4, _08021D10\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	subs r1, r6, #1\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r2, _08021CF4\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #9\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r0, #0x94\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	ldr r0, _08021D00\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _08021D14\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	mov r4, sb\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, _08021CF4\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0xd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r4, _08021CF4\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, _08021D18\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r4, _08021D1C\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	movs r2, #0xae\n\t"
-        "	subs r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r2, _08021CF4\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	mov r4, r8\n\t"
-        "	ldrb r2, [r4, #0x16]\n\t"
-        "	ldrh r0, [r4, #0x16]\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r1, #7\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r5, #1\n\t"
-        "	ldr r3, _08021D20\n\t"
-        "_08021C62:\n\t"
-        "	mov r4, sb\n\t"
-        "	mov r0, sl\n\t"
-        "	subs r1, r4, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	asrs r0, r1\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08021C80\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, [sp, #0xc]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "_08021C80:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08021C62\n\t"
-        "	ldr r0, _08021D00\n\t"
-        "	mov r2, ip\n\t"
-        "	lsrs r1, r2, #8\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _08021D04\n\t"
-        "	ldr r1, _08021D24\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _08021D08\n\t"
-        "	ldr r1, _08021D28\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #0x31\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x25\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08021D30\n\t"
-        "	movs r0, #0xd3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08021D2C\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _08021D4A\n\t"
-        "	.align 2, 0\n\t"
-        "_08021CF4: .4byte sTextColorTable\n\t"
-        "_08021CF8: .4byte gText_TimeColon\n\t"
-        "_08021CFC: .4byte gText_SpaceSec\n\t"
-        "_08021D00: .4byte gStringVar1\n\t"
-        "_08021D04: .4byte gStringVar2\n\t"
-        "_08021D08: .4byte gStringVar4\n\t"
-        "_08021D0C: .4byte gText_XDotY2\n\t"
-        "_08021D10: .4byte gText_SpaceMin\n\t"
-        "_08021D14: .4byte gText_StrVar1\n\t"
-        "_08021D18: .4byte gText_PressingSpeed\n\t"
-        "_08021D1C: .4byte gText_TimesPerSec\n\t"
-        "_08021D20: .4byte sPressingSpeedConversionTable\n\t"
-        "_08021D24: .4byte 0x000F4240\n\t"
-        "_08021D28: .4byte gText_XDotY3\n\t"
-        "_08021D2C: .4byte sTextColorTable + 15\n\t"
-        "_08021D30:\n\t"
-        "	movs r0, #0xd3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08021DC8\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_08021D4A:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0xd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r4, #0xd3\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	add r8, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r2, _08021DC8\n\t"
-        "	mov sb, r2\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r1, _08021DCC\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #2\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, _08021DD0\n\t"
-        "	ldr r4, [sp, #0x10]\n\t"
-        "	ldrh r1, [r4, #8]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _08021DD4\n\t"
-        "	ldr r1, _08021DD8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	movs r2, #0x52\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	mov r2, sb\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08021DC8: .4byte sTextColorTable\n\t"
-        "_08021DCC: .4byte gText_Silkiness\n\t"
-        "_08021DD0: .4byte gStringVar1\n\t"
-        "_08021DD4: .4byte gStringVar4\n\t"
-        "_08021DD8: .4byte gText_Var1Percent\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i = 0;
+    u8 x = 0;
+    u32 pressingSpeedFrac = 0;
+    struct BerryCrushGame_Results *results = &game->results;
+    u8 y = GetWindowAttribute(game->gfx.resultsWindowId, WINDOW_HEIGHT) * 8 - 38;
+
+    FramesToMinSec(&game->gfx, results->time);
+
+    // Print time text
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, 2, y, sTextColorTable[COLORID_GRAY], 0, gText_TimeColon);
+
+    // Print seconds text
+    x = 174 - (u8)GetStringWidth(FONT_NORMAL, gText_SpaceSec, -1);
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, y, sTextColorTable[COLORID_GRAY], 0, gText_SpaceSec);
+
+    // Print seconds value
+    x -= 41;
+    ConvertIntToDecimalStringN(gStringVar1, game->gfx.secondsInt, STR_CONV_MODE_LEADING_ZEROS, 2);
+    ConvertIntToDecimalStringN(gStringVar2, game->gfx.secondsFrac, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringExpandPlaceholders(gStringVar4, gText_XDotY2);
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x, y, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+
+    // Print minutes text
+    {
+        int width = GetStringWidth(FONT_NORMAL, gText_SpaceMin, -1);
+        int right = x - 1;
+
+        asm("" : "+r"(right) : "r"(width));
+        x = right - width;
+    }
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, y, sTextColorTable[COLORID_GRAY], 0, gText_SpaceMin);
+
+    // Print minutes value
+    x -= 9;
+    ConvertIntToDecimalStringN(gStringVar1, game->gfx.minutes, STR_CONV_MODE_LEADING_ZEROS, 1);
+    StringExpandPlaceholders(gStringVar4, gText_StrVar1);
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x, y, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+
+    // Print pressing speed text
+    y += 13;
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, 2, y, sTextColorTable[COLORID_GRAY], 0, gText_PressingSpeed);
+    x = 174 - (u8)GetStringWidth(FONT_NORMAL, gText_TimesPerSec, -1);
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, y, sTextColorTable[COLORID_GRAY], 0, gText_TimesPerSec);
+
+    // Print pressing speed value
+    // Keep the loop index live across the text printer calls in agbcc.
+    asm volatile("" : : : "r5");
+    for (; i < 8; i++)
+        if (((u8)game->pressingSpeed >> (7 - i)) & 1)
+            pressingSpeedFrac += *(i + sPressingSpeedConversionTable); // It's accessed in a different way here for unknown reason
+    ConvertIntToDecimalStringN(gStringVar1, game->pressingSpeed >> 8, STR_CONV_MODE_RIGHT_ALIGN, 3);
+    ConvertIntToDecimalStringN(gStringVar2, pressingSpeedFrac / 1000000, STR_CONV_MODE_LEADING_ZEROS, 2);
+    StringExpandPlaceholders(gStringVar4, gText_XDotY3);
+    x -= 49;
+    if (game->newRecord)
+        AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x, y, sTextColorTable[COLORID_RED], 0, gStringVar4);
+    else
+        AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x, y, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+
+    // Print silkiness text
+    y += 13;
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, 2, y, sTextColorTable[COLORID_GRAY], 0, gText_Silkiness);
+
+    // Print silkiness value
+    ConvertIntToDecimalStringN(gStringVar1, results->silkiness, STR_CONV_MODE_RIGHT_ALIGN, 3);
+    StringExpandPlaceholders(gStringVar4, gText_Var1Percent);
+    x = 174 - StringLength(gStringVar4) * 8;
+    AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x, y, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
 }
 
 static bool32 OpenResultsWindow(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx)
@@ -2094,302 +1799,77 @@ static void CloseResultsWindow(struct BerryCrushGame *game)
     DrawPlayerNameWindows(game);
 }
 
-// JP 0x08021FC0: the C reconstruction reaches the original 0x270 size, but
-// state 1 still changes agbcc's r10/r5 literal and loop-register allocation.
-// Retain the byte-exact asm until a matching C shape is demonstrated.
-static __attribute__((naked)) void Task_ShowRankings(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08021FF4\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08022040\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08021FF8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08022006\n\t"
-        "	b _0802221A\n\t"
-        "	.align 2, 0\n\t"
-        "_08021FF4: .4byte gTasks + 0x8\n\t"
-        "_08021FF8:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08021FFE\n\t"
-        "	b _080221E0\n\t"
-        "_08021FFE:\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _08022004\n\t"
-        "	b _080221F4\n\t"
-        "_08022004:\n\t"
-        "	b _0802221A\n\t"
-        "_08022006:\n\t"
-        "	ldr r0, _08022038\n\t"
-        "	bl AddWindow\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	ldr r4, _0802203C\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	bl LoadUserWindowBorderGfx_\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	b _0802221A\n\t"
-        "	.align 2, 0\n\t"
-        "_08022038: .4byte sWindowTemplate_Rankings\n\t"
-        "_0802203C: .4byte 0x0000021D\n\t"
-        "_08022040:\n\t"
-        "	ldr r0, _080221B0\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	mov r2, r8\n\t"
-        "	bl GetStringWidth\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	movs r4, #0x60\n\t"
-        "	subs r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	ldr r5, _080221B4\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r1, sb\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r0, _080221B8\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	mov r2, r8\n\t"
-        "	bl GetStringWidth\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r7, r4, #0x18\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r1, sb\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	mov r1, sl\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #0x2a\n\t"
-        "	mov sl, r0\n\t"
-        "_080220A6:\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r1, #2\n\t"
-        "	ldr r0, _080221BC\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080221C0\n\t"
-        "	ldr r1, _080221C4\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	ldr r1, _080221C8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, _080221C0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	mov r3, sl\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r0, #1\n\t"
-        "	ldr r1, _080221CC\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	movs r1, #0xbc\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	ldr r1, _080221C8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, _080221CC\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r4, r0, #1\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r1, #0xd\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r0, #1\n\t"
-        "	add sb, r0\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrb r3, [r0, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r5, _080221D0\n\t"
-        "_0802211A:\n\t"
-        "	movs r0, #7\n\t"
-        "	subs r1, r0, r2\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	asrs r0, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08022136\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "_08022136:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #7\n\t"
-        "	bls _0802211A\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	lsrs r1, r1, #8\n\t"
-        "	ldr r0, _080221BC\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	ldr r1, _080221D4\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _080221D8\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080221C0\n\t"
-        "	ldr r1, _080221DC\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	subs r0, #0x31\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	ldr r1, _080221C8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, _080221C0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _080220A6\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _0802221A\n\t"
-        "	.align 2, 0\n\t"
-        "_080221B0: .4byte gText_BerryCrush2\n\t"
-        "_080221B4: .4byte sTextColorTable + 9\n\t"
-        "_080221B8: .4byte gText_PressingSpeedRankings\n\t"
-        "_080221BC: .4byte gStringVar1\n\t"
-        "_080221C0: .4byte gStringVar4\n\t"
-        "_080221C4: .4byte gText_Var1Players\n\t"
-        "_080221C8: .4byte sTextColorTable\n\t"
-        "_080221CC: .4byte gText_TimesPerSec\n\t"
-        "_080221D0: .4byte sPressingSpeedConversionTable\n\t"
-        "_080221D4: .4byte 0x000F4240\n\t"
-        "_080221D8: .4byte gStringVar2\n\t"
-        "_080221DC: .4byte gText_XDotY3\n\t"
-        "_080221E0:\n\t"
-        "	ldr r0, _080221F0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0802221A\n\t"
-        "	b _08022220\n\t"
-        "	.align 2, 0\n\t"
-        "_080221F0: .4byte gMain\n\t"
-        "_080221F4:\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	mov r0, sb\n\t"
-        "	b _0802221E\n\t"
-        "_0802221A:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "_0802221E:\n\t"
-        "	strh r0, [r6]\n\t"
-        "_08022220:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
+#define tState data[0]
+#define tWindowId data[1]
 #define tPressingSpeeds(i) data[2 + (i)] // data[2]-[5], for different group sizes
+
+static void Task_ShowRankings(u8 taskId)
+{
+    u8 i = 0, j, xPos, yPos;
+    u32 score = 0;
+    s16 *data = gTasks[taskId].data;
+
+    switch (tState)
+    {
+    case 0:
+        tWindowId = AddWindow(&sWindowTemplate_Rankings);
+        PutWindowTilemap(tWindowId);
+        FillWindowPixelBuffer(tWindowId, PIXEL_FILL(0));
+        LoadUserWindowBorderGfx_(tWindowId, 541, BG_PLTT_ID(13));
+        DrawStdFrameWithCustomTileAndPalette(tWindowId, FALSE, 541, 13);
+        break;
+    case 1:
+        // Print header text
+        xPos = 96 - GetStringWidth(FONT_NORMAL, gText_BerryCrush2, -1) / 2u;
+        AddTextPrinterParameterized3(tWindowId, FONT_NORMAL, xPos, 2, sTextColorTable[COLORID_BLUE], 0, gText_BerryCrush2);
+        xPos = 96 - GetStringWidth(FONT_NORMAL, gText_PressingSpeedRankings, -1) / 2u;
+        AddTextPrinterParameterized3(tWindowId, FONT_NORMAL, xPos, 18, sTextColorTable[COLORID_BLUE], 0, gText_PressingSpeedRankings);
+
+        // Print pressing speed record for each group size, ranked
+        yPos = 42;
+        for (i = 0; i < MAX_RFU_PLAYERS - 1; i++)
+        {
+            ConvertIntToDecimalStringN(gStringVar1, i + 2, STR_CONV_MODE_LEFT_ALIGN, 1);
+            StringExpandPlaceholders(gStringVar4, gText_Var1Players);
+            AddTextPrinterParameterized3(tWindowId, FONT_NORMAL, 4, yPos, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+            xPos = 188 - (u8)GetStringWidth(FONT_NORMAL, gText_TimesPerSec, -1);
+            AddTextPrinterParameterized3(tWindowId, FONT_NORMAL, xPos, yPos, sTextColorTable[COLORID_GRAY], 0, gText_TimesPerSec);
+            for (j = 0; j < 8; j++)
+            {
+                if (((tPressingSpeeds(i) & 0xFF) >> (7 - j)) & 1)
+                {
+                    // Keep agbcc from hoisting the shift count out of this loop.
+                    do {} while (0);
+                    score += sPressingSpeedConversionTable[j];
+                }
+            }
+            ConvertIntToDecimalStringN(gStringVar1, (u16)tPressingSpeeds(i) >> 8, STR_CONV_MODE_RIGHT_ALIGN, 3);
+            ConvertIntToDecimalStringN(gStringVar2, score / 1000000, STR_CONV_MODE_LEADING_ZEROS, 2);
+            StringExpandPlaceholders(gStringVar4, gText_XDotY3);
+            xPos -= 49;
+            AddTextPrinterParameterized3(tWindowId, FONT_SMALL, xPos, yPos, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+            yPos += 13;
+            score = 0;
+        }
+        CopyWindowToVram(tWindowId, COPYWIN_FULL);
+        break;
+    case 2:
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
+            break;
+        else
+            return;
+    case 3:
+        ClearStdWindowAndFrameToTransparent(tWindowId, TRUE);
+        ClearWindowTilemap(tWindowId);
+        RemoveWindow(tWindowId);
+        DestroyTask(taskId);
+        ScriptContext_Enable();
+        UnlockPlayerFieldControls();
+        tState = 0;
+        return;
+    }
+    tState++;
+}
 
 void ShowBerryCrushRankings(void)
 {
@@ -2403,6 +1883,8 @@ void ShowBerryCrushRankings(void)
     gTasks[taskId].tPressingSpeeds(3) = gSaveBlock2Ptr->berryCrush.pressingSpeeds[3];
 }
 
+#undef tState
+#undef tWindowId
 #undef tPressingSpeeds
 
 static void PrintTimer(struct BerryCrushGame_Gfx *gfx, u16 timer)
@@ -3520,502 +3002,195 @@ static u32 Cmd_HandleTimeUp(struct BerryCrushGame *game, u8 *args)
     return 0;
 }
 
-// JP 0x08023A40: the US-equivalent C form is 0x3a4 versus the original 0x3d0
-// (865 differing bytes); forcing the game base into r8 grows it to 0x450.
-// Retain the byte-exact asm until a matching C shape is demonstrated.
-static __attribute__((naked)) u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
+static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08023A56\n\t"
-        "	b _08023DF4\n\t"
-        "_08023A56:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08023A60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08023A60: .4byte _08023A64\n\t"
-        "_08023A64: @ jump table\n\t"
-        "	.4byte _08023A84 @ case 0\n\t"
-        "	.4byte _08023ACA @ case 1\n\t"
-        "	.4byte _08023ADE @ case 2\n\t"
-        "	.4byte _08023B52 @ case 3\n\t"
-        "	.4byte _08023CE2 @ case 4\n\t"
-        "	.4byte _08023D8E @ case 5\n\t"
-        "	.4byte _08023DA0 @ case 6\n\t"
-        "	.4byte _08023DD4 @ case 7\n\t"
-        "_08023A84:\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r4, #0x42\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memset\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	adds r1, #0xae\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r2, [r3, #0x28]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bls _08023AAC\n\t"
-        "	strh r2, [r1]\n\t"
-        "_08023AAC:\n\t"
-        "	mov r5, r8\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	adds r1, #0xae\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SendBlock\n\t"
-        "	b _08023DF4\n\t"
-        "_08023ACA:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08023AD6\n\t"
-        "	b _08023DFC\n\t"
-        "_08023AD6:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r6, r8\n\t"
-        "	strh r0, [r6, #0x10]\n\t"
-        "	b _08023DF4\n\t"
-        "_08023ADE:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	ldr r2, _08023B44\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r3, [r1, #9]\n\t"
-        "	subs r1, r3, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08023AF8\n\t"
-        "	b _08023DFC\n\t"
-        "_08023AF8:\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r4, #0x42\n\t"
-        "	cmp sb, r3\n\t"
-        "	bhs _08023B2C\n\t"
-        "	ldr r2, _08023B48\n\t"
-        "_08023B06:\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	subs r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r0, r3, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, #0xae\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r5, r8\n\t"
-        "	ldrb r5, [r5, #9]\n\t"
-        "	cmp sb, r5\n\t"
-        "	blo _08023B06\n\t"
-        "_08023B2C:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r6, r8\n\t"
-        "	strh r0, [r6, #0x10]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	bl ResetBlockReceivedFlags\n\t"
-        "	ldrb r0, [r6, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08023B4C\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r6, #0xc]\n\t"
-        "	b _08023DFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08023B44: .4byte sReceivedPlayerBitmasks\n\t"
-        "_08023B48: .4byte gBlockRecvBuffer\n\t"
-        "_08023B4C:\n\t"
-        "	movs r0, #6\n\t"
-        "	mov r1, r8\n\t"
-        "	b _08023DFA\n\t"
-        "_08023B52:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x68\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl memset\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r1, [r2, #0x28]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x6c\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r3, #0x18\n\t"
-        "	ldrsh r4, [r2, r3]\n\t"
-        "	ldrh r0, [r2, #0x28]\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x6e\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r5, r8\n\t"
-        "	movs r6, #0x30\n\t"
-        "	ldrsh r0, [r5, r6]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	movs r4, #0xc8\n\t"
-        "	lsls r4, r4, #6\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl MathUtil_Mul32\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0x32\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MathUtil_Div32\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	asrs r2, r2, #8\n\t"
-        "	movs r1, #0x7f\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x70\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MathUtil_Div32\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrb r1, [r5, #9]\n\t"
-        "	ldr r0, [r5, #0x1c]\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	lsls r4, r0, #8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl MathUtil_Mul32\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	asrs r0, r4, #8\n\t"
-        "	str r0, [r5, #0x68]\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x8f\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	ldrb r3, [r5, #9]\n\t"
-        "	cmp sb, r3\n\t"
-        "	blo _08023BFC\n\t"
-        "	b _08023DF4\n\t"
-        "_08023BFC:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x88\n\t"
-        "	add r0, sb\n\t"
-        "	mov r5, sb\n\t"
-        "	strb r5, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x90\n\t"
-        "	add r0, sb\n\t"
-        "	strb r5, [r0]\n\t"
-        "	mov r6, sb\n\t"
-        "	lsls r2, r6, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x74\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r5, r8\n\t"
-        "	adds r3, r5, r0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	adds r5, #0xaa\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x72\n\t"
-        "	ldrh r6, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08023C6A\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08023C46\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08023C4C\n\t"
-        "	b _08023CC4\n\t"
-        "_08023C46:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08023C88\n\t"
-        "	b _08023CC4\n\t"
-        "_08023C4C:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08023C8E\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xa8\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	bl MathUtil_Mul32\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r4, [r5]\n\t"
-        "	b _08023CBA\n\t"
-        "_08023C6A:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08023C8E\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xac\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	bl MathUtil_Mul32\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r4, [r5]\n\t"
-        "	b _08023CBA\n\t"
-        "_08023C88:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08023C92\n\t"
-        "_08023C8E:\n\t"
-        "	movs r4, #0\n\t"
-        "	b _08023CC4\n\t"
-        "_08023C92:\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0xae\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r2, [r2, #0x28]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blo _08023CA6\n\t"
-        "	movs r4, #0xc8\n\t"
-        "	lsls r4, r4, #7\n\t"
-        "	b _08023CC4\n\t"
-        "_08023CA6:\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	bl MathUtil_Mul32\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrh r4, [r3, #0x28]\n\t"
-        "_08023CBA:\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl MathUtil_Div32\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08023CC4:\n\t"
-        "	asrs r4, r4, #4\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x7e\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	strh r4, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r5, r8\n\t"
-        "	ldrb r5, [r5, #9]\n\t"
-        "	cmp sb, r5\n\t"
-        "	blo _08023BFC\n\t"
-        "	b _08023DF4\n\t"
-        "_08023CE2:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov sb, r6\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r1, #0x68\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	cmp sb, r0\n\t"
-        "	bge _08023D82\n\t"
-        "_08023CF4:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	mov r3, sb\n\t"
-        "	adds r3, #1\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	cmp r4, sb\n\t"
-        "	bls _08023D70\n\t"
-        "	adds r2, #0x74\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r5, r8\n\t"
-        "	adds r5, #0x88\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r6, #0x90\n\t"
-        "	add r6, r8\n\t"
-        "	mov sl, r6\n\t"
-        "	movs r0, #0x7e\n\t"
-        "	add r0, r8\n\t"
-        "	mov ip, r0\n\t"
-        "_08023D1E:\n\t"
-        "	subs r7, r4, #1\n\t"
-        "	lsls r6, r7, #1\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r3, r1, r6\n\t"
-        "	lsls r5, r4, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _08023D46\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r3, [r1]\n\t"
-        "_08023D46:\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	adds r1, r2, r5\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	cmp r2, r5\n\t"
-        "	bhs _08023D68\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	strh r0, [r3]\n\t"
-        "	mov r6, sl\n\t"
-        "	adds r2, r6, r4\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	adds r1, r6, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	strb r3, [r1]\n\t"
-        "_08023D68:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, sb\n\t"
-        "	bhi _08023D1E\n\t"
-        "_08023D70:\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp sb, r0\n\t"
-        "	blt _08023CF4\n\t"
-        "_08023D82:\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl SendBlock\n\t"
-        "	b _08023DF4\n\t"
-        "_08023D8E:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08023DFC\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	b _08023DF4\n\t"
-        "_08023DA0:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08023DFC\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r4, #0x68\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl memset\n\t"
-        "	ldr r1, _08023DD0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0x30\n\t"
-        "	bl memcpy\n\t"
-        "	bl ResetBlockReceivedFlags\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r5, r8\n\t"
-        "	strh r0, [r5, #0x10]\n\t"
-        "	b _08023DF4\n\t"
-        "	.align 2, 0\n\t"
-        "_08023DD0: .4byte gBlockRecvBuffer\n\t"
-        "_08023DD4:\n\t"
-        "	bl SaveResults\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl RunOrScheduleCommand\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	mov r6, r8\n\t"
-        "	strh r1, [r6, #0x12]\n\t"
-        "	strb r0, [r6, #0xc]\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x24\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08023DFC\n\t"
-        "_08023DF4:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "_08023DFA:\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "_08023DFC:\n\t"
-        "	movs r0, #0\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j, tempPlayerId;
+    s32 temp1, temp2;
+    u16 tempStat;
+
+    switch (game->cmdState)
+    {
+    case 0:
+        memset(game->sendCmd, 0, 2 * sizeof(u16));
+        if (game->players[game->localId].timePressingA > game->timer)
+            game->players[game->localId].timePressingA = game->timer;
+        game->sendCmd[0] = game->players[game->localId].timePressingA;
+        SendBlock(0, game->sendCmd, 2);
+        break;
+    case 1:
+        if (!IsLinkTaskFinished())
+            return 0;
+        game->cmdTimer = 0;
+        break;
+    case 2:
+        if (GetBlockReceivedStatus() != sReceivedPlayerBitmasks[game->playerCount - 2])
+            return 0;
+        for (i = 0; i < game->playerCount; i++)
+            game->players[i].timePressingA = gBlockRecvBuffer[i][0];
+
+        game->cmdTimer = 0;
+        game->sendCmd[0] = 0;
+        ResetBlockReceivedFlags();
+
+        // If player is not leader, skip the steps
+        // where the results are calculated and sent.
+        // Group members just read the results sent
+        // to them by the leader.
+        if (game->localId == 0)
+            game->cmdState = 3;
+        else
+            game->cmdState = 6;
+        return 0;
+    case 3:
+        memset(&game->results, 0, sizeof(game->results));
+        game->results.time = game->timer;
+        game->results.targetPressesPerSec = game->targetAPresses / (game->timer / 60);
+
+        // Calculate silkiness
+        // Silkiness is the percentage of times big sparkles were produced when possible,
+        // which itself depends on the number of A presses every 30 frames
+        temp1 = MathUtil_Mul32(Q_24_8(game->numBigSparkles), Q_24_8(50));
+        temp1 = MathUtil_Div32(temp1, Q_24_8(game->numBigSparkleChecks)) + Q_24_8(50);
+        temp1 = Q_24_8_TO_INT(temp1);
+        game->results.silkiness = temp1 & 0x7F;
+
+        // Calculate amount of powder
+        temp1 = Q_24_8(temp1);
+        temp1 = MathUtil_Div32(temp1, Q_24_8(100));
+        temp2 = Q_24_8(game->powder * game->playerCount);
+        temp2 = MathUtil_Mul32(temp2, temp1);
+        game->results.powder = Q_24_8_TO_INT(temp2);
+
+        // Choose random second results page
+        game->results.randomPageId = Random() % NUM_RANDOM_RESULTS_PAGES;
+
+        for (i = 0; i < game->playerCount; i++)
+        {
+            game->results.playerIdsRanked[RESULTS_PAGE_PRESSES][i] = i;
+            game->results.playerIdsRanked[RESULTS_PAGE_RANDOM][i] = i;
+            game->results.stats[RESULTS_PAGE_PRESSES][i] = game->players[i].numAPresses;
+            game->results.totalAPresses += game->results.stats[RESULTS_PAGE_PRESSES][i];
+
+            // Calculate value for random second results page
+            switch (game->results.randomPageId)
+            {
+            case RESULTS_PAGE_NEATNESS:
+                if (game->players[i].numAPresses != 0)
+                {
+                    // Calculate percentage of inputs that were in largest "neat" streak
+                    // "Neat" inputs are those done at a regular interval
+                    temp1 = game->players[i].maxNeatInputStreak;
+                    temp1 = Q_24_8(temp1);
+                    temp1 = MathUtil_Mul32(temp1, Q_24_8(100));
+                    temp2 = game->players[i].numAPresses;
+                    temp2 = Q_24_8(temp2);
+                    temp2 = MathUtil_Div32(temp1, temp2);
+                }
+                else
+                {
+                    temp2 = 0;
+                }
+                break;
+            case RESULTS_PAGE_COOPERATIVE:
+                if (game->players[i].numAPresses != 0)
+                {
+                    // Calculate percentage of inputs that were
+                    // done at the same time as another player
+                    temp1 = game->players[i].numSyncedAPresses;
+                    temp1 = Q_24_8(temp1);
+                    temp1 = MathUtil_Mul32(temp1, Q_24_8(100));
+                    temp2 = game->players[i].numAPresses;
+                    temp2 = Q_24_8(temp2);
+                    temp2 = MathUtil_Div32(temp1, temp2);
+                }
+                else
+                {
+                    temp2 = 0;
+                }
+                break;
+            case RESULTS_PAGE_POWER:
+                if (game->players[i].numAPresses == 0)
+                {
+                    temp2 = 0;
+                }
+                else if (game->players[i].timePressingA >= game->timer)
+                {
+                    // Spent 100% of the time pressing A
+                    temp2 = Q_24_8(100);
+                }
+                else
+                {
+                    // Calculate percentage of time the
+                    // player spent pressing A
+                    temp1 = game->players[i].timePressingA;
+                    temp1 = Q_24_8(temp1);
+                    temp1 = MathUtil_Mul32(temp1, Q_24_8(100));
+                    temp2 = game->timer;
+                    temp2 = Q_24_8(temp2);
+                    temp2 = MathUtil_Div32(temp1, temp2);
+                }
+                break;
+            }
+            temp2 >>= 4;
+            game->results.stats[RESULTS_PAGE_RANDOM][i] = temp2;
+        }
+        break;
+    case 4:
+        // Keep the game pointer in r8 across the ranking loops in agbcc.
+        asm volatile("" : : : "r7");
+        for (i = 0; i < game->playerCount - 1; i++)
+        {
+            for (j = game->playerCount - 1; j > i; j--)
+            {
+                // Calculate player rankings for "Number of Presses" by sorting arrays
+                if (game->results.stats[RESULTS_PAGE_PRESSES][j - 1] < game->results.stats[RESULTS_PAGE_PRESSES][j])
+                {
+                    SWAP(game->results.stats[RESULTS_PAGE_PRESSES][j],
+                         game->results.stats[RESULTS_PAGE_PRESSES][j - 1],
+                         tempStat);
+                    SWAP(game->results.playerIdsRanked[RESULTS_PAGE_PRESSES][j],
+                         game->results.playerIdsRanked[RESULTS_PAGE_PRESSES][j - 1],
+                         tempPlayerId);
+                }
+                // Calculate player rankings for random second results page by sorting arrays
+                if (game->results.stats[RESULTS_PAGE_RANDOM][j - 1] < game->results.stats[RESULTS_PAGE_RANDOM][j])
+                {
+                    SWAP(game->results.stats[RESULTS_PAGE_RANDOM][j],
+                         game->results.stats[RESULTS_PAGE_RANDOM][j - 1],
+                         tempStat);
+                    SWAP(game->results.playerIdsRanked[RESULTS_PAGE_RANDOM][j],
+                         game->results.playerIdsRanked[RESULTS_PAGE_RANDOM][j - 1],
+                         tempPlayerId);
+                }
+            }
+        }
+        SendBlock(0, &game->results, sizeof(game->results));
+        break;
+    case 5:
+        if (!IsLinkTaskFinished())
+            return 0;
+        game->cmdTimer = 0;
+        break;
+    case 6:
+        if (GetBlockReceivedStatus() != 1)
+            return 0;
+
+        // Receive results calculated by leader
+        memset(&game->results, 0, sizeof(game->results));
+        memcpy(&game->results, gBlockRecvBuffer, sizeof(game->results));
+        ResetBlockReceivedFlags();
+        game->cmdTimer = 0;
+        break;
+    case 7:
+        SaveResults();
+        RunOrScheduleCommand(CMD_SHOW_RESULTS, SCHEDULE_CMD, NULL);
+        game->gameState = STATE_RESULTS_PRESSES;
+        game->cmdState = 0;
+        game->newDepth = 0;
+        return 0;
+    }
+    game->cmdState++;
+    return 0;
 }
 
 static u32 Cmd_ShowResults(struct BerryCrushGame *game, u8 *args)
