@@ -2087,445 +2087,165 @@ static void Task_Scene3_LoadKyogre(u8 taskId)
     ScanlineEffect_InitWave(0, DISPLAY_HEIGHT, 4, 4, 1, SCANLINE_EFFECT_REG_BG1VOFS, FALSE);
 }
 
-static __attribute__((naked)) void Task_Scene3_Kyogre(u8 taskId)
+static void Task_Scene3_Kyogre(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816E170\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r5, #2]\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	ldrh r2, [r5, #6]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PanFadeAndZoomScreen\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bls _0816E164\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E164:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816E174\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E170: .4byte gTasks + 0x8\n\t"
-        "_0816E174: .4byte _0816E178\n\t"
-        "_0816E178:\n\t"
-        "	.4byte _0816E1B0\n\t"
-        "	.4byte _0816E1C4\n\t"
-        "	.4byte _0816E220\n\t"
-        "	.4byte _0816E26C\n\t"
-        "	.4byte _0816E2A8\n\t"
-        "	.4byte _0816E2D0\n\t"
-        "	.4byte _0816E328\n\t"
-        "	.4byte _0816E344\n\t"
-        "	.4byte _0816E384\n\t"
-        "	.4byte _0816E3A0\n\t"
-        "	.4byte _0816E3E0\n\t"
-        "	.4byte _0816E3FE\n\t"
-        "	.4byte _0816E448\n\t"
-        "	.4byte _0816E480\n\t"
-        "_0816E1B0:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E1BE\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E1BE:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "_0816E1C4:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	bl Sin\n\t"
-        "	ldr r1, _0816E21C\n\t"
-        "	lsls r4, r6, #2\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r2, #0xac\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xa]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	bl Cos\n\t"
-        "	movs r1, #0x54\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strh r1, [r4, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _0816E204\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E204:\n\t"
-        "	movs r0, #0x19\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_Body\n\t"
-        "	b _0816E4A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E21C: .4byte gTasks\n\t"
-        "_0816E220:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E22E\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E22E:\n\t"
-        "	ldr r0, _0816E264\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r2, [r1, #0xa]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	ldr r2, _0816E268\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r2, [r1, #0xc]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_Body\n\t"
-        "	bl CreateKyogreBubbleSprites_Fins\n\t"
-        "	b _0816E4A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E264: .4byte gTasks\n\t"
-        "_0816E268: .4byte 0xFFFFFEFE\n\t"
-        "_0816E26C:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E27A\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E27A:\n\t"
-        "	ldr r0, _0816E2A0\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0816E2A4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r2, [r1, #0xa]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r2, #0x81\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r2, [r1, #0xc]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _0816E474\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E2A0: .4byte gTasks\n\t"
-        "_0816E2A4: .4byte 0xFFFFFF00\n\t"
-        "_0816E2A8:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E2B6\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E2B6:\n\t"
-        "	ldr r1, _0816E2CC\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0xc]\n\t"
-        "	subs r1, #0xfc\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _0816E474\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E2CC: .4byte gTasks\n\t"
-        "_0816E2D0:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E2DE\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E2DE:\n\t"
-        "	ldr r0, _0816E308\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0xc]\n\t"
-        "	adds r0, #0xfc\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	ldrh r2, [r5, #0xe]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0816E30C\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5]\n\t"
-        "	b _0816E4A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E308: .4byte gTasks\n\t"
-        "_0816E30C:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #0xca\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl PlayCryInternal\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E328:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E336\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E336:\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r1, #0xf5\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	b _0816E474\n\t"
-        "_0816E344:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E352\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E352:\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r2, #0xe\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	ldr r1, _0816E37C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E380\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	ldrh r0, [r5, #0xe]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0816E378\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E378:\n\t"
-        "	b _0816E474\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E37C: .4byte gIntro3Bg_Pal\n\t"
-        "_0816E380: .4byte gPlttBufferFaded + 0x5e\n\t"
-        "_0816E384:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E392\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E392:\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r2, #0xf1\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	b _0816E474\n\t"
-        "_0816E3A0:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E4A0\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	ldr r2, _0816E3D8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _0816E3DC\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	ldrh r0, [r5, #0xe]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	movs r1, #0xf7\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0816E4A0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _0816E474\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E3D8: .4byte gIntro3Bg_Pal\n\t"
-        "_0816E3DC: .4byte gPlttBufferFaded + 0x5e\n\t"
-        "_0816E3E0:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E4A0\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_Body\n\t"
-        "	b _0816E4A0\n\t"
-        "_0816E3FE:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl Sin\n\t"
-        "	ldr r2, _0816E440\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, #0x58\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _0816E4A0\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816E444\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _0816E474\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E440: .4byte gTasks\n\t"
-        "_0816E444: .4byte 0x00007FFF\n\t"
-        "_0816E448:\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl Sin\n\t"
-        "	ldr r2, _0816E47C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, #0x80\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _0816E4A0\n\t"
-        "_0816E474:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	b _0816E4A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E47C: .4byte gTasks\n\t"
-        "_0816E480:\n\t"
-        "	ldr r0, _0816E4A8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E4A0\n\t"
-        "	ldr r1, _0816E4AC\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E4B0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _0816E4B4\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "_0816E4A0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E4A8: .4byte gPaletteFade\n\t"
-        "_0816E4AC: .4byte gTasks\n\t"
-        "_0816E4B0: .4byte Task_Scene3_LoadClouds1 + 1\n\t"
-        "_0816E4B4: .4byte gScanlineEffect\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    register int scratch asm("r2");
+
+    PanFadeAndZoomScreen(tScreenX, tScreenY, tZoom, 0);
+
+    // Reserve r2 through the angle load in case 11 without extending the short branch in case 9.
+    asm volatile("" : "=r"(scratch));
+    switch (tState)
+    {
+    case 0:
+        if (--tDelay != 0)
+            break;
+        tState++;
+    case 1:
+        tTrigIdx += 4;
+        gTasks[taskId].tScreenX = 344 - Sin(tTrigIdx, 0x100);
+        gTasks[taskId].tScreenY = 84 - Cos(tTrigIdx, 0x40);
+        if (tTrigIdx == 64)
+        {
+            tDelay = 0x19;
+            tPalIdx = 1;
+            tState++;
+            CreateKyogreBubbleSprites_Body(0);
+        }
+        break;
+    case 2:
+        if (--tDelay == 0)
+        {
+            gTasks[taskId].tScreenX += 256;
+            gTasks[taskId].tScreenY -= 258;
+            tDelay = 8;
+            tState++;
+            CreateKyogreBubbleSprites_Body(0);
+            CreateKyogreBubbleSprites_Fins();
+        }
+        break;
+    case 3:
+        if (--tDelay == 0)
+        {
+            gTasks[taskId].tScreenX -= 256;
+            gTasks[taskId].tScreenY += 258;
+            tDelay = 8;
+            tState++;
+        }
+        break;
+    case 4:
+        if (--tDelay == 0)
+        {
+            gTasks[taskId].tScreenY -= 252;
+            tDelay = 8;
+            tState++;
+        }
+        break;
+    case 5:
+        if (--tDelay == 0)
+        {
+            gTasks[taskId].tScreenY += 252;
+            if (tPalIdx != 0)
+            {
+                tDelay = 12;
+                tPalIdx--;
+                tState = 2;
+            }
+            else
+            {
+                tDelay = 1;
+                tState++;
+                PlayCryInternal(SPECIES_KYOGRE, 0, 120, CRY_PRIORITY_NORMAL, CRY_MODE_NORMAL);
+            }
+        }
+        break;
+    case 6:
+        if (--tDelay == 0)
+        {
+            tDelay = 4;
+            tPalIdx = 0x1EA;
+            tState++;
+        }
+        break;
+    case 7:
+        if (--tDelay == 0)
+        {
+            tDelay = 4;
+            CpuCopy16(INTRO3_RAW_PTR(tPalIdx), &gPlttBufferFaded[BG_PLTT_ID(2) + 15], PLTT_SIZEOF(1));
+            tPalIdx -= 2;
+            if (tPalIdx == 0x1E0)
+                tState++;
+        }
+        break;
+    case 8:
+        if (--tDelay == 0)
+        {
+            tDelay = 4;
+            {
+                register u32 start asm("r2") = 0x1E2;
+                register u32 idx asm("r0") = start;
+                asm volatile("" : : "r"(start), "r"(idx));
+                tPalIdx = idx;
+            }
+            tState++;
+        }
+        break;
+    case 9:
+        if (--tDelay == 0)
+        {
+            tDelay = 4;
+            {
+                s32 offset = tPalIdx;
+                register const u8 *pal asm("r2") = (const u8 *)gIntro3Bg_Pal;
+                CpuCopy16((void *)(offset + (u32)pal), &gPlttBufferFaded[BG_PLTT_ID(2) + 15], PLTT_SIZEOF(1));
+            }
+            tPalIdx += 2;
+            if (tPalIdx == 0x1EE)
+            {
+                tDelay = 16;
+                tState++;
+            }
+        }
+        break;
+    case 10:
+        if (--tDelay == 0)
+        {
+            tTrigIdx = 0;
+            tState++;
+            CreateKyogreBubbleSprites_Body(taskId);
+        }
+        break;
+    case 11:
+        tTrigIdx += 4;
+        tZoom -= 8;
+        {
+            int angle = tTrigIdx;
+            asm volatile("" : : "r"(angle), "r"(scratch));
+            gTasks[taskId].tScreenX = Sin(angle, 0x3C) + 88;
+        }
+        if (tTrigIdx == 64)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL & ~1, 3, 0, 16, RGB_WHITE);
+            tState++;
+        }
+        break;
+    case 12:
+        tTrigIdx += 4;
+        tZoom -= 8;
+        gTasks[taskId].tScreenX = Sin(tTrigIdx, 0x14) + 128;
+        if (tTrigIdx == 128)
+            tState++;
+        break;
+    case 13:
+        if (!gPaletteFade.active)
+        {
+            gTasks[taskId].func = Task_Scene3_LoadClouds1;
+            gScanlineEffect.state = 3;
+        }
+        break;
+    }
 }
 
 #undef tScreenX
