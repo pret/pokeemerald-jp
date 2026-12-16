@@ -277,11 +277,6 @@ static const struct SpriteTemplate sTrainerPicSpriteTemplate =
     .callback = SpriteCallbackDummy,
 };
 
-extern const u8 gText_NumberRegistered[];
-extern const u8 gText_NumberOfBattles[];
-extern const u8 gText_Unknown[];
-extern const u8 gText_TrainerCloseBy[];
-
 bool32 OpenMatchCall(void)
 {
     struct Pokenav_MatchCallGfx *gfx = AllocSubstruct(POKENAV_SUBSTRUCT_MATCH_CALL_OPEN, sizeof(struct Pokenav_MatchCallGfx));

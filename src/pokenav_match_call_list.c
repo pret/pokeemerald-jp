@@ -52,10 +52,6 @@ static const u8 sMatchCallOptionsHasCheckPage[] =
 
 const u8 gText_CallCantBeMadeHere[] = _("ここでは　よびだすことが　できないようだ");
 
-extern void MatchCall_GetNameAndDesc(u32 headerId, const u8 **className, const u8 **trainerName);
-extern bool32 MatchCall_GetEnabled(u32 rematchIndex);
-extern int MatchCall_GetOverrideFacilityClass(u32 headerId);
-
 bool32 PokenavCallback_Init_MatchCall(void)
 {
     struct Pokenav_MatchCallMenu *state = AllocSubstruct(POKENAV_SUBSTRUCT_MATCH_CALL_MAIN, sizeof(struct Pokenav_MatchCallMenu));

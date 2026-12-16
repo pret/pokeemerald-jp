@@ -734,8 +734,6 @@ static const struct MatchCallCheckPageOverride sCheckPageOverrides[] = {
     }
 };
 
-extern void BufferPokedexRatingForMatchCall(u8 *dest);
-
 static u32 MatchCallGetFunctionIndex(match_call_t matchCall)
 {
     switch (matchCall.common->type)
