@@ -1224,309 +1224,98 @@ static void TryCreateWirelessSprites(void)
 }
 
 // JP renders fixed-width glyphs with RenderTextHandleBold instead of a temporary window.
-static __attribute__((naked)) void DrawResultsTextWindow(const u8 *text, u8 spriteId)
+static void DrawResultsTextWindow(const u8 *text, u8 spriteId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r4, _080F74B4\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrh r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	ldr r3, _080F74B8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0x32\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x11\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	ldr r1, _080F74BC\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #0x1c]\n\t"
-        "	ldr r2, _080F74C0\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r4, _080F74C4\n\t"
-        "	ldr r1, _080F74C8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl RenderTextHandleBold\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r7, [r0, #0x1c]\n\t"
-        "	ldr r2, _080F74CC\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r5, _080F74D0\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r4, r8\n\t"
-        "	adds r4, #0x80\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #0x40\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, sb\n\t"
-        "	bgt _080F7588\n\t"
-        "	mov r4, sl\n\t"
-        "	movs r0, #0x92\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	movs r1, #0xc4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	movs r2, #0xc8\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov sl, r2\n\t"
-        "	mov r8, r5\n\t"
-        "_080F74A6:\n\t"
-        "	cmp r6, #6\n\t"
-        "	bgt _080F74D4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	b _080F74F4\n\t"
-        "	.align 2, 0\n\t"
-        "_080F74B4: .4byte gSprites\n\t"
-        "_080F74B8: .4byte 0x06010000\n\t"
-        "_080F74BC: .4byte sContestResults\n\t"
-        "_080F74C0: .4byte 0x05000400\n\t"
-        "_080F74C4: .4byte gDisplayedStringBattle\n\t"
-        "_080F74C8: .4byte gText_ColorDynamic6WhiteDynamic5\n\t"
-        "_080F74CC: .4byte sResultsTextWindow_Gfx\n\t"
-        "_080F74D0: .4byte 0x04000008\n\t"
-        "_080F74D4:\n\t"
-        "	cmp r6, #0xe\n\t"
-        "	bgt _080F74E0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	mov r1, sl\n\t"
-        "	b _080F74F4\n\t"
-        "_080F74E0:\n\t"
-        "	cmp r6, #0x16\n\t"
-        "	bgt _080F74EE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r7, r0, r2\n\t"
-        "	b _080F74F6\n\t"
-        "_080F74EE:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "_080F74F4:\n\t"
-        "	adds r7, r0, r1\n\t"
-        "_080F74F6:\n\t"
-        "	cmp r6, sb\n\t"
-        "	beq _080F7588\n\t"
-        "	ldr r0, _080F75F8\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	ldr r0, _080F75F8\n\t"
-        "	adds r0, #0x20\n\t"
-        "	mov r2, r8\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r6, #6\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	ldr r2, _080F75FC\n\t"
-        "	adds r0, r7, r2\n\t"
-        "_080F7528:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, r5\n\t"
-        "	bge _080F7528\n\t"
-        "	movs r0, #0x84\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	movs r2, #0\n\t"
-        "_080F7538:\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x17\n\t"
-        "	ble _080F7538\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r5, r7, r1\n\t"
-        "	movs r2, #0\n\t"
-        "_080F754E:\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x1f\n\t"
-        "	ble _080F754E\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r5, r7, r2\n\t"
-        "	movs r2, #0\n\t"
-        "_080F7564:\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #7\n\t"
-        "	ble _080F7564\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	adds r0, #0x20\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	adds r1, #0x20\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	add sl, r2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, sb\n\t"
-        "	ble _080F74A6\n\t"
-        "_080F7588:\n\t"
-        "	ldr r4, _080F7600\n\t"
-        "	ldr r5, _080F7604\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #0x80\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	adds r4, #0x40\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r4, sp\n\t"
-        "_080F75CA:\n\t"
-        "	ldr r0, _080F7608\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r6, #0xa\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldm r4!, {r1}\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Copy\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _080F75CA\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080F75F8: .4byte sResultsTextWindow_Gfx + 0xC0\n\t"
-        // Last byte of the eight-byte fill starting at tile offset 0x100.
-        "_080F75FC: .4byte 0x107\n\t"
-        "_080F7600: .4byte sResultsTextWindow_Gfx + 0x20\n\t"
-        "_080F7604: .4byte 0x04000008\n\t"
-        "_080F7608: .4byte sContestResults\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *spriteTilePtrs[4];
+    struct Sprite *sprite = &gSprites[spriteId];
+    u8 *dst;
+    register u8 *pixels asm("r5");
+    const u8 *src;
+    const u8 *glyph;
+    s32 i, j, length;
+
+    spriteTilePtrs[0] = (u8 *)(sprite->oam.tileNum * 32 + OBJ_VRAM0);
+    spriteTilePtrs[1] = (u8 *)(gSprites[sprite->data[0]].oam.tileNum * 32 + OBJ_VRAM0);
+    spriteTilePtrs[2] = (u8 *)(gSprites[sprite->data[1]].oam.tileNum * 32 + OBJ_VRAM0);
+    spriteTilePtrs[3] = (u8 *)(gSprites[sprite->data[2]].oam.tileNum * 32 + OBJ_VRAM0);
+
+    CpuFill32(0, sContestResults->textWindowTiles, 0x1000);
+    StringCopy(StringCopy(gDisplayedStringBattle, gText_ColorDynamic6WhiteDynamic5), text);
+    RenderTextHandleBold(sContestResults->textPixels, FONT_NORMAL, gDisplayedStringBattle);
+    length = (u8)StringLength(text);
+
+    // The four sprites provide 32 columns in total, including the two end caps.
+    dst = sContestResults->textWindowTiles;
+    {
+        register const u8 *left asm("r8") = sResultsTextWindow_Gfx;
+        register const u8 *side asm("r4");
+
+        CpuCopy32(left, dst, 0x20);
+        asm volatile("" : : : "r6");
+        side = left + 128;
+        CpuCopy32(side, dst + 0x100, 0x20);
+        CpuCopy32(side, dst + 0x200, 0x20);
+        CpuCopy32(left + 64, dst + 0x300, 0x20);
+
+        i = 0;
+        asm volatile("" : : "r"(side), "l"(i));
+    }
+
+    for (; i <= length; i++)
+    {
+        if (i < 7)
+            dst = sContestResults->textWindowTiles + (i + 1) * 32;
+        else if (i < 15)
+            dst = sContestResults->textWindowTiles + 0x400 + (i - 7) * 32;
+        else if (i < 23)
+            dst = sContestResults->textWindowTiles + 0x800 + (i - 15) * 32;
+        else
+            dst = sContestResults->textWindowTiles + 0xC00 + (i - 23) * 32;
+
+        if (i == length)
+            break;
+
+        {
+            const u8 *top = sResultsTextWindow_Gfx + 192;
+            u32 mode = CPU_SET_32BIT | 8;
+
+            CpuSet(top, dst, mode);
+            asm volatile("" : : "r"(mode));
+            CpuSet(sResultsTextWindow_Gfx + 224, dst + 0x300, mode);
+        }
+
+        // Copy each 8x16 glyph two pixels below the top of the middle rows.
+        glyph = sContestResults->textPixels + i * 64;
+        pixels = dst + 0x100;
+        {
+            register int fill asm("r1") = PIXEL_FILL(1);
+            register u8 *out asm("r0") = dst + 0x107;
+
+            do
+            {
+                *out-- = fill;
+            } while ((s32)out >= (s32)pixels);
+        }
+
+        pixels = dst + 0x108;
+        for (j = 0; j < 24; j++)
+            pixels[j] = *glyph++;
+        pixels = dst + 0x200;
+        for (j = 0; j < 32; j++)
+            pixels[j] = *glyph++;
+        pixels = dst + 0x300;
+        for (j = 0; j < 8; j++)
+            pixels[j] = *glyph++;
+    }
+
+    src = sResultsTextWindow_Gfx + 32;
+    CpuCopy32(src, dst, 0x20);
+    CpuCopy32(src + 128, dst + 0x100, 0x20);
+    CpuCopy32(src + 128, dst + 0x200, 0x20);
+    CpuCopy32(src + 64, dst + 0x300, 0x20);
+
+    for (i = 0; i < (int)ARRAY_COUNT(spriteTilePtrs); i++)
+        RequestDma3Copy(sContestResults->textWindowTiles + i * 0x400, spriteTilePtrs[i], 0x400, 1);
 }
 
 static void CreateResultsTextWindowSprites(void)
