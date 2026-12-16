@@ -36,27 +36,25 @@
 | --- | ---: | --- |
 | 两版共有的平台实现 | 7 | 上述四个裸函数，以及 `RunScriptCommand`、`MusicPlayerJumpTableCopy`、`AGBAssert`，函数定义与 US 一致 |
 | 外部库系统调用 | 12 | 11 个函数调用内联的 `do_AngelSWI`，对应 13 处 Thumb `swi 0xAB`。另有 `_sbrk` 读取栈指针 |
-| 寄存器绑定或空约束 | 7 | 战斗、开场动画和训练家之丘共 13 处固定绑定、8 处空约束，按宏展开前源码计数 |
+| 寄存器绑定或空约束 | 5 | 开场动画和训练家之丘共 10 处固定绑定、8 处空约束，按宏展开前源码计数 |
 
 - `Task_MainMenuCheckSaveFile` 位于 [0x0802F53C, 0x0802F718)。已改用任务数组下标和独立的掩码运算，移除 4 个寄存器绑定。agbcc 实测任务步长为 40 字节，`active` 位于偏移 7 的最高位。该函数原已计入 C，统计不变。
 - 对战巨蛋、招式 PP 调色板、树果粉碎和开场动画共去除 8 条空约束。连同主菜单，五个对象的代码、数据及重定位均与改动前一致。
 - 单独核对两个汇编对象的 42 个函数定义。将 US 的两份汇编源码用 JP 工具链组装，替换 JP 的对应链接输入（包括 `sym_bss.ld` 中的声音驱动对象）后，16 MiB ROM 唯一差异位于 0x0828D5CF，即握手码末字节。正式 JP 构建仍使用 `AXVJ`。
 - US 声音驱动在未检查读取入口重复使用前一个函数的起止宏名。JP 的 `ld_r3_tp_adr_i` 和 `ld_r3_tp_adr_i_unchecked` 分别位于 0x0828DE08 和 0x0828E520，长度各 10 字节。宏名修正改变了符号范围及对象重定位，最终链接字节一致。
 
-- 标题画面、鹦鹉学舌和树果粉碎已移除全部固定绑定及空约束。替身图形只保留调色板地址的 r0 绑定。对战巨蛋复用同一轮循环中已结束用途的 `var2` 保存姓名宽度，移除了 r1 绑定。
+- 标题画面、鹦鹉学舌和树果粉碎已移除全部固定绑定及空约束。替身图形和招式 PP 调色板也已移除全部固定绑定。对战巨蛋复用同一轮循环中已结束用途的 `var2` 保存姓名宽度，移除了 r1 绑定。
 
 按普通构建预处理后，`INTRO_LOAD` 和 `CopyLogoColor` 的每次展开分别计数。以下入口取自 JP ELF，已清除 Thumb 标志位。
 
 | JP 入口 | 函数 | 固定绑定 | 空约束 |
 | --- | --- | ---: | ---: |
-| 0x0805E3F8 | `BattleLoadSubstituteOrMonSpriteGfx` | 1 | 0 |
-| 0x0814FB80 | `SetPPNumbersPaletteInMoveSelection` | 2 | 0 |
 | 0x0816DD10 | `Task_Scene3_Groudon` | 4 | 3 |
 | 0x0816E13C | `Task_Scene3_Kyogre` | 3 | 3 |
 | 0x0816EC8C | `Task_RayquazaAttack` | 5 | 7 |
 | 0x0816F91C | `SpriteCB_LogoLetter` | 16 | 14 |
 | 0x081D53CC | `PrintOnTrainerHillRecordsWindow` | 0 | 1 |
-| 合计 | 7 个函数 | 31 | 28 |
+| 合计 | 5 个函数 | 28 | 28 |
 
 ## 2026-12-16 地区差异复核
 
@@ -99,8 +97,8 @@
 
 - 第 214 项 `src/intro.c` 的固拉多演出、烈空坐攻击和标题字母动画已还原为 C。三个函数共 1,692 字节，代码和只读数据的 809 处重定位目标均匹配。固拉多切换场景时的 Thumb 回调指针为 0x0816E085。盖欧卡演出 `Task_Scene3_Kyogre`（0x0816E13C–0x0816E4B8）也已还原为 C。保留调色板索引、短条件跳转和云层回调指针 0x0816E66D。
 - 第 30 项 `src/berry_crush.c` 最后三个裸函数 `PrintCrushingResults`、`Task_ShowRankings` 和 `Cmd_TabulateResults` 已还原为 C。保留日版字体、数字列宽和 13 像素行距。成绩计算函数末尾两字节由编译器自然对齐。排名循环使用 u16 计数器，每次递增后截断到 u8，已移除最后一处空约束。已核验全部 256 种按键速度小数输入、750 处重定位和凯那市排名牌调用链。
-- 第 46 项 `src/battle_gfx_sfx_util.c` 最后一处裸函数 `BattleLoadSubstituteOrMonSpriteGfx`（0x0805E3F8–0x0805E510）已还原为 C。日版按位置选择正面或背面图，逐帧读取源指针并用 DMA3 复制三次，再加载调色板。两张图、调色板、全部代码和 531 处重定位均匹配。
-- 第 193 项 `src/battle_message.c` 最后一处裸函数 `SetPPNumbersPaletteInMoveSelection`（0x0814FB80–0x0814FBFC）已还原为 C。当前通过 r2 和 r1 绑定使 agbcc 分别加载 0x08D85604 和 0x08D85606 两个地址。已核验调色板全部 16 种颜色、四种 PP 状态的颜色对和对象的 923 处重定位。
+- 第 46 项 `src/battle_gfx_sfx_util.c` 最后一处裸函数 `BattleLoadSubstituteOrMonSpriteGfx`（0x0805E3F8–0x0805E510）已还原为 C。日版按位置选择正面或背面图，逐帧读取源指针并用 DMA3 复制三次，再加载调色板。显式检查循环结束条件，避免 agbcc 将调色板地址提前加载到循环外。两张图、调色板、全部代码和 531 处重定位均匹配。
+- 第 193 项 `src/battle_message.c` 最后一处裸函数 `SetPPNumbersPaletteInMoveSelection`（0x0814FB80–0x0814FBFC）已还原为 C。读取第一种颜色后，调色板指针改指向写入槽位，使 agbcc 分别加载 0x08D85604 和 0x08D85606 两个地址。已核验调色板全部 16 种颜色、四种 PP 状态的颜色对和对象的 923 处重定位。
 - 第 239 项 `src/battle_dome.c` 最后一个裸函数 `Task_ShowTourneyTree`（0x08193E00–0x08194490）已还原为 C。日版使用单一取消按钮和 64 像素姓名列。对象的 1,343 处重定位目标均匹配，四个回调指针的 Thumb 标志经链接后逐项核验。
 - 第 92 项 `src/title_screen.c` 的 20 个函数均已还原为 C。`Task_TitleScreenPhase2`（0x080AA528–0x080AA650）保留日版标志的横纵双轴滚动。用单次执行的循环组织每个坐标的两次寄存器写入，整个对象的代码、只读数据及 229 处重定位目标与转换前一致。
 - 第 43 项 `src/battle_script_commands.c` 最后一处裸汇编 `Cmd_trymirrormove`（0x0804FD70–0x0804FED8）已还原为 C。沿用 US 的招式选择流程，用单次执行的循环组织招式筛选和读取，使 agbcc 保留 `gBattleStruct` 的地址。整个对象的代码、只读数据和 4,080 处重定位目标均与转换前一致。

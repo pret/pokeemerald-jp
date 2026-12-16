@@ -2959,9 +2959,8 @@ void BattlePutTextOnWindow(const u8 *text, u8 windowId)
 void SetPPNumbersPaletteInMoveSelection(void)
 {
     struct ChooseMoveStruct *chooseMoveStruct = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
-    register const u16 *palPtr asm("r2");
+    u16 *palPtr;
     u16 *dst;
-    register const u16 *color asm("r1");
     u16 value;
     u32 offset;
     u8 var = GetCurrentPPToMaxPPState(chooseMoveStruct->currentPP[gMoveSelectionCursor[gActiveBattler]],
@@ -2971,10 +2970,10 @@ void SetPPNumbersPaletteInMoveSelection(void)
     offset = var * PLTT_SIZEOF(2);
 
     // JP loads the second color from a separate base two bytes past gPPTextPalette.
-    palPtr = gPPTextPalette;
-    color = (const u16 *)(offset + (u32)palPtr);
-    value = *color;
-    dst[BG_PLTT_ID(5) + 12] = value;
+    palPtr = (u16 *)gPPTextPalette;
+    value = palPtr[var * 2 + 0];
+    palPtr = &dst[BG_PLTT_ID(5) + 12];
+    *palPtr = value;
     value = *(const u16 *)((const u8 *)(gPPTextPalette + 1) + offset);
     dst[BG_PLTT_ID(5) + 11] = value;
 

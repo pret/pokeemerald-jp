@@ -1035,7 +1035,6 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
     u32 palBase;
     void **sprites;
     void *volatile *slot;
-    register const u32 *pal asm("r0");
 
     if (!loadMonSprite)
     {
@@ -1062,9 +1061,12 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
             DmaCopy32Defvars(3, src, (u8 *)src + MON_PIC_SIZE * i, MON_PIC_SIZE);
         }
 
-        palOffset = OBJ_PLTT_OFFSET + palBase;
-        pal = gSubstituteDollPal;
-        LoadCompressedPalette(pal, palOffset, PLTT_SIZE_4BPP);
+        // Keep agbcc from hoisting the palette address above the DMA loop.
+        if (i >= 4)
+        {
+            palOffset = OBJ_PLTT_OFFSET + palBase;
+            LoadCompressedPalette(gSubstituteDollPal, palOffset, PLTT_SIZE_4BPP);
+        }
     }
     else
     {
