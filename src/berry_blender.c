@@ -273,26 +273,29 @@ static const u8 sUnusedText_2[] = _("▶");
 static const u8 sUnusedText_Space[] = _("　");
 static const u8 sUnusedText_Terminating[] = _("しゅうりょうまちです　　　");
 static const u8 sUnusedText_LinkPartnerNotFound[] = _("あいてがみつからないようです\nもういちどやりなおしてください\p");
+
 static const u8 sText_BerryBlenderStart[] = _("きのみブレンダーを　きどうします\pバッグから　きのみブレンダーに　いれる\nきのみを　えらんでください\p");
-static const u8 sText_Cool[] = _("カッコイ");
-static const u8 sText_Cute[] = _("カワイイ");
-static const u8 sText_Beautiful[] = _("ウツクシ");
-static const u8 sText_Smart[] = _("カシコイ");
-static const u8 sText_Tough[] = _("タクマシ");
+static const u8 sUnusedText_Cool[] = _("カッコイ");
+static const u8 sUnusedText_Cute[] = _("カワイイ");
+static const u8 sUnusedText_Beautiful[] = _("ウツクシ");
+static const u8 sUnusedText_Smart[] = _("カシコイ");
+static const u8 sUnusedText_Tough[] = _("タクマシ");
 static const u8 sText_NewParagraph[] = _("\p");
 static const u8 sText_WasMade[] = _("　ができた！");
-static const u8 sText_LegacyName1[10] = _("てつじ");
-static const u8 sText_LegacyName2[10] = _("あきと");
-static const u8 sText_LegacyName3[10] = _("シゲル");
-static const u8 sText_LegacyName4[10] = _("ヨシノリ");
-static const u8 sText_PokLabel2[6] = _("2Pok");
-static const u8 sText_PokLabel3[6] = _("3Pok");
-static const u8 sText_PokLabel4[6] = _("4Pok");
-static const u8 sText_PlayerLabel1[4] = _("1P");
-static const u8 sText_PlayerLabel2[4] = _("2P");
-static const u8 sText_PlayerLabel3[4] = _("3P");
-static const u8 sText_PlayerLabel4[4] = _("4P");
-static const u8 sBlenderOpponentsNames[][6] =
+
+static const u8 sUnusedText_LegacyName1[10] = _("てつじ");
+static const u8 sUnusedText_LegacyName2[10] = _("あきと");
+static const u8 sUnusedText_LegacyName3[10] = _("シゲル");
+static const u8 sUnusedText_LegacyName4[10] = _("ヨシノリ");
+static const u8 sUnusedText_PokLabel2[6] = _("2Pok");
+static const u8 sUnusedText_PokLabel3[6] = _("3Pok");
+static const u8 sUnusedText_PokLabel4[6] = _("4Pok");
+static const u8 sUnusedText_PlayerLabel1[4] = _("1P");
+static const u8 sUnusedText_PlayerLabel2[4] = _("2P");
+static const u8 sUnusedText_PlayerLabel3[4] = _("3P");
+static const u8 sUnusedText_PlayerLabel4[4] = _("4P");
+
+static const u8 sBlenderOpponentsNames[][TRAINER_NAME_LENGTH + 1] =
 {
     [BLENDER_MISTER] = _("おじさん"),
     [BLENDER_LADDIE] = _("おとこのこ"),
@@ -324,7 +327,7 @@ static const u8 sText_Space[] = _("　");
 static const u8 sText_Ranking[] = _("ランキング");
 static const u8 sText_TheLevelIs[] = _("レベル");
 static const u8 sText_TheFeelIs[] = _("で　なめらかさは");
-static const u8 sText_Dot2[4] = _("だ");
+static const u8 sText_FeelEnding[4] = _("だ");
 
 static const struct BgTemplate sBgTemplates[3] =
 {
@@ -948,6 +951,7 @@ static const u8 sJPText_Flavors[][5] = {_("からい"), _("しぶい"), _("あ�
 static const u8 sResultsStartRow[] = {6, 6, 6, 6, 5};
 static const u8 sResultsRowSpacing[] = {3, 3, 3, 2, 2};
 static const u8 sRankingRowSpacing[] = {3, 3, 3, 3, 2};
+
 const u8 gText_BlenderMaxSpeedRecord[] = _("きのみブレンダー\nさいこうそくど　ランキング！");
 const u8 gText_234Players[] = _("ふたり\nさんにん\nよにん");
 
@@ -3617,7 +3621,7 @@ static void PrintMadePokeblockString(struct Pokeblock *pokeblock, u8 *dst)
     ConvertIntToDecimalStringN(text, feel, STR_CONV_MODE_LEFT_ALIGN, 3);
     StringAppend(dst, text);
 
-    StringAppend(dst, sText_Dot2);
+    StringAppend(dst, sText_FeelEnding);
     StringAppend(dst, sText_NewParagraph);
 }
 
