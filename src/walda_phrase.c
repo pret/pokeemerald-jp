@@ -1,11 +1,10 @@
 #include "global.h"
-#include "strings.h"
 #include "walda_phrase.h"
-#include "constants/characters.h"
 #include "string_util.h"
 #include "event_data.h"
 #include "naming_screen.h"
 #include "main.h"
+#include "text.h"
 #include "new_game.h"
 #include "overworld.h"
 #include "pokemon_storage_system.h"
@@ -20,6 +19,10 @@ static bool32 TryCalculateWallpaper(u16 *, u16 *, u8 *, u8 *, u16, const u8 *);
 static void SetWallpaperDataFromLetter(u8 *, const u8 *, u32, u32, u32);
 static void RotateWallpaperDataLeft(u8 *, u32, u32);
 static void MaskWallpaperData(u8 *, u32, u8);
+
+// JP uses a 12-letter phrase.  Each letter contributes 6 bits, so the whole
+// phrase exactly fills the 9-byte (72-bit) wallpaper data array.
+#define BITS_PER_LETTER 6
 
 enum
 {
@@ -101,10 +104,6 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
     return (bool8)gSpecialVar_Result;
 }
 
-// JP uses a 12-letter phrase.  Each letter contributes 6 bits, so the whole
-// phrase exactly fills the 9-byte (72-bit) wallpaper data array.
-#define BITS_PER_LETTER 6
-
 // Attempts to generate a wallpaper based on the given trainer id and phrase.
 // Returns TRUE if successful and sets the wallpaper results to the given pointers.
 // Returns FALSE if no wallpaper was generated (Walda "didn't like" the phrase).
@@ -120,13 +119,12 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
 #define TID_CHECK_LO data[7]
 #define KEY          data[8]
 #define NUM_WALLPAPER_DATA_BYTES 9
-#define TO_BIT_OFFSET(i)  (2 + (8 * (i)))
-
+#define TO_BIT_OFFSET(i)  (2 + (8 * (i))) // Convert a position in the phrase to a bit number into the wallpaper data array
 static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *iconId, u8 *patternId, u16 trainerId, const u8 *phrase)
 {
+    s32 i;
     u8 data[NUM_WALLPAPER_DATA_BYTES];
     u8 charsByTableId[WALDA_PHRASE_LENGTH];
-    s32 i;
 
     // Reject any phrase that does not use the full length
     if (StringLength(phrase) != WALDA_PHRASE_LENGTH)

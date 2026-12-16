@@ -11,7 +11,6 @@
 #include "move_relearner.h"
 #include "palette.h"
 #include "player_pc.h"
-#include "pokemon.h"
 #include "pokemon_summary_screen.h"
 #include "pokemon_storage_system.h"
 #include "scanline_effect.h"
@@ -291,14 +290,14 @@ static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
 static const struct SpriteSheet sConditionMonPicSheetDescriptor =
 {
     .data = NULL,
-    .size = 0x800,
-    .tag = 100,
+    .size = MON_PIC_SIZE,
+    .tag = TAG_CONDITION_MON,
 };
 
 static const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
 {
-    .tileTag = 100,
-    .paletteTag = 100,
+    .tileTag = TAG_CONDITION_MON,
+    .paletteTag = TAG_CONDITION_MON,
     .oam = &sOam_ConditionMonPic,
     .anims = gDummySpriteAnimTable,
     .images = NULL,
@@ -309,28 +308,28 @@ static const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
 static const struct SpritePalette sConditionMonPicPalDescriptor =
 {
     .data = NULL,
-    .tag = 100,
+    .tag = TAG_CONDITION_MON,
 };
 
 static const struct SpriteSheet sConditionSelectionIconsSheets[] =
 {
-    {sConditionPokeball_Gfx, 0x100, 101},
-    {sConditionPokeballPlaceholder_Gfx, 0x20, 103},
-    {gPokenavConditionCancel_Gfx, 0x100, 102},
+    {sConditionPokeball_Gfx, 0x100, TAG_CONDITION_BALL},
+    {sConditionPokeballPlaceholder_Gfx, 0x20, TAG_CONDITION_BALL_PLACEHOLDER},
+    {gPokenavConditionCancel_Gfx, 0x100, TAG_CONDITION_CANCEL},
     {},
 };
 
 static const struct SpritePalette sConditionSelectionIconsPals[] =
 {
-    {gPokenavConditionCancel_Pal, 101},
-    {gPokenavConditionCancel_Pal + 16, 102},
+    {gPokenavConditionCancel_Pal, TAG_CONDITION_BALL},
+    {gPokenavConditionCancel_Pal + 16, TAG_CONDITION_CANCEL},
     {},
 };
 
 static const struct SpriteTemplate sConditionSelectionIconsTemplate =
 {
-    .tileTag = 101,
-    .paletteTag = 101,
+    .tileTag = TAG_CONDITION_BALL,
+    .paletteTag = TAG_CONDITION_BALL,
     .oam = &sOam_ConditionSelectionIcon,
     .anims = sAnims_ConditionSelectionIcon,
     .images = NULL,
@@ -342,13 +341,13 @@ static const struct SpriteSheet sConditionSparkleSheetDescriptor =
 {
     .data = sConditionSparkle_Pal,
     .size = 0x380,
-    .tag = 104,
+    .tag = TAG_CONDITION_SPARKLE,
 };
 
 static const struct SpritePalette sConditionSparklePalDescriptor =
 {
     .data = sConditionSparkle_Gfx,
-    .tag = 104,
+    .tag = TAG_CONDITION_SPARKLE,
 };
 
 static const struct OamData sOam_ConditionSparkle =
@@ -388,8 +387,8 @@ static const union AnimCmd *const sAnims_ConditionSparkle[] =
 
 static const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
 {
-    .tileTag = 104,
-    .paletteTag = 104,
+    .tileTag = TAG_CONDITION_SPARKLE,
+    .paletteTag = TAG_CONDITION_SPARKLE,
     .oam = &sOam_ConditionSparkle,
     .anims = sAnims_ConditionSparkle,
     .images = NULL,
@@ -1299,19 +1298,20 @@ void LoadConditionMonPicTemplate(struct SpriteSheet *sheet, struct SpriteTemplat
 void LoadConditionSelectionIcons(struct SpriteSheet *sheets, struct SpriteTemplate *template, struct SpritePalette *pals)
 {
     u8 i;
-    struct SpriteSheet dataSheets[4];
-    struct SpritePalette dataPals[3];
+    struct SpriteSheet dataSheets[ARRAY_COUNT(sConditionSelectionIconsSheets)];
+    struct SpritePalette dataPals[ARRAY_COUNT(sConditionSelectionIconsPals)];
     struct SpriteTemplate dataTemplate;
 
     memcpy(dataSheets, sConditionSelectionIconsSheets, sizeof(dataSheets));
     memcpy(dataPals, sConditionSelectionIconsPals, sizeof(dataPals));
     dataTemplate = sConditionSelectionIconsTemplate;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < ARRAY_COUNT(dataSheets); i++)
         *(sheets++) = dataSheets[i];
 
     *template = dataTemplate;
-    for (i = 0; i < 3; i++)
+
+    for (i = 0; i < ARRAY_COUNT(dataPals); i++)
         *(pals++) = dataPals[i];
 }
 
