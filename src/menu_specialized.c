@@ -188,247 +188,6 @@ static const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
     .cursorKind = CURSOR_BLACK_ARROW
 };
 
-static const u16 sUnusedPokenavIcon_Pal[] = INCGFX_U16("graphics/pokenav/unused/icon.pal", ".gbapal");
-static const u32 sUnusedPokenavIcon_Gfx[] = INCGFX_U32("graphics/pokenav/unused/icon.png", ".4bpp.lz");
-static const u16 sUnusedPokenavMenuOptions_Pal[] = INCGFX_U16("graphics/pokenav/unused/menu_options.pal", ".gbapal", "-num_colors 32");
-static const u32 sUnusedPokenavMenuOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/menu_options.png", ".4bpp.lz");
-static const u16 sUnusedPokenavConditionMenu_Pal[] = INCGFX_U16("graphics/pokenav/unused/condition_menu.pal", ".gbapal");
-static const u32 sUnusedPokenavConditionMenu_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_menu.png", ".4bpp.lz");
-// JP retains bit 15 in three palette colors.
-static const u16 sUnusedPokenavConditionSearch_Pal[] =
-{
-    RGB(0, 28, 0) | RGB_ALPHA, RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(31, 18, 11),
-    RGB(31, 8, 4), RGB(22, 0, 0), RGB(24, 22, 31), RGB(13, 10, 27),
-    RGB(10, 8, 20), RGB(31, 21, 20), RGB(30, 13, 13), RGB(25, 9, 8),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(30, 24, 6), RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(18, 31, 12),
-    RGB(4, 24, 13), RGB(9, 17, 7), RGB(30, 24, 6), RGB(31, 29, 12),
-    RGB(28, 18, 0), RGB(25, 25, 24), RGB(19, 19, 19), RGB(15, 15, 16),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
-static const u32 sUnusedPokenavConditionSearch_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_search.png", ".4bpp.lz");
-static const u16 sUnusedPokenavHeaders_Pal[] = INCGFX_U16("graphics/pokenav/unused/headers.pal", ".gbapal", "-num_colors 32");
-static const u32 sUnusedPokenavMainMenuHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/main_menu_header.png", ".4bpp.lz");
-static const u32 sUnusedPokenavConditionHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_header.png", ".4bpp.lz");
-static const u32 sUnusedPokenavRibbonsHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons_header.png", ".4bpp.lz");
-static const u32 sUnusedPokenavTrainersEyesHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/trainers_eyes_header.png", ".4bpp.lz");
-static const u32 sUnusedPokenavHoennMapHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/hoenn_map_header.png", ".4bpp.lz");
-static const u32 sUnusedPokenavConditionOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options.png", ".4bpp.lz");
-static const u32 sUnusedPokenavConditionOptionsAlt_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options_alt.png", ".4bpp.lz");
-const u16 gPokenavConditionCancel_Pal[] = INCGFX_U16("graphics/pokenav/condition/cancel.pal", ".gbapal");
-
-static const u32 sConditionPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball.png", ".4bpp");
-static const u32 sConditionPokeballPlaceholder_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball_placeholder.png", ".4bpp");
-
-const u8 gPokenavConditionCancel_Gfx[] = INCGFX_U8("graphics/pokenav/condition/cancel.png", ".4bpp");
-
-static const u16 sConditionSparkle_Gfx[] = INCGFX_U16("graphics/pokenav/condition/sparkle.png", ".gbapal");
-static const u32 sConditionSparkle_Pal[] = INCGFX_U32("graphics/pokenav/condition/sparkle.png", ".4bpp");
-
-static const u16 sUnusedPokenavArrows_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows.pal", ".gbapal");
-static const u16 sUnusedPokenavArrowsAlternate_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows_alternate.pal", ".gbapal");
-static const u32 sUnusedPokenavArrows_Gfx[] = INCGFX_U32("graphics/pokenav/unused/arrows.png", ".4bpp");
-static const u16 sUnusedPokenavRibbonFrame_Pal[] = INCGFX_U16("graphics/pokenav/unused/ribbon_frame.pal", ".gbapal");
-static const u32 sUnusedPokenavRibbonFrame_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbon_frame.png", ".4bpp");
-static const u32 sUnusedPokenavRibbons_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons.png", ".4bpp.lz");
-static const u16 sUnusedPokenavBlueLight_Pal[] = INCGFX_U16("graphics/pokenav/unused/blue_light.pal", ".gbapal");
-static const u32 sUnusedPokenavBlueLight_Gfx[] = INCGFX_U32("graphics/pokenav/unused/blue_light.png", ".4bpp");
-static const u16 sUnusedPokenavTrainersEyes_Pal[] = INCGFX_U16("graphics/pokenav/unused/trainers_eyes.pal", ".gbapal");
-
-static const struct OamData sOam_ConditionMonPic =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x64),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x64),
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const struct OamData sOam_ConditionSelectionIcon =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AnimCmd sAnim_ConditionSelectionIcon_Selected[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[] =
-{
-    ANIMCMD_FRAME(4, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
-{
-    sAnim_ConditionSelectionIcon_Selected,
-    sAnim_ConditionSelectionIcon_Unselected,
-};
-
-static const struct SpriteSheet sConditionMonPicSheetDescriptor =
-{
-    .data = NULL,
-    .size = MON_PIC_SIZE,
-    .tag = TAG_CONDITION_MON,
-};
-
-static const struct SpriteTemplate sConditionMonPicTemplateDescriptor =
-{
-    .tileTag = TAG_CONDITION_MON,
-    .paletteTag = TAG_CONDITION_MON,
-    .oam = &sOam_ConditionMonPic,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct SpritePalette sConditionMonPicPalDescriptor =
-{
-    .data = NULL,
-    .tag = TAG_CONDITION_MON,
-};
-
-static const struct SpriteSheet sConditionSelectionIconsSheets[] =
-{
-    {sConditionPokeball_Gfx, 0x100, TAG_CONDITION_BALL},
-    {sConditionPokeballPlaceholder_Gfx, 0x20, TAG_CONDITION_BALL_PLACEHOLDER},
-    {gPokenavConditionCancel_Gfx, 0x100, TAG_CONDITION_CANCEL},
-    {},
-};
-
-static const struct SpritePalette sConditionSelectionIconsPals[] =
-{
-    {gPokenavConditionCancel_Pal, TAG_CONDITION_BALL},
-    {gPokenavConditionCancel_Pal + 16, TAG_CONDITION_CANCEL},
-    {},
-};
-
-static const struct SpriteTemplate sConditionSelectionIconsTemplate =
-{
-    .tileTag = TAG_CONDITION_BALL,
-    .paletteTag = TAG_CONDITION_BALL,
-    .oam = &sOam_ConditionSelectionIcon,
-    .anims = sAnims_ConditionSelectionIcon,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct SpriteSheet sConditionSparkleSheetDescriptor =
-{
-    .data = sConditionSparkle_Pal,
-    .size = 0x380,
-    .tag = TAG_CONDITION_SPARKLE,
-};
-
-static const struct SpritePalette sConditionSparklePalDescriptor =
-{
-    .data = sConditionSparkle_Gfx,
-    .tag = TAG_CONDITION_SPARKLE,
-};
-
-static const struct OamData sOam_ConditionSparkle =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .size = SPRITE_SIZE(16x16),
-    .priority = 0,
-};
-
-static const union AnimCmd sAnim_ConditionSparkle[] =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_FRAME(4, 5),
-    ANIMCMD_FRAME(8, 5),
-    ANIMCMD_FRAME(12, 5),
-    ANIMCMD_FRAME(16, 5),
-    ANIMCMD_FRAME(20, 5),
-    ANIMCMD_FRAME(24, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_ConditionSparkle[] =
-{
-    &sAnim_ConditionSparkle[0], // Only this entry is used
-    &sAnim_ConditionSparkle[2],
-    &sAnim_ConditionSparkle[4],
-    &sAnim_ConditionSparkle[6],
-    &sAnim_ConditionSparkle[8], // Here below OOB, will crash if used
-    &sAnim_ConditionSparkle[10],
-    &sAnim_ConditionSparkle[12],
-};
-
-static const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
-{
-    .tileTag = TAG_CONDITION_SPARKLE,
-    .paletteTag = TAG_CONDITION_SPARKLE,
-    .oam = &sOam_ConditionSparkle,
-    .anims = sAnims_ConditionSparkle,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_ConditionSparkle,
-};
-
-static const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
-{
-    {  0,  -35},
-    { 20,  -28},
-    { 33,  -10},
-    { 33,   10},
-    { 20,   28},
-    {  0,   35},
-    {-20,   28},
-    {-33,   10},
-    {-33,  -10},
-    {-20,  -28},
-};
-
-const u8 gText_MaxHP[] = _("さいだいHP");
-const u8 gText_Attack[] = _("こうげき");
-const u8 gText_Defense[] = _("ぼうぎょ");
-const u8 gText_Speed[] = _("すばやさ");
-const u8 gText_SpAtk[] = _("とくこう");
-const u8 gText_SpDef[] = _("とくぼう");
-const u8 gText_Plus[] = _("{PLUS}");
-const u8 gText_Dash[] = _("ー");
-
-static const u8 *const sLvlUpStatStrings[] =
-{
-    gText_MaxHP,
-    gText_Attack,
-    gText_Defense,
-    gText_SpAtk,
-    gText_SpDef,
-    gText_Speed
-};
-
 //--------------
 // Mailbox menu
 //--------------
@@ -1281,30 +1040,158 @@ bool8 ConditionMenu_UpdateMonExit(struct ConditionGraph *graph, s16 *x)
     return (graphUpdating || monUpdating);
 }
 
+static const u16 sUnusedPokenavIcon_Pal[] = INCGFX_U16("graphics/pokenav/unused/icon.pal", ".gbapal");
+static const u32 sUnusedPokenavIcon_Gfx[] = INCGFX_U32("graphics/pokenav/unused/icon.png", ".4bpp.lz");
+static const u16 sUnusedPokenavMenuOptions_Pal[] = INCGFX_U16("graphics/pokenav/unused/menu_options.pal", ".gbapal", "-num_colors 32");
+static const u32 sUnusedPokenavMenuOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/menu_options.png", ".4bpp.lz");
+static const u16 sUnusedPokenavConditionMenu_Pal[] = INCGFX_U16("graphics/pokenav/unused/condition_menu.pal", ".gbapal");
+static const u32 sUnusedPokenavConditionMenu_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_menu.png", ".4bpp.lz");
+// JP retains bit 15 in three palette colors.
+static const u16 sUnusedPokenavConditionSearch_Pal[] =
+{
+    RGB(0, 28, 0) | RGB_ALPHA, RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(31, 18, 11),
+    RGB(31, 8, 4), RGB(22, 0, 0), RGB(24, 22, 31), RGB(13, 10, 27),
+    RGB(10, 8, 20), RGB(31, 21, 20), RGB(30, 13, 13), RGB(25, 9, 8),
+    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
+    RGB(30, 24, 6), RGB(31, 31, 31) | RGB_ALPHA, RGB(10, 10, 9), RGB(18, 31, 12),
+    RGB(4, 24, 13), RGB(9, 17, 7), RGB(30, 24, 6), RGB(31, 29, 12),
+    RGB(28, 18, 0), RGB(25, 25, 24), RGB(19, 19, 19), RGB(15, 15, 16),
+    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
+};
+static const u32 sUnusedPokenavConditionSearch_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_search.png", ".4bpp.lz");
+static const u16 sUnusedPokenavHeaders_Pal[] = INCGFX_U16("graphics/pokenav/unused/headers.pal", ".gbapal", "-num_colors 32");
+static const u32 sUnusedPokenavMainMenuHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/main_menu_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavRibbonsHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavTrainersEyesHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/trainers_eyes_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavHoennMapHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/hoenn_map_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionOptionsAlt_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options_alt.png", ".4bpp.lz");
+const u16 gPokenavConditionCancel_Pal[] = INCGFX_U16("graphics/pokenav/condition/cancel.pal", ".gbapal");
+
+static const u32 sConditionPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball.png", ".4bpp");
+static const u32 sConditionPokeballPlaceholder_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball_placeholder.png", ".4bpp");
+
+const u8 gPokenavConditionCancel_Gfx[] = INCGFX_U8("graphics/pokenav/condition/cancel.png", ".4bpp");
+
+static const u16 sConditionSparkle_Gfx[] = INCGFX_U16("graphics/pokenav/condition/sparkle.png", ".gbapal");
+static const u32 sConditionSparkle_Pal[] = INCGFX_U32("graphics/pokenav/condition/sparkle.png", ".4bpp");
+
+static const u16 sUnusedPokenavArrows_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows.pal", ".gbapal");
+static const u16 sUnusedPokenavArrowsAlternate_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows_alternate.pal", ".gbapal");
+static const u32 sUnusedPokenavArrows_Gfx[] = INCGFX_U32("graphics/pokenav/unused/arrows.png", ".4bpp");
+static const u16 sUnusedPokenavRibbonFrame_Pal[] = INCGFX_U16("graphics/pokenav/unused/ribbon_frame.pal", ".gbapal");
+static const u32 sUnusedPokenavRibbonFrame_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbon_frame.png", ".4bpp");
+static const u32 sUnusedPokenavRibbons_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons.png", ".4bpp.lz");
+static const u16 sUnusedPokenavBlueLight_Pal[] = INCGFX_U16("graphics/pokenav/unused/blue_light.pal", ".gbapal");
+static const u32 sUnusedPokenavBlueLight_Gfx[] = INCGFX_U32("graphics/pokenav/unused/blue_light.png", ".4bpp");
+static const u16 sUnusedPokenavTrainersEyes_Pal[] = INCGFX_U16("graphics/pokenav/unused/trainers_eyes.pal", ".gbapal");
+
+static const struct OamData sOam_ConditionMonPic =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOam_ConditionSelectionIcon =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnim_ConditionSelectionIcon_Selected[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[] =
+{
+    ANIMCMD_FRAME(4, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
+{
+    [CONDITION_ICON_SELECTED] = sAnim_ConditionSelectionIcon_Selected,
+    [CONDITION_ICON_UNSELECTED] = sAnim_ConditionSelectionIcon_Unselected
+};
+
 // Just loads the generic data, up to the caller to load the actual sheet/pal for the specific mon
-// Keep the JP descriptor layout.
 void LoadConditionMonPicTemplate(struct SpriteSheet *sheet, struct SpriteTemplate *template, struct SpritePalette *pal)
 {
-    struct SpriteSheet dataSheet = sConditionMonPicSheetDescriptor;
-    struct SpriteTemplate dataTemplate = sConditionMonPicTemplateDescriptor;
-    struct SpritePalette dataPal = sConditionMonPicPalDescriptor;
+    struct SpriteSheet dataSheet = {NULL, MON_PIC_SIZE, TAG_CONDITION_MON};
+
+    struct SpriteTemplate dataTemplate =
+    {
+        .tileTag = TAG_CONDITION_MON,
+        .paletteTag = TAG_CONDITION_MON,
+        .oam = &sOam_ConditionMonPic,
+        .anims = gDummySpriteAnimTable,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    };
+
+    struct SpritePalette dataPal = {NULL, TAG_CONDITION_MON};
 
     *sheet = dataSheet;
     *template = dataTemplate;
     *pal = dataPal;
 }
 
-// Keep the JP descriptor layout.
 void LoadConditionSelectionIcons(struct SpriteSheet *sheets, struct SpriteTemplate *template, struct SpritePalette *pals)
 {
     u8 i;
-    struct SpriteSheet dataSheets[ARRAY_COUNT(sConditionSelectionIconsSheets)];
-    struct SpritePalette dataPals[ARRAY_COUNT(sConditionSelectionIconsPals)];
-    struct SpriteTemplate dataTemplate;
 
-    memcpy(dataSheets, sConditionSelectionIconsSheets, sizeof(dataSheets));
-    memcpy(dataPals, sConditionSelectionIconsPals, sizeof(dataPals));
-    dataTemplate = sConditionSelectionIconsTemplate;
+    struct SpriteSheet dataSheets[] =
+    {
+        {sConditionPokeball_Gfx, 0x100, TAG_CONDITION_BALL},
+        {sConditionPokeballPlaceholder_Gfx, 0x20, TAG_CONDITION_BALL_PLACEHOLDER},
+        {gPokenavConditionCancel_Gfx, 0x100, TAG_CONDITION_CANCEL},
+        {},
+    };
+
+    struct SpritePalette dataPals[] =
+    {
+        {gPokenavConditionCancel_Pal, TAG_CONDITION_BALL},
+        {gPokenavConditionCancel_Pal + 16, TAG_CONDITION_CANCEL},
+        {},
+    };
+
+    // Tag is overwritten for the other selection icons
+    struct SpriteTemplate dataTemplate =
+    {
+        .tileTag = TAG_CONDITION_BALL,
+        .paletteTag = TAG_CONDITION_BALL,
+        .oam = &sOam_ConditionSelectionIcon,
+        .anims = sAnims_ConditionSelectionIcon,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    };
 
     for (i = 0; i < ARRAY_COUNT(dataSheets); i++)
         *(sheets++) = dataSheets[i];
@@ -1322,11 +1209,10 @@ void LoadConditionSelectionIcons(struct SpriteSheet *sheets, struct SpriteTempla
 #define sMonSpriteId         data[4]
 #define sNextSparkleSpriteId data[5]
 
-// Keep the JP descriptor layout.
 void LoadConditionSparkle(struct SpriteSheet *sheet, struct SpritePalette *pal)
 {
-    struct SpriteSheet dataSheet = sConditionSparkleSheetDescriptor;
-    struct SpritePalette dataPal = sConditionSparklePalDescriptor;
+    struct SpriteSheet dataSheet = {sConditionSparkle_Pal, 0x380, TAG_CONDITION_SPARKLE};
+    struct SpritePalette dataPal = {sConditionSparkle_Gfx, TAG_CONDITION_SPARKLE};
 
     *sheet = dataSheet;
     *pal = dataPal;
@@ -1349,6 +1235,66 @@ static void SpriteCB_ConditionSparkle_WaitForAllAnim(struct Sprite *sprite)
         sprite->callback = SpriteCB_ConditionSparkle_DoNextAfterDelay;
     }
 }
+
+static const struct OamData sOam_ConditionSparkle =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .size = SPRITE_SIZE(16x16),
+    .priority = 0,
+};
+
+static const union AnimCmd sAnim_ConditionSparkle[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_FRAME(4, 5),
+    ANIMCMD_FRAME(8, 5),
+    ANIMCMD_FRAME(12, 5),
+    ANIMCMD_FRAME(16, 5),
+    ANIMCMD_FRAME(20, 5),
+    ANIMCMD_FRAME(24, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_ConditionSparkle[] =
+{
+    &sAnim_ConditionSparkle[0], // Only this entry is used
+    &sAnim_ConditionSparkle[2],
+    &sAnim_ConditionSparkle[4],
+    &sAnim_ConditionSparkle[6],
+    &sAnim_ConditionSparkle[8], // Here below OOB, will crash if used
+    &sAnim_ConditionSparkle[10],
+    &sAnim_ConditionSparkle[12],
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
+{
+    .tileTag = TAG_CONDITION_SPARKLE,
+    .paletteTag = TAG_CONDITION_SPARKLE,
+    .oam = &sOam_ConditionSparkle,
+    .anims = sAnims_ConditionSparkle,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_ConditionSparkle,
+};
+
+static const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
+{
+    {  0,  -35},
+    { 20,  -28},
+    { 33,  -10},
+    { 33,   10},
+    { 20,   28},
+    {  0,   35},
+    {-20,   28},
+    {-33,   10},
+    {-33,  -10},
+    {-20,  -28},
+};
 
 static void SetConditionSparklePosition(struct Sprite *sprite)
 {
@@ -1522,6 +1468,25 @@ static void ShowAllConditionSparkles(struct Sprite *sprite)
 #undef sMonSpriteId
 #undef sNextSparkleSpriteId
 
+const u8 gText_MaxHP[] = _("さいだいHP");
+const u8 gText_Attack[] = _("こうげき");
+const u8 gText_Defense[] = _("ぼうぎょ");
+const u8 gText_Speed[] = _("すばやさ");
+const u8 gText_SpAtk[] = _("とくこう");
+const u8 gText_SpDef[] = _("とくぼう");
+const u8 gText_Plus[] = _("{PLUS}");
+const u8 gText_Dash[] = _("ー");
+
+static const u8 *const sLvlUpStatStrings[NUM_STATS] =
+{
+    gText_MaxHP,
+    gText_Attack,
+    gText_Defense,
+    gText_SpAtk,
+    gText_SpDef,
+    gText_Speed
+};
+
 void DrawLevelUpWindowPg1(u16 windowId, u16 *statsBefore, u16 *statsAfter, u8 bgClr, u8 fgClr, u8 shadowClr)
 {
     u16 i, x;
@@ -1617,10 +1582,9 @@ void DrawLevelUpWindowPg2(u16 windowId, u16 *currStats, u8 bgClr, u8 fgClr, u8 s
                                      TEXT_SKIP_DRAW,
                                      sLvlUpStatStrings[i]);
 
-        x += 54;
         AddTextPrinterParameterized3(windowId,
                                      FONT_NORMAL,
-                                     x,
+                                     54 + x,
                                      15 * i,
                                      color,
                                      TEXT_SKIP_DRAW,
