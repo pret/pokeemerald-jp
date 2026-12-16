@@ -785,17 +785,18 @@ static void Task_TitleScreenPhase2(u8 taskId)
         gTasks[taskId].tBg2Y++;
 
     // Slide Pokémon logo up and left
-    // Keep each full coordinate live across both register writes in agbcc.
-    pos = gTasks[taskId].tBg2X * 256;
-    SetGpuReg(REG_OFFSET_BG2X_L, pos);
-    asm("" : "+r"(pos));
-    SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
-    asm volatile("" : : "r"(pos));
-    pos = gTasks[taskId].tBg2Y * 256;
-    SetGpuReg(REG_OFFSET_BG2Y_L, pos);
-    asm("" : "+r"(pos));
-    SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
-    asm volatile("" : : "r"(pos));
+    do
+    {
+        pos = gTasks[taskId].tBg2X * 256;
+        SetGpuReg(REG_OFFSET_BG2X_L, pos);
+        SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
+    } while (0);
+    do
+    {
+        pos = gTasks[taskId].tBg2Y * 256;
+        SetGpuReg(REG_OFFSET_BG2Y_L, pos);
+        SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
+    } while (0);
 
     gTasks[taskId].data[5] = 15; // Unused
     gTasks[taskId].data[6] = 6;  // Unused

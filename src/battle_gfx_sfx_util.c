@@ -1032,7 +1032,7 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
     u8 position;
     s32 i;
     u16 palOffset;
-    register u32 palBase asm("r6");
+    u32 palBase;
     void **sprites;
     void *volatile *slot;
     register const u32 *pal asm("r0");
@@ -1055,7 +1055,6 @@ void BattleLoadSubstituteOrMonSpriteGfx(u8 battler, bool8 loadMonSprite)
         i = 1;
         palBase = PLTT_ID(battler);
         sprites = gMonSpritesGfxPtr->sprites.ptr;
-        asm volatile("" : : "r"(battler));
         slot = sprites + position;
         for (; i < 4; i++)
         {

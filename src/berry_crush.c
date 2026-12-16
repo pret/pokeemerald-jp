@@ -1706,8 +1706,6 @@ static void PrintCrushingResults(struct BerryCrushGame *game)
     AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, y, sTextColorTable[COLORID_GRAY], 0, gText_TimesPerSec);
 
     // Print pressing speed value
-    // Keep the loop index live across the text printer calls in agbcc.
-    asm volatile("" : : : "r5");
     for (; i < 8; i++)
         if (((u8)game->pressingSpeed >> (7 - i)) & 1)
             pressingSpeedFrac += *(i + sPressingSpeedConversionTable); // It's accessed in a different way here for unknown reason

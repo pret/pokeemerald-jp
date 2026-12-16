@@ -6644,26 +6644,27 @@ static void Cmd_trymirrormove(void)
     u16 move;
     u16 validMoves[MAX_BATTLERS_COUNT];
 
-    for (i = 0; i < (MAX_BATTLERS_COUNT - 1); i++) // -1 to exclude the user
-        validMoves[i] = MOVE_NONE;
-
-    for (validMovesCount = 0, i = 0; i < gBattlersCount; i++)
+    do
     {
-        if (i != gBattlerAttacker)
-        {
-            move = T1_READ_16(i * 2 + gBattlerAttacker * 8 + gBattleStruct->lastTakenMoveFrom);
+        for (i = 0; i < (MAX_BATTLERS_COUNT - 1); i++) // -1 to exclude the user
+            validMoves[i] = MOVE_NONE;
 
-            if (move != MOVE_NONE && move != MOVE_UNAVAILABLE)
+        for (validMovesCount = 0, i = 0; i < gBattlersCount; i++)
+        {
+            if (i != gBattlerAttacker)
             {
-                validMoves[validMovesCount] = move;
-                validMovesCount++;
+                move = T1_READ_16(i * 2 + gBattlerAttacker * 8 + gBattleStruct->lastTakenMoveFrom);
+
+                if (move != MOVE_NONE && move != MOVE_UNAVAILABLE)
+                {
+                    validMoves[validMovesCount] = move;
+                    validMovesCount++;
+                }
             }
         }
-    }
 
-    // Keep the address of gBattleStruct live across the loop in agbcc.
-    asm volatile("" : : "r"(&gBattleStruct));
-    move = T1_READ_16(gBattleStruct->lastTakenMove + gBattlerAttacker * 2);
+        move = T1_READ_16(gBattleStruct->lastTakenMove + gBattlerAttacker * 2);
+    } while (0);
 
     if (move != MOVE_NONE && move != MOVE_UNAVAILABLE)
     {
