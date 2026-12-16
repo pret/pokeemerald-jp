@@ -189,14 +189,14 @@ static const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
     .cursorKind = CURSOR_BLACK_ARROW
 };
 
-static const u16 sUnusedJpMenuSpecializedPal01[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_01.pal", ".gbapal");
-static const u32 sUnusedJpMenuSpecializedTiles01[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_01.png", ".4bpp.lz");
-static const u16 sUnusedJpMenuSpecializedPal02[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_02.pal", ".gbapal", "-num_colors 32");
-static const u32 sUnusedJpMenuSpecializedTiles02[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_02.png", ".4bpp.lz");
-static const u16 sUnusedJpMenuSpecializedPal03[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_03.pal", ".gbapal");
-static const u32 sUnusedJpMenuSpecializedTiles03[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_03.png", ".4bpp.lz");
+static const u16 sUnusedPokenavIcon_Pal[] = INCGFX_U16("graphics/pokenav/unused/icon.pal", ".gbapal");
+static const u32 sUnusedPokenavIcon_Gfx[] = INCGFX_U32("graphics/pokenav/unused/icon.png", ".4bpp.lz");
+static const u16 sUnusedPokenavMenuOptions_Pal[] = INCGFX_U16("graphics/pokenav/unused/menu_options.pal", ".gbapal", "-num_colors 32");
+static const u32 sUnusedPokenavMenuOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/menu_options.png", ".4bpp.lz");
+static const u16 sUnusedPokenavConditionMenu_Pal[] = INCGFX_U16("graphics/pokenav/unused/condition_menu.pal", ".gbapal");
+static const u32 sUnusedPokenavConditionMenu_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_menu.png", ".4bpp.lz");
 // JP retains bit 15 in three palette colors.
-static const u16 sUnusedJpMenuSpecializedPal04[] =
+static const u16 sUnusedPokenavConditionSearch_Pal[] =
 {
     RGB(0, 28, 0) | 0x8000, RGB(31, 31, 31) | 0x8000, RGB(10, 10, 9), RGB(31, 18, 11),
     RGB(31, 8, 4), RGB(22, 0, 0), RGB(24, 22, 31), RGB(13, 10, 27),
@@ -207,15 +207,15 @@ static const u16 sUnusedJpMenuSpecializedPal04[] =
     RGB(28, 18, 0), RGB(25, 25, 24), RGB(19, 19, 19), RGB(15, 15, 16),
     RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
 };
-static const u32 sUnusedJpMenuSpecializedTiles04[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_04.png", ".4bpp.lz");
-static const u16 sUnusedJpMenuSpecializedPal05[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_05.pal", ".gbapal", "-num_colors 32");
-static const u32 sUnusedJpMenuSpecializedTiles05[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_05.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles06[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_06.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles07[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_07.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles08[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_08.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles09[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_09.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles10[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_10.png", ".4bpp.lz");
-static const u32 sUnusedJpMenuSpecializedTiles11[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_11.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionSearch_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_search.png", ".4bpp.lz");
+static const u16 sUnusedPokenavHeaders_Pal[] = INCGFX_U16("graphics/pokenav/unused/headers.pal", ".gbapal", "-num_colors 32");
+static const u32 sUnusedPokenavMainMenuHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/main_menu_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavRibbonsHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavTrainersEyesHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/trainers_eyes_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavHoennMapHeader_Gfx[] = INCGFX_U32("graphics/pokenav/unused/hoenn_map_header.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionOptions_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options.png", ".4bpp.lz");
+static const u32 sUnusedPokenavConditionOptionsAlt_Gfx[] = INCGFX_U32("graphics/pokenav/unused/condition_options_alt.png", ".4bpp.lz");
 const u16 gPokenavConditionCancel_Pal[] = INCGFX_U16("graphics/pokenav/condition/cancel.pal", ".gbapal");
 
 static const u32 sConditionPokeball_Gfx[] = INCGFX_U32("graphics/pokenav/condition/pokeball.png", ".4bpp");
@@ -226,15 +226,15 @@ const u8 gPokenavConditionCancel_Gfx[] = INCGFX_U8("graphics/pokenav/condition/c
 static const u16 sConditionSparkle_Gfx[] = INCGFX_U16("graphics/pokenav/condition/sparkle.png", ".gbapal");
 static const u32 sConditionSparkle_Pal[] = INCGFX_U32("graphics/pokenav/condition/sparkle.png", ".4bpp");
 
-static const u16 sUnusedJpMenuSpecializedPal06[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_06.pal", ".gbapal");
-static const u16 sUnusedJpMenuSpecializedPal07[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_07.pal", ".gbapal");
-static const u32 sUnusedJpMenuSpecializedTiles12[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_12.png", ".4bpp");
-static const u16 sUnusedJpMenuSpecializedPal08[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_08.pal", ".gbapal");
-static const u32 sUnusedJpMenuSpecializedTiles13[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_13.png", ".4bpp");
-static const u32 sUnusedJpMenuSpecializedTiles14[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_14.png", ".4bpp.lz");
-static const u16 sUnusedJpMenuSpecializedPal09[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_09.pal", ".gbapal");
-static const u32 sUnusedJpMenuSpecializedTiles15[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_15.png", ".4bpp");
-static const u16 sUnusedJpMenuSpecializedPal10[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_10.pal", ".gbapal");
+static const u16 sUnusedPokenavArrows_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows.pal", ".gbapal");
+static const u16 sUnusedPokenavArrowsAlternate_Pal[] = INCGFX_U16("graphics/pokenav/unused/arrows_alternate.pal", ".gbapal");
+static const u32 sUnusedPokenavArrows_Gfx[] = INCGFX_U32("graphics/pokenav/unused/arrows.png", ".4bpp");
+static const u16 sUnusedPokenavRibbonFrame_Pal[] = INCGFX_U16("graphics/pokenav/unused/ribbon_frame.pal", ".gbapal");
+static const u32 sUnusedPokenavRibbonFrame_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbon_frame.png", ".4bpp");
+static const u32 sUnusedPokenavRibbons_Gfx[] = INCGFX_U32("graphics/pokenav/unused/ribbons.png", ".4bpp.lz");
+static const u16 sUnusedPokenavBlueLight_Pal[] = INCGFX_U16("graphics/pokenav/unused/blue_light.pal", ".gbapal");
+static const u32 sUnusedPokenavBlueLight_Gfx[] = INCGFX_U32("graphics/pokenav/unused/blue_light.png", ".4bpp");
+static const u16 sUnusedPokenavTrainersEyes_Pal[] = INCGFX_U16("graphics/pokenav/unused/trainers_eyes.pal", ".gbapal");
 
 static const struct OamData sOam_ConditionMonPic =
 {
