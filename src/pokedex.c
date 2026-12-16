@@ -274,8 +274,8 @@ static void SpriteCB_SlideCaughtMonToCenter(struct Sprite *sprite);
 static void ResetOtherVideoRegisters(u16);
 static u8 PrintCryScreenSpeciesName(u8, u16, u8, u8);
 // The Japanese Pokédex still calls both number and category printers.
-static void UnusedPrintNum(u8, u16, u8, u8);
-static void UnusedPrintMonName(u8, const u8 *, u8, u8);
+static void PrintDexNumber(u8, u16, u8, u8);
+static void PrintDexCategoryName(u8, const u8 *, u8, u8);
 static void PrintDecimalNum(u8 windowId, u16 num, u8 left, u8 top);
 static void DrawFootprint(u8 windowId, u16 dexNum);
 static u16 CreateSizeScreenTrainerPic(u16, s16, s16, s8);
@@ -3298,16 +3298,16 @@ static void Task_LoadInfoScreen(u8 taskId)
         break;
     case 4:
         if (sPokedexView->dexMode == DEX_MODE_HOENN)
-            UnusedPrintNum(WIN_INFO, NationalToHoennOrder(sPokedexListItem->dexNum), 13, 3);
+            PrintDexNumber(WIN_INFO, NationalToHoennOrder(sPokedexListItem->dexNum), 13, 3);
         else
-            UnusedPrintNum(WIN_INFO, sPokedexListItem->dexNum, 13, 3);
+            PrintDexNumber(WIN_INFO, sPokedexListItem->dexNum, 13, 3);
         PrintCryScreenSpeciesName(WIN_INFO, sPokedexListItem->dexNum, 17, 3);
         if (sPokedexListItem->owned)
         {
             PrintInfoScreenText(gText_EmptyPkmnCategory, 13, 5);
             PrintInfoScreenText(gText_EmptyHeight, 16, 7);
             PrintInfoScreenText(gText_EmptyWeight, 16, 9);
-            UnusedPrintMonName(WIN_INFO, gPokedexEntries[sPokedexListItem->dexNum].categoryName, 13, 5);
+            PrintDexCategoryName(WIN_INFO, gPokedexEntries[sPokedexListItem->dexNum].categoryName, 13, 5);
             PrintDecimalNum(WIN_INFO, gPokedexEntries[sPokedexListItem->dexNum].height, 16, 7);
             PrintDecimalNum(WIN_INFO, gPokedexEntries[sPokedexListItem->dexNum].weight, 16, 9);
             PrintInfoScreenText(gPokedexEntries[sPokedexListItem->dexNum].description, 3, 13);
@@ -4042,14 +4042,14 @@ static void Task_DisplayCaughtMonDexPage(u8 taskId)
     case 3:
         PrintInfoScreenText(gText_PokedexRegistration, 3, 0);
         if (!IsNationalPokedexEnabled())
-            UnusedPrintNum(WIN_INFO, NationalToHoennOrder(dexNum), 13, 3);
+            PrintDexNumber(WIN_INFO, NationalToHoennOrder(dexNum), 13, 3);
         else
-            UnusedPrintNum(WIN_INFO, dexNum, 13, 3);
+            PrintDexNumber(WIN_INFO, dexNum, 13, 3);
         PrintCryScreenSpeciesName(WIN_INFO, dexNum, 17, 3);
         PrintInfoScreenText(gText_EmptyPkmnCategory, 13, 5);
         PrintInfoScreenText(gText_EmptyHeight, 16, 7);
         PrintInfoScreenText(gText_EmptyWeight, 16, 9);
-        UnusedPrintMonName(WIN_INFO, gPokedexEntries[dexNum].categoryName, 13, 5);
+        PrintDexCategoryName(WIN_INFO, gPokedexEntries[dexNum].categoryName, 13, 5);
         PrintDecimalNum(WIN_INFO, gPokedexEntries[dexNum].height, 16, 7);
         PrintDecimalNum(WIN_INFO, gPokedexEntries[dexNum].weight, 16, 9);
         PrintInfoScreenText(gPokedexEntries[dexNum].description, 3, 13);
@@ -4401,7 +4401,7 @@ static void PrintInfoSubMenuText(u8 windowId, const u8 *str, u8 left, u8 top)
     AddTextPrinterParameterized4(windowId, FONT_NORMAL, left * 8, top * 8 + 2, 0, 0, color, TEXT_SKIP_DRAW, str);
 }
 
-static void UnusedPrintNum(u8 windowId, u16 num, u8 left, u8 top)
+static void PrintDexNumber(u8 windowId, u16 num, u8 left, u8 top)
 {
     u8 str[4];
 
@@ -4435,7 +4435,7 @@ static u8 PrintCryScreenSpeciesName(u8 windowId, u16 num, u8 left, u8 top)
     return i;
 }
 
-static void UnusedPrintMonName(u8 windowId, const u8 *name, u8 left, u8 top)
+static void PrintDexCategoryName(u8 windowId, const u8 *name, u8 left, u8 top)
 {
     u8 str[POKEMON_NAME_LENGTH];
     u8 i;

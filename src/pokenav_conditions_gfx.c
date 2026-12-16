@@ -556,7 +556,7 @@ static u32 LoopedTask_CloseMonMarkingsWindow(s32 state)
     return LT_FINISH;
 }
 
-static u8 UNUSED *UnusedPrintNumberString(u8 *dst, u16 num)
+static u8 *PrintConditionListNumber(u8 *dst, u16 num)
 {
     u8 *txtPtr = ConvertIntToDecimalStringN(dst, num, STR_CONV_MODE_RIGHT_ALIGN, 4);
     txtPtr = StringCopy(txtPtr, gText_Number2);
@@ -594,7 +594,7 @@ static bool32 UpdateConditionGraphMenuWindows(u8 mode, u16 bufferIndex, bool8 wi
             text[2] = TEXT_COLOR_BLUE;
             text[3] = TEXT_COLOR_TRANSPARENT;
             text[4] = TEXT_COLOR_LIGHT_BLUE;
-            UnusedPrintNumberString(&text[5], GetConditionMonDataBuffer());
+            PrintConditionListNumber(&text[5], GetConditionMonDataBuffer());
             StringExpandPlaceholders(gStringVar4, text);
             AddTextPrinterParameterized(menu->listIndexWindowId, FONT_NORMAL, gStringVar4, 0, 2, 0, NULL);
         }
