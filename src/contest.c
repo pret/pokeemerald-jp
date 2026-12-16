@@ -5811,256 +5811,106 @@ static void CalculateContestLiveUpdateData(void)
     gContestResources->tv[winner].move = moveCandidates[Random() % numMoveCandidates];
 }
 
-// JP compares all four contestants, including the winner. The C loop still differs in register allocation.
-static __attribute__((naked)) void SetConestLiveUpdateTVData(void)
+static void SetConestLiveUpdateTVData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r2, _080DED34\n\t"
-        "	ldr r0, _080DED38\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DEC1C\n\t"
-        "	b _080DEDCC\n\t"
-        "_080DEC1C:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _080DED3C\n\t"
-        "	mov sb, r0\n\t"
-        "_080DEC24:\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DEC30\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "_080DEC30:\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DEC24\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r3, #0\n\t"
-        "	lsls r2, r1, #1\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r1, _080DED40\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r6, [r0, r7]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r0, _080DED44\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_080DEC56:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _080DEC68\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "_080DEC68:\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r1, [r2, r7]\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r0, [r4, r7]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080DEC7E\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "_080DEC7E:\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DEC56\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #7\n\t"
-        "_080DEC98:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DECA6\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_080DECA6:\n\t"
-        "	lsrs r1, r1, #1\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _080DEC98\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080DED3C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DECE2\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080DECFC\n\t"
-        "_080DECDC:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_080DECE2:\n\t"
-        "	lsrs r1, r1, #1\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #7\n\t"
-        "	bgt _080DECFC\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DECE2\n\t"
-        "	cmp r5, r4\n\t"
-        "	bne _080DECDC\n\t"
-        "_080DECFC:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	lsls r0, r2\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080DED3C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1, #0x1c]\n\t"
-        "	ldrb r4, [r0, #0xd]\n\t"
-        "	movs r5, #1\n\t"
-        "	movs r3, #1\n\t"
-        "	mov r6, sp\n\t"
-        "_080DED1A:\n\t"
-        "	ldr r0, [r1, #0x1c]\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhs _080DED48\n\t"
-        "	strb r3, [r6]\n\t"
-        "	ldr r0, [r1, #0x1c]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r4, [r0, #0xd]\n\t"
-        "	movs r5, #1\n\t"
-        "	b _080DED58\n\t"
-        "	.align 2, 0\n\t"
-        "_080DED34: .4byte gContestFinalStandings\n\t"
-        "_080DED38: .4byte gContestPlayerMonIndex\n\t"
-        "_080DED3C: .4byte gContestResources\n\t"
-        "_080DED40: .4byte gContestMonRound1Points\n\t"
-        "_080DED44: .4byte gContestMonRound2Points\n\t"
-        "_080DED48:\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080DED58\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080DED58:\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #3\n\t"
-        "	ble _080DED1A\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r7, [r0]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _080DEDDC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r6, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080DEDA4\n\t"
-        "_080DED8E:\n\t"
-        "	lsrs r2, r2, #1\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #7\n\t"
-        "	bgt _080DEDA4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r4, [r0, #0xd]\n\t"
-        "	ands r4, r2\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080DED8E\n\t"
-        "_080DEDA4:\n\t"
-        "	mov r0, sl\n\t"
-        "	bl ContestLiveUpdates_Init\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	bl ContestLiveUpdates_SetRound2Placing\n\t"
-        "	lsrs r0, r6, #0x18\n\t"
-        "	bl ContestLiveUpdates_SetWinnerAppealFlag\n\t"
-        "	ldr r0, _080DEDDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	add r0, r8\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	bl ContestLiveUpdates_SetWinnerMoveUsed\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl ContestLiveUpdates_SetLoserData\n\t"
-        "_080DEDCC:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DEDDC: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 flags;
+    u8 winner;
+    u8 count;
+    u8 randAction;
+    u8 numLoserCandidates;
+    u8 flagId;
+    u16 winnerFlag;
+    u8 loserFlag;
+    u8 loser;
+    u8 loserCandidates[CONTESTANT_COUNT];
+
+    // Player's mon didn't win, don't generate show
+    if (gContestFinalStandings[gContestPlayerMonIndex] != 0)
+        return;
+
+    // Get winner id (unnecessary, we now know it's gContestPlayerMonIndex)
+    winner = 0;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+    {
+        if (gContestFinalStandings[i] == 0)
+            winner = i;
+    }
+
+    // Get winner's placement in Round 1 and 2
+    {
+        u8 round1Placing = 0;
+        u8 round2Placing = 0;
+
+        for (i = 0; i < CONTESTANT_COUNT; i++)
+        {
+            if (gContestMonRound1Points[winner] < gContestMonRound1Points[i])
+                round1Placing++;
+            if (gContestMonRound2Points[winner] < gContestMonRound2Points[i])
+                round2Placing++;
+        }
+
+        // Count how many TV comment-worthy actions the winner took
+        flags = gContestResources->tv[winner].winnerFlags;
+        count = 0;
+        for (i = 0; i < 8; flags >>= 1, i++)
+        {
+            if (flags & 1)
+                count++;
+        }
+
+        // Randomly choose one of these actions to comment on
+        randAction = Random() % count;
+        flags = gContestResources->tv[winner].winnerFlags;
+        count = 0;
+        flagId = 0;
+        for (i = 0; i < 8; flags >>= 1, flagId++, i++)
+        {
+            if (!(flags & 1))
+                continue;
+            if (randAction == count)
+                break;
+            count++;
+        }
+        winnerFlag = 1 << flagId;
+
+        // JP includes the winner when comparing all four contestants.
+        loserCandidates[0] = 0;
+        loserFlag = gContestResources->tv[0].loserFlags;
+        numLoserCandidates = 1;
+        for (i = 1; i < CONTESTANT_COUNT; i++)
+        {
+            if (loserFlag < gContestResources->tv[i].loserFlags)
+            {
+                // Losing player currently has the worst (highest) set of flags, only candidate
+                loserCandidates[0] = i;
+                loserFlag = gContestResources->tv[i].loserFlags;
+                numLoserCandidates = 1;
+            }
+            else if (loserFlag == gContestResources->tv[i].loserFlags)
+            {
+                // Tie, increment number of loser candidates
+                loserCandidates[numLoserCandidates] = i;
+                numLoserCandidates++;
+            }
+        }
+        loser = loserCandidates[Random() % numLoserCandidates];
+
+        // Choose the "worst" action to comment on (flag with highest value)
+        flagId = CONTESTLIVE_FLAG_NO_APPEALS;
+        for (i = 0; i < 8; flagId >>= 1, i++)
+        {
+            loserFlag = gContestResources->tv[loser].loserFlags & flagId;
+            if (loserFlag)
+                break;
+        }
+
+        ContestLiveUpdates_Init(round1Placing);
+        ContestLiveUpdates_SetRound2Placing(round2Placing);
+        ContestLiveUpdates_SetWinnerAppealFlag(winnerFlag);
+        ContestLiveUpdates_SetWinnerMoveUsed(gContestResources->tv[winner].move);
+        ContestLiveUpdates_SetLoserData(loserFlag, loser);
+    }
 }
 
 // Unused
