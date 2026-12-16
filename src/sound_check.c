@@ -26,10 +26,33 @@ extern struct ToneData gCryTable_Reverse[];
 #define SOUND_CHECK_MAX_MUSIC_INDEX (MUS_RG_TEACHY_TV_MENU - SOUND_CHECK_MUSIC_ID_BASE)
 #define SOUND_CHECK_MAX_SE_ID SE_SUDOWOODO_SHAKE
 
+enum
+{
+    CRY_TEST_VOICE,
+    CRY_TEST_VOLUME,
+    CRY_TEST_PANPOT,
+    CRY_TEST_PITCH,
+    CRY_TEST_LENGTH,
+    CRY_TEST_RELEASE,
+    CRY_TEST_PROGRESS,
+    CRY_TEST_CHORUS,
+    CRY_TEST_PRIORITY,
+    CRY_TEST_COUNT,
+};
+
+enum
+{
+    STEREO_TEST_SE_ID,
+    STEREO_TEST_PAN_MODE = 2,
+    STEREO_TEST_DELAY = 5,
+    STEREO_TEST_SWEEPING,
+    STEREO_TEST_PAN,
+};
+
 static EWRAM_DATA bool8 sSoundCheckAudioUpdateEnabled = FALSE;
 static EWRAM_DATA bool8 sSoundCheckCryPlaying = FALSE;
 static EWRAM_DATA bool8 sSoundCheckCryState = FALSE;
-static EWRAM_DATA s32 sSoundCheckState[9] = {0};
+static EWRAM_DATA s32 sSoundCheckState[CRY_TEST_COUNT] = {0};
 static EWRAM_DATA bool8 sSoundCheckReverseCry = FALSE;
 static EWRAM_DATA bool8 sSoundCheckStereoState = FALSE;
 COMMON_DATA struct MusicPlayerInfo *sSoundCheckCryPlayer = NULL;
@@ -84,6 +107,14 @@ static void VBlankCB_SoundCheck(void)
     }
 }
 
+#define tWindowSelected   data[0]
+#define tBgmIndex         data[1]
+#define tSeIndex          data[2]
+#define tPlayingBgmIndex  data[3]
+#define tPlayingSeIndex   data[4]
+#define tIsCryTest        data[14]
+#define tTransitionState  data[15]
+
 void CB2_InitSoundCheck(void)
 {
     u8 taskId;
@@ -135,11 +166,11 @@ void CB2_InitSoundCheck(void)
         SetVBlankCallback(VBlankCB_SoundCheck);
         SetMainCallback2(CB2_SoundCheck);
         taskId = CreateTask(Task_SoundCheck, 0);
-        gTasks[taskId].data[0] = 0;
-        gTasks[taskId].data[1] = 0;
-        gTasks[taskId].data[2] = 0;
-        gTasks[taskId].data[3] = 0;
-        gTasks[taskId].data[4] = 0;
+        gTasks[taskId].tWindowSelected = 0;
+        gTasks[taskId].tBgmIndex = 0;
+        gTasks[taskId].tSeIndex = 0;
+        gTasks[taskId].tPlayingBgmIndex = 0;
+        gTasks[taskId].tPlayingSeIndex = 0;
         sSoundCheckAudioUpdateEnabled = FALSE;
         m4aSoundInit();
         gMain.state = 0;
@@ -191,11 +222,11 @@ static void Task_SoundCheckDrawSelection(u8 taskId)
     struct Task *task = &gTasks[taskId];
 
     FillWindowPixelRect(1, PIXEL_FILL(1), 0, 14, 224, 12);
-    SoundCheck_PrintId(task->data[1] + SOUND_CHECK_MUSIC_ID_BASE, 1);
-    SoundCheck_PrintName(sMusicNames[task->data[1]], 1);
+    SoundCheck_PrintId(task->tBgmIndex + SOUND_CHECK_MUSIC_ID_BASE, 1);
+    SoundCheck_PrintName(sMusicNames[task->tBgmIndex], 1);
     FillWindowPixelRect(2, PIXEL_FILL(1), 0, 14, 224, 12);
-    SoundCheck_PrintId(task->data[2], 2);
-    SoundCheck_PrintName(sSoundEffectNames[task->data[2]], 2);
+    SoundCheck_PrintId(task->tSeIndex, 2);
+    SoundCheck_PrintName(sSoundEffectNames[task->tSeIndex], 2);
     task->func = Task_SoundCheckInput;
 }
 
@@ -204,77 +235,77 @@ static bool8 SoundCheck_HandleInput(u8 taskId)
     struct Task *menuTask = &gTasks[taskId];
 
     // Jump to the sound driver test screen.
-    if (gMain.newKeys & R_BUTTON)
+    if (JOY_NEW(R_BUTTON))
     {
-        menuTask->data[14] = 1;
-        menuTask->data[15] = 0;
+        menuTask->tIsCryTest = 1;
+        menuTask->tTransitionState = 0;
         menuTask->func = Task_InitSoundCheckTest;
         return FALSE;
     }
 
     // Jump to the stereo test screen.
-    if (gMain.newKeys & L_BUTTON)
+    if (JOY_NEW(L_BUTTON))
     {
-        menuTask->data[14] = 0;
-        menuTask->data[15] = 0;
+        menuTask->tIsCryTest = 0;
+        menuTask->tTransitionState = 0;
         menuTask->func = Task_InitSoundCheckTest;
         return FALSE;
     }
 
     // Play the selected song.
-    if (gMain.newKeys & A_BUTTON)
+    if (JOY_NEW(A_BUTTON))
     {
-        if (menuTask->data[0])
+        if (menuTask->tWindowSelected)
         {
             // Playing a sound effect.
-            if (menuTask->data[4])
+            if (menuTask->tPlayingSeIndex)
             {
-                if (menuTask->data[2])
+                if (menuTask->tSeIndex)
                 {
-                    m4aSongNumStop(menuTask->data[4]);
-                    m4aSongNumStart(menuTask->data[2]);
-                    menuTask->data[4] = menuTask->data[2];
+                    m4aSongNumStop(menuTask->tPlayingSeIndex);
+                    m4aSongNumStart(menuTask->tSeIndex);
+                    menuTask->tPlayingSeIndex = menuTask->tSeIndex;
                 }
                 else
                 {
                     // No sound effect selected, stop the current one.
-                    m4aSongNumStop(menuTask->data[4]);
-                    menuTask->data[4] = 0;
+                    m4aSongNumStop(menuTask->tPlayingSeIndex);
+                    menuTask->tPlayingSeIndex = 0;
                 }
             }
             else
             {
-                if (menuTask->data[2])
+                if (menuTask->tSeIndex)
                 {
-                    m4aSongNumStart(menuTask->data[2]);
-                    menuTask->data[4] = menuTask->data[2];
+                    m4aSongNumStart(menuTask->tSeIndex);
+                    menuTask->tPlayingSeIndex = menuTask->tSeIndex;
                 }
             }
         }
         else
         {
             // Playing background music.
-            if (menuTask->data[3])
+            if (menuTask->tPlayingBgmIndex)
             {
-                if (menuTask->data[1])
+                if (menuTask->tBgmIndex)
                 {
-                    m4aSongNumStop(menuTask->data[3] + SOUND_CHECK_MUSIC_ID_BASE);
-                    m4aSongNumStart(menuTask->data[1] + SOUND_CHECK_MUSIC_ID_BASE);
-                    menuTask->data[3] = menuTask->data[1];
+                    m4aSongNumStop(menuTask->tPlayingBgmIndex + SOUND_CHECK_MUSIC_ID_BASE);
+                    m4aSongNumStart(menuTask->tBgmIndex + SOUND_CHECK_MUSIC_ID_BASE);
+                    menuTask->tPlayingBgmIndex = menuTask->tBgmIndex;
                 }
                 else
                 {
                     // No background music selected, stop the current one.
-                    m4aSongNumStop(menuTask->data[3] + SOUND_CHECK_MUSIC_ID_BASE);
-                    menuTask->data[3] = 0;
+                    m4aSongNumStop(menuTask->tPlayingBgmIndex + SOUND_CHECK_MUSIC_ID_BASE);
+                    menuTask->tPlayingBgmIndex = 0;
                 }
             }
             else
             {
-                if (menuTask->data[1])
+                if (menuTask->tBgmIndex)
                 {
-                    m4aSongNumStart(menuTask->data[1] + SOUND_CHECK_MUSIC_ID_BASE);
-                    menuTask->data[3] = menuTask->data[1];
+                    m4aSongNumStart(menuTask->tBgmIndex + SOUND_CHECK_MUSIC_ID_BASE);
+                    menuTask->tPlayingBgmIndex = menuTask->tBgmIndex;
                 }
             }
         }
@@ -283,7 +314,7 @@ static bool8 SoundCheck_HandleInput(u8 taskId)
     }
 
     // Leave the sound test screen.
-    if (gMain.newKeys & B_BUTTON)
+    if (JOY_NEW(B_BUTTON))
     {
         m4aSongNumStart(SE_SELECT);
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
@@ -292,58 +323,58 @@ static bool8 SoundCheck_HandleInput(u8 taskId)
     }
 
     // Change between the BGM and SE list.
-    if ((gMain.newAndRepeatedKeys & DPAD_UP) || (gMain.newAndRepeatedKeys & DPAD_DOWN))
+    if (JOY_REPEAT(DPAD_UP) || JOY_REPEAT(DPAD_DOWN))
     {
-        menuTask->data[0] ^= 1;
-        SoundCheck_SetHighlight(menuTask->data[0]);
+        menuTask->tWindowSelected ^= 1;
+        SoundCheck_SetHighlight(menuTask->tWindowSelected);
         return FALSE;
     }
 
     // Decrement the selected song number.
-    if (gMain.newAndRepeatedKeys & DPAD_RIGHT)
+    if (JOY_REPEAT(DPAD_RIGHT))
     {
-        if (menuTask->data[0])
+        if (menuTask->tWindowSelected)
         {
             // SE
-            if (menuTask->data[2] > 0)
-                menuTask->data[2]--;
+            if (menuTask->tSeIndex > 0)
+                menuTask->tSeIndex--;
             else
-                menuTask->data[2] = SOUND_CHECK_MAX_SE_ID;
+                menuTask->tSeIndex = SOUND_CHECK_MAX_SE_ID;
         }
         else
         {
             // BGM
-            if (menuTask->data[1] > 0)
-                menuTask->data[1]--;
+            if (menuTask->tBgmIndex > 0)
+                menuTask->tBgmIndex--;
             else
-                menuTask->data[1] = SOUND_CHECK_MAX_MUSIC_INDEX;
+                menuTask->tBgmIndex = SOUND_CHECK_MAX_MUSIC_INDEX;
         }
         return TRUE;
     }
 
     // Increment the selected song number.
-    if (gMain.newAndRepeatedKeys & DPAD_LEFT)
+    if (JOY_REPEAT(DPAD_LEFT))
     {
-        if (menuTask->data[0])
+        if (menuTask->tWindowSelected)
         {
             // SE
-            if (menuTask->data[2] < SOUND_CHECK_MAX_SE_ID)
-                menuTask->data[2]++;
+            if (menuTask->tSeIndex < SOUND_CHECK_MAX_SE_ID)
+                menuTask->tSeIndex++;
             else
-                menuTask->data[2] = 0;
+                menuTask->tSeIndex = 0;
         }
         else
         {
             // BGM
-            if (menuTask->data[1] < SOUND_CHECK_MAX_MUSIC_INDEX)
-                menuTask->data[1]++;
+            if (menuTask->tBgmIndex < SOUND_CHECK_MAX_MUSIC_INDEX)
+                menuTask->tBgmIndex++;
             else
-                menuTask->data[1] = 0;
+                menuTask->tBgmIndex = 0;
         }
         return TRUE;
     }
 
-    if (gMain.heldKeys & SELECT_BUTTON)
+    if (JOY_HELD(SELECT_BUTTON))
         sSoundCheckAudioUpdateEnabled = TRUE;
     else
         sSoundCheckAudioUpdateEnabled = FALSE;
@@ -413,7 +444,7 @@ static void Task_InitSoundCheckTest(u8 taskId)
     struct Task *task = &gTasks[taskId];
     u8 i;
 
-    switch (task->data[15])
+    switch (task->tTransitionState)
     {
     case 0:
         for (i = 0; i < 3; i++)
@@ -421,19 +452,19 @@ static void Task_InitSoundCheckTest(u8 taskId)
         FreeAllWindowBuffers();
         ResetBgsAndClearDma3BusyFlags(0);
         InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
-        task->data[15]++;
+        task->tTransitionState++;
         break;
     case 1:
         if (IsDma3ManagerBusyWithBgCopy() == TRUE)
             break;
         InitWindows(sDriverWindowTemplates);
         SetStandardWindowBorderStyle(0, TRUE);
-        task->data[15]++;
+        task->tTransitionState++;
         break;
     case 2:
         ShowBg(0);
         SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON);
-        if (task->data[14] == 0)
+        if (task->tIsCryTest == 0)
             task->func = Task_InitStereoTest;
         else
             task->func = Task_InitCryDriverTest;
@@ -500,18 +531,18 @@ static void Task_InitCryDriverTest(u8 taskId)
     sSoundCheckCryPlayer = NULL;
     sSoundCheckReverseCry = FALSE;
     sSoundCheckStereoState = TRUE;
-    sSoundCheckState[0] = 0;
-    sSoundCheckState[1] = 120;
-    sSoundCheckState[2] = 0;
-    sSoundCheckState[3] = 15360;
-    sSoundCheckState[4] = 180;
-    sSoundCheckState[6] = 0;
-    sSoundCheckState[5] = 0;
-    sSoundCheckState[7] = 0;
-    sSoundCheckState[8] = 2;
+    sSoundCheckState[CRY_TEST_VOICE] = 0;
+    sSoundCheckState[CRY_TEST_VOLUME] = 120;
+    sSoundCheckState[CRY_TEST_PANPOT] = 0;
+    sSoundCheckState[CRY_TEST_PITCH] = 15360;
+    sSoundCheckState[CRY_TEST_LENGTH] = 180;
+    sSoundCheckState[CRY_TEST_PROGRESS] = 0;
+    sSoundCheckState[CRY_TEST_RELEASE] = 0;
+    sSoundCheckState[CRY_TEST_CHORUS] = 0;
+    sSoundCheckState[CRY_TEST_PRIORITY] = 2;
 
     SoundCheck_DrawCryParameters();
-    InitMenuDefaultCursorHeight(0, FONT_NORMAL, 0, 0, 9, 0);
+    InitMenuDefaultCursorHeight(0, FONT_NORMAL, 0, 0, CRY_TEST_COUNT, 0);
     gTasks[taskId].func = Task_CryDriverTest;
 }
 
@@ -521,27 +552,27 @@ static void Task_CryDriverTest(u8 taskId)
     u8 cryIndex;
 
     // Back to the sound check screen.
-    if (gMain.newKeys & B_BUTTON)
+    if (JOY_NEW(B_BUTTON))
     {
-        gTasks[taskId].data[15] = 0;
+        gTasks[taskId].tTransitionState = 0;
         gTasks[taskId].func = Task_ReturnToSoundCheck;
         return;
     }
 
     // Move the cursor.
-    if (gMain.newAndRepeatedKeys & DPAD_UP)
+    if (JOY_REPEAT(DPAD_UP))
     {
         Menu_MoveCursorNoWrapAround(-1);
         return;
     }
-    if (gMain.newAndRepeatedKeys & DPAD_DOWN)
+    if (JOY_REPEAT(DPAD_DOWN))
     {
         Menu_MoveCursorNoWrapAround(1);
         return;
     }
 
     // Toggle the reverse playback.
-    if (gMain.newKeys & START_BUTTON)
+    if (JOY_NEW(START_BUTTON))
     {
         sSoundCheckReverseCry ^= 1;
         SoundCheck_DrawCryParameters();
@@ -549,7 +580,7 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Toggle mono and stereo.
-    if (gMain.newKeys & SELECT_BUTTON)
+    if (JOY_NEW(SELECT_BUTTON))
     {
         sSoundCheckStereoState ^= 1;
         SoundCheck_DrawCryParameters();
@@ -558,7 +589,7 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Step forward by ten.
-    if (gMain.newAndRepeatedKeys & R_BUTTON)
+    if (JOY_REPEAT(R_BUTTON))
     {
         SoundCheck_AdjustCryParameter(10);
         SoundCheck_DrawCryParameters();
@@ -566,7 +597,7 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Step back by ten.
-    if (gMain.newAndRepeatedKeys & L_BUTTON)
+    if (JOY_REPEAT(L_BUTTON))
     {
         SoundCheck_AdjustCryParameter(-10);
         SoundCheck_DrawCryParameters();
@@ -574,7 +605,7 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Step back by one.
-    if (gMain.newAndRepeatedKeys & DPAD_LEFT)
+    if (JOY_REPEAT(DPAD_LEFT))
     {
         SoundCheck_AdjustCryParameter(-1);
         SoundCheck_DrawCryParameters();
@@ -582,7 +613,7 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Step forward by one.
-    if (gMain.newAndRepeatedKeys & DPAD_RIGHT)
+    if (JOY_REPEAT(DPAD_RIGHT))
     {
         SoundCheck_AdjustCryParameter(1);
         SoundCheck_DrawCryParameters();
@@ -590,19 +621,19 @@ static void Task_CryDriverTest(u8 taskId)
     }
 
     // Play the selected voice.
-    if (gMain.newKeys & A_BUTTON)
+    if (JOY_NEW(A_BUTTON))
     {
-        SetPokemonCryVolume(sSoundCheckState[1]);
-        SetPokemonCryPanpot(sSoundCheckState[2]);
-        SetPokemonCryPitch(sSoundCheckState[3]);
-        SetPokemonCryLength(sSoundCheckState[4]);
-        SetPokemonCryProgress(sSoundCheckState[6]);
-        SetPokemonCryRelease(sSoundCheckState[5]);
-        SetPokemonCryChorus(sSoundCheckState[7]);
-        SetPokemonCryPriority(sSoundCheckState[8]);
+        SetPokemonCryVolume(sSoundCheckState[CRY_TEST_VOLUME]);
+        SetPokemonCryPanpot(sSoundCheckState[CRY_TEST_PANPOT]);
+        SetPokemonCryPitch(sSoundCheckState[CRY_TEST_PITCH]);
+        SetPokemonCryLength(sSoundCheckState[CRY_TEST_LENGTH]);
+        SetPokemonCryProgress(sSoundCheckState[CRY_TEST_PROGRESS]);
+        SetPokemonCryRelease(sSoundCheckState[CRY_TEST_RELEASE]);
+        SetPokemonCryChorus(sSoundCheckState[CRY_TEST_CHORUS]);
+        SetPokemonCryPriority(sSoundCheckState[CRY_TEST_PRIORITY]);
 
-        cryIndex = sSoundCheckState[0] % 128;
-        cryBank = sSoundCheckState[0] / 128;
+        cryIndex = sSoundCheckState[CRY_TEST_VOICE] % 128;
+        cryBank = sSoundCheckState[CRY_TEST_VOICE] / 128;
 
         switch (cryBank)
         {
@@ -663,15 +694,15 @@ static void SoundCheck_AdjustCryParameter(s8 delta)
 
 static void SoundCheck_DrawCryParameters(void)
 {
-    SoundCheck_PrintNumber(sSoundCheckState[0] + 1, 80, 0, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[1], 80, 16, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[2], 80, 32, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[3], 80, 48, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[4], 80, 64, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[5], 80, 80, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[6], 80, 96, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[7], 80, 112, 5);
-    SoundCheck_PrintNumber(sSoundCheckState[8], 80, 128, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_VOICE] + 1, 80, 0, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_VOLUME], 80, 16, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_PANPOT], 80, 32, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_PITCH], 80, 48, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_LENGTH], 80, 64, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_RELEASE], 80, 80, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_PROGRESS], 80, 96, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_CHORUS], 80, 112, 5);
+    SoundCheck_PrintNumber(sSoundCheckState[CRY_TEST_PRIORITY], 80, 128, 5);
     SoundCheck_PrintNumber(sSoundCheckCryPlaying, 200, 80, 1);
     SoundCheck_PrintNumber(sSoundCheckReverseCry, 200, 96, 1);
     SoundCheck_PrintNumber(sSoundCheckStereoState, 200, 112, 1);
@@ -730,11 +761,11 @@ static void Task_InitStereoTest(u8 taskId)
     SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(0, DISPLAY_WIDTH));
     SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(0, DISPLAY_HEIGHT));
 
-    sSoundCheckState[0] = 1;
-    sSoundCheckState[2] = 0;
-    sSoundCheckState[7] = 0;
-    sSoundCheckState[6] = 0;
-    sSoundCheckState[5] = 0;
+    sSoundCheckState[STEREO_TEST_SE_ID] = 1;
+    sSoundCheckState[STEREO_TEST_PAN_MODE] = 0;
+    sSoundCheckState[STEREO_TEST_PAN] = 0;
+    sSoundCheckState[STEREO_TEST_SWEEPING] = 0;
+    sSoundCheckState[STEREO_TEST_DELAY] = 0;
 
     SoundCheck_DrawStereoSettings();
     gTasks[taskId].func = Task_StereoTest;
@@ -742,60 +773,60 @@ static void Task_InitStereoTest(u8 taskId)
 
 static void Task_StereoTest(u8 taskId)
 {
-    if (sSoundCheckState[6])
+    if (sSoundCheckState[STEREO_TEST_SWEEPING])
     {
-        if (sSoundCheckState[5])
+        if (sSoundCheckState[STEREO_TEST_DELAY])
         {
-            sSoundCheckState[5]--;
+            sSoundCheckState[STEREO_TEST_DELAY]--;
         }
         else
         {
-            switch (sPanValues[sSoundCheckState[2]])
+            switch (sPanValues[sSoundCheckState[STEREO_TEST_PAN_MODE]])
             {
             case 127:
-                sSoundCheckState[7] += 2;
-                if (sSoundCheckState[7] >= 63)
+                sSoundCheckState[STEREO_TEST_PAN] += 2;
+                if (sSoundCheckState[STEREO_TEST_PAN] >= 63)
                     break;
-                SE12PanpotControl(sSoundCheckState[7]);
+                SE12PanpotControl(sSoundCheckState[STEREO_TEST_PAN]);
                 break;
             case -128:
-                sSoundCheckState[7] -= 2;
-                if (sSoundCheckState[7] <= -64)
+                sSoundCheckState[STEREO_TEST_PAN] -= 2;
+                if (sSoundCheckState[STEREO_TEST_PAN] <= -64)
                     break;
-                SE12PanpotControl(sSoundCheckState[7]);
+                SE12PanpotControl(sSoundCheckState[STEREO_TEST_PAN]);
                 break;
             }
         }
     }
 
     // Back to the sound check screen.
-    if (gMain.newKeys & B_BUTTON)
+    if (JOY_NEW(B_BUTTON))
     {
-        gTasks[taskId].data[15] = 0;
+        gTasks[taskId].tTransitionState = 0;
         gTasks[taskId].func = Task_ReturnToSoundCheck;
         return;
     }
 
     // Play the selected sound effect.
-    if (gMain.newKeys & A_BUTTON)
+    if (JOY_NEW(A_BUTTON))
     {
-        switch (sPanValues[sSoundCheckState[2]])
+        switch (sPanValues[sSoundCheckState[STEREO_TEST_PAN_MODE]])
         {
         case 127:
-            PlaySE12WithPanning(sSoundCheckState[0], -64);
-            sSoundCheckState[7] = -64;
-            sSoundCheckState[6] = 1;
-            sSoundCheckState[5] = 30;
+            PlaySE12WithPanning(sSoundCheckState[STEREO_TEST_SE_ID], -64);
+            sSoundCheckState[STEREO_TEST_PAN] = -64;
+            sSoundCheckState[STEREO_TEST_SWEEPING] = 1;
+            sSoundCheckState[STEREO_TEST_DELAY] = 30;
             break;
         case -128:
-            PlaySE12WithPanning(sSoundCheckState[0], 63);
-            sSoundCheckState[7] = 63;
-            sSoundCheckState[6] = 1;
-            sSoundCheckState[5] = 30;
+            PlaySE12WithPanning(sSoundCheckState[STEREO_TEST_SE_ID], 63);
+            sSoundCheckState[STEREO_TEST_PAN] = 63;
+            sSoundCheckState[STEREO_TEST_SWEEPING] = 1;
+            sSoundCheckState[STEREO_TEST_DELAY] = 30;
             break;
         default:
-            PlaySE12WithPanning(sSoundCheckState[0], sPanValues[sSoundCheckState[2]]);
-            sSoundCheckState[6] = 0;
+            PlaySE12WithPanning(sSoundCheckState[STEREO_TEST_SE_ID], sPanValues[sSoundCheckState[STEREO_TEST_PAN_MODE]]);
+            sSoundCheckState[STEREO_TEST_SWEEPING] = 0;
             break;
         }
 
@@ -804,41 +835,41 @@ static void Task_StereoTest(u8 taskId)
     }
 
     // Switch the pan mode to the right.
-    if (gMain.newKeys & L_BUTTON)
+    if (JOY_NEW(L_BUTTON))
     {
-        sSoundCheckState[2]++;
-        if (sSoundCheckState[2] > 4)
-            sSoundCheckState[2] = 0;
+        sSoundCheckState[STEREO_TEST_PAN_MODE]++;
+        if (sSoundCheckState[STEREO_TEST_PAN_MODE] >= (s32)ARRAY_COUNT(sPanValues))
+            sSoundCheckState[STEREO_TEST_PAN_MODE] = 0;
 
         SoundCheck_DrawStereoSettings();
     }
 
     // Switch the pan mode to the left.
-    if (gMain.newKeys & R_BUTTON)
+    if (JOY_NEW(R_BUTTON))
     {
-        sSoundCheckState[2]--;
-        if (sSoundCheckState[2] < 0)
-            sSoundCheckState[2] = 4;
+        sSoundCheckState[STEREO_TEST_PAN_MODE]--;
+        if (sSoundCheckState[STEREO_TEST_PAN_MODE] < 0)
+            sSoundCheckState[STEREO_TEST_PAN_MODE] = ARRAY_COUNT(sPanValues) - 1;
 
         SoundCheck_DrawStereoSettings();
     }
 
     // Step through the sound effects.
-    if (gMain.newAndRepeatedKeys & DPAD_RIGHT)
+    if (JOY_REPEAT(DPAD_RIGHT))
     {
-        sSoundCheckState[0]++;
-        if (sSoundCheckState[0] > SOUND_CHECK_MAX_SE_ID)
-            sSoundCheckState[0] = 0;
+        sSoundCheckState[STEREO_TEST_SE_ID]++;
+        if (sSoundCheckState[STEREO_TEST_SE_ID] > SOUND_CHECK_MAX_SE_ID)
+            sSoundCheckState[STEREO_TEST_SE_ID] = 0;
 
         SoundCheck_DrawStereoSettings();
         return;
     }
 
-    if (gMain.newAndRepeatedKeys & DPAD_LEFT)
+    if (JOY_REPEAT(DPAD_LEFT))
     {
-        sSoundCheckState[0]--;
-        if (sSoundCheckState[0] < 0)
-            sSoundCheckState[0] = SOUND_CHECK_MAX_SE_ID;
+        sSoundCheckState[STEREO_TEST_SE_ID]--;
+        if (sSoundCheckState[STEREO_TEST_SE_ID] < 0)
+            sSoundCheckState[STEREO_TEST_SE_ID] = SOUND_CHECK_MAX_SE_ID;
 
         SoundCheck_DrawStereoSettings();
         return;
@@ -849,20 +880,20 @@ static void Task_ReturnToSoundCheck(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
-    switch (task->data[15])
+    switch (task->tTransitionState)
     {
     case 0:
         SoundCheck_ClearAndRemoveWindow(0);
         FreeAllWindowBuffers();
         ResetBgsAndClearDma3BusyFlags(0);
         InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
-        task->data[15]++;
+        task->tTransitionState++;
         break;
     case 1:
         if (IsDma3ManagerBusyWithBgCopy() == TRUE)
             break;
         InitWindows(sMainWindowTemplates);
-        task->data[15]++;
+        task->tTransitionState++;
         break;
     case 2:
         ShowBg(0);
@@ -885,9 +916,9 @@ static void SoundCheck_DrawStereoSettings(void)
     // Clear the pan value.
     FillWindowPixelRect(0, PIXEL_FILL(1), 100, 28, 40, 14);
 
-    SoundCheck_PrintNumber(sSoundCheckState[0], 100, 14, 3);
+    SoundCheck_PrintNumber(sSoundCheckState[STEREO_TEST_SE_ID], 100, 14, 3);
 
-    switch (sPanValues[sSoundCheckState[2]])
+    switch (sPanValues[sSoundCheckState[STEREO_TEST_PAN_MODE]])
     {
     case 127:
         AddTextPrinterParameterized(0, FONT_NORMAL, sweepRightText,
@@ -900,7 +931,7 @@ static void SoundCheck_DrawStereoSettings(void)
         SoundCheck_PutWindowTilemapAndCopy(0);
         break;
     default:
-        SoundCheck_PrintNumber(sPanValues[sSoundCheckState[2]],
+        SoundCheck_PrintNumber(sPanValues[sSoundCheckState[STEREO_TEST_PAN_MODE]],
                                 100, 28, 3);
         break;
     }
@@ -976,3 +1007,11 @@ static void SoundCheck_ClearAndRemoveWindow(u8 windowId)
     CopyWindowToVram(windowId, COPYWIN_GFX);
     RemoveWindow(windowId);
 }
+
+#undef tWindowSelected
+#undef tBgmIndex
+#undef tSeIndex
+#undef tPlayingBgmIndex
+#undef tPlayingSeIndex
+#undef tIsCryTest
+#undef tTransitionState
