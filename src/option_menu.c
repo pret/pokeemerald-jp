@@ -553,9 +553,13 @@ static u8 FrameType_ProcessInput(u8 selection)
 
 static void FrameType_DrawChoices(u8 selection)
 {
+#ifdef UBFIX
+    u8 text[16];
+#else
     // BUG: The JP prefix and frame number occupy 9 bytes. The original
     // 8-byte buffer overwrites the saved low byte of r8 with EOS.
     u8 text[8];
+#endif
     u8 n = selection + 1;
     u16 i;
 
@@ -568,15 +572,16 @@ static void FrameType_DrawChoices(u8 selection)
         text[i] = n / 10 + CHAR_0;
         i++;
         text[i] = n % 10 + CHAR_0;
+        i++;
     }
     else
     {
         text[i] = n % 10 + CHAR_0;
         i++;
         text[i] = CHAR_SPACE;
+        i++;
     }
 
-    i++;
     text[i] = EOS;
 
     DrawOptionMenuChoice(gText_FrameType, 104, YPOS_FRAMETYPE, 0);
