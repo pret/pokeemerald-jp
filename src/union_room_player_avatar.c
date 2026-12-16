@@ -137,6 +137,7 @@ static bool32 IsPlayerStandingStill(void)
         return FALSE;
 }
 
+// Gender and trainer id are used to determine which sprite a player appears as
 static u8 GetUnionRoomPlayerGraphicsId(u32 gender, u32 id)
 {
     return sUnionRoomObjGfxIds[gender][id % NUM_UNION_ROOM_CLASSES];
@@ -199,13 +200,11 @@ static bool32 SetUnionRoomPlayerEnterExitMovement(u32 leaderId, const u8 *moveme
     if (ObjectEventSetHeldMovement(object, *movement))
     {
         AGBAssert(sAssertFile_RfuUnionTool, 0x182, sAssertExpr_UnionObjWork, TRUE);
+        return FALSE;
     }
-    else
-    {
-        return TRUE;
-    }
-    return FALSE;
+    return TRUE;
 }
+
 static bool32 TryReleaseUnionRoomPlayerObjectEvent(u32 leaderId)
 {
     u8 objectId;
@@ -382,15 +381,12 @@ static void Task_AnimateUnionRoomPlayers(u8 taskId)
 
 static u8 CreateTask_AnimateUnionRoomPlayers(void)
 {
-    u8 taskId;
-
     if (FuncIsActiveTask(Task_AnimateUnionRoomPlayers) == TRUE)
     {
         AGBAssert(sAssertFile_RfuUnionTool, 0x28E, sAssertExpr_UnionObjWork, TRUE);
-        return 16;
+        return NUM_TASKS;
     }
-    taskId = CreateTask(Task_AnimateUnionRoomPlayers, 5);
-    return taskId;
+    return CreateTask(Task_AnimateUnionRoomPlayers, 5);
 }
 
 static void DestroyTask_AnimateUnionRoomPlayers(void)
@@ -437,6 +433,8 @@ void DestroyUnionRoomPlayerSprites(u8 *spriteIds)
         DestroySprite(&gSprites[spriteIds[i]]);
 }
 
+// Clear the impassable metatiles around the group leaders that get set
+// to prevent the player from walking through the group member sprites.
 void SetTilesAroundUnionRoomPlayersPassable(void)
 {
     s32 i, memberId, x, y;

@@ -555,6 +555,7 @@ static const u8 sCaseToggleTable[CHAR_z + 1] = {
     [CHAR_z] = CHAR_Z,
 };
 
+// Excludes UNION_ROOM_KB_PAGE_REGISTER, the text for which is chosen by the player
 static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNION_ROOM_KB_ROW_COUNT] =
 {
     [UNION_ROOM_KB_PAGE_HIRAGANA] = {
@@ -3089,6 +3090,7 @@ static void HideKeyboardSwapMenu(void)
 // JP chat history rows are 12px apart (US uses 15) and print with FONT_SMALL.
 static void PrintChatMessage(u16 row, u8 *str, u8 colorIdx)
 {
+    // colorIdx: 0 = gray, 1 = red, 2 = green, 3 = blue
     u8 color[3];
     color[0] = TEXT_COLOR_WHITE;
     color[1] = colorIdx * 2 + 2;

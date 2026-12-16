@@ -1308,6 +1308,8 @@ void SaveLinkPlayers(u8 playerCount)
         sSavedLinkPlayers[i] = gLinkPlayers[i];
 }
 
+// The number of players when trading began. This is frequently compared against the
+// current number of connected players to check if anyone dropped out.
 u8 GetSavedPlayerCount(void)
 {
     return gSavedLinkPlayerCount;
@@ -1630,6 +1632,8 @@ static void CB2_PrintErrorMessage(void)
     switch (gMain.state)
     {
         case  00:
+            // Below is only true for the RFU, so the other error
+            // type is inferred to be from a wired connection
             if (sLinkErrorBuffer.disconnected)
                 ErrorMsg_MoveCloserToPartner();
             else

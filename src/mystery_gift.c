@@ -57,6 +57,7 @@ u16 *GetQuestionnaireWordsPtr(void)
     return gSaveBlock1Ptr->mysteryGift.questionnaireWords;
 }
 
+// Equivalent to ClearSavedWonderCardAndRelated, but nothing else to clear
 void ClearSavedWonderNewsAndRelated(void)
 {
     ClearSavedWonderNews();
@@ -429,6 +430,8 @@ u32 MysteryGift_CompareCardFlags(const u16 *flagId, const struct MysteryGiftLink
     return HAS_DIFF_CARD;
 }
 
+// This is referenced by the Mystery Gift server, but the instruction it's referenced in is never used,
+// so the return values here are never checked by anything.
 u32 MysteryGift_CheckStamps(const u16 *stamp, const struct MysteryGiftLinkGameData *data, const void *unused)
 {
     int stampsMissing = data->maxStamps - GetNumStampsInMetadata(&data->cardMetadata, data->maxStamps);
@@ -481,7 +484,7 @@ u16 MysteryGift_GetCardStatFromLinkData(const struct MysteryGiftLinkGameData *da
     case CARD_STAT_MAX_STAMPS:
         return data->maxStamps;
     default:
-        AGBAssert(sMeventAssertFile, 0x34F, sMeventAssertExpr0, 1);
+        AGBAssert(sMeventAssertFile, 0x34F, sMeventAssertExpr0, TRUE);
         return 0;
     }
 }
@@ -503,14 +506,14 @@ static void IncrementCardStat(u32 statType)
         case CARD_STAT_NUM_TRADES:
             stat = &gSaveBlock1Ptr->mysteryGift.cardMetadata.numTrades;
             break;
-        case CARD_STAT_NUM_STAMPS:
-        case CARD_STAT_MAX_STAMPS:
+        case CARD_STAT_NUM_STAMPS: // Unused
+        case CARD_STAT_MAX_STAMPS: // Unused
             break;
         }
 
         if (stat == NULL)
         {
-            AGBAssert(sMeventAssertFile, 0x37A, sMeventAssertExpr0, 1);
+            AGBAssert(sMeventAssertFile, 0x37A, sMeventAssertExpr0, TRUE);
         }
         else if (++(*stat) > MAX_WONDER_CARD_STAT)
         {
@@ -569,7 +572,7 @@ u16 MysteryGift_GetCardStat(u32 stat)
     }
     }
 
-    AGBAssert(sMeventAssertFile, 0x3A7, sMeventAssertExpr0, 1);
+    AGBAssert(sMeventAssertFile, 0x3A7, sMeventAssertExpr0, TRUE);
     return 0;
 }
 
@@ -619,7 +622,7 @@ void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId)
                                             ARRAY_COUNT(gSaveBlock1Ptr->mysteryGift.trainerIds[0]));
             break;
         default:
-            AGBAssert(sMeventAssertFile, 0x3F2, sMeventAssertExpr0, 1);
+            AGBAssert(sMeventAssertFile, 0x3F2, sMeventAssertExpr0, TRUE);
             break;
         }
     }
@@ -630,6 +633,8 @@ static void ClearSavedTrainerIds(void)
     CpuFill32(0, gSaveBlock1Ptr->mysteryGift.trainerIds, sizeof(gSaveBlock1Ptr->mysteryGift.trainerIds));
 }
 
+// Returns TRUE if it's a new trainer id, FALSE if an existing one.
+// In either case the given trainerId is saved in element 0
 static bool32 RecordTrainerId(u32 trainerId, u32 *trainerIds, int size)
 {
     int i, j;
