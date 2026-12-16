@@ -20,7 +20,8 @@ Then run the following commands from the project root:
 The authoritative tools for verification are:
 
 * `make all` - builds the ROM from sources
-* `make compare` - `sha1sum -c rom_jp.sha1`, must print `OK`
+* `make compare` - verifies the built ROM against `rom_jp.sha1` using
+  `sha1sum` or `shasum`
 
 Check symbol ownership, references and generated dependencies separately.
 A matching ROM alone cannot establish that the source layout is correct.
@@ -98,9 +99,11 @@ For each function in the target asm file:
    control structure qualifies as "the same function" even if register
    allocation or a few instructions differ.
 3. Copy/adapt the US C code into a JP `src/` file.  Prefer keeping the US
-   variable names; rename only where the JP logic actually differs.
+   variable names when they describe the same role. Keep JP behavior in
+   the implementation. Use a different name only if the US name would
+   misrepresent the JP function or data.
 4. If the function is JP-only (no US counterpart), write it as JP-specific
-   code and keep its JP name.
+   code following the naming conventions of the surrounding module.
 
 ### Special cases
 
@@ -140,7 +143,8 @@ Verify the complete batch with a clean build:
 
 `make compare` must print `pokeemerald_jp.gba: OK`.  If it fails:
 
-* locate the first differing byte with `cmp baserom_jp.gba pokeemerald_jp.gba`
+* if you have the original Japanese ROM, use
+  `cmp baserom_jp.gba pokeemerald_jp.gba` to locate the first differing byte
 * check the corresponding input in the link map, then inspect the source,
   object layout, relocations and compiler output
 * fix the cause and repeat the clean build

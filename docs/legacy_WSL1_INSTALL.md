@@ -3,7 +3,7 @@
 1. Certain packages are required to build pokeemerald-jp. Install these packages by running the following command:
 
     ```bash
-    sudo apt install build-essential git libpng-dev gdebi-core
+    sudo apt install build-essential git libpng-dev pkg-config gdebi-core
     ```
     > Note: If the above command does not work, try the above command but replacing `apt` with `apt-get`.
 

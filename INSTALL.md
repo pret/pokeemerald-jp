@@ -7,7 +7,7 @@ In general, you should not need to open these unless if you get an error or if y
 
 If you run into trouble, ask for help on Discord or IRC (see [README.md](README.md)).
 
-Use GNU Make 4.3 or newer. Place the original Japanese ROM in the project root as `baserom_jp.gba` before building.
+Use GNU Make 4.3 or newer.
 
 ## Windows
 Windows has instructions for building with three possible terminals, providing 3 different options in case the user stumbles upon unexpected errors.
@@ -503,6 +503,8 @@ For contributing, or if you'd simply like to verify that your ROM is identical t
 ```bash
 make compare
 ```
+This checks the built ROM against the SHA-1 in `rom_jp.sha1`. You can build and verify the ROM without a copy of the original game.
+
 If it matches, you will see the following at the end of the output:
 ```bash
 pokeemerald_jp.gba: OK
@@ -620,6 +622,8 @@ make TOOLCHAIN="/usr/local/arm-none-eabi"
 To compile the `modern` target with this toolchain, the subdirectories `lib`, `include`, and `arm-none-eabi` must also be present.
 
 ### Building with debug info under a modern toolchain
+
+If you already built the modern target without debug symbols, run `make tidymodern` first. Changing `DINFO` alone does not rebuild existing objects.
 
 To build **pokeemerald_jp_modern.elf** with debug symbols under a modern toolchain:
 ```bash
