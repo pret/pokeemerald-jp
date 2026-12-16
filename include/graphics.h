@@ -3200,7 +3200,7 @@ extern const u32 gBerryFixWindow_Gfx[];
 extern const u32 gBerryFixWindow_Tilemap[];
 extern const u16 gBerryFixWindow_Pal[];
 
-#if defined(BATTLE_TEXTBOX_TILES_ADDR) && !defined(NONMATCHING)
+#ifdef BATTLE_TEXTBOX_TILES_ADDR
 #define gBattleTextboxTiles ((const u32 *)BATTLE_TEXTBOX_TILES_ADDR)
 #else
 extern const u32 gBattleTextboxTiles[];

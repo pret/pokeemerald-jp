@@ -18,7 +18,7 @@ COMPARE     ?= 0
 ifeq (modern,$(MAKECMDGOALS))
   MODERN := 1
 endif
-ifneq (,$(filter compare,$(MAKECMDGOALS)))
+ifeq (compare,$(MAKECMDGOALS))
   COMPARE := 1
 endif
 
@@ -40,7 +40,6 @@ ifneq (,$(TOOLCHAIN))
 endif
 
 PREFIX := arm-none-eabi-
-NM := $(PREFIX)nm
 OBJCOPY := $(PREFIX)objcopy
 OBJDUMP := $(PREFIX)objdump
 AS := $(PREFIX)as
@@ -69,8 +68,7 @@ else
 endif
 
 ROM_NAME := $(FILE_NAME).gba
-BUILD_NAME ?= pokeemerald-jp
-OBJ_DIR_NAME := $(BUILD_DIR)/$(BUILD_NAME)
+OBJ_DIR_NAME := $(BUILD_DIR)/pokeemerald-jp
 MODERN_ROM_NAME := $(FILE_NAME)_modern.gba
 MODERN_OBJ_DIR_NAME := $(BUILD_DIR)/modern
 ASSETS_DIR_NAME := $(BUILD_DIR)/assets
@@ -130,9 +128,6 @@ else
   LIBPATH := -L "$(dir $(shell $(PATH_MODERNCC) -mthumb -print-file-name=libgcc.a))" -L "$(dir $(shell $(PATH_MODERNCC) -mthumb -print-file-name=libnosys.a))" -L "$(dir $(shell $(PATH_MODERNCC) -mthumb -print-file-name=libc.a))"
   LIB := $(LIBPATH) -lc -lnosys -lgcc -L../../libagbsyscall -lagbsyscall
 endif
-ifdef NONMATCHING
-  CPPFLAGS += -DNONMATCHING
-endif
 # Enable debug info if set
 ifeq ($(DINFO),1)
   override CFLAGS += -g
@@ -177,15 +172,14 @@ SETUP_PREREQS ?= 1
 # Disable dependency scanning for rules that don't need it.
 ifneq (,$(MAKECMDGOALS))
   ifeq (,$(filter-out $(RULES_NO_SCAN),$(MAKECMDGOALS)))
-    override NODEP := 1
-    override SETUP_PREREQS := 0
+    NODEP := 1
+    SETUP_PREREQS := 0
   endif
 endif
 
 .SHELLSTATUS ?= 0
 
 ifeq ($(SETUP_PREREQS),1)
-ifndef MAKE_RESTARTS
   # If set on: Default target or a rule requiring a scan
   # Forcibly execute `make tools` since we need them for what we are doing.
   $(foreach line, $(shell $(MAKE) -f make_tools.mk | sed "s/ /__SPACE__/g"), $(info $(subst __SPACE__, ,$(line))))
@@ -197,7 +191,6 @@ ifndef MAKE_RESTARTS
   ifneq ($(.SHELLSTATUS),0)
     $(error Errors occurred while generating map-related sources. See error messages above for more details)
   endif
-endif
 endif
 
 # Collect sources
@@ -239,40 +232,29 @@ clean: tidy clean-tools clean-generated clean-assets
 	@$(MAKE) clean -C libagbsyscall
 
 clean-assets:
-	@test "$(abspath $(ASSETS_DIR_NAME))" = "$(CURDIR)/build/assets"
-	rm -rf "$(ASSETS_DIR_NAME)"
-	rm -f $(MID_SRCS:.mid=.s)
+	rm -rf $(ASSETS_DIR_NAME)
+	rm -f $(MID_SUBDIR)/*.s
 	rm -f $(DATA_ASM_SUBDIR)/layouts/layouts.inc $(DATA_ASM_SUBDIR)/layouts/layouts_table.inc
 	rm -f $(DATA_ASM_SUBDIR)/maps/connections.inc $(DATA_ASM_SUBDIR)/maps/events.inc $(DATA_ASM_SUBDIR)/maps/groups.inc $(DATA_ASM_SUBDIR)/maps/headers.inc
-	rm -f $(DIRECT_SOUND_BINS)
-	find graphics data -type f \( -iname '*.1bpp' -o -iname '*.4bpp' -o -iname '*.8bpp' -o -iname '*.gbapal' -o -iname '*.lz' -o -iname '*.rl' -o -iname '*.latfont' -o -iname '*.hwjpnfont' -o -iname '*.fwjpnfont' \) -exec rm {} +
-	rm -f $(UNUSEDGFXDIR)/redyellowgreen_frame.bin
-	@rm -f $(MAP_CONNECTIONS) $(MAP_EVENTS) $(MAP_HEADERS)
+	find sound -iname '*.bin' -exec rm {} +
+	find graphics data \( -iname '*.1bpp' -o -iname '*.4bpp' -o -iname '*.8bpp' -o -iname '*.gbapal' -o -iname '*.lz' -o -iname '*.rl' -o -iname '*.latfont' -o -iname '*.hwjpnfont' -o -iname '*.fwjpnfont' \) -exec rm {} +
+	find $(DATA_ASM_SUBDIR)/maps \( -iname 'connections.inc' -o -iname 'events.inc' -o -iname 'header.inc' \) -exec rm {} +
 
 tidy: tidynonmodern tidymodern
 
 tidynonmodern:
-	rm -f $(ROM_NAME) $(ELF_NAME) $(MAP_NAME) $(ROM_NAME:.gba=.sym)
-	@test "$(abspath $(dir $(OBJ_DIR_NAME)))" = "$(CURDIR)/build" && test "$(abspath $(OBJ_DIR_NAME))" = "$(CURDIR)/build/$(notdir $(OBJ_DIR_NAME))"
-	rm -rf "$(OBJ_DIR_NAME)"
+	rm -f $(ROM_NAME) $(ELF_NAME) $(MAP_NAME)
+	rm -rf $(OBJ_DIR_NAME)
 
 tidymodern:
-	rm -f $(MODERN_ROM_NAME) $(MODERN_ELF_NAME) $(MODERN_MAP_NAME) $(MODERN_ROM_NAME:.gba=.sym)
-	@test "$(abspath $(MODERN_OBJ_DIR_NAME))" = "$(CURDIR)/build/modern"
-	rm -rf "$(MODERN_OBJ_DIR_NAME)"
+	rm -f $(MODERN_ROM_NAME) $(MODERN_ELF_NAME) $(MODERN_MAP_NAME)
+	rm -rf $(MODERN_OBJ_DIR_NAME)
 
 # Other rules
 include graphics_file_rules.mk
 include map_data_rules.mk
 include json_data_rules.mk
 include audio_rules.mk
-
-DIRECT_SOUND_WAVS := $(wildcard sound/direct_sound_samples/*.wav $(CRY_SUBDIR)/*.wav)
-DIRECT_SOUND_BINS := $(patsubst %.wav,%.bin,$(DIRECT_SOUND_WAVS))
-
-ifeq ($(NODEP),1)
-$(DATA_ASM_BUILDDIR)/sound_data.o: $(DIRECT_SOUND_BINS)
-endif
 
 # NOTE: Tools must have been built prior (FIXME)
 # so you can't really call this rule directly
@@ -318,9 +300,6 @@ endif
 # As a side effect, they're evaluated immediately instead of when the rule is invoked.
 # It doesn't look like $(shell) can be deferred so there might not be a better way (Icedude_907: there is soon).
 
-$(OBJS): Makefile
-$(C_OBJS) $(C_ASM_OBJS) $(DATA_ASM_OBJS): charmap.txt
-$(OBJS:.o=.d): Makefile
 $(C_BUILDDIR)/%.o: $(C_SUBDIR)/%.c
 ifneq ($(KEEP_TEMPS),1)
 	@echo "$(CC1) <flags> -o $@ $<"
@@ -333,7 +312,7 @@ else
 endif
 
 $(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c
-	$(SCANINC) -M $@ -g $(ASSETS_DIR_NAME) $(INCLUDE_SCANINC_ARGS) -I tools/agbcc/include -I "" $<
+	$(SCANINC) -M $@ -g $(ASSETS_DIR_NAME) $(INCLUDE_SCANINC_ARGS) -I tools/agbcc/include $<
 
 ifneq ($(NODEP),1)
 -include $(addprefix $(OBJ_DIR)/,$(C_SRCS:.c=.d))
@@ -380,9 +359,8 @@ $(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt
 
 # HINT: The '-x' prevents GCC from erroring on '-E' being used with a
 # linker script.
-# Either missing output must refresh both the script and its header dependencies.
-$(OBJ_DIR)/memory.ld $(OBJ_DIR)/memory.d &: memory.txt tools/cpp-toplevel-only.awk Makefile | generated
-	$(CPP) $(CPPFLAGS) -C -MMD -MP -MQ $(OBJ_DIR)/memory.ld -MQ $(OBJ_DIR)/memory.d -MF $(OBJ_DIR)/memory.d -x c-header $< | awk -f tools/cpp-toplevel-only.awk > $(OBJ_DIR)/memory.ld
+$(OBJ_DIR)/memory.ld: memory.txt
+	$(CPP) $(CPPFLAGS) -C -MMD -MP -MQ $@ -MF $(OBJ_DIR)/memory.d -x c-header $< | awk -f tools/cpp-toplevel-only.awk > $@
 
 ifneq ($(NODEP),1)
 -include $(OBJ_DIR)/memory.d
@@ -392,15 +370,9 @@ endif
 ifeq ($(MODERN),0)
 LD_SCRIPT := ld_script.ld
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
-
-# JP agbcc builds the textbox pointer with mov/lsl instead of a literal pool.
-# Resolve it from the graphics section and verify it against the final ELF.
-GFX_BASE := $(shell awk '$$1 == "__gfx_load_address" { sub(/;/, "", $$3); print $$3 }' $(LD_SCRIPT))
-textbox_symbol = $(NM) -P $(1) | awk '$$1 == "gBattleTextboxTiles" && $$2 == "R" {print "0x" $$3}'
-TEXTBOX_ADDR = ($(GFX_BASE) + $(shell $(call textbox_symbol,$(C_BUILDDIR)/graphics.o)))
-TEXTBOX_USERS := $(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o)
-$(TEXTBOX_USERS): $(C_BUILDDIR)/graphics.o $(LD_SCRIPT)
-$(TEXTBOX_USERS): private CPPFLAGS += -DBATTLE_TEXTBOX_TILES_ADDR='$(TEXTBOX_ADDR)'
+# JP agbcc needs the graphics base as an immediate for the battle textbox.
+$(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o): $(LD_SCRIPT)
+$(addprefix $(C_BUILDDIR)/,battle_bg.o egg_hatch.o trade.o): private CPPFLAGS += -DBATTLE_TEXTBOX_TILES_ADDR=$(shell awk '$$1 == "__gfx_load_address" { sub(/;/, "", $$3); print $$3 }' $(LD_SCRIPT))
 
 else
 LD_SCRIPT := ld_script_modern.ld
@@ -417,9 +389,6 @@ LDFLAGS = -Map ../../$(MAP)
 $(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) libagbsyscall
 	@cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB) | grep -v '^ *_'
 	@echo "cd $(OBJ_DIR) && $(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ <objs> <libs>"
-ifeq ($(MODERN),0)
-	@test $$(( $(TEXTBOX_ADDR) )) -eq $$(( $$($(call textbox_symbol,$@)) )) || { echo "Unexpected gBattleTextboxTiles address"; exit 1; }
-endif
 	$(FIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(REVISION) --silent
 
 # Builds the rom from the elf file

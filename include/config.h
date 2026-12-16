@@ -26,8 +26,4 @@
 #endif
 #endif
 
-// Reference gBattleTextboxTiles by symbol instead of its matching ROM address.
-// Run make clean before switching between make and make NONMATCHING=1.
-//#define NONMATCHING
-
 #endif // GUARD_CONFIG_H

@@ -1267,6 +1267,8 @@ SECTIONS {
         src/graphics.o(.rodata);
     } > ROM =0
 
+    ASSERT(gBattleTextboxTiles == __gfx_load_address, "Battle textbox tiles must start gfx_data")
+
     /* 0x08E00000: EWRAM initialization data, defined above. */
 
     unused_tail __unused_tail_load_address :
