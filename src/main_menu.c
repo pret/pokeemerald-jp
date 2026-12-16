@@ -627,21 +627,18 @@ static u32 InitMainMenu(bool8 returningFromOptionsMenu)
 
 static void Task_MainMenuCheckSaveFile(u8 taskId)
 {
-    register u32 scaledId asm("r0") = taskId * (sizeof(struct Task) / 8);
-    register u32 taskOffset asm("r6");
-    register struct Task *task asm("r0");
-    register u32 fadeFlags asm("r1");
     u32 paletteFadeActive;
-    s16 *data;
-    const u8 *fade;
-
-    taskOffset = scaledId << 3;
-    data = ((struct Task *)((u8 *)gTasks + taskOffset))->data;
+    s16 *data = gTasks[taskId].data;
+    const u8 *fade = (const u8 *)&gPaletteFade;
+    u8 fadeFlags = fade[7];
+    u32 mask = 0x80;
 
     // JP tests the active bit without shifting it down to bit 0.
-    fade = (const u8 *)&gPaletteFade;
-    fadeFlags = fade[7];
-    paletteFadeActive = (u8)(fadeFlags & 0x80);
+    do
+    {
+        mask &= fadeFlags;
+        paletteFadeActive = (u8)mask;
+    } while (0);
 
     if (!paletteFadeActive)
     {
@@ -668,13 +665,14 @@ static void Task_MainMenuCheckSaveFile(u8 taskId)
         case SAVE_STATUS_CORRUPT:
             CreateMainMenuErrorWindow(gText_SaveFileErased);
             tMenuType = paletteFadeActive;
-            task = (struct Task *)((u8 *)gTasks + taskOffset);
-            task->func = Task_WaitForSaveFileErrorWindow;
+            do
+            {
+                gTasks[taskId].func = Task_WaitForSaveFileErrorWindow;
+            } while (0);
             break;
         case SAVE_STATUS_ERROR:
             CreateMainMenuErrorWindow(gText_SaveFileCorrupted);
-            task = (struct Task *)((u8 *)gTasks + taskOffset);
-            task->func = Task_WaitForSaveFileErrorWindow;
+            gTasks[taskId].func = Task_WaitForSaveFileErrorWindow;
             tMenuType = HAS_SAVED_GAME;
             if (!tWirelessAdapterConnected && IsMysteryEventEnabled() == TRUE)
                 tMenuType++;
@@ -688,9 +686,8 @@ static void Task_MainMenuCheckSaveFile(u8 taskId)
             break;
         case SAVE_STATUS_NO_FLASH:
             CreateMainMenuErrorWindow(gJPText_No1MSubCircuit);
-            task = (struct Task *)((u8 *)gTasks + taskOffset);
-            task->tMenuType = paletteFadeActive;
-            task->func = Task_WaitForSaveFileErrorWindow;
+            gTasks[taskId].tMenuType = paletteFadeActive;
+            gTasks[taskId].func = Task_WaitForSaveFileErrorWindow;
             break;
         }
 
