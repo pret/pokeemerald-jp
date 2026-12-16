@@ -1229,7 +1229,7 @@ static void DrawResultsTextWindow(const u8 *text, u8 spriteId)
     u8 *spriteTilePtrs[4];
     struct Sprite *sprite = &gSprites[spriteId];
     u8 *dst;
-    register u8 *pixels asm("r5");
+    u8 *pixels;
     const u8 *src;
     const u8 *glyph;
     s32 i, j, length;
@@ -1247,21 +1247,17 @@ static void DrawResultsTextWindow(const u8 *text, u8 spriteId)
     // The four sprites provide 32 columns in total, including the two end caps.
     dst = sContestResults->textWindowTiles;
     {
-        register const u8 *left asm("r8") = sResultsTextWindow_Gfx;
-        register const u8 *side asm("r4");
+        const u8 *left = sResultsTextWindow_Gfx;
+        const u8 *side;
 
         CpuCopy32(left, dst, 0x20);
-        asm volatile("" : : : "r6");
         side = left + 128;
         CpuCopy32(side, dst + 0x100, 0x20);
         CpuCopy32(side, dst + 0x200, 0x20);
         CpuCopy32(left + 64, dst + 0x300, 0x20);
-
-        i = 0;
-        asm volatile("" : : "r"(side), "l"(i));
     }
 
-    for (; i <= length; i++)
+    for (i = 0; i <= length; i++)
     {
         if (i < 7)
             dst = sContestResults->textWindowTiles + (i + 1) * 32;
@@ -1275,21 +1271,15 @@ static void DrawResultsTextWindow(const u8 *text, u8 spriteId)
         if (i == length)
             break;
 
-        {
-            const u8 *top = sResultsTextWindow_Gfx + 192;
-            u32 mode = CPU_SET_32BIT | 8;
-
-            CpuSet(top, dst, mode);
-            asm volatile("" : : "r"(mode));
-            CpuSet(sResultsTextWindow_Gfx + 224, dst + 0x300, mode);
-        }
+        CpuCopy32(sResultsTextWindow_Gfx + 192, dst, 0x20);
+        CpuCopy32(sResultsTextWindow_Gfx + 224, dst + 0x300, 0x20);
 
         // Copy each 8x16 glyph two pixels below the top of the middle rows.
         glyph = sContestResults->textPixels + i * 64;
         pixels = dst + 0x100;
         {
-            register int fill asm("r1") = PIXEL_FILL(1);
-            register u8 *out asm("r0") = dst + 0x107;
+            int fill = PIXEL_FILL(1);
+            u8 *out = dst + 0x107;
 
             do
             {
@@ -1353,12 +1343,6 @@ static void CreateResultsTextWindowSprites(void)
     HideLinkResultsTextBox();
 }
 
-#define sTargetX        data[4]
-#define sSlideOutTimer  data[5]
-#define sSlideIncrement data[6]
-#define sDistance       data[7]
-
-// If slideOutTimer is -1, it will not automatically slide out
 static u16 GetResultsTextWindowX(const u8 *text)
 {
     u8 length = StringLength(text);
@@ -1366,6 +1350,12 @@ static u16 GetResultsTextWindowX(const u8 *text)
     return x - 8;
 }
 
+#define sTargetX        data[4]
+#define sSlideOutTimer  data[5]
+#define sSlideIncrement data[6]
+#define sDistance       data[7]
+
+// If slideOutTimer is -1, it will not automatically slide out
 static void StartTextBoxSlideIn(s16 x, u16 y, u16 slideOutTimer, u16 slideIncrement)
 {
     struct Sprite *sprite = &gSprites[sContestResults->data->slidingTextBoxSpriteId];
@@ -2357,7 +2347,7 @@ void Task_LinkContest_FinalizeConnection(u8 taskId)
         // Succesfully connected
         for (i = 0; i < CONTESTANT_COUNT; i++)
         {
-            gContestMons[i].trainerName[5] = EOS; // JP trainer names are limited to five characters.
+            gContestMons[i].trainerName[TRAINER_NAME_LENGTH] = EOS;
             StringGet_Nickname(gContestMons[i].nickname);
         }
 
