@@ -792,10 +792,10 @@ s32 WonderNews_Exit(void)
     case 4:
         ChangeBgY(2, 0, BG_COORD_SET);
         ChangeBgY(3, 0, BG_COORD_SET);
-        if (sWonderNewsData->arrowTaskId != SPRITE_NONE)
+        if (sWonderNewsData->arrowTaskId != TASK_NONE)
         {
             RemoveScrollIndicatorArrowPair(sWonderNewsData->arrowTaskId);
-            sWonderNewsData->arrowTaskId = SPRITE_NONE;
+            sWonderNewsData->arrowTaskId = TASK_NONE;
         }
         break;
     case 5:

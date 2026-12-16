@@ -195,7 +195,6 @@ static u32 GetConditionGraphMenuLoopedTaskActive(void)
 
 static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
 {
-    u32 zero;
     struct Pokenav_ConditionMenuGfx *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
 
     switch (state)
@@ -249,8 +248,7 @@ static u32 LoopedTask_OpenConditionGraphMenu(s32 state)
     case 5:
         BgDmaFill(1, 0, 0, 1);
         BgDmaFill(1, 17, 1, 1);
-        zero = 0;
-        CpuSet(&zero, menu->tilemapBuffers[1], OBJ_PLTT);
+        CpuFill32(0, menu->tilemapBuffers[1], BG_SCREEN_SIZE);
         SetBgTilemapBuffer(1, menu->tilemapBuffers[1]);
         return LT_INC_AND_PAUSE;
     case 6:
