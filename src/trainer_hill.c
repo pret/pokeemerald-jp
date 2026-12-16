@@ -599,17 +599,17 @@ void PrintOnTrainerHillRecordsWindow(void)
 {
     s32 i, j, numFloors;
     s32 total, minutes, secondsWhole, secondsFraction;
+    u8 windowId = 0;
     u8 empty[sizeof(sText_TimeRecordEmpty)];
 
     memcpy(empty, sText_TimeRecordEmpty, sizeof(empty));
     SetUpDataStruct();
-    FillWindowPixelRect(0, PIXEL_FILL(0), 0, 0, 216, 144);
+    FillWindowPixelRect(windowId, PIXEL_FILL(0), 0, 0, 216, 144);
     ResetTrainerHillRecordIfChallengeChanged();
-    AddTextPrinterParameterized3(0, FONT_NORMAL, 68, 0, sRecordWinColors, 0, gText_TimeBoard);
-    AddTextPrinterParameterized3(0, FONT_NORMAL, 0, 120, sRecordWinColors, 0, gText_TimeCleared);
+    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 68, 0, sRecordWinColors, 0, gText_TimeBoard);
+    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 0, 120, sRecordWinColors, 0, gText_TimeCleared);
 
     numFloors = sHillData->challenge.numFloors;
-    asm volatile("" : : "g"(sRecordWinColors) : "r6", "r8", "r9", "r10");
     total = GetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime);
     minutes = total / (60 * 60);
     total %= 60 * 60;
@@ -620,19 +620,19 @@ void PrintOnTrainerHillRecordsWindow(void)
     ConvertIntToDecimalStringN(gStringVar2, secondsWhole, STR_CONV_MODE_RIGHT_ALIGN, 2);
     ConvertIntToDecimalStringN(gStringVar3, secondsFraction, STR_CONV_MODE_LEADING_ZEROS, 2);
     StringExpandPlaceholders(gStringVar4, gText_XMinYDotZSec);
-    AddTextPrinterParameterized3(0, FONT_NORMAL, 48, 132, sRecordWinColors, 0, gStringVar4);
+    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 48, 132, sRecordWinColors, 0, gStringVar4);
 
     if (gSaveBlock2Ptr->frontier.savedGame)
     {
         for (i = 0; i < numFloors; i++)
         {
-            AddTextPrinterParameterized3(0, FONT_NORMAL, 12, 14 + 26 * i, sRecordWinColors, 0, sFloorStrings[i]);
+            AddTextPrinterParameterized3(windowId, FONT_NORMAL, 12, 14 + 26 * i, sRecordWinColors, 0, sFloorStrings[i]);
             if (GetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime) == HILL_MAX_TIME)
             {
                 for (j = 0; j < HILL_TRAINERS_PER_FLOOR; j++)
                 {
-                    AddTextPrinterParameterized3(0, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty);
-                    AddTextPrinterParameterized3(0, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty + 4);
+                    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty);
+                    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty + 4);
                 }
             }
             else
@@ -640,8 +640,8 @@ void PrintOnTrainerHillRecordsWindow(void)
                 for (j = 0; j < HILL_TRAINERS_PER_FLOOR; j++)
                 {
                     u8 trainerClass = gFacilityClassToTrainerClass[sHillData->floors[i].trainers[j].facilityClass];
-                    AddTextPrinterParameterized3(0, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, gTrainerClassNames[trainerClass]);
-                    AddTextPrinterParameterized3(0, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, sHillData->floors[i].trainers[j].name);
+                    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, gTrainerClassNames[trainerClass]);
+                    AddTextPrinterParameterized3(windowId, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, sHillData->floors[i].trainers[j].name);
                 }
             }
         }
@@ -650,17 +650,17 @@ void PrintOnTrainerHillRecordsWindow(void)
     {
         for (i = 0; i < NUM_TRAINER_HILL_FLOORS_JP; i++)
         {
-            AddTextPrinterParameterized3(0, FONT_NORMAL, 12, 14 + 26 * i, sRecordWinColors, 0, sFloorStrings[i]);
+            AddTextPrinterParameterized3(windowId, FONT_NORMAL, 12, 14 + 26 * i, sRecordWinColors, 0, sFloorStrings[i]);
             for (j = 0; j < HILL_TRAINERS_PER_FLOOR; j++)
             {
-                AddTextPrinterParameterized3(0, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty);
-                AddTextPrinterParameterized3(0, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty + 4);
+                AddTextPrinterParameterized3(windowId, FONT_NORMAL, 36, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty);
+                AddTextPrinterParameterized3(windowId, FONT_NORMAL, 144, 14 + 13 * (2 * i + j), sRecordWinColors, 0, empty + 4);
             }
         }
     }
 
-    PutWindowTilemap(0);
-    CopyWindowToVram(0, COPYWIN_FULL);
+    PutWindowTilemap(windowId);
+    CopyWindowToVram(windowId, COPYWIN_FULL);
     FreeDataStruct();
 }
 
