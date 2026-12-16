@@ -372,7 +372,7 @@ static const u8 *const sUnusedMenuTexts[] = {
     gText_VarietyOfEventsImportedWireless,
     gText_WonderCardsInPossession,
     gText_ReadNewsThatArrived,
-    gText_ReturnToTitle,
+    gText_ReturnToTitle
 };
 
 ALIGNED(4) const u8 gText_DontHaveCardNewOneInput[] = _("ふしぎなカードを　もっていないので\nあたらしく　カードを　よみこみます");

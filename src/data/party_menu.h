@@ -138,7 +138,7 @@ static const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 4,
-        .baseBlock = 0xa9,
+        .baseBlock = 0xA9,
     },
     { // Party mon 3
         .bg = 0,
@@ -147,7 +147,7 @@ static const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 5,
-        .baseBlock = 0xdf,
+        .baseBlock = 0xDF,
     },
     { // Party mon 4
         .bg = 0,
@@ -165,7 +165,7 @@ static const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 7,
-        .baseBlock = 0x14b,
+        .baseBlock = 0x14B,
     },
     { // Party mon 6
         .bg = 0,
@@ -183,9 +183,9 @@ static const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
         .width = 22,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 0x1dd,
+        .baseBlock = 0x1DD,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
@@ -206,7 +206,7 @@ static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
         .width = 10,
         .height = 7,
         .paletteNum = 4,
-        .baseBlock = 0xa9,
+        .baseBlock = 0xA9,
     },
     { // Party mon 3
         .bg = 0,
@@ -215,7 +215,7 @@ static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 5,
-        .baseBlock = 0xef,
+        .baseBlock = 0xEF,
     },
     { // Party mon 4
         .bg = 0,
@@ -233,7 +233,7 @@ static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 7,
-        .baseBlock = 0x15b,
+        .baseBlock = 0x15B,
     },
     { // Party mon 6
         .bg = 0,
@@ -251,9 +251,9 @@ static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
         .width = 22,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 0x1dd,
+        .baseBlock = 0x1DD,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
@@ -274,7 +274,7 @@ static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
         .width = 10,
         .height = 7,
         .paletteNum = 4,
-        .baseBlock = 0xa9,
+        .baseBlock = 0xA9,
     },
     { // Party mon 3
         .bg = 0,
@@ -283,7 +283,7 @@ static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 5,
-        .baseBlock = 0xef,
+        .baseBlock = 0xEF,
     },
     { // Party mon 4
         .bg = 0,
@@ -301,7 +301,7 @@ static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 7,
-        .baseBlock = 0x15b,
+        .baseBlock = 0x15B,
     },
     { // Party mon 6
         .bg = 0,
@@ -319,9 +319,9 @@ static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
         .width = 22,
         .height = 4,
         .paletteNum = 14,
-        .baseBlock = 0x1dd,
+        .baseBlock = 0x1DD,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
@@ -342,7 +342,7 @@ static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 5,
-        .baseBlock = 0xa9,
+        .baseBlock = 0xA9,
     },
     { // Party mon 3
         .bg = 0,
@@ -351,7 +351,7 @@ static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 6,
-        .baseBlock = 0xdf,
+        .baseBlock = 0xDF,
     },
     { // Party mon 4
         .bg = 2,
@@ -369,7 +369,7 @@ static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 7,
-        .baseBlock = 0x16b,
+        .baseBlock = 0x16B,
     },
     { // Party mon 6
         .bg = 2,
@@ -378,9 +378,9 @@ static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
         .width = 18,
         .height = 3,
         .paletteNum = 8,
-        .baseBlock = 0x1a1,
+        .baseBlock = 0x1A1,
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sCancelButtonWindowTemplate =
@@ -391,7 +391,7 @@ static const struct WindowTemplate sCancelButtonWindowTemplate =
     .width = 6,
     .height = 2,
     .paletteNum = 3,
-    .baseBlock = 0x1c7,
+    .baseBlock = 0x1C7,
 };
 
 static const struct WindowTemplate sMultiCancelButtonWindowTemplate =
@@ -402,7 +402,7 @@ static const struct WindowTemplate sMultiCancelButtonWindowTemplate =
     .width = 5,
     .height = 2,
     .paletteNum = 3,
-    .baseBlock = 0x1c7,
+    .baseBlock = 0x1C7,
 };
 
 static const struct WindowTemplate sConfirmButtonWindowTemplate =
@@ -413,7 +413,7 @@ static const struct WindowTemplate sConfirmButtonWindowTemplate =
     .width = 6,
     .height = 2,
     .paletteNum = 3,
-    .baseBlock = 0x1d1,
+    .baseBlock = 0x1D1,
 };
 
 static const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
@@ -435,7 +435,7 @@ static const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
     .width = 18,
     .height = 2,
     .paletteNum = 15,
-    .baseBlock = 0x25f,
+    .baseBlock = 0x25F,
 };
 
 static const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
@@ -512,7 +512,7 @@ static const struct WindowTemplate sMoveSelectWindowTemplate =
     .width = 8,
     .height = 8,
     .paletteNum = 14,
-    .baseBlock = 0x2d3,
+    .baseBlock = 0x2D3,
 };
 
 static const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
@@ -523,7 +523,7 @@ static const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
     .width = 5,
     .height = 4,
     .paletteNum = 14,
-    .baseBlock = 0x2d3,
+    .baseBlock = 0x2D3,
 };
 
 static const struct WindowTemplate sLevelUpStatsWindowTemplate =
@@ -534,7 +534,7 @@ static const struct WindowTemplate sLevelUpStatsWindowTemplate =
     .width = 10,
     .height = 11,
     .paletteNum = 14,
-    .baseBlock = 0x2d3,
+    .baseBlock = 0x2D3,
 };
 
 static const struct WindowTemplate sUnusedWindowTemplate1 =
@@ -545,7 +545,7 @@ static const struct WindowTemplate sUnusedWindowTemplate1 =
     .width = 22,
     .height = 4,
     .paletteNum = 14,
-    .baseBlock = 0x1dd,
+    .baseBlock = 0x1DD,
 };
 
 static const struct WindowTemplate sUnusedWindowTemplate2 =

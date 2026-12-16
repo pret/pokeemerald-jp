@@ -48,7 +48,7 @@ static const u16 sRibbonIcons2_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icon
 static const u16 sRibbonIcons3_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons3.pal", ".gbapal");
 static const u16 sRibbonIcons4_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons4.pal", ".gbapal");
 static const u16 sRibbonIcons5_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons5.pal", ".gbapal");
-static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.pal", ".gbapal");
+static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.pal", ".gbapal"); // palette for Pokémon's name/gender/level text
 static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
 static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
 
@@ -66,12 +66,12 @@ enum
     RIBBONS_SUMMARY_FUNC_EXIT,
 };
 
-const struct BgTemplate sRibbonsSummaryBgTemplates[] =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 1,
         .charBaseIndex = 3,
-        .mapBaseIndex = 7,
+        .mapBaseIndex = 0x07,
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
@@ -80,12 +80,12 @@ const struct BgTemplate sRibbonsSummaryBgTemplates[] =
     {
         .bg = 2,
         .charBaseIndex = 1,
-        .mapBaseIndex = 6,
+        .mapBaseIndex = 0x06,
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
         .baseTile = 0
-    },
+    }
 };
 
 static u32 LoopedTask_SwitchRibbonsSummaryMon(s32);
@@ -728,7 +728,7 @@ u32 LoopedTask_OpenRibbonsSummaryMenu(s32 state)
     switch (state)
     {
     case 0:
-        InitBgTemplates(sRibbonsSummaryBgTemplates, ARRAY_COUNT(sRibbonsSummaryBgTemplates));
+        InitBgTemplates(sBgTemplates, ARRAY_COUNT(sBgTemplates));
         DecompressAndCopyTileDataToVram(2, gPokenavRibbonsSummaryBg_Gfx, 0, 0, 0);
         SetBgTilemapBuffer(2, menu->tilemapBuffers[0]);
         CopyToBgTilemapBuffer(2, gPokenavRibbonsSummaryBg_Tilemap, 0, 0);

@@ -400,7 +400,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 15,
         .height = 16,
         .paletteNum = 1,
-        .baseBlock = 39,
+        .baseBlock = 0x27,
     },
     [WIN_DESCRIPTION] = {
         .bg = 0,
@@ -409,7 +409,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 12,
         .height = 6,
         .paletteNum = 1,
-        .baseBlock = 279,
+        .baseBlock = 0x117,
     },
     [WIN_POCKET_NAME] = {
         .bg = 0,
@@ -418,7 +418,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 8,
         .height = 2,
         .paletteNum = 1,
-        .baseBlock = 399,
+        .baseBlock = 0x18F,
     },
     [WIN_TMHM_INFO_ICONS] = {
         .bg = 0,
@@ -427,7 +427,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 4,
         .height = 6,
         .paletteNum = 12,
-        .baseBlock = 351,
+        .baseBlock = 0x15F,
     },
     [WIN_TMHM_INFO] = {
         .bg = 0,
@@ -436,7 +436,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 4,
         .height = 6,
         .paletteNum = 12,
-        .baseBlock = 375,
+        .baseBlock = 0x177,
     },
     [WIN_MESSAGE] = {
         .bg = 1,
@@ -445,7 +445,7 @@ static const struct WindowTemplate sDefaultBagWindows[] =
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 415,
+        .baseBlock = 0x19F,
     },
     DUMMY_WIN_TEMPLATE,
 };
@@ -459,7 +459,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_1x2] = {
         .bg = 1,
@@ -468,7 +468,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 5,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_2x2] = {
         .bg = 1,
@@ -477,7 +477,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 12,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_2x3] = {
         .bg = 1,
@@ -486,7 +486,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 12,
         .height = 6,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_MESSAGE] = {
         .bg = 1,
@@ -495,7 +495,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 415,
+        .baseBlock = 0x19F,
     },
     [ITEMWIN_YESNO_LOW] = { // Yes/No tucked in corner, for toss confirm
         .bg = 1,
@@ -504,7 +504,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 5,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_YESNO_HIGH] = { // Yes/No higher up, positioned above a lower message box
         .bg = 1,
@@ -513,7 +513,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 5,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_QUANTITY] = { // Used for quantity of items to Toss/Deposit
         .bg = 1,
@@ -522,7 +522,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 5,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 503,
+        .baseBlock = 0x1F7,
     },
     [ITEMWIN_QUANTITY_WIDE] = { // Used for quantity and price of items to Sell
         .bg = 1,
@@ -531,7 +531,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 12,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 547,
+        .baseBlock = 0x223,
     },
     [ITEMWIN_MONEY] = {
         .bg = 1,
@@ -540,7 +540,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .width = 12,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 523,
+        .baseBlock = 0x20B,
     },
 };
 
