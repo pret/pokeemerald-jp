@@ -5359,13 +5359,18 @@ void InitEasyChatPhrases(void)
             gSaveBlock1Ptr->mail[i].words[j] = EC_EMPTY_WORD;
     }
 
-    // JP clears 64 bytes instead of 64 bits, including the start of the
+#ifndef UBFIX
+    // BUG: JP clears 64 bytes for 33 flags, including padding and the start of the
     // Mauville old man data initialized immediately afterwards.
     for (i = 0; i < 64; i++)
     {
         u8 *data = (u8 *)gSaveBlock1Ptr + offsetof(struct SaveBlock1, unlockedTrendySayings);
         data[i] = 0;
     }
+#else
+    for (i = 0; i < ARRAY_COUNT(gSaveBlock1Ptr->unlockedTrendySayings); i++)
+        gSaveBlock1Ptr->unlockedTrendySayings[i] = 0;
+#endif
 }
 
 static bool8 InitEasyChatScreenWordData(void)
