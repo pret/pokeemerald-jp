@@ -746,150 +746,59 @@ static void Task_TitleScreenPhase1(u8 taskId)
 
 // Create "Press Start" and copyright banners, and slide Pokémon logo up
 // In JP, both BG2 axes scroll during the logo animation.
-__attribute__((naked)) static void Task_TitleScreenPhase2(u8 taskId)
+static void Task_TitleScreenPhase2(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080AA578\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r2, _080AA57C\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080AA54E\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r1, [r1, r3]\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080AA560\n\t"
-        "_080AA54E:\n\t"
-        "	lsls r3, r4, #2\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "	adds r6, r3, #0\n\t"
-        "_080AA560:\n\t"
-        "	ldr r1, _080AA57C\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r7, [r5, r1]\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _080AA580\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r5, #8]\n\t"
-        "	b _080AA5BA\n\t"
-        "	.align 2, 0\n\t"
-        "_080AA578: .4byte gMain\n\t"
-        "_080AA57C: .4byte gTasks\n\t"
-        "_080AA580:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0xa]\n\t"
-        "	ldr r1, _080AA63C\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080AA640\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080AA644\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x80\n\t"
-        "	movs r1, #0x6c\n\t"
-        "	bl CreatePressStartBanner\n\t"
-        "	movs r0, #0x80\n\t"
-        "	movs r1, #0x94\n\t"
-        "	bl CreateCopyrightBanner\n\t"
-        "	strh r7, [r5, #0x10]\n\t"
-        "	ldr r0, _080AA648\n\t"
-        "	str r0, [r5]\n\t"
-        "_080AA5BA:\n\t"
-        "	ldr r2, _080AA64C\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	ldrh r1, [r3, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080AA5DA\n\t"
-        "	ldrh r1, [r3, #0xc]\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r0, [r3, r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080AA5DA\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "_080AA5DA:\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	ldrh r1, [r3, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080AA5F8\n\t"
-        "	ldrh r1, [r3, #0xe]\n\t"
-        "	movs r5, #0xe\n\t"
-        "	ldrsh r0, [r3, r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080AA5F8\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "_080AA5F8:\n\t"
-        "	adds r4, r6, r4\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	movs r0, #0xc\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r5, r1, #8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x28\n\t"
-        "	bl SetGpuReg\n\t"
-        "	lsrs r1, r5, #0x10\n\t"
-        "	movs r0, #0x2a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsls r5, r1, #8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	bl SetGpuReg\n\t"
-        "	lsrs r1, r5, #0x10\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080AA63C: .4byte 0x00002142\n\t"
-        "_080AA640: .4byte 0x00000F06\n\t"
-        "_080AA644: .4byte 0x00001741\n\t"
-        "_080AA648: .4byte Task_TitleScreenPhase3\n\t"
-        "_080AA64C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 pos;
+
+    // Skip to next phase when A, B, Start, or Select is pressed
+    if (JOY_NEW(A_B_START_SELECT) || gTasks[taskId].tSkipToNext)
+    {
+        gTasks[taskId].tSkipToNext = TRUE;
+        gTasks[taskId].tCounter = 0;
+    }
+
+    if (gTasks[taskId].tCounter != 0)
+    {
+        gTasks[taskId].tCounter--;
+    }
+    else
+    {
+        gTasks[taskId].tSkipToNext = TRUE;
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG0 | BLDCNT_TGT2_BD);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(6, 15));
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1
+                                    | DISPCNT_OBJ_1D_MAP
+                                    | DISPCNT_BG0_ON
+                                    | DISPCNT_BG1_ON
+                                    | DISPCNT_BG2_ON
+                                    | DISPCNT_OBJ_ON);
+        CreatePressStartBanner(START_BANNER_X, 108);
+        CreateCopyrightBanner(START_BANNER_X, 148);
+        gTasks[taskId].tBg1Y = 0;
+        gTasks[taskId].func = Task_TitleScreenPhase3;
+    }
+
+    if (!(gTasks[taskId].tCounter & 3) && gTasks[taskId].tBg2X != 0)
+        gTasks[taskId].tBg2X++;
+    if (!(gTasks[taskId].tCounter & 1) && gTasks[taskId].tBg2Y != 0)
+        gTasks[taskId].tBg2Y++;
+
+    // Slide Pokémon logo up and left
+    // Keep each full coordinate live across both register writes in agbcc.
+    pos = gTasks[taskId].tBg2X * 256;
+    SetGpuReg(REG_OFFSET_BG2X_L, pos);
+    asm("" : "+r"(pos));
+    SetGpuReg(REG_OFFSET_BG2X_H, pos / 0x10000);
+    asm volatile("" : : "r"(pos));
+    pos = gTasks[taskId].tBg2Y * 256;
+    SetGpuReg(REG_OFFSET_BG2Y_L, pos);
+    asm("" : "+r"(pos));
+    SetGpuReg(REG_OFFSET_BG2Y_H, pos / 0x10000);
+    asm volatile("" : : "r"(pos));
+
+    gTasks[taskId].data[5] = 15; // Unused
+    gTasks[taskId].data[6] = 6;  // Unused
 }
 
 // Show Rayquaza silhouette and process main title screen input
