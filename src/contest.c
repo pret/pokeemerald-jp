@@ -5824,6 +5824,7 @@ static void SetConestLiveUpdateTVData(void)
     u8 loserFlag;
     u8 loser;
     u8 loserCandidates[CONTESTANT_COUNT];
+    u8 round1Placing, round2Placing;
 
     // Player's mon didn't win, don't generate show
     if (gContestFinalStandings[gContestPlayerMonIndex] != 0)
@@ -5838,79 +5839,76 @@ static void SetConestLiveUpdateTVData(void)
     }
 
     // Get winner's placement in Round 1 and 2
+    round1Placing = 0;
+    round2Placing = 0;
+    for (i = 0; i < CONTESTANT_COUNT; i++)
     {
-        u8 round1Placing = 0;
-        u8 round2Placing = 0;
-
-        for (i = 0; i < CONTESTANT_COUNT; i++)
-        {
-            if (gContestMonRound1Points[winner] < gContestMonRound1Points[i])
-                round1Placing++;
-            if (gContestMonRound2Points[winner] < gContestMonRound2Points[i])
-                round2Placing++;
-        }
-
-        // Count how many TV comment-worthy actions the winner took
-        flags = gContestResources->tv[winner].winnerFlags;
-        count = 0;
-        for (i = 0; i < 8; flags >>= 1, i++)
-        {
-            if (flags & 1)
-                count++;
-        }
-
-        // Randomly choose one of these actions to comment on
-        randAction = Random() % count;
-        flags = gContestResources->tv[winner].winnerFlags;
-        count = 0;
-        flagId = 0;
-        for (i = 0; i < 8; flags >>= 1, flagId++, i++)
-        {
-            if (!(flags & 1))
-                continue;
-            if (randAction == count)
-                break;
-            count++;
-        }
-        winnerFlag = 1 << flagId;
-
-        // JP includes the winner when comparing all four contestants.
-        loserCandidates[0] = 0;
-        loserFlag = gContestResources->tv[0].loserFlags;
-        numLoserCandidates = 1;
-        for (i = 1; i < CONTESTANT_COUNT; i++)
-        {
-            if (loserFlag < gContestResources->tv[i].loserFlags)
-            {
-                // Losing player currently has the worst (highest) set of flags, only candidate
-                loserCandidates[0] = i;
-                loserFlag = gContestResources->tv[i].loserFlags;
-                numLoserCandidates = 1;
-            }
-            else if (loserFlag == gContestResources->tv[i].loserFlags)
-            {
-                // Tie, increment number of loser candidates
-                loserCandidates[numLoserCandidates] = i;
-                numLoserCandidates++;
-            }
-        }
-        loser = loserCandidates[Random() % numLoserCandidates];
-
-        // Choose the "worst" action to comment on (flag with highest value)
-        flagId = CONTESTLIVE_FLAG_NO_APPEALS;
-        for (i = 0; i < 8; flagId >>= 1, i++)
-        {
-            loserFlag = gContestResources->tv[loser].loserFlags & flagId;
-            if (loserFlag)
-                break;
-        }
-
-        ContestLiveUpdates_Init(round1Placing);
-        ContestLiveUpdates_SetRound2Placing(round2Placing);
-        ContestLiveUpdates_SetWinnerAppealFlag(winnerFlag);
-        ContestLiveUpdates_SetWinnerMoveUsed(gContestResources->tv[winner].move);
-        ContestLiveUpdates_SetLoserData(loserFlag, loser);
+        if (gContestMonRound1Points[winner] < gContestMonRound1Points[i])
+            round1Placing++;
+        if (gContestMonRound2Points[winner] < gContestMonRound2Points[i])
+            round2Placing++;
     }
+
+    // Count how many TV comment-worthy actions the winner took
+    flags = gContestResources->tv[winner].winnerFlags;
+    count = 0;
+    for (i = 0; i < 8; flags >>= 1, i++)
+    {
+        if (flags & 1)
+            count++;
+    }
+
+    // Randomly choose one of these actions to comment on
+    randAction = Random() % count;
+    flags = gContestResources->tv[winner].winnerFlags;
+    count = 0;
+    flagId = 0;
+    for (i = 0; i < 8; flags >>= 1, flagId++, i++)
+    {
+        if (!(flags & 1))
+            continue;
+        if (randAction == count)
+            break;
+        count++;
+    }
+    winnerFlag = 1 << flagId;
+
+    // JP includes the winner when comparing all four contestants.
+    loserCandidates[0] = 0;
+    loserFlag = gContestResources->tv[0].loserFlags;
+    numLoserCandidates = 1;
+    for (i = 1; i < CONTESTANT_COUNT; i++)
+    {
+        if (loserFlag < gContestResources->tv[i].loserFlags)
+        {
+            // Contestant currently has the worst (highest) set of flags, only candidate
+            loserCandidates[0] = i;
+            loserFlag = gContestResources->tv[i].loserFlags;
+            numLoserCandidates = 1;
+        }
+        else if (loserFlag == gContestResources->tv[i].loserFlags)
+        {
+            // Tie, increment number of loser candidates
+            loserCandidates[numLoserCandidates] = i;
+            numLoserCandidates++;
+        }
+    }
+    loser = loserCandidates[Random() % numLoserCandidates];
+
+    // Choose the "worst" action to comment on (flag with highest value)
+    flagId = CONTESTLIVE_FLAG_NO_APPEALS;
+    for (i = 0; i < 8; flagId >>= 1, i++)
+    {
+        loserFlag = gContestResources->tv[loser].loserFlags & flagId;
+        if (loserFlag)
+            break;
+    }
+
+    ContestLiveUpdates_Init(round1Placing);
+    ContestLiveUpdates_SetRound2Placing(round2Placing);
+    ContestLiveUpdates_SetWinnerAppealFlag(winnerFlag);
+    ContestLiveUpdates_SetWinnerMoveUsed(gContestResources->tv[winner].move);
+    ContestLiveUpdates_SetLoserData(loserFlag, loser);
 }
 
 // Unused
