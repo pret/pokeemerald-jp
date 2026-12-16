@@ -919,22 +919,22 @@ static u16 RenderText(struct TextPrinter *textPrinter)
 
         switch (subStruct->fontId)
         {
-        case 0:
+        case FONT_SMALL:
             DecompressGlyph_Small(currChar);
             break;
-        case 1:
+        case FONT_NORMAL:
             DecompressGlyph_Normal(currChar);
             break;
-        case 2:
+        case FONT_SHORT:
             DecompressGlyph_Short(currChar);
             break;
-        case 3:
+        case FONT_SHORT_COPY_1:
             DecompressGlyph_ShortCopy1(currChar);
             break;
-        case 4:
+        case FONT_SHORT_COPY_2:
             DecompressGlyph_FRLGMale(currChar);
             break;
-        case 5:
+        case FONT_SHORT_COPY_3:
             DecompressGlyph_FRLGFemale(currChar);
             break;
         }
@@ -1230,8 +1230,8 @@ u8 RenderTextHandleBold(u8 *pixels, u8 fontId, u8 *str)
     int temp;
     int temp2;
     u8 colorBackup[3];
-    u32 fgColor;
-    u32 bgColor;
+    u8 fgColor;
+    u8 bgColor;
 
     SaveTextColors(&colorBackup[0], &colorBackup[1], &colorBackup[2]);
 
@@ -1309,22 +1309,20 @@ u8 RenderTextHandleBold(u8 *pixels, u8 fontId, u8 *str)
         case EOS:
             break;
         default:
+            switch (fontId)
             {
-                u8 f = fontId;
-                if (f == FONT_NORMAL)
-                    goto decompressNormal;
-                if (f != FONT_BOLD)
-                    goto decompressNormal;
+            case FONT_BOLD:
                 DecompressGlyph_Bold(temp);
-                goto decompressed;
-decompressNormal:
+                break;
+            case FONT_NORMAL:
+            default:
                 DecompressGlyph_Normal(temp);
-decompressed:
-                CpuCopy32(gCurGlyph.gfxBufferTop, pixels, 0x20);
-                CpuCopy32(gCurGlyph.gfxBufferBottom, pixels + 0x20, 0x20);
-                pixels += 0x40;
                 break;
             }
+            CpuCopy32(gCurGlyph.gfxBufferTop, pixels, 0x20);
+            CpuCopy32(gCurGlyph.gfxBufferBottom, pixels + 0x20, 0x20);
+            pixels += 0x40;
+            break;
         }
     }
     while (temp != EOS);
