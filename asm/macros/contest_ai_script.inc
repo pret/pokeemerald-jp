@@ -294,8 +294,10 @@
 	.byte 0x2F
 	.endm
 
+@ The handler skips one byte before reading the destination.
 	.macro if_most_jamming_move destination:req
 	.byte 0x30
+	.byte 0
 	.4byte \destination
 	.endm
 
