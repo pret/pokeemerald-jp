@@ -1861,15 +1861,6 @@ static void Task_Scene3_StartGroudon(u8 taskId)
 // Treats gIntro3Bg_Pal as u8* and iterates by 1
 #define INTRO3_RAW_PTR(palId)(((void *) &gIntro3Bg_Pal) + palId)
 
-// Keep a low register live across a signed halfword load in agbcc.
-#define INTRO_LOAD_WITH_SCRATCH(value, scratch) ({   \
-    int result;                                      \
-    asm volatile("" : "=l"(scratch));                \
-    result = (value);                                \
-    asm volatile("" : : "r"(result), "r"(scratch));  \
-    result;                                          \
-})
-
 // Widen through u32 to match agbcc's signed halfword loads.
 static inline s32 LoadIntroTimer(s32 timer)
 {
@@ -1878,8 +1869,8 @@ static inline s32 LoadIntroTimer(s32 timer)
 }
 
 // The signed copy in the high word affects agbcc's scratch register selection
-// in the Groudon and Kyogre tasks. Only the low word survives.
-static inline s16 DecrementIntroDelay(s16 *delay)
+// in the intro tasks. Only the low word survives.
+static inline s16 AdjustIntroTimer(s16 *timer, s32 delta)
 {
     union
     {
@@ -1887,10 +1878,10 @@ static inline s16 DecrementIntroDelay(s16 *delay)
         s32 words[2];
     } state;
 
-    state.value = (u16)*delay;
-    state.words[1] = *delay;
-    *delay = state.words[0] - 1;
-    return *delay;
+    state.value = (u16)*timer;
+    state.words[1] = *timer;
+    *timer = state.words[0] + delta;
+    return *timer;
 }
 
 static void Task_Scene3_Groudon(u8 taskId)
@@ -1936,7 +1927,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 2:
-        if (DecrementIntroDelay(&tDelay) == 0)
+        if (AdjustIntroTimer(&tDelay, -1) == 0)
         {
             tDelay = 2;
             tState++;
@@ -1960,7 +1951,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 4:
-        if (DecrementIntroDelay(&tDelay) == 0)
+        if (AdjustIntroTimer(&tDelay, -1) == 0)
         {
             tScreenX = -96;
             tScreenY = 169;
@@ -2235,7 +2226,7 @@ static void Task_Scene3_Kyogre(u8 taskId)
         }
         break;
     case 10:
-        if (DecrementIntroDelay(&tDelay) == 0)
+        if (AdjustIntroTimer(&tDelay, -1) == 0)
         {
             tTrigIdx = 0;
             tState++;
@@ -2692,9 +2683,9 @@ static void Task_RayquazaAttack(u8 taskId)
                 u32 offset = data[1] * 2;
                 scratch = (u32)INTRO3_RAW_PTR(0x1A2);
                 CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(5) + 8], PLTT_SIZEOF(1));
-                data[1]++;
+                AdjustIntroTimer(&data[1], 1);
             }
-            if (INTRO_LOAD_WITH_SCRATCH(data[1], scratch) == 6)
+            if (data[1] == 6)
             {
                 tState++;
                 data[3] = 10;
@@ -2713,9 +2704,9 @@ static void Task_RayquazaAttack(u8 taskId)
                 u32 offset = data[1] * 2;
                 scratch = (u32)INTRO3_RAW_PTR(0x182);
                 CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(5) + 12], PLTT_SIZEOF(1));
-                data[1]++;
+                AdjustIntroTimer(&data[1], 1);
             }
-            if (INTRO_LOAD_WITH_SCRATCH(data[1], scratch) == 6)
+            if (data[1] == 6)
             {
                 spriteId = CreateSprite(&sSpriteTemplate_RayquazaOrb, 120, 88, 15);
                 PlaySE(SE_INTRO_BLAST);
@@ -3355,7 +3346,6 @@ static void SpriteCB_LogoLetter(struct Sprite *sprite)
 }
 
 #undef CopyLogoColor
-#undef INTRO_LOAD_WITH_SCRATCH
 
 static void SpriteCB_GameFreakLogo(struct Sprite *sprite)
 {
