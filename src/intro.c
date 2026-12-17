@@ -1878,8 +1878,8 @@ static inline s32 LoadIntroTimer(s32 timer)
 }
 
 // The signed copy in the high word affects agbcc's scratch register selection
-// for the palette index and X coordinate. Only the low word survives.
-static inline s16 DecrementGroudonDelay(s16 *delay)
+// in the Groudon and Kyogre tasks. Only the low word survives.
+static inline s16 DecrementIntroDelay(s16 *delay)
 {
     union
     {
@@ -1936,7 +1936,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 2:
-        if (DecrementGroudonDelay(&tDelay) == 0)
+        if (DecrementIntroDelay(&tDelay) == 0)
         {
             tDelay = 2;
             tState++;
@@ -1960,7 +1960,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 4:
-        if (DecrementGroudonDelay(&tDelay) == 0)
+        if (DecrementIntroDelay(&tDelay) == 0)
         {
             tScreenX = -96;
             tScreenY = 169;
@@ -2113,12 +2113,11 @@ static void Task_Scene3_LoadKyogre(u8 taskId)
 static void Task_Scene3_Kyogre(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
+    s32 value;
     u32 scratch;
 
     PanFadeAndZoomScreen(tScreenX, tScreenY, tZoom, 0);
 
-    // Keep a low register live through the angle load in case 11.
-    asm volatile("" : "=l"(scratch));
     switch (tState)
     {
     case 0:
@@ -2160,7 +2159,8 @@ static void Task_Scene3_Kyogre(u8 taskId)
     case 4:
         if (--tDelay == 0)
         {
-            gTasks[taskId].tScreenY -= 252;
+            value = (u16)gTasks[taskId].tScreenY;
+            gTasks[taskId].tScreenY = value - 252;
             tDelay = 8;
             tState++;
         }
@@ -2169,10 +2169,13 @@ static void Task_Scene3_Kyogre(u8 taskId)
         if (--tDelay == 0)
         {
             gTasks[taskId].tScreenY += 252;
-            if (tPalIdx != 0)
+            // Keep separate signed and unsigned loads for agbcc's palette base register in case 9.
+            scratch = (u16)tPalIdx;
+            value = tPalIdx;
+            if (value != 0)
             {
                 tDelay = 12;
-                tPalIdx--;
+                tPalIdx = scratch - 1;
                 tState = 2;
             }
             else
@@ -2232,7 +2235,7 @@ static void Task_Scene3_Kyogre(u8 taskId)
         }
         break;
     case 10:
-        if (--tDelay == 0)
+        if (DecrementIntroDelay(&tDelay) == 0)
         {
             tTrigIdx = 0;
             tState++;
@@ -2242,11 +2245,7 @@ static void Task_Scene3_Kyogre(u8 taskId)
     case 11:
         tTrigIdx += 4;
         tZoom -= 8;
-        {
-            int angle = tTrigIdx;
-            asm volatile("" : : "r"(angle), "r"(scratch));
-            gTasks[taskId].tScreenX = Sin(angle, 0x3C) + 88;
-        }
+        gTasks[taskId].tScreenX = Sin(tTrigIdx, 0x3C) + 88;
         if (tTrigIdx == 64)
         {
             BeginNormalPaletteFade(PALETTES_ALL & ~1, 3, 0, 16, RGB_WHITE);
