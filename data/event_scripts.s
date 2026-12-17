@@ -1,1656 +1,1063 @@
+#include "config.h"
+#include "constants/global.h"
+#include "constants/apprentice.h"
+#include "constants/battle.h"
+#include "constants/battle_arena.h"
+#include "constants/battle_dome.h"
+#include "constants/battle_factory.h"
+#include "constants/battle_frontier.h"
+#include "constants/battle_palace.h"
+#include "constants/battle_pike.h"
+#include "constants/battle_pyramid.h"
+#include "constants/battle_setup.h"
+#include "constants/battle_tent.h"
+#include "constants/battle_tower.h"
+#include "constants/berry.h"
+#include "constants/cable_club.h"
+#include "constants/coins.h"
+#include "constants/comparison_operators.h"
+#include "constants/contest.h"
+#include "constants/daycare.h"
+#include "constants/decorations.h"
+#include "constants/easy_chat.h"
+#include "constants/event_objects.h"
+#include "constants/event_object_movement.h"
+#include "constants/field_effects.h"
+#include "constants/field_poison.h"
+#include "constants/field_specials.h"
+#include "constants/field_tasks.h"
+#include "constants/field_weather.h"
+#include "constants/flags.h"
+#include "constants/frontier_util.h"
+#include "constants/game_stat.h"
+#include "constants/item.h"
+#include "constants/items.h"
+#include "constants/heal_locations.h"
+#include "constants/layouts.h"
+#include "constants/lilycove_lady.h"
+#include "constants/map_scripts.h"
+#include "constants/maps.h"
+#include "constants/mauville_old_man.h"
+#include "constants/metatile_labels.h"
+#include "constants/moves.h"
+#include "constants/party_menu.h"
+#include "constants/pokemon.h"
+#include "constants/pokemon_size_record.h"
+#include "constants/roulette.h"
+#include "constants/script_menu.h"
+#include "constants/secret_bases.h"
+#include "constants/songs.h"
+#include "constants/sound.h"
+#include "constants/species.h"
+#include "constants/trade.h"
+#include "constants/trainer_hill.h"
+#include "constants/trainers.h"
+#include "constants/tv.h"
+#include "constants/union_room.h"
+#include "constants/vars.h"
+#include "constants/weather.h"
+	.include "asm/macros.inc"
+	.include "asm/macros/event.inc"
+	.include "constants/constants.inc"
 
 	.section script_data, "aw", %progbits
-	.globl gUnknown_81DABAC
-gUnknown_81DABAC: @ 0x81DABAC
-	.incbin "baserom_jp.gba", 0x1dabac, 0x384
-
-	.globl gUnknown_81DAF30
-gUnknown_81DAF30: @ 0x81DAF30
-	.incbin "baserom_jp.gba", 0x1daf30, 0x4
-
-	.globl gUnknown_81DAF34
-gUnknown_81DAF34: @ 0x81DAF34
-	.incbin "baserom_jp.gba", 0x1daf34, 0x58
-
-	.globl gUnknown_81DAF8C
-gUnknown_81DAF8C: @ 0x81DAF8C
-	.incbin "baserom_jp.gba", 0x1daf8c, 0x830
-
-	.globl gUnknown_81DB7BC
-gUnknown_81DB7BC: @ 0x81DB7BC
-	.incbin "baserom_jp.gba", 0x1db7bc, 0x2c
-
-	.globl gUnknown_81DB7E8
-gUnknown_81DB7E8: @ 0x81DB7E8
-	.incbin "baserom_jp.gba", 0x1db7e8, 0x260b
-
-	.globl gUnknown_81DDDF3
-gUnknown_81DDDF3: @ 0x81DDDF3
-	.incbin "baserom_jp.gba", 0x1dddf3, 0x4a04
-
-	.globl gUnknown_81E27F7
-gUnknown_81E27F7: @ 0x81E27F7
-	.incbin "baserom_jp.gba", 0x1e27f7, 0xaab6
-
-	.globl gUnknown_81ED2AD
-gUnknown_81ED2AD: @ 0x81ED2AD
-	.incbin "baserom_jp.gba", 0x1ed2ad, 0x2f0f
-
-	.globl gUnknown_81F01BC
-gUnknown_81F01BC: @ 0x81F01BC
-	.incbin "baserom_jp.gba", 0x1f01bc, 0x32
-
-	.globl gUnknown_81F01EE
-gUnknown_81F01EE: @ 0x81F01EE
-	.incbin "baserom_jp.gba", 0x1f01ee, 0xbb1
-
-	.globl gUnknown_81F0D9F
-gUnknown_81F0D9F: @ 0x81F0D9F
-	.incbin "baserom_jp.gba", 0x1f0d9f, 0x3c
-
-	.globl gUnknown_81F0DDB
-gUnknown_81F0DDB: @ 0x81F0DDB
-	.incbin "baserom_jp.gba", 0x1f0ddb, 0xc96
-
-	.globl gUnknown_81F1A71
-gUnknown_81F1A71: @ 0x81F1A71
-	.incbin "baserom_jp.gba", 0x1f1a71, 0x1099f
-
-	.globl gUnknown_8202410
-gUnknown_8202410: @ 0x8202410
-	.incbin "baserom_jp.gba", 0x202410, 0xb672
-
-	.globl gUnknown_820DA82
-gUnknown_820DA82: @ 0x820DA82
-	.incbin "baserom_jp.gba", 0x20da82, 0xf
-
-	.globl gUnknown_820DA91
-gUnknown_820DA91: @ 0x820DA91
-	.incbin "baserom_jp.gba", 0x20da91, 0xe
-
-	.globl gUnknown_820DA9F
-gUnknown_820DA9F: @ 0x820DA9F
-	.incbin "baserom_jp.gba", 0x20da9f, 0xdd55
-
-	.globl gUnknown_821B7F4
-gUnknown_821B7F4: @ 0x821B7F4
-	.incbin "baserom_jp.gba", 0x21b7f4, 0x54a
-
-	.globl gUnknown_821BD3E
-gUnknown_821BD3E: @ 0x821BD3E
-	.incbin "baserom_jp.gba", 0x21bd3e, 0x166c
-
-	.globl gUnknown_821D3AA
-gUnknown_821D3AA: @ 0x821D3AA
-	.incbin "baserom_jp.gba", 0x21d3aa, 0x2d
-
-	.globl gUnknown_821D3D7
-gUnknown_821D3D7: @ 0x821D3D7
-	.incbin "baserom_jp.gba", 0x21d3d7, 0xa1
-
-	.globl gUnknown_821D478
-gUnknown_821D478: @ 0x821D478
-	.incbin "baserom_jp.gba", 0x21d478, 0x60
-
-	.globl gUnknown_821D4D8
-gUnknown_821D4D8: @ 0x821D4D8
-	.incbin "baserom_jp.gba", 0x21d4d8, 0x9b
-
-	.globl gUnknown_821D573
-gUnknown_821D573: @ 0x821D573
-	.incbin "baserom_jp.gba", 0x21d573, 0x8
-
-	.globl gUnknown_821D57B
-gUnknown_821D57B: @ 0x821D57B
-	.incbin "baserom_jp.gba", 0x21d57b, 0x94c
-
-	.globl gUnknown_821DEC7
-gUnknown_821DEC7: @ 0x821DEC7
-	.incbin "baserom_jp.gba", 0x21dec7, 0x45b7
-
-	.globl gUnknown_822247E
-gUnknown_822247E: @ 0x822247E
-	.incbin "baserom_jp.gba", 0x22247e, 0x61b
-
-	.globl gUnknown_8222A99
-gUnknown_8222A99: @ 0x8222A99
-	.incbin "baserom_jp.gba", 0x222a99, 0x42ba
-
-	.globl gUnknown_8226D53
-gUnknown_8226D53: @ 0x8226D53
-	.incbin "baserom_jp.gba", 0x226d53, 0xe
-
-	.globl gUnknown_8226D61
-gUnknown_8226D61: @ 0x8226D61
-	.incbin "baserom_jp.gba", 0x226d61, 0x6950
-
-	.globl gUnknown_822D6B1
-gUnknown_822D6B1: @ 0x822D6B1
-	.incbin "baserom_jp.gba", 0x22d6b1, 0x67
-
-	.globl gUnknown_822D718
-gUnknown_822D718: @ 0x822D718
-	.incbin "baserom_jp.gba", 0x22d718, 0x1b
-
-	.globl gUnknown_822D733
-gUnknown_822D733: @ 0x822D733
-	.incbin "baserom_jp.gba", 0x22d733, 0x1e
-
-	.globl gUnknown_822D751
-gUnknown_822D751: @ 0x822D751
-	.incbin "baserom_jp.gba", 0x22d751, 0x11
-
-	.globl gUnknown_822D762
-gUnknown_822D762: @ 0x822D762
-	.incbin "baserom_jp.gba", 0x22d762, 0x2d
-
-	.globl gUnknown_822D78F
-gUnknown_822D78F: @ 0x822D78F
-	.incbin "baserom_jp.gba", 0x22d78f, 0xde1a
-
-	.globl gUnknown_823B5A9
-gUnknown_823B5A9: @ 0x823B5A9
-	.incbin "baserom_jp.gba", 0x23b5a9, 0x1a52
-
-	.globl gUnknown_823CFFB
-gUnknown_823CFFB: @ 0x823CFFB
-	.incbin "baserom_jp.gba", 0x23cffb, 0x53f3
-
-	.globl gUnknown_82423EE
-gUnknown_82423EE: @ 0x82423EE
-	.incbin "baserom_jp.gba", 0x2423ee, 0xe
-
-	.globl gUnknown_82423FC
-gUnknown_82423FC: @ 0x82423FC
-	.incbin "baserom_jp.gba", 0x2423fc, 0x28
-
-	.globl gUnknown_8242424
-gUnknown_8242424: @ 0x8242424
-	.incbin "baserom_jp.gba", 0x242424, 0x38
-
-	.globl gUnknown_824245C
-gUnknown_824245C: @ 0x824245C
-	.incbin "baserom_jp.gba", 0x24245c, 0xf
-
-	.globl gUnknown_824246B
-gUnknown_824246B: @ 0x824246B
-	.incbin "baserom_jp.gba", 0x24246b, 0x27
-
-	.globl gUnknown_8242492
-gUnknown_8242492: @ 0x8242492
-	.incbin "baserom_jp.gba", 0x242492, 0x1e6
-
-	.globl gUnknown_8242678
-gUnknown_8242678: @ 0x8242678
-	.incbin "baserom_jp.gba", 0x242678, 0x279
-
-	.globl gUnknown_82428F1
-gUnknown_82428F1: @ 0x82428F1
-	.incbin "baserom_jp.gba", 0x2428f1, 0xb
-
-	.globl gUnknown_82428FC
-gUnknown_82428FC: @ 0x82428FC
-	.incbin "baserom_jp.gba", 0x2428fc, 0x44d
-
-	.globl gUnknown_8242D49
-gUnknown_8242D49: @ 0x8242D49
-	.incbin "baserom_jp.gba", 0x242d49, 0xd5
-
-	.globl gUnknown_8242E1E
-gUnknown_8242E1E: @ 0x8242E1E
-	.incbin "baserom_jp.gba", 0x242e1e, 0x10e
-
-	.globl gUnknown_8242F2C
-gUnknown_8242F2C: @ 0x8242F2C
-	.incbin "baserom_jp.gba", 0x242f2c, 0x1ef
-
-	.globl gUnknown_824311B
-gUnknown_824311B: @ 0x824311B
-	.incbin "baserom_jp.gba", 0x24311b, 0x536
-
-	.globl gUnknown_8243651
-gUnknown_8243651: @ 0x8243651
-	.incbin "baserom_jp.gba", 0x243651, 0x9
-
-	.globl gUnknown_824365A
-gUnknown_824365A: @ 0x824365A
-	.incbin "baserom_jp.gba", 0x24365a, 0x9
-
-	.globl gUnknown_8243663
-gUnknown_8243663: @ 0x8243663
-	.incbin "baserom_jp.gba", 0x243663, 0x9
-
-	.globl gUnknown_824366C
-gUnknown_824366C: @ 0x824366C
-	.incbin "baserom_jp.gba", 0x24366c, 0x9
-
-	.globl gUnknown_8243675
-gUnknown_8243675: @ 0x8243675
-	.incbin "baserom_jp.gba", 0x243675, 0x9
-
-	.globl gUnknown_824367E
-gUnknown_824367E: @ 0x824367E
-	.incbin "baserom_jp.gba", 0x24367e, 0x9
-
-	.globl gUnknown_8243687
-gUnknown_8243687: @ 0x8243687
-	.incbin "baserom_jp.gba", 0x243687, 0x46
-
-	.globl gUnknown_82436CD
-gUnknown_82436CD: @ 0x82436CD
-	.incbin "baserom_jp.gba", 0x2436cd, 0xa10
-
-	.globl gUnknown_82440DD
-gUnknown_82440DD: @ 0x82440DD
-	.incbin "baserom_jp.gba", 0x2440dd, 0x9
-
-	.globl gUnknown_82440E6
-gUnknown_82440E6: @ 0x82440E6
-	.incbin "baserom_jp.gba", 0x2440e6, 0x15f
-
-	.globl gUnknown_8244245
-gUnknown_8244245: @ 0x8244245
-	.incbin "baserom_jp.gba", 0x244245, 0x504
-
-	.globl gUnknown_8244749
-gUnknown_8244749: @ 0x8244749
-	.incbin "baserom_jp.gba", 0x244749, 0x5c7
-
-	.globl gUnknown_8244D10
-gUnknown_8244D10: @ 0x8244D10
-	.incbin "baserom_jp.gba", 0x244d10, 0x13
-
-	.globl gUnknown_8244D23
-gUnknown_8244D23: @ 0x8244D23
-	.incbin "baserom_jp.gba", 0x244d23, 0x17a
-
-	.globl gUnknown_8244E9D
-gUnknown_8244E9D: @ 0x8244E9D
-	.incbin "baserom_jp.gba", 0x244e9d, 0x3b
-
-	.globl gUnknown_8244ED8
-gUnknown_8244ED8: @ 0x8244ED8
-	.incbin "baserom_jp.gba", 0x244ed8, 0x297
-
-	.globl gUnknown_824516F
-gUnknown_824516F: @ 0x824516F
-	.incbin "baserom_jp.gba", 0x24516f, 0xfe
-
-	.globl gUnknown_824526D
-gUnknown_824526D: @ 0x824526D
-	.incbin "baserom_jp.gba", 0x24526d, 0x107
-
-	.globl gUnknown_8245374
-gUnknown_8245374: @ 0x8245374
-	.incbin "baserom_jp.gba", 0x245374, 0xe1
-
-	.globl gUnknown_8245455
-gUnknown_8245455: @ 0x8245455
-	.incbin "baserom_jp.gba", 0x245455, 0xfb
-
-	.globl gUnknown_8245550
-gUnknown_8245550: @ 0x8245550
-	.incbin "baserom_jp.gba", 0x245550, 0x10c
-
-	.globl gUnknown_824565C
-gUnknown_824565C: @ 0x824565C
-	.incbin "baserom_jp.gba", 0x24565c, 0xe2
-
-	.globl gUnknown_824573E
-gUnknown_824573E: @ 0x824573E
-	.incbin "baserom_jp.gba", 0x24573e, 0xdb
-
-	.globl gUnknown_8245819
-gUnknown_8245819: @ 0x8245819
-	.incbin "baserom_jp.gba", 0x245819, 0xdb
-
-	.globl gUnknown_82458F4
-gUnknown_82458F4: @ 0x82458F4
-	.incbin "baserom_jp.gba", 0x2458f4, 0x112
-
-	.globl gUnknown_8245A06
-gUnknown_8245A06: @ 0x8245A06
-	.incbin "baserom_jp.gba", 0x245a06, 0x9a
-
-	.globl gUnknown_8245AA0
-gUnknown_8245AA0: @ 0x8245AA0
-	.incbin "baserom_jp.gba", 0x245aa0, 0x95
-
-	.globl gUnknown_8245B35
-gUnknown_8245B35: @ 0x8245B35
-	.incbin "baserom_jp.gba", 0x245b35, 0x59
-
-	.globl gUnknown_8245B8E
-gUnknown_8245B8E: @ 0x8245B8E
-	.incbin "baserom_jp.gba", 0x245b8e, 0x59
-
-	.globl gUnknown_8245BE7
-gUnknown_8245BE7: @ 0x8245BE7
-	.incbin "baserom_jp.gba", 0x245be7, 0x7f
-
-	.globl gUnknown_8245C66
-gUnknown_8245C66: @ 0x8245C66
-	.incbin "baserom_jp.gba", 0x245c66, 0x155
-
-	.globl gUnknown_8245DBB
-gUnknown_8245DBB: @ 0x8245DBB
-	.incbin "baserom_jp.gba", 0x245dbb, 0x13
-
-	.globl gUnknown_8245DCE
-gUnknown_8245DCE: @ 0x8245DCE
-	.incbin "baserom_jp.gba", 0x245dce, 0xf
-
-	.globl gUnknown_8245DDD
-gUnknown_8245DDD: @ 0x8245DDD
-	.incbin "baserom_jp.gba", 0x245ddd, 0x7d8
-
-	.globl gUnknown_82465B5
-gUnknown_82465B5: @ 0x82465B5
-	.incbin "baserom_jp.gba", 0x2465b5, 0x4
-
-	.globl gUnknown_82465B9
-gUnknown_82465B9: @ 0x82465B9
-	.incbin "baserom_jp.gba", 0x2465b9, 0xa8b
-
-	.globl gUnknown_8247044
-gUnknown_8247044: @ 0x8247044
-	.incbin "baserom_jp.gba", 0x247044, 0xf
-
-	.globl gUnknown_8247053
-gUnknown_8247053: @ 0x8247053
-	.incbin "baserom_jp.gba", 0x247053, 0xa
-
-	.globl gUnknown_824705D
-gUnknown_824705D: @ 0x824705D
-	.incbin "baserom_jp.gba", 0x24705d, 0xa
-
-	.globl gUnknown_8247067
-gUnknown_8247067: @ 0x8247067
-	.incbin "baserom_jp.gba", 0x247067, 0x1b
-
-	.globl gUnknown_8247082
-gUnknown_8247082: @ 0x8247082
-	.incbin "baserom_jp.gba", 0x247082, 0x1b
-
-	.globl gUnknown_824709D
-gUnknown_824709D: @ 0x824709D
-	.incbin "baserom_jp.gba", 0x24709d, 0x1b
-
-	.globl gUnknown_82470B8
-gUnknown_82470B8: @ 0x82470B8
-	.incbin "baserom_jp.gba", 0x2470b8, 0x1c
-
-	.globl gUnknown_82470D4
-gUnknown_82470D4: @ 0x82470D4
-	.incbin "baserom_jp.gba", 0x2470d4, 0xa
-
-	.globl gUnknown_82470DE
-gUnknown_82470DE: @ 0x82470DE
-	.incbin "baserom_jp.gba", 0x2470de, 0x1e
-
-	.globl gUnknown_82470FC
-gUnknown_82470FC: @ 0x82470FC
-	.incbin "baserom_jp.gba", 0x2470fc, 0x15
-
-	.globl gUnknown_8247111
-gUnknown_8247111: @ 0x8247111
-	.incbin "baserom_jp.gba", 0x247111, 0x15
-
-	.globl gUnknown_8247126
-gUnknown_8247126: @ 0x8247126
-	.incbin "baserom_jp.gba", 0x247126, 0x15
-
-	.globl gUnknown_824713B
-gUnknown_824713B: @ 0x824713B
-	.incbin "baserom_jp.gba", 0x24713b, 0x22
-
-	.globl gUnknown_824715D
-gUnknown_824715D: @ 0x824715D
-	.incbin "baserom_jp.gba", 0x24715d, 0xf
-
-	.globl gUnknown_824716C
-gUnknown_824716C: @ 0x824716C
-	.incbin "baserom_jp.gba", 0x24716c, 0xf
-
-	.globl gUnknown_824717B
-gUnknown_824717B: @ 0x824717B
-	.incbin "baserom_jp.gba", 0x24717b, 0x53
-
-	.globl gUnknown_82471CE
-gUnknown_82471CE: @ 0x82471CE
-	.incbin "baserom_jp.gba", 0x2471ce, 0x1a
-
-	.globl gUnknown_82471E8
-gUnknown_82471E8: @ 0x82471E8
-	.incbin "baserom_jp.gba", 0x2471e8, 0xa
-
-	.globl gUnknown_82471F2
-gUnknown_82471F2: @ 0x82471F2
-	.incbin "baserom_jp.gba", 0x2471f2, 0x677
-
-	.globl gUnknown_8247869
-gUnknown_8247869: @ 0x8247869
-	.incbin "baserom_jp.gba", 0x247869, 0x410
-
-	.globl gUnknown_8247C79
-gUnknown_8247C79: @ 0x8247C79
-	.incbin "baserom_jp.gba", 0x247c79, 0x1e
-
-	.globl gUnknown_8247C97
-gUnknown_8247C97: @ 0x8247C97
-	.incbin "baserom_jp.gba", 0x247c97, 0x1e
-
-	.globl gUnknown_8247CB5
-gUnknown_8247CB5: @ 0x8247CB5
-	.incbin "baserom_jp.gba", 0x247cb5, 0x25
-
-	.globl gUnknown_8247CDA
-gUnknown_8247CDA: @ 0x8247CDA
-	.incbin "baserom_jp.gba", 0x247cda, 0x363d
-
-	.globl gUnknown_824B317
-gUnknown_824B317: @ 0x824B317
-	.incbin "baserom_jp.gba", 0x24b317, 0x16
-
-	.globl gUnknown_824B32D
-gUnknown_824B32D: @ 0x824B32D
-	.incbin "baserom_jp.gba", 0x24b32d, 0x19
-
-	.globl gUnknown_824B346
-gUnknown_824B346: @ 0x824B346
-	.incbin "baserom_jp.gba", 0x24b346, 0xe
-
-	.globl gUnknown_824B354
-gUnknown_824B354: @ 0x824B354
-	.incbin "baserom_jp.gba", 0x24b354, 0x1b
-
-	.globl gUnknown_824B36F
-gUnknown_824B36F: @ 0x824B36F
-	.incbin "baserom_jp.gba", 0x24b36f, 0x960
-
-	.globl gUnknown_824BCCF
-gUnknown_824BCCF: @ 0x824BCCF
-	.incbin "baserom_jp.gba", 0x24bccf, 0x23
-
-	.globl gUnknown_824BCF2
-gUnknown_824BCF2: @ 0x824BCF2
-	.incbin "baserom_jp.gba", 0x24bcf2, 0x26
-
-	.globl gUnknown_824BD18
-gUnknown_824BD18: @ 0x824BD18
-	.incbin "baserom_jp.gba", 0x24bd18, 0x26
-
-	.globl gUnknown_824BD3E
-gUnknown_824BD3E: @ 0x824BD3E
-	.incbin "baserom_jp.gba", 0x24bd3e, 0x183
-
-	.globl gUnknown_824BEC1
-gUnknown_824BEC1: @ 0x824BEC1
-	.incbin "baserom_jp.gba", 0x24bec1, 0xfd
-
-	.globl gUnknown_824BFBE
-gUnknown_824BFBE: @ 0x824BFBE
-	.incbin "baserom_jp.gba", 0x24bfbe, 0x28
-
-	.globl gUnknown_824BFE6
-gUnknown_824BFE6: @ 0x824BFE6
-	.incbin "baserom_jp.gba", 0x24bfe6, 0x22
-
-	.globl gUnknown_824C008
-gUnknown_824C008: @ 0x824C008
-	.incbin "baserom_jp.gba", 0x24c008, 0x21
-
-	.globl gUnknown_824C029
-gUnknown_824C029: @ 0x824C029
-	.incbin "baserom_jp.gba", 0x24c029, 0x21
-
-	.globl gUnknown_824C04A
-gUnknown_824C04A: @ 0x824C04A
-	.incbin "baserom_jp.gba", 0x24c04a, 0x47
-
-	.globl gUnknown_824C091
-gUnknown_824C091: @ 0x824C091
-	.incbin "baserom_jp.gba", 0x24c091, 0x20
-
-	.globl gUnknown_824C0B1
-gUnknown_824C0B1: @ 0x824C0B1
-	.incbin "baserom_jp.gba", 0x24c0b1, 0x21
-
-	.globl gUnknown_824C0D2
-gUnknown_824C0D2: @ 0x824C0D2
-	.incbin "baserom_jp.gba", 0x24c0d2, 0x5
-
-	.globl gUnknown_824C0D7
-gUnknown_824C0D7: @ 0x824C0D7
-	.incbin "baserom_jp.gba", 0x24c0d7, 0x5
-
-	.globl gUnknown_824C0DC
-gUnknown_824C0DC: @ 0x824C0DC
-	.incbin "baserom_jp.gba", 0x24c0dc, 0x5
-
-	.globl gUnknown_824C0E1
-gUnknown_824C0E1: @ 0x824C0E1
-	.incbin "baserom_jp.gba", 0x24c0e1, 0x5
-
-	.globl gUnknown_824C0E6
-gUnknown_824C0E6: @ 0x824C0E6
-	.incbin "baserom_jp.gba", 0x24c0e6, 0x5a
-
-	.globl gUnknown_824C140
-gUnknown_824C140: @ 0x824C140
-	.incbin "baserom_jp.gba", 0x24c140, 0xb5
-
-	.globl gUnknown_824C1F5
-gUnknown_824C1F5: @ 0x824C1F5
-	.incbin "baserom_jp.gba", 0x24c1f5, 0xb
-
-	.globl gUnknown_824C200
-gUnknown_824C200: @ 0x824C200
-	.incbin "baserom_jp.gba", 0x24c200, 0x27b
-
-	.globl gUnknown_824C47B
-gUnknown_824C47B: @ 0x824C47B
-	.incbin "baserom_jp.gba", 0x24c47b, 0xa197
-
-	.globl gUnknown_8256612
-gUnknown_8256612: @ 0x8256612
-	.incbin "baserom_jp.gba", 0x256612, 0xb4
-
-	.globl gUnknown_82566C6
-gUnknown_82566C6: @ 0x82566C6
-	.incbin "baserom_jp.gba", 0x2566c6, 0xd1
-
-	.globl gUnknown_8256797
-gUnknown_8256797: @ 0x8256797
-	.incbin "baserom_jp.gba", 0x256797, 0xc6
-
-	.globl gUnknown_825685D
-gUnknown_825685D: @ 0x825685D
-	.incbin "baserom_jp.gba", 0x25685d, 0x3a
-
-	.globl gUnknown_8256897
-gUnknown_8256897: @ 0x8256897
-	.incbin "baserom_jp.gba", 0x256897, 0x53
-
-	.globl gUnknown_82568EA
-gUnknown_82568EA: @ 0x82568EA
-	.incbin "baserom_jp.gba", 0x2568ea, 0x4b
-
-	.globl gUnknown_8256935
-gUnknown_8256935: @ 0x8256935
-	.incbin "baserom_jp.gba", 0x256935, 0xdf
-
-	.globl gUnknown_8256A14
-gUnknown_8256A14: @ 0x8256A14
-	.incbin "baserom_jp.gba", 0x256a14, 0x1075
-
-	.globl gUnknown_8257A89
-gUnknown_8257A89: @ 0x8257A89
-	.incbin "baserom_jp.gba", 0x257a89, 0x459
-
-	.globl gUnknown_8257EE2
-gUnknown_8257EE2: @ 0x8257EE2
-	.incbin "baserom_jp.gba", 0x257ee2, 0x6ed
-
-	.globl gUnknown_82585CF
-gUnknown_82585CF: @ 0x82585CF
-	.incbin "baserom_jp.gba", 0x2585cf, 0xe4d
-
-	.globl gUnknown_825941C
-gUnknown_825941C: @ 0x825941C
-	.incbin "baserom_jp.gba", 0x25941c, 0x3
-
-	.globl gUnknown_825941F
-gUnknown_825941F: @ 0x825941F
-	.incbin "baserom_jp.gba", 0x25941f, 0x8f74
-
-	.globl gUnknown_8262393
-gUnknown_8262393: @ 0x8262393
-	.incbin "baserom_jp.gba", 0x262393, 0x17
-
-	.globl gUnknown_82623AA
-gUnknown_82623AA: @ 0x82623AA
-	.incbin "baserom_jp.gba", 0x2623aa, 0x23
-
-	.globl gUnknown_82623CD
-gUnknown_82623CD: @ 0x82623CD
-	.incbin "baserom_jp.gba", 0x2623cd, 0x1b
-
-	.globl gUnknown_82623E8
-gUnknown_82623E8: @ 0x82623E8
-	.incbin "baserom_jp.gba", 0x2623e8, 0x11
-
-	.globl gUnknown_82623F9
-gUnknown_82623F9: @ 0x82623F9
-	.incbin "baserom_jp.gba", 0x2623f9, 0x11
-
-	.globl gUnknown_826240A
-gUnknown_826240A: @ 0x826240A
-	.incbin "baserom_jp.gba", 0x26240a, 0x8e9
-
-	.globl gUnknown_8262CF3
-gUnknown_8262CF3: @ 0x8262CF3
-	.incbin "baserom_jp.gba", 0x262cf3, 0x25
-
-	.globl gUnknown_8262D18
-gUnknown_8262D18: @ 0x8262D18
-	.incbin "baserom_jp.gba", 0x262d18, 0xb
-
-	.globl gUnknown_8262D23
-gUnknown_8262D23: @ 0x8262D23
-	.incbin "baserom_jp.gba", 0x262d23, 0x1c
-
-	.globl gUnknown_8262D3F
-gUnknown_8262D3F: @ 0x8262D3F
-	.incbin "baserom_jp.gba", 0x262d3f, 0x27
-
-	.globl gUnknown_8262D66
-gUnknown_8262D66: @ 0x8262D66
-	.incbin "baserom_jp.gba", 0x262d66, 0x6
-
-	.globl gUnknown_8262D6C
-gUnknown_8262D6C: @ 0x8262D6C
-	.incbin "baserom_jp.gba", 0x262d6c, 0x8
-
-	.globl gUnknown_8262D74
-gUnknown_8262D74: @ 0x8262D74
-	.incbin "baserom_jp.gba", 0x262d74, 0x5
-
-	.globl gUnknown_8262D79
-gUnknown_8262D79: @ 0x8262D79
-	.incbin "baserom_jp.gba", 0x262d79, 0x1d
-
-	.globl gUnknown_8262D96
-gUnknown_8262D96: @ 0x8262D96
-	.incbin "baserom_jp.gba", 0x262d96, 0xd
-
-	.globl gUnknown_8262DA3
-gUnknown_8262DA3: @ 0x8262DA3
-	.incbin "baserom_jp.gba", 0x262da3, 0xd
-
-	.globl gUnknown_8262DB0
-gUnknown_8262DB0: @ 0x8262DB0
-	.incbin "baserom_jp.gba", 0x262db0, 0x25
-
-	.globl gUnknown_8262DD5
-gUnknown_8262DD5: @ 0x8262DD5
-	.incbin "baserom_jp.gba", 0x262dd5, 0x20
-
-	.globl gUnknown_8262DF5
-gUnknown_8262DF5: @ 0x8262DF5
-	.incbin "baserom_jp.gba", 0x262df5, 0x44
-
-	.globl gUnknown_8262E39
-gUnknown_8262E39: @ 0x8262E39
-	.incbin "baserom_jp.gba", 0x262e39, 0x26
-
-	.globl gUnknown_8262E5F
-gUnknown_8262E5F: @ 0x8262E5F
-	.incbin "baserom_jp.gba", 0x262e5f, 0x22
-
-	.globl gUnknown_8262E81
-gUnknown_8262E81: @ 0x8262E81
-	.incbin "baserom_jp.gba", 0x262e81, 0x25
-
-	.globl gUnknown_8262EA6
-gUnknown_8262EA6: @ 0x8262EA6
-	.incbin "baserom_jp.gba", 0x262ea6, 0x29
-
-	.globl gUnknown_8262ECF
-gUnknown_8262ECF: @ 0x8262ECF
-	.incbin "baserom_jp.gba", 0x262ecf, 0x26
-
-	.globl gUnknown_8262EF5
-gUnknown_8262EF5: @ 0x8262EF5
-	.incbin "baserom_jp.gba", 0x262ef5, 0x23
-
-	.globl gUnknown_8262F18
-gUnknown_8262F18: @ 0x8262F18
-	.incbin "baserom_jp.gba", 0x262f18, 0x27
-
-	.globl gUnknown_8262F3F
-gUnknown_8262F3F: @ 0x8262F3F
-	.incbin "baserom_jp.gba", 0x262f3f, 0x22
-
-	.globl gUnknown_8262F61
-gUnknown_8262F61: @ 0x8262F61
-	.incbin "baserom_jp.gba", 0x262f61, 0x29
-
-	.globl gUnknown_8262F8A
-gUnknown_8262F8A: @ 0x8262F8A
-	.incbin "baserom_jp.gba", 0x262f8a, 0x23
-
-	.globl gUnknown_8262FAD
-gUnknown_8262FAD: @ 0x8262FAD
-	.incbin "baserom_jp.gba", 0x262fad, 0x34
-
-	.globl gUnknown_8262FE1
-gUnknown_8262FE1: @ 0x8262FE1
-	.incbin "baserom_jp.gba", 0x262fe1, 0x2b
-
-	.globl gUnknown_826300C
-gUnknown_826300C: @ 0x826300C
-	.incbin "baserom_jp.gba", 0x26300c, 0x26
-
-	.globl gUnknown_8263032
-gUnknown_8263032: @ 0x8263032
-	.incbin "baserom_jp.gba", 0x263032, 0x1e
-
-	.globl gUnknown_8263050
-gUnknown_8263050: @ 0x8263050
-	.incbin "baserom_jp.gba", 0x263050, 0x22
-
-	.globl gUnknown_8263072
-gUnknown_8263072: @ 0x8263072
-	.incbin "baserom_jp.gba", 0x263072, 0x23
-
-	.globl gUnknown_8263095
-gUnknown_8263095: @ 0x8263095
-	.incbin "baserom_jp.gba", 0x263095, 0x32
-
-	.globl gUnknown_82630C7
-gUnknown_82630C7: @ 0x82630C7
-	.incbin "baserom_jp.gba", 0x2630c7, 0x29
-
-	.globl gUnknown_82630F0
-gUnknown_82630F0: @ 0x82630F0
-	.incbin "baserom_jp.gba", 0x2630f0, 0x1c
-
-	.globl gUnknown_826310C
-gUnknown_826310C: @ 0x826310C
-	.incbin "baserom_jp.gba", 0x26310c, 0x21
-
-	.globl gUnknown_826312D
-gUnknown_826312D: @ 0x826312D
-	.incbin "baserom_jp.gba", 0x26312d, 0x22
-
-	.globl gUnknown_826314F
-gUnknown_826314F: @ 0x826314F
-	.incbin "baserom_jp.gba", 0x26314f, 0x1b
-
-	.globl gUnknown_826316A
-gUnknown_826316A: @ 0x826316A
-	.incbin "baserom_jp.gba", 0x26316a, 0x11d5
-
-	.globl gUnknown_826433F
-gUnknown_826433F: @ 0x826433F
-	.incbin "baserom_jp.gba", 0x26433f, 0x19
-
-	.globl gUnknown_8264358
-gUnknown_8264358: @ 0x8264358
-	.incbin "baserom_jp.gba", 0x264358, 0x12957
-
-	.globl gUnknown_8276CAF
-gUnknown_8276CAF: @ 0x8276CAF
-	.incbin "baserom_jp.gba", 0x276caf, 0x5d
-
-	.globl gUnknown_8276D0C
-gUnknown_8276D0C: @ 0x8276D0C
-	.incbin "baserom_jp.gba", 0x276d0c, 0x31
-
-	.globl gUnknown_8276D3D
-gUnknown_8276D3D: @ 0x8276D3D
-	.incbin "baserom_jp.gba", 0x276d3d, 0x21b
-
-	.globl gUnknown_8276F58
-gUnknown_8276F58: @ 0x8276F58
-	.incbin "baserom_jp.gba", 0x276f58, 0x1f
-
-	.globl gUnknown_8276F77
-gUnknown_8276F77: @ 0x8276F77
-	.incbin "baserom_jp.gba", 0x276f77, 0x20
-
-	.globl gUnknown_8276F97
-gUnknown_8276F97: @ 0x8276F97
-	.incbin "baserom_jp.gba", 0x276f97, 0x24
-
-	.globl gUnknown_8276FBB
-gUnknown_8276FBB: @ 0x8276FBB
-	.incbin "baserom_jp.gba", 0x276fbb, 0x18
-
-	.globl gUnknown_8276FD3
-gUnknown_8276FD3: @ 0x8276FD3
-	.incbin "baserom_jp.gba", 0x276fd3, 0x75
-
-	.globl gUnknown_8277048
-gUnknown_8277048: @ 0x8277048
-	.incbin "baserom_jp.gba", 0x277048, 0x29
-
-	.globl gUnknown_8277071
-gUnknown_8277071: @ 0x8277071
-	.incbin "baserom_jp.gba", 0x277071, 0x24
-
-	.globl gUnknown_8277095
-gUnknown_8277095: @ 0x8277095
-	.incbin "baserom_jp.gba", 0x277095, 0x6d
-
-	.globl gUnknown_8277102
-gUnknown_8277102: @ 0x8277102
-	.incbin "baserom_jp.gba", 0x277102, 0xf2
-
-	.globl gUnknown_82771F4
-gUnknown_82771F4: @ 0x82771F4
-	.incbin "baserom_jp.gba", 0x2771f4, 0xc
-
-	.globl gUnknown_8277200
-gUnknown_8277200: @ 0x8277200
-	.incbin "baserom_jp.gba", 0x277200, 0x13
-
-	.globl gUnknown_8277213
-gUnknown_8277213: @ 0x8277213
-	.incbin "baserom_jp.gba", 0x277213, 0x11
-
-	.globl gUnknown_8277224
-gUnknown_8277224: @ 0x8277224
-	.incbin "baserom_jp.gba", 0x277224, 0x9
-
-	.globl gUnknown_827722D
-gUnknown_827722D: @ 0x827722D
-	.incbin "baserom_jp.gba", 0x27722d, 0x38
-
-	.globl gUnknown_8277265
-gUnknown_8277265: @ 0x8277265
-	.incbin "baserom_jp.gba", 0x277265, 0x8b
-
-	.globl gUnknown_82772F0
-gUnknown_82772F0: @ 0x82772F0
-	.incbin "baserom_jp.gba", 0x2772f0, 0x8
-
-	.globl gUnknown_82772F8
-gUnknown_82772F8: @ 0x82772F8
-	.incbin "baserom_jp.gba", 0x2772f8, 0x590
-
-	.globl gUnknown_8277888
-gUnknown_8277888: @ 0x8277888
-	.incbin "baserom_jp.gba", 0x277888, 0x24
-
-	.globl gUnknown_82778AC
-gUnknown_82778AC: @ 0x82778AC
-	.incbin "baserom_jp.gba", 0x2778ac, 0x5c
-
-	.globl gUnknown_8277908
-gUnknown_8277908: @ 0x8277908
-	.incbin "baserom_jp.gba", 0x277908, 0xf328
-
-	.globl gUnknown_8286C30
-gUnknown_8286C30: @ 0x8286C30
-	.incbin "baserom_jp.gba", 0x286c30, 0x388
-
-	.globl gUnknown_8286FB8
-gUnknown_8286FB8: @ 0x8286FB8
-	.incbin "baserom_jp.gba", 0x286fb8, 0x1e
-
-	.globl gUnknown_8286FD6
-gUnknown_8286FD6: @ 0x8286FD6
-	.incbin "baserom_jp.gba", 0x286fd6, 0x12
-
-	.globl gUnknown_8286FE8
-gUnknown_8286FE8: @ 0x8286FE8
-	.incbin "baserom_jp.gba", 0x286fe8, 0x274
-
-	.globl gUnknown_828725C
-gUnknown_828725C: @ 0x828725C
-	.incbin "baserom_jp.gba", 0x28725c, 0x91
-
-	.globl gUnknown_82872ED
-gUnknown_82872ED: @ 0x82872ED
-	.incbin "baserom_jp.gba", 0x2872ed, 0x6fd
-
-	.globl gUnknown_82879EA
-gUnknown_82879EA: @ 0x82879EA
-	.incbin "baserom_jp.gba", 0x2879ea, 0xa7f
-
-	.globl gUnknown_8288469
-gUnknown_8288469: @ 0x8288469
-	.incbin "baserom_jp.gba", 0x288469, 0x1a
-
-	.globl gUnknown_8288483
-gUnknown_8288483: @ 0x8288483
-	.incbin "baserom_jp.gba", 0x288483, 0x21
-
-	.globl gUnknown_82884A4
-gUnknown_82884A4: @ 0x82884A4
-	.incbin "baserom_jp.gba", 0x2884a4, 0x88e
-
-	.globl gUnknown_8288D32
-gUnknown_8288D32: @ 0x8288D32
-	.incbin "baserom_jp.gba", 0x288d32, 0xd
-
-	.globl gUnknown_8288D3F
-gUnknown_8288D3F: @ 0x8288D3F
-	.incbin "baserom_jp.gba", 0x288d3f, 0xd
-
-	.globl gUnknown_8288D4C
-gUnknown_8288D4C: @ 0x8288D4C
-	.incbin "baserom_jp.gba", 0x288d4c, 0x9
-
-	.globl gUnknown_8288D55
-gUnknown_8288D55: @ 0x8288D55
-	.incbin "baserom_jp.gba", 0x288d55, 0x160
-
-	.globl gUnknown_8288EB5
-gUnknown_8288EB5: @ 0x8288EB5
-	.incbin "baserom_jp.gba", 0x288eb5, 0x3d
-
-	.globl gUnknown_8288EF2
-gUnknown_8288EF2: @ 0x8288EF2
-	.incbin "baserom_jp.gba", 0x288ef2, 0x3
-
-	.globl gUnknown_8288EF5
-gUnknown_8288EF5: @ 0x8288EF5
-	.incbin "baserom_jp.gba", 0x288ef5, 0x9e
-
-	.globl gUnknown_8288F93
-gUnknown_8288F93: @ 0x8288F93
-	.incbin "baserom_jp.gba", 0x288f93, 0x2a
-
-	.globl gUnknown_8288FBD
-gUnknown_8288FBD: @ 0x8288FBD
-	.incbin "baserom_jp.gba", 0x288fbd, 0x52
-
-	.globl gUnknown_828900F
-gUnknown_828900F: @ 0x828900F
-	.incbin "baserom_jp.gba", 0x28900f, 0x54
-
-	.globl gUnknown_8289063
-gUnknown_8289063: @ 0x8289063
-	.incbin "baserom_jp.gba", 0x289063, 0xe
-
-	.globl gUnknown_8289071
-gUnknown_8289071: @ 0x8289071
-	.incbin "baserom_jp.gba", 0x289071, 0x7
-
-	.globl gUnknown_8289078
-gUnknown_8289078: @ 0x8289078
-	.incbin "baserom_jp.gba", 0x289078, 0x7
-
-	.globl gUnknown_828907F
-gUnknown_828907F: @ 0x828907F
-	.incbin "baserom_jp.gba", 0x28907f, 0x7
-
-	.globl gUnknown_8289086
-gUnknown_8289086: @ 0x8289086
-	.incbin "baserom_jp.gba", 0x289086, 0x4
-
-	.globl gUnknown_828908A
-gUnknown_828908A: @ 0x828908A
-	.incbin "baserom_jp.gba", 0x28908a, 0x9
-
-	.globl gUnknown_8289093
-gUnknown_8289093: @ 0x8289093
-	.incbin "baserom_jp.gba", 0x289093, 0x6
-
-	.globl gUnknown_8289099
-gUnknown_8289099: @ 0x8289099
-	.incbin "baserom_jp.gba", 0x289099, 0x4
-
-	.globl gUnknown_828909D
-gUnknown_828909D: @ 0x828909D
-	.incbin "baserom_jp.gba", 0x28909d, 0xa4
-
-	.globl gUnknown_8289141
-gUnknown_8289141: @ 0x8289141
-	.incbin "baserom_jp.gba", 0x289141, 0x4
-
-	.globl gUnknown_8289145
-gUnknown_8289145: @ 0x8289145
-	.incbin "baserom_jp.gba", 0x289145, 0x6f
-
-	.globl gUnknown_82891B4
-gUnknown_82891B4: @ 0x82891B4
-	.incbin "baserom_jp.gba", 0x2891b4, 0x1b
-
-	.globl gUnknown_82891CF
-gUnknown_82891CF: @ 0x82891CF
-	.incbin "baserom_jp.gba", 0x2891cf, 0x82
-
-	.globl gUnknown_8289251
-gUnknown_8289251: @ 0x8289251
-	.incbin "baserom_jp.gba", 0x289251, 0x9
-
-	.globl gUnknown_828925A
-gUnknown_828925A: @ 0x828925A
-	.incbin "baserom_jp.gba", 0x28925a, 0xe
-
-	.globl gUnknown_8289268
-gUnknown_8289268: @ 0x8289268
-	.incbin "baserom_jp.gba", 0x289268, 0x7
-
-	.globl gUnknown_828926F
-gUnknown_828926F: @ 0x828926F
-	.incbin "baserom_jp.gba", 0x28926f, 0x13
-
-	.globl gUnknown_8289282
-gUnknown_8289282: @ 0x8289282
-	.incbin "baserom_jp.gba", 0x289282, 0x11
-
-	.globl gUnknown_8289293
-gUnknown_8289293: @ 0x8289293
-	.incbin "baserom_jp.gba", 0x289293, 0xa
-
-	.globl gUnknown_828929D
-gUnknown_828929D: @ 0x828929D
-	.incbin "baserom_jp.gba", 0x28929d, 0x5c
-
-	.globl gUnknown_82892F9
-gUnknown_82892F9: @ 0x82892F9
-	.incbin "baserom_jp.gba", 0x2892f9, 0xb
-
-	.globl gUnknown_8289304
-gUnknown_8289304: @ 0x8289304
-	.incbin "baserom_jp.gba", 0x289304, 0x48
-
-	.globl gUnknown_828934C
-gUnknown_828934C: @ 0x828934C
-	.incbin "baserom_jp.gba", 0x28934c, 0x14
-
-	.globl gUnknown_8289360
-gUnknown_8289360: @ 0x8289360
-	.incbin "baserom_jp.gba", 0x289360, 0x2b
-
-	.globl gUnknown_828938B
-gUnknown_828938B: @ 0x828938B
-	.incbin "baserom_jp.gba", 0x28938b, 0xa
-
-	.globl gUnknown_8289395
-gUnknown_8289395: @ 0x8289395
-	.incbin "baserom_jp.gba", 0x289395, 0x7
-
-	.globl gUnknown_828939C
-gUnknown_828939C: @ 0x828939C
-	.incbin "baserom_jp.gba", 0x28939c, 0xb
-
-	.globl gUnknown_82893A7
-gUnknown_82893A7: @ 0x82893A7
-	.incbin "baserom_jp.gba", 0x2893a7, 0x4
-
-	.globl gUnknown_82893AB
-gUnknown_82893AB: @ 0x82893AB
-	.incbin "baserom_jp.gba", 0x2893ab, 0x7
-
-	.globl gUnknown_82893B2
-gUnknown_82893B2: @ 0x82893B2
-	.incbin "baserom_jp.gba", 0x2893b2, 0xd
-
-	.globl gUnknown_82893BF
-gUnknown_82893BF: @ 0x82893BF
-	.incbin "baserom_jp.gba", 0x2893bf, 0x7
-
-	.globl gUnknown_82893C6
-gUnknown_82893C6: @ 0x82893C6
-	.incbin "baserom_jp.gba", 0x2893c6, 0x1b
-
-	.globl gUnknown_82893E1
-gUnknown_82893E1: @ 0x82893E1
-	.incbin "baserom_jp.gba", 0x2893e1, 0x37
-
-	.globl gUnknown_8289418
-gUnknown_8289418: @ 0x8289418
-	.incbin "baserom_jp.gba", 0x289418, 0x37
-
-	.globl gUnknown_828944F
-gUnknown_828944F: @ 0x828944F
-	.incbin "baserom_jp.gba", 0x28944f, 0x3e
-
-	.globl gUnknown_828948D
-gUnknown_828948D: @ 0x828948D
-	.incbin "baserom_jp.gba", 0x28948d, 0x1b
-
-	.globl gUnknown_82894A8
-gUnknown_82894A8: @ 0x82894A8
-	.incbin "baserom_jp.gba", 0x2894a8, 0x7
-
-	.globl gUnknown_82894AF
-gUnknown_82894AF: @ 0x82894AF
-	.incbin "baserom_jp.gba", 0x2894af, 0x9c
-
-	.globl gUnknown_828954B
-gUnknown_828954B: @ 0x828954B
-	.incbin "baserom_jp.gba", 0x28954b, 0x2
-
-	.globl gUnknown_828954D
-gUnknown_828954D: @ 0x828954D
-	.incbin "baserom_jp.gba", 0x28954d, 0x11
-
-	.globl gUnknown_828955E
-gUnknown_828955E: @ 0x828955E
-	.incbin "baserom_jp.gba", 0x28955e, 0x7
-
-	.globl gUnknown_8289565
-gUnknown_8289565: @ 0x8289565
-	.incbin "baserom_jp.gba", 0x289565, 0x7
-
-	.globl gUnknown_828956C
-gUnknown_828956C: @ 0x828956C
-	.incbin "baserom_jp.gba", 0x28956c, 0x8e
-
-	.globl gUnknown_82895FA
-gUnknown_82895FA: @ 0x82895FA
-	.incbin "baserom_jp.gba", 0x2895fa, 0x4
-
-	.globl gUnknown_82895FE
-gUnknown_82895FE: @ 0x82895FE
-	.incbin "baserom_jp.gba", 0x2895fe, 0x4
-
-	.globl gUnknown_8289602
-gUnknown_8289602: @ 0x8289602
-	.incbin "baserom_jp.gba", 0x289602, 0xf
-
-	.globl gUnknown_8289611
-gUnknown_8289611: @ 0x8289611
-	.incbin "baserom_jp.gba", 0x289611, 0xf
-
-	.globl gUnknown_8289620
-gUnknown_8289620: @ 0x8289620
-	.incbin "baserom_jp.gba", 0x289620, 0x8
-
-	.globl gUnknown_8289628
-gUnknown_8289628: @ 0x8289628
-	.incbin "baserom_jp.gba", 0x289628, 0x4
-
-	.globl gUnknown_828962C
-gUnknown_828962C: @ 0x828962C
-	.incbin "baserom_jp.gba", 0x28962c, 0xb
-
-	.globl gUnknown_8289637
-gUnknown_8289637: @ 0x8289637
-	.incbin "baserom_jp.gba", 0x289637, 0x8
-
-	.globl gUnknown_828963F
-gUnknown_828963F: @ 0x828963F
-	.incbin "baserom_jp.gba", 0x28963f, 0x37
-
-	.globl gUnknown_8289676
-gUnknown_8289676: @ 0x8289676
-	.incbin "baserom_jp.gba", 0x289676, 0x29
-
-	.globl gUnknown_828969F
-gUnknown_828969F: @ 0x828969F
-	.incbin "baserom_jp.gba", 0x28969f, 0x51
-
-	.globl gUnknown_82896F0
-gUnknown_82896F0: @ 0x82896F0
-	.incbin "baserom_jp.gba", 0x2896f0, 0xe
-
-	.globl gUnknown_82896FE
-gUnknown_82896FE: @ 0x82896FE
-	.incbin "baserom_jp.gba", 0x2896fe, 0xb
-
-	.globl gUnknown_8289709
-gUnknown_8289709: @ 0x8289709
-	.incbin "baserom_jp.gba", 0x289709, 0x4
-
-	.globl gUnknown_828970D
-gUnknown_828970D: @ 0x828970D
-	.incbin "baserom_jp.gba", 0x28970d, 0x8
-
-	.globl gUnknown_8289715
-gUnknown_8289715: @ 0x8289715
-	.incbin "baserom_jp.gba", 0x289715, 0x7
-
-	.globl gUnknown_828971C
-gUnknown_828971C: @ 0x828971C
-	.incbin "baserom_jp.gba", 0x28971c, 0x18
-
-	.globl gUnknown_8289734
-gUnknown_8289734: @ 0x8289734
-	.incbin "baserom_jp.gba", 0x289734, 0x1b
-
-	.globl gUnknown_828974F
-gUnknown_828974F: @ 0x828974F
-	.incbin "baserom_jp.gba", 0x28974f, 0x7
-
-	.globl gUnknown_8289756
-gUnknown_8289756: @ 0x8289756
-	.incbin "baserom_jp.gba", 0x289756, 0x7
-
-	.globl gUnknown_828975D
-gUnknown_828975D: @ 0x828975D
-	.incbin "baserom_jp.gba", 0x28975d, 0x2a
-
-	.globl gUnknown_8289787
-gUnknown_8289787: @ 0x8289787
-	.incbin "baserom_jp.gba", 0x289787, 0x14
-
-	.globl gUnknown_828979B
-gUnknown_828979B: @ 0x828979B
-	.incbin "baserom_jp.gba", 0x28979b, 0xd
-
-	.globl gUnknown_82897A8
-gUnknown_82897A8: @ 0x82897A8
-	.incbin "baserom_jp.gba", 0x2897a8, 0x14
-
-	.globl gUnknown_82897BC
-gUnknown_82897BC: @ 0x82897BC
-	.incbin "baserom_jp.gba", 0x2897bc, 0x9
-
-	.globl gUnknown_82897C5
-gUnknown_82897C5: @ 0x82897C5
-	.incbin "baserom_jp.gba", 0x2897c5, 0x22
-
-	.globl gUnknown_82897E7
-gUnknown_82897E7: @ 0x82897E7
-	.incbin "baserom_jp.gba", 0x2897e7, 0xb
-
-	.globl gUnknown_82897F2
-gUnknown_82897F2: @ 0x82897F2
-	.incbin "baserom_jp.gba", 0x2897f2, 0xd
-
-	.globl gUnknown_82897FF
-gUnknown_82897FF: @ 0x82897FF
-	.incbin "baserom_jp.gba", 0x2897ff, 0xb
-
-	.globl gUnknown_828980A
-gUnknown_828980A: @ 0x828980A
-	.incbin "baserom_jp.gba", 0x28980a, 0x9
-
-	.globl gUnknown_8289813
-gUnknown_8289813: @ 0x8289813
-	.incbin "baserom_jp.gba", 0x289813, 0x10
-
-	.globl gUnknown_8289823
-gUnknown_8289823: @ 0x8289823
-	.incbin "baserom_jp.gba", 0x289823, 0xb
-
-	.globl gUnknown_828982E
-gUnknown_828982E: @ 0x828982E
-	.incbin "baserom_jp.gba", 0x28982e, 0x9
-
-	.globl gUnknown_8289837
-gUnknown_8289837: @ 0x8289837
-	.incbin "baserom_jp.gba", 0x289837, 0xe
-
-	.globl gUnknown_8289845
-gUnknown_8289845: @ 0x8289845
-	.incbin "baserom_jp.gba", 0x289845, 0x43
-
-	.globl gUnknown_8289888
-gUnknown_8289888: @ 0x8289888
-	.incbin "baserom_jp.gba", 0x289888, 0x7
-
-	.globl gUnknown_828988F
-gUnknown_828988F: @ 0x828988F
-	.incbin "baserom_jp.gba", 0x28988f, 0x7
-
-	.globl gUnknown_8289896
-gUnknown_8289896: @ 0x8289896
-	.incbin "baserom_jp.gba", 0x289896, 0x12
-
-	.globl gUnknown_82898A8
-gUnknown_82898A8: @ 0x82898A8
-	.incbin "baserom_jp.gba", 0x2898a8, 0x7
-
-	.globl gUnknown_82898AF
-gUnknown_82898AF: @ 0x82898AF
-	.incbin "baserom_jp.gba", 0x2898af, 0xd
-
-	.globl gUnknown_82898BC
-gUnknown_82898BC: @ 0x82898BC
-	.incbin "baserom_jp.gba", 0x2898bc, 0xb
-
-	.globl gUnknown_82898C7
-gUnknown_82898C7: @ 0x82898C7
-	.incbin "baserom_jp.gba", 0x2898c7, 0x11
-
-	.globl gUnknown_82898D8
-gUnknown_82898D8: @ 0x82898D8
-	.incbin "baserom_jp.gba", 0x2898d8, 0x11
-
-	.globl gUnknown_82898E9
-gUnknown_82898E9: @ 0x82898E9
-	.incbin "baserom_jp.gba", 0x2898e9, 0x17
-
-	.globl gUnknown_8289900
-gUnknown_8289900: @ 0x8289900
-	.incbin "baserom_jp.gba", 0x289900, 0xaa
-
-	.globl gUnknown_82899AA
-gUnknown_82899AA: @ 0x82899AA
-	.incbin "baserom_jp.gba", 0x2899aa, 0xe
-
-	.globl gUnknown_82899B8
-gUnknown_82899B8: @ 0x82899B8
-	.incbin "baserom_jp.gba", 0x2899b8, 0x14
-
-	.globl gUnknown_82899CC
-gUnknown_82899CC: @ 0x82899CC
-	.incbin "baserom_jp.gba", 0x2899cc, 0xe
-
-	.globl gUnknown_82899DA
-gUnknown_82899DA: @ 0x82899DA
-	.incbin "baserom_jp.gba", 0x2899da, 0xa
-
-	.globl gUnknown_82899E4
-gUnknown_82899E4: @ 0x82899E4
-	.incbin "baserom_jp.gba", 0x2899e4, 0x14
-
-	.globl gUnknown_82899F8
-gUnknown_82899F8: @ 0x82899F8
-	.incbin "baserom_jp.gba", 0x2899f8, 0x14
-
-	.globl gUnknown_8289A0C
-gUnknown_8289A0C: @ 0x8289A0C
-	.incbin "baserom_jp.gba", 0x289a0c, 0x25
-
-	.globl gUnknown_8289A31
-gUnknown_8289A31: @ 0x8289A31
-	.incbin "baserom_jp.gba", 0x289a31, 0xf
-
-	.globl gUnknown_8289A40
-gUnknown_8289A40: @ 0x8289A40
-	.incbin "baserom_jp.gba", 0x289a40, 0x9
-
-	.globl gUnknown_8289A49
-gUnknown_8289A49: @ 0x8289A49
-	.incbin "baserom_jp.gba", 0x289a49, 0x69
-
-	.globl gUnknown_8289AB2
-gUnknown_8289AB2: @ 0x8289AB2
-	.incbin "baserom_jp.gba", 0x289ab2, 0x14
-
-	.globl gUnknown_8289AC6
-gUnknown_8289AC6: @ 0x8289AC6
-	.incbin "baserom_jp.gba", 0x289ac6, 0x14
-
-	.globl gUnknown_8289ADA
-gUnknown_8289ADA: @ 0x8289ADA
-	.incbin "baserom_jp.gba", 0x289ada, 0xe
-
-	.globl gUnknown_8289AE8
-gUnknown_8289AE8: @ 0x8289AE8
-	.incbin "baserom_jp.gba", 0x289ae8, 0xe
-
-	.globl gUnknown_8289AF6
-gUnknown_8289AF6: @ 0x8289AF6
-	.incbin "baserom_jp.gba", 0x289af6, 0x1
-
-	.globl gUnknown_8289AF7
-gUnknown_8289AF7: @ 0x8289AF7
-	.incbin "baserom_jp.gba", 0x289af7, 0x22
-
-	.globl gUnknown_8289B19
-gUnknown_8289B19: @ 0x8289B19
-	.incbin "baserom_jp.gba", 0x289b19, 0x1
-
-	.globl gUnknown_8289B1A
-gUnknown_8289B1A: @ 0x8289B1A
-	.incbin "baserom_jp.gba", 0x289b1a, 0x15
-
-	.globl gUnknown_8289B2F
-gUnknown_8289B2F: @ 0x8289B2F
-	.incbin "baserom_jp.gba", 0x289b2f, 0x1
-
-	.globl gUnknown_8289B30
-gUnknown_8289B30: @ 0x8289B30
-	.incbin "baserom_jp.gba", 0x289b30, 0x1f
-
-	.globl gUnknown_8289B4F
-gUnknown_8289B4F: @ 0x8289B4F
-	.incbin "baserom_jp.gba", 0x289b4f, 0xa
-
-	.globl gUnknown_8289B59
-gUnknown_8289B59: @ 0x8289B59
-	.incbin "baserom_jp.gba", 0x289b59, 0xc
-
-	.globl gUnknown_8289B65
-gUnknown_8289B65: @ 0x8289B65
-	.incbin "baserom_jp.gba", 0x289b65, 0xc
-
-	.globl gUnknown_8289B71
-gUnknown_8289B71: @ 0x8289B71
-	.incbin "baserom_jp.gba", 0x289b71, 0xc
-
-	.globl gUnknown_8289B7D
-gUnknown_8289B7D: @ 0x8289B7D
-	.incbin "baserom_jp.gba", 0x289b7d, 0xe
-
-	.globl gUnknown_8289B8B
-gUnknown_8289B8B: @ 0x8289B8B
-	.incbin "baserom_jp.gba", 0x289b8b, 0x1c
-
-	.globl gUnknown_8289BA7
-gUnknown_8289BA7: @ 0x8289BA7
-	.incbin "baserom_jp.gba", 0x289ba7, 0x10
-
-	.globl gUnknown_8289BB7
-gUnknown_8289BB7: @ 0x8289BB7
-	.incbin "baserom_jp.gba", 0x289bb7, 0x10
-
-	.globl gUnknown_8289BC7
-gUnknown_8289BC7: @ 0x8289BC7
-	.incbin "baserom_jp.gba", 0x289bc7, 0xe
-
-	.globl gUnknown_8289BD5
-gUnknown_8289BD5: @ 0x8289BD5
-	.incbin "baserom_jp.gba", 0x289bd5, 0x7
-
-	.globl gUnknown_8289BDC
-gUnknown_8289BDC: @ 0x8289BDC
-	.incbin "baserom_jp.gba", 0x289bdc, 0x1b
-
-	.globl gUnknown_8289BF7
-gUnknown_8289BF7: @ 0x8289BF7
-	.incbin "baserom_jp.gba", 0x289bf7, 0xd
-
-	.globl gUnknown_8289C04
-gUnknown_8289C04: @ 0x8289C04
-	.incbin "baserom_jp.gba", 0x289c04, 0x3
-
-	.globl gUnknown_8289C07
-gUnknown_8289C07: @ 0x8289C07
-	.incbin "baserom_jp.gba", 0x289c07, 0x3
-
-	.globl gUnknown_8289C0A
-gUnknown_8289C0A: @ 0x8289C0A
-	.incbin "baserom_jp.gba", 0x289c0a, 0xa
-
-	.globl gUnknown_8289C14
-gUnknown_8289C14: @ 0x8289C14
-	.incbin "baserom_jp.gba", 0x289c14, 0x9
-
-	.globl gUnknown_8289C1D
-gUnknown_8289C1D: @ 0x8289C1D
-	.incbin "baserom_jp.gba", 0x289c1d, 0x10
-
-	.globl gUnknown_8289C2D
-gUnknown_8289C2D: @ 0x8289C2D
-	.incbin "baserom_jp.gba", 0x289c2d, 0x8
-
-	.globl gUnknown_8289C35
-gUnknown_8289C35: @ 0x8289C35
-	.incbin "baserom_jp.gba", 0x289c35, 0x2c
-
-	.globl gUnknown_8289C61
-gUnknown_8289C61: @ 0x8289C61
-	.incbin "baserom_jp.gba", 0x289c61, 0x17
-
-	.globl gUnknown_8289C78
-gUnknown_8289C78: @ 0x8289C78
-	.incbin "baserom_jp.gba", 0x289c78, 0xb
-
-	.globl gUnknown_8289C83
-gUnknown_8289C83: @ 0x8289C83
-	.incbin "baserom_jp.gba", 0x289c83, 0xb
-
-	.globl gUnknown_8289C8E
-gUnknown_8289C8E: @ 0x8289C8E
-	.incbin "baserom_jp.gba", 0x289c8e, 0x6
-
-	.globl gUnknown_8289C94
-gUnknown_8289C94: @ 0x8289C94
-	.incbin "baserom_jp.gba", 0x289c94, 0x12
-
-	.globl gUnknown_8289CA6
-gUnknown_8289CA6: @ 0x8289CA6
-	.incbin "baserom_jp.gba", 0x289ca6, 0x6
-
-	.globl gUnknown_8289CAC
-gUnknown_8289CAC: @ 0x8289CAC
-	.incbin "baserom_jp.gba", 0x289cac, 0x12
-
-	.globl gUnknown_8289CBE
-gUnknown_8289CBE: @ 0x8289CBE
-	.incbin "baserom_jp.gba", 0x289cbe, 0x6
-
-	.globl gUnknown_8289CC4
-gUnknown_8289CC4: @ 0x8289CC4
-	.incbin "baserom_jp.gba", 0x289cc4, 0x12
-
-	.globl gUnknown_8289CD6
-gUnknown_8289CD6: @ 0x8289CD6
-	.incbin "baserom_jp.gba", 0x289cd6, 0x6
-
-	.globl gUnknown_8289CDC
-gUnknown_8289CDC: @ 0x8289CDC
-	.incbin "baserom_jp.gba", 0x289cdc, 0x12
-
-	.globl gUnknown_8289CEE
-gUnknown_8289CEE: @ 0x8289CEE
-	.incbin "baserom_jp.gba", 0x289cee, 0x6
-
-	.globl gUnknown_8289CF4
-gUnknown_8289CF4: @ 0x8289CF4
-	.incbin "baserom_jp.gba", 0x289cf4, 0x12
-
-	.globl gUnknown_8289D06
-gUnknown_8289D06: @ 0x8289D06
-	.incbin "baserom_jp.gba", 0x289d06, 0x6
-
-	.globl gUnknown_8289D0C
-gUnknown_8289D0C: @ 0x8289D0C
-	.incbin "baserom_jp.gba", 0x289d0c, 0x10
-
-	.globl gUnknown_8289D1C
-gUnknown_8289D1C: @ 0x8289D1C
-	.incbin "baserom_jp.gba", 0x289d1c, 0x6
-
-	.globl gUnknown_8289D22
-gUnknown_8289D22: @ 0x8289D22
-	.incbin "baserom_jp.gba", 0x289d22, 0x14
-
-	.globl gUnknown_8289D36
-gUnknown_8289D36: @ 0x8289D36
-	.incbin "baserom_jp.gba", 0x289d36, 0x6
-
-	.globl gUnknown_8289D3C
-gUnknown_8289D3C: @ 0x8289D3C
-	.incbin "baserom_jp.gba", 0x289d3c, 0x10
-
-	.globl gUnknown_8289D4C
-gUnknown_8289D4C: @ 0x8289D4C
-	.incbin "baserom_jp.gba", 0x289d4c, 0x1d
-
-	.globl gUnknown_8289D69
-gUnknown_8289D69: @ 0x8289D69
-	.incbin "baserom_jp.gba", 0x289d69, 0x10
-
-	.globl gUnknown_8289D79
-gUnknown_8289D79: @ 0x8289D79
-	.incbin "baserom_jp.gba", 0x289d79, 0x6
-
-	.globl gUnknown_8289D7F
-gUnknown_8289D7F: @ 0x8289D7F
-	.incbin "baserom_jp.gba", 0x289d7f, 0x1b
-
-	.globl gUnknown_8289D9A
-gUnknown_8289D9A: @ 0x8289D9A
-	.incbin "baserom_jp.gba", 0x289d9a, 0x4
-
-	.globl gUnknown_8289D9E
-gUnknown_8289D9E: @ 0x8289D9E
-	.incbin "baserom_jp.gba", 0x289d9e, 0xe
-
-	.globl gUnknown_8289DAC
-gUnknown_8289DAC: @ 0x8289DAC
-	.incbin "baserom_jp.gba", 0x289dac, 0x2a
-
-	.globl gUnknown_8289DD6
-gUnknown_8289DD6: @ 0x8289DD6
-	.incbin "baserom_jp.gba", 0x289dd6, 0x1b
-
-	.globl gUnknown_8289DF1
-gUnknown_8289DF1: @ 0x8289DF1
-	.incbin "baserom_jp.gba", 0x289df1, 0x10
-
-	.globl gUnknown_8289E01
-gUnknown_8289E01: @ 0x8289E01
-	.incbin "baserom_jp.gba", 0x289e01, 0x4
-
-	.globl gUnknown_8289E05
-gUnknown_8289E05: @ 0x8289E05
-	.incbin "baserom_jp.gba", 0x289e05, 0x4
-
-	.globl gUnknown_8289E09
-gUnknown_8289E09: @ 0x8289E09
-	.incbin "baserom_jp.gba", 0x289e09, 0x3d
-
-	.globl gUnknown_8289E46
-gUnknown_8289E46: @ 0x8289E46
-	.incbin "baserom_jp.gba", 0x289e46, 0x35
-
-	.globl gUnknown_8289E7B
-gUnknown_8289E7B: @ 0x8289E7B
-	.incbin "baserom_jp.gba", 0x289e7b, 0xc7
-
-	.globl gUnknown_8289F42
-gUnknown_8289F42: @ 0x8289F42
-	.incbin "baserom_jp.gba", 0x289f42, 0x7
-
-	.globl gUnknown_8289F49
-gUnknown_8289F49: @ 0x8289F49
-	.incbin "baserom_jp.gba", 0x289f49, 0x7
-
-	.globl gUnknown_8289F50
-gUnknown_8289F50: @ 0x8289F50
-	.incbin "baserom_jp.gba", 0x289f50, 0xc
-
-	.globl gUnknown_8289F5C
-gUnknown_8289F5C: @ 0x8289F5C
-	.incbin "baserom_jp.gba", 0x289f5c, 0x334
-
-	.globl gUnknown_828A290
-gUnknown_828A290: @ 0x828A290
-	.incbin "baserom_jp.gba", 0x28a290, 0x34
-
-	.globl gUnknown_828A2C4
-gUnknown_828A2C4: @ 0x828A2C4
-	.incbin "baserom_jp.gba", 0x28a2c4, 0x18
-
-	.globl gUnknown_828A2DC
-gUnknown_828A2DC: @ 0x828A2DC
-	.incbin "baserom_jp.gba", 0x28a2dc, 0x4
-
-	.globl gUnknown_828A2E0
-gUnknown_828A2E0: @ 0x828A2E0
-	.incbin "baserom_jp.gba", 0x28a2e0, 0x2c
-
-	.globl gUnknown_828A30C
-gUnknown_828A30C: @ 0x828A30C
-	.incbin "baserom_jp.gba", 0x28a30c, 0x46
-
-	.globl gUnknown_828A352
-gUnknown_828A352: @ 0x828A352
-	.incbin "baserom_jp.gba", 0x28a352, 0xa
-
-	.globl gUnknown_828A35C
-gUnknown_828A35C: @ 0x828A35C
-	.incbin "baserom_jp.gba", 0x28a35c, 0x2e
-
-	.globl gUnknown_828A38A
-gUnknown_828A38A: @ 0x828A38A
-	.incbin "baserom_jp.gba", 0x28a38a, 0xf6
-
-	.globl gUnknown_828A480
-gUnknown_828A480: @ 0x828A480
-	.incbin "baserom_jp.gba", 0x28a480, 0x2458
-
-	.globl gUnknown_828C8D8
-gUnknown_828C8D8: @ 0x828C8D8
-	.incbin "baserom_jp.gba", 0x28c8d8, 0x9dc
-
-	.globl gUnknown_828D2B4
-gUnknown_828D2B4: @ 0x828D2B4
-	.incbin "baserom_jp.gba", 0x28d2b4, 0x44
-
-	.globl gUnknown_828D2F8
-gUnknown_828D2F8: @ 0x828D2F8
+
+	.set ALLOCATE_SCRIPT_CMD_TABLE, 1
+	.include "data/script_cmd_table.inc"
+
+gSpecialVars::
+	.4byte gSpecialVar_0x8000
+	.4byte gSpecialVar_0x8001
+	.4byte gSpecialVar_0x8002
+	.4byte gSpecialVar_0x8003
+	.4byte gSpecialVar_0x8004
+	.4byte gSpecialVar_0x8005
+	.4byte gSpecialVar_0x8006
+	.4byte gSpecialVar_0x8007
+	.4byte gSpecialVar_0x8008
+	.4byte gSpecialVar_0x8009
+	.4byte gSpecialVar_0x800A
+	.4byte gSpecialVar_0x800B
+	.4byte gSpecialVar_Facing
+	.4byte gSpecialVar_Result
+	.4byte gSpecialVar_ItemId
+	.4byte gSpecialVar_LastTalked
+	.4byte gSpecialVar_ContestRank
+	.4byte gSpecialVar_ContestCategory
+	.4byte gSpecialVar_MonBoxId
+	.4byte gSpecialVar_MonBoxPos
+	.4byte gSpecialVar_Unused_0x8014
+	.4byte gTrainerBattleOpponent_A
+
+	.purgem def_special
+	.set ALLOCATE_SPECIAL_TABLE, 1
+	.include "data/specials.inc"
+
+gStdScripts::
+	.4byte Std_ObtainItem              @ STD_OBTAIN_ITEM
+	.4byte Std_FindItem                @ STD_FIND_ITEM
+	.4byte Std_MsgboxNPC               @ MSGBOX_NPC
+	.4byte Std_MsgboxSign              @ MSGBOX_SIGN
+	.4byte Std_MsgboxDefault           @ MSGBOX_DEFAULT
+	.4byte Std_MsgboxYesNo             @ MSGBOX_YESNO
+	.4byte Std_MsgboxAutoclose         @ MSGBOX_AUTOCLOSE
+	.4byte Std_ObtainDecoration        @ STD_OBTAIN_DECORATION
+	.4byte Std_RegisteredInMatchCall   @ STD_REGISTER_MATCH_CALL
+	.4byte Std_MsgboxGetPoints         @ MSGBOX_GETPOINTS
+	.4byte Std_MsgboxPokenav           @ MSGBOX_POKENAV
+gStdScripts_End::
+
+	.include "data/maps/PetalburgCity/scripts.inc"
+	.include "data/maps/SlateportCity/scripts.inc"
+	.include "data/maps/MauvilleCity/scripts.inc"
+	.include "data/maps/RustboroCity/scripts.inc"
+	.include "data/maps/FortreeCity/scripts.inc"
+	.include "data/maps/LilycoveCity/scripts.inc"
+	.include "data/maps/MossdeepCity/scripts.inc"
+	.include "data/maps/SootopolisCity/scripts.inc"
+	.include "data/maps/EverGrandeCity/scripts.inc"
+	.include "data/maps/LittlerootTown/scripts.inc"
+	.include "data/maps/OldaleTown/scripts.inc"
+	.include "data/maps/DewfordTown/scripts.inc"
+	.include "data/maps/LavaridgeTown/scripts.inc"
+	.include "data/maps/FallarborTown/scripts.inc"
+	.include "data/maps/VerdanturfTown/scripts.inc"
+	.include "data/maps/PacifidlogTown/scripts.inc"
+	.include "data/maps/Route101/scripts.inc"
+	.include "data/maps/Route102/scripts.inc"
+	.include "data/maps/Route103/scripts.inc"
+	.include "data/maps/Route104/scripts.inc"
+	.include "data/maps/Route105/scripts.inc"
+	.include "data/maps/Route106/scripts.inc"
+	.include "data/maps/Route107/scripts.inc"
+	.include "data/maps/Route108/scripts.inc"
+	.include "data/maps/Route109/scripts.inc"
+	.include "data/maps/Route110/scripts.inc"
+	.include "data/maps/Route111/scripts.inc"
+	.include "data/maps/Route112/scripts.inc"
+	.include "data/maps/Route113/scripts.inc"
+	.include "data/maps/Route114/scripts.inc"
+	.include "data/maps/Route115/scripts.inc"
+	.include "data/maps/Route116/scripts.inc"
+	.include "data/maps/Route117/scripts.inc"
+	.include "data/maps/Route118/scripts.inc"
+	.include "data/maps/Route119/scripts.inc"
+	.include "data/maps/Route120/scripts.inc"
+	.include "data/maps/Route121/scripts.inc"
+	.include "data/maps/Route122/scripts.inc"
+	.include "data/maps/Route123/scripts.inc"
+	.include "data/maps/Route124/scripts.inc"
+	.include "data/maps/Route125/scripts.inc"
+	.include "data/maps/Route126/scripts.inc"
+	.include "data/maps/Route127/scripts.inc"
+	.include "data/maps/Route128/scripts.inc"
+	.include "data/maps/Route129/scripts.inc"
+	.include "data/maps/Route130/scripts.inc"
+	.include "data/maps/Route131/scripts.inc"
+	.include "data/maps/Route132/scripts.inc"
+	.include "data/maps/Route133/scripts.inc"
+	.include "data/maps/Route134/scripts.inc"
+	.include "data/maps/Underwater_Route124/scripts.inc"
+	.include "data/maps/Underwater_Route126/scripts.inc"
+	.include "data/maps/Underwater_Route127/scripts.inc"
+	.include "data/maps/Underwater_Route128/scripts.inc"
+	.include "data/maps/Underwater_Route129/scripts.inc"
+	.include "data/maps/Underwater_Route105/scripts.inc"
+	.include "data/maps/Underwater_Route125/scripts.inc"
+	.include "data/maps/LittlerootTown_BrendansHouse_1F/scripts.inc"
+	.include "data/maps/LittlerootTown_BrendansHouse_2F/scripts.inc"
+	.include "data/maps/LittlerootTown_MaysHouse_1F/scripts.inc"
+	.include "data/maps/LittlerootTown_MaysHouse_2F/scripts.inc"
+	.include "data/maps/LittlerootTown_ProfessorBirchsLab/scripts.inc"
+	.include "data/maps/OldaleTown_House1/scripts.inc"
+	.include "data/maps/OldaleTown_House2/scripts.inc"
+	.include "data/maps/OldaleTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/OldaleTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/OldaleTown_Mart/scripts.inc"
+	.include "data/maps/DewfordTown_House1/scripts.inc"
+	.include "data/maps/DewfordTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/DewfordTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/DewfordTown_Gym/scripts.inc"
+	.include "data/maps/DewfordTown_Hall/scripts.inc"
+	.include "data/maps/DewfordTown_House2/scripts.inc"
+	.include "data/maps/LavaridgeTown_HerbShop/scripts.inc"
+	.include "data/maps/LavaridgeTown_Gym_1F/scripts.inc"
+	.include "data/maps/LavaridgeTown_Gym_B1F/scripts.inc"
+	.include "data/maps/LavaridgeTown_House/scripts.inc"
+	.include "data/maps/LavaridgeTown_Mart/scripts.inc"
+	.include "data/maps/LavaridgeTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/LavaridgeTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/FallarborTown_Mart/scripts.inc"
+	.include "data/maps/FallarborTown_BattleTentLobby/scripts.inc"
+	.include "data/maps/FallarborTown_BattleTentCorridor/scripts.inc"
+	.include "data/maps/FallarborTown_BattleTentBattleRoom/scripts.inc"
+	.include "data/maps/FallarborTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/FallarborTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/FallarborTown_CozmosHouse/scripts.inc"
+	.include "data/maps/FallarborTown_MoveRelearnersHouse/scripts.inc"
+	.include "data/maps/VerdanturfTown_BattleTentLobby/scripts.inc"
+	.include "data/maps/VerdanturfTown_BattleTentCorridor/scripts.inc"
+	.include "data/maps/VerdanturfTown_BattleTentBattleRoom/scripts.inc"
+	.include "data/maps/VerdanturfTown_Mart/scripts.inc"
+	.include "data/maps/VerdanturfTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/VerdanturfTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/VerdanturfTown_WandasHouse/scripts.inc"
+	.include "data/maps/VerdanturfTown_FriendshipRatersHouse/scripts.inc"
+	.include "data/maps/VerdanturfTown_House/scripts.inc"
+	.include "data/maps/PacifidlogTown_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/PacifidlogTown_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/PacifidlogTown_House1/scripts.inc"
+	.include "data/maps/PacifidlogTown_House2/scripts.inc"
+	.include "data/maps/PacifidlogTown_House3/scripts.inc"
+	.include "data/maps/PacifidlogTown_House4/scripts.inc"
+	.include "data/maps/PacifidlogTown_House5/scripts.inc"
+	.include "data/maps/PetalburgCity_WallysHouse/scripts.inc"
+	.include "data/maps/PetalburgCity_Gym/scripts.inc"
+	.include "data/maps/PetalburgCity_House1/scripts.inc"
+	.include "data/maps/PetalburgCity_House2/scripts.inc"
+	.include "data/maps/PetalburgCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/PetalburgCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/PetalburgCity_Mart/scripts.inc"
+	.include "data/maps/SlateportCity_SternsShipyard_1F/scripts.inc"
+	.include "data/maps/SlateportCity_SternsShipyard_2F/scripts.inc"
+	.include "data/maps/SlateportCity_BattleTentLobby/scripts.inc"
+	.include "data/maps/SlateportCity_BattleTentCorridor/scripts.inc"
+	.include "data/maps/SlateportCity_BattleTentBattleRoom/scripts.inc"
+	.include "data/maps/SlateportCity_NameRatersHouse/scripts.inc"
+	.include "data/maps/SlateportCity_PokemonFanClub/scripts.inc"
+	.include "data/maps/SlateportCity_OceanicMuseum_1F/scripts.inc"
+	.include "data/maps/SlateportCity_OceanicMuseum_2F/scripts.inc"
+	.include "data/maps/SlateportCity_Harbor/scripts.inc"
+	.include "data/maps/SlateportCity_House/scripts.inc"
+	.include "data/maps/SlateportCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/SlateportCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/SlateportCity_Mart/scripts.inc"
+	.include "data/maps/MauvilleCity_Gym/scripts.inc"
+	.include "data/maps/MauvilleCity_BikeShop/scripts.inc"
+	.include "data/maps/MauvilleCity_House1/scripts.inc"
+	.include "data/maps/MauvilleCity_GameCorner/scripts.inc"
+	.include "data/maps/MauvilleCity_House2/scripts.inc"
+	.include "data/maps/MauvilleCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/MauvilleCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/MauvilleCity_Mart/scripts.inc"
+	.include "data/maps/RustboroCity_DevonCorp_1F/scripts.inc"
+	.include "data/maps/RustboroCity_DevonCorp_2F/scripts.inc"
+	.include "data/maps/RustboroCity_DevonCorp_3F/scripts.inc"
+	.include "data/maps/RustboroCity_Gym/scripts.inc"
+	.include "data/maps/RustboroCity_PokemonSchool/scripts.inc"
+	.include "data/maps/RustboroCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/RustboroCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/RustboroCity_Mart/scripts.inc"
+	.include "data/maps/RustboroCity_Flat1_1F/scripts.inc"
+	.include "data/maps/RustboroCity_Flat1_2F/scripts.inc"
+	.include "data/maps/RustboroCity_House1/scripts.inc"
+	.include "data/maps/RustboroCity_CuttersHouse/scripts.inc"
+	.include "data/maps/RustboroCity_House2/scripts.inc"
+	.include "data/maps/RustboroCity_Flat2_1F/scripts.inc"
+	.include "data/maps/RustboroCity_Flat2_2F/scripts.inc"
+	.include "data/maps/RustboroCity_Flat2_3F/scripts.inc"
+	.include "data/maps/RustboroCity_House3/scripts.inc"
+	.include "data/maps/FortreeCity_House1/scripts.inc"
+	.include "data/maps/FortreeCity_Gym/scripts.inc"
+	.include "data/maps/FortreeCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/FortreeCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/FortreeCity_Mart/scripts.inc"
+	.include "data/maps/FortreeCity_House2/scripts.inc"
+	.include "data/maps/FortreeCity_House3/scripts.inc"
+	.include "data/maps/FortreeCity_House4/scripts.inc"
+	.include "data/maps/FortreeCity_House5/scripts.inc"
+	.include "data/maps/FortreeCity_DecorationShop/scripts.inc"
+	.include "data/maps/LilycoveCity_CoveLilyMotel_1F/scripts.inc"
+	.include "data/maps/LilycoveCity_CoveLilyMotel_2F/scripts.inc"
+	.include "data/maps/LilycoveCity_LilycoveMuseum_1F/scripts.inc"
+	.include "data/maps/LilycoveCity_LilycoveMuseum_2F/scripts.inc"
+	.include "data/maps/LilycoveCity_ContestLobby/scripts.inc"
+	.include "data/maps/LilycoveCity_ContestHall/scripts.inc"
+	.include "data/maps/LilycoveCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/LilycoveCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/LilycoveCity_UnusedMart/scripts.inc"
+	.include "data/maps/LilycoveCity_PokemonTrainerFanClub/scripts.inc"
+	.include "data/maps/LilycoveCity_Harbor/scripts.inc"
+	.include "data/maps/LilycoveCity_MoveDeletersHouse/scripts.inc"
+	.include "data/maps/LilycoveCity_House1/scripts.inc"
+	.include "data/maps/LilycoveCity_House2/scripts.inc"
+	.include "data/maps/LilycoveCity_House3/scripts.inc"
+	.include "data/maps/LilycoveCity_House4/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStore_1F/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStore_2F/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStore_3F/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStore_4F/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStore_5F/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStoreRooftop/scripts.inc"
+	.include "data/maps/LilycoveCity_DepartmentStoreElevator/scripts.inc"
+	.include "data/maps/MossdeepCity_Gym/scripts.inc"
+	.include "data/maps/MossdeepCity_House1/scripts.inc"
+	.include "data/maps/MossdeepCity_House2/scripts.inc"
+	.include "data/maps/MossdeepCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/MossdeepCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/MossdeepCity_Mart/scripts.inc"
+	.include "data/maps/MossdeepCity_House3/scripts.inc"
+	.include "data/maps/MossdeepCity_StevensHouse/scripts.inc"
+	.include "data/maps/MossdeepCity_House4/scripts.inc"
+	.include "data/maps/MossdeepCity_SpaceCenter_1F/scripts.inc"
+	.include "data/maps/MossdeepCity_SpaceCenter_2F/scripts.inc"
+	.include "data/maps/MossdeepCity_GameCorner_1F/scripts.inc"
+	.include "data/maps/MossdeepCity_GameCorner_B1F/scripts.inc"
+	.include "data/maps/SootopolisCity_Gym_1F/scripts.inc"
+	.include "data/maps/SootopolisCity_Gym_B1F/scripts.inc"
+	.include "data/maps/SootopolisCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/SootopolisCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/SootopolisCity_Mart/scripts.inc"
+	.include "data/maps/SootopolisCity_House1/scripts.inc"
+	.include "data/maps/SootopolisCity_House2/scripts.inc"
+	.include "data/maps/SootopolisCity_House3/scripts.inc"
+	.include "data/maps/SootopolisCity_House4/scripts.inc"
+	.include "data/maps/SootopolisCity_House5/scripts.inc"
+	.include "data/maps/SootopolisCity_House6/scripts.inc"
+	.include "data/maps/SootopolisCity_House7/scripts.inc"
+	.include "data/maps/SootopolisCity_LotadAndSeedotHouse/scripts.inc"
+	.include "data/maps/SootopolisCity_MysteryEventsHouse_1F/scripts.inc"
+	.include "data/maps/SootopolisCity_MysteryEventsHouse_B1F/scripts.inc"
+	.include "data/maps/EverGrandeCity_SidneysRoom/scripts.inc"
+	.include "data/maps/EverGrandeCity_PhoebesRoom/scripts.inc"
+	.include "data/maps/EverGrandeCity_GlaciasRoom/scripts.inc"
+	.include "data/maps/EverGrandeCity_DrakesRoom/scripts.inc"
+	.include "data/maps/EverGrandeCity_ChampionsRoom/scripts.inc"
+	.include "data/maps/EverGrandeCity_Hall1/scripts.inc"
+	.include "data/maps/EverGrandeCity_Hall2/scripts.inc"
+	.include "data/maps/EverGrandeCity_Hall3/scripts.inc"
+	.include "data/maps/EverGrandeCity_Hall4/scripts.inc"
+	.include "data/maps/EverGrandeCity_Hall5/scripts.inc"
+	.include "data/maps/EverGrandeCity_PokemonLeague_1F/scripts.inc"
+	.include "data/maps/EverGrandeCity_HallOfFame/scripts.inc"
+	.include "data/maps/EverGrandeCity_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/EverGrandeCity_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/EverGrandeCity_PokemonLeague_2F/scripts.inc"
+	.include "data/maps/Route104_MrBrineysHouse/scripts.inc"
+	.include "data/maps/Route104_PrettyPetalFlowerShop/scripts.inc"
+	.include "data/maps/Route111_WinstrateFamilysHouse/scripts.inc"
+	.include "data/maps/Route111_OldLadysRestStop/scripts.inc"
+	.include "data/maps/Route112_CableCarStation/scripts.inc"
+	.include "data/maps/MtChimney_CableCarStation/scripts.inc"
+	.include "data/maps/Route114_FossilManiacsHouse/scripts.inc"
+	.include "data/maps/Route114_FossilManiacsTunnel/scripts.inc"
+	.include "data/maps/Route114_LanettesHouse/scripts.inc"
+	.include "data/maps/Route116_TunnelersRestHouse/scripts.inc"
+	.include "data/maps/Route117_PokemonDayCare/scripts.inc"
+	.include "data/maps/Route121_SafariZoneEntrance/scripts.inc"
+	.include "data/maps/MeteorFalls_1F_1R/scripts.inc"
+	.include "data/maps/MeteorFalls_1F_2R/scripts.inc"
+	.include "data/maps/MeteorFalls_B1F_1R/scripts.inc"
+	.include "data/maps/MeteorFalls_B1F_2R/scripts.inc"
+	.include "data/maps/RusturfTunnel/scripts.inc"
+	.include "data/maps/Underwater_SootopolisCity/scripts.inc"
+	.include "data/maps/DesertRuins/scripts.inc"
+	.include "data/maps/GraniteCave_1F/scripts.inc"
+	.include "data/maps/GraniteCave_B1F/scripts.inc"
+	.include "data/maps/GraniteCave_B2F/scripts.inc"
+	.include "data/maps/GraniteCave_StevensRoom/scripts.inc"
+	.include "data/maps/PetalburgWoods/scripts.inc"
+	.include "data/maps/MtChimney/scripts.inc"
+	.include "data/maps/JaggedPass/scripts.inc"
+	.include "data/maps/FieryPath/scripts.inc"
+	.include "data/maps/MtPyre_1F/scripts.inc"
+	.include "data/maps/MtPyre_2F/scripts.inc"
+	.include "data/maps/MtPyre_3F/scripts.inc"
+	.include "data/maps/MtPyre_4F/scripts.inc"
+	.include "data/maps/MtPyre_5F/scripts.inc"
+	.include "data/maps/MtPyre_6F/scripts.inc"
+	.include "data/maps/MtPyre_Exterior/scripts.inc"
+	.include "data/maps/MtPyre_Summit/scripts.inc"
+	.include "data/maps/AquaHideout_1F/scripts.inc"
+	.include "data/maps/AquaHideout_B1F/scripts.inc"
+	.include "data/maps/AquaHideout_B2F/scripts.inc"
+	.include "data/maps/Underwater_SeafloorCavern/scripts.inc"
+	.include "data/maps/SeafloorCavern_Entrance/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room1/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room2/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room3/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room4/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room5/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room6/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room7/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room8/scripts.inc"
+	.include "data/maps/SeafloorCavern_Room9/scripts.inc"
+	.include "data/maps/CaveOfOrigin_Entrance/scripts.inc"
+	.include "data/maps/CaveOfOrigin_1F/scripts.inc"
+	.include "data/maps/CaveOfOrigin_UnusedRubySapphireMap1/scripts.inc"
+	.include "data/maps/CaveOfOrigin_UnusedRubySapphireMap2/scripts.inc"
+	.include "data/maps/CaveOfOrigin_UnusedRubySapphireMap3/scripts.inc"
+	.include "data/maps/CaveOfOrigin_B1F/scripts.inc"
+	.include "data/maps/VictoryRoad_1F/scripts.inc"
+	.include "data/maps/VictoryRoad_B1F/scripts.inc"
+	.include "data/maps/VictoryRoad_B2F/scripts.inc"
+	.include "data/maps/ShoalCave_LowTideEntranceRoom/scripts.inc"
+	.include "data/maps/ShoalCave_LowTideInnerRoom/scripts.inc"
+	.include "data/maps/ShoalCave_LowTideStairsRoom/scripts.inc"
+	.include "data/maps/ShoalCave_LowTideLowerRoom/scripts.inc"
+	.include "data/maps/ShoalCave_HighTideEntranceRoom/scripts.inc"
+	.include "data/maps/ShoalCave_HighTideInnerRoom/scripts.inc"
+	.include "data/maps/NewMauville_Entrance/scripts.inc"
+	.include "data/maps/NewMauville_Inside/scripts.inc"
+	.include "data/maps/AbandonedShip_Deck/scripts.inc"
+	.include "data/maps/AbandonedShip_Corridors_1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Rooms_1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Corridors_B1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Rooms_B1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Rooms2_B1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Underwater1/scripts.inc"
+	.include "data/maps/AbandonedShip_Room_B1F/scripts.inc"
+	.include "data/maps/AbandonedShip_Rooms2_1F/scripts.inc"
+	.include "data/maps/AbandonedShip_CaptainsOffice/scripts.inc"
+	.include "data/maps/AbandonedShip_Underwater2/scripts.inc"
+	.include "data/maps/AbandonedShip_HiddenFloorCorridors/scripts.inc"
+	.include "data/maps/AbandonedShip_HiddenFloorRooms/scripts.inc"
+	.include "data/maps/IslandCave/scripts.inc"
+	.include "data/maps/AncientTomb/scripts.inc"
+	.include "data/maps/Underwater_Route134/scripts.inc"
+	.include "data/maps/Underwater_SealedChamber/scripts.inc"
+	.include "data/maps/SealedChamber_OuterRoom/scripts.inc"
+	.include "data/maps/SealedChamber_InnerRoom/scripts.inc"
+	.include "data/maps/ScorchedSlab/scripts.inc"
+	.include "data/maps/AquaHideout_UnusedRubyMap1/scripts.inc"
+	.include "data/maps/AquaHideout_UnusedRubyMap2/scripts.inc"
+	.include "data/maps/AquaHideout_UnusedRubyMap3/scripts.inc"
+	.include "data/maps/SkyPillar_Entrance/scripts.inc"
+	.include "data/maps/SkyPillar_Outside/scripts.inc"
+	.include "data/maps/SkyPillar_1F/scripts.inc"
+	.include "data/maps/SkyPillar_2F/scripts.inc"
+	.include "data/maps/SkyPillar_3F/scripts.inc"
+	.include "data/maps/SkyPillar_4F/scripts.inc"
+	.include "data/maps/ShoalCave_LowTideIceRoom/scripts.inc"
+	.include "data/maps/SkyPillar_5F/scripts.inc"
+	.include "data/maps/SkyPillar_Top/scripts.inc"
+	.include "data/maps/MagmaHideout_1F/scripts.inc"
+	.include "data/maps/MagmaHideout_2F_1R/scripts.inc"
+	.include "data/maps/MagmaHideout_2F_2R/scripts.inc"
+	.include "data/maps/MagmaHideout_3F_1R/scripts.inc"
+	.include "data/maps/MagmaHideout_3F_2R/scripts.inc"
+	.include "data/maps/MagmaHideout_4F/scripts.inc"
+	.include "data/maps/MagmaHideout_3F_3R/scripts.inc"
+	.include "data/maps/MagmaHideout_2F_3R/scripts.inc"
+	.include "data/maps/MirageTower_1F/scripts.inc"
+	.include "data/maps/MirageTower_2F/scripts.inc"
+	.include "data/maps/MirageTower_3F/scripts.inc"
+	.include "data/maps/MirageTower_4F/scripts.inc"
+	.include "data/maps/DesertUnderpass/scripts.inc"
+	.include "data/maps/ArtisanCave_B1F/scripts.inc"
+	.include "data/maps/ArtisanCave_1F/scripts.inc"
+	.include "data/maps/Underwater_MarineCave/scripts.inc"
+	.include "data/maps/MarineCave_Entrance/scripts.inc"
+	.include "data/maps/MarineCave_End/scripts.inc"
+	.include "data/maps/TerraCave_Entrance/scripts.inc"
+	.include "data/maps/TerraCave_End/scripts.inc"
+	.include "data/maps/AlteringCave/scripts.inc"
+	.include "data/maps/MeteorFalls_StevensCave/scripts.inc"
+	.include "data/scripts/shared_secret_base.inc"
+	.include "data/maps/BattleColosseum_2P/scripts.inc"
+	.include "data/maps/TradeCenter/scripts.inc"
+	.include "data/maps/RecordCorner/scripts.inc"
+	.include "data/maps/BattleColosseum_4P/scripts.inc"
+	.include "data/maps/ContestHall/scripts.inc"
+	.include "data/maps/InsideOfTruck/scripts.inc"
+	.include "data/maps/SSTidalCorridor/scripts.inc"
+	.include "data/maps/SSTidalLowerDeck/scripts.inc"
+	.include "data/maps/SSTidalRooms/scripts.inc"
+	.include "data/maps/BattlePyramidSquare01/scripts.inc"
+	.include "data/maps/UnionRoom/scripts.inc"
+	.include "data/maps/SafariZone_Northwest/scripts.inc"
+	.include "data/maps/SafariZone_North/scripts.inc"
+	.include "data/maps/SafariZone_Southwest/scripts.inc"
+	.include "data/maps/SafariZone_South/scripts.inc"
+	.include "data/maps/BattleFrontier_OutsideWest/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerElevator/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerBattleRoom/scripts.inc"
+	.include "data/maps/SouthernIsland_Exterior/scripts.inc"
+	.include "data/maps/SouthernIsland_Interior/scripts.inc"
+	.include "data/maps/SafariZone_RestHouse/scripts.inc"
+	.include "data/maps/SafariZone_Northeast/scripts.inc"
+	.include "data/maps/SafariZone_Southeast/scripts.inc"
+	.include "data/maps/BattleFrontier_OutsideEast/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerMultiPartnerRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerMultiCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleTowerMultiBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleDomeLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleDomeCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleDomePreBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleDomeBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePalaceLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePalaceCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePalaceBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePyramidLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePyramidFloor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePyramidTop/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleArenaLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleArenaCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleArenaBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleFactoryLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleFactoryPreBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattleFactoryBattleRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeLobby/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeCorridor/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeThreePathRoom/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeRoomNormal/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeRoomFinal/scripts.inc"
+	.include "data/maps/BattleFrontier_BattlePikeRoomWildMons/scripts.inc"
+	.include "data/maps/BattleFrontier_RankingHall/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge1/scripts.inc"
+	.include "data/maps/BattleFrontier_ExchangeServiceCorner/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge2/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge3/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge4/scripts.inc"
+	.include "data/maps/BattleFrontier_ScottsHouse/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge5/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge6/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge7/scripts.inc"
+	.include "data/maps/BattleFrontier_ReceptionGate/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge8/scripts.inc"
+	.include "data/maps/BattleFrontier_Lounge9/scripts.inc"
+	.include "data/maps/BattleFrontier_PokemonCenter_1F/scripts.inc"
+	.include "data/maps/BattleFrontier_PokemonCenter_2F/scripts.inc"
+	.include "data/maps/BattleFrontier_Mart/scripts.inc"
+	.include "data/maps/FarawayIsland_Entrance/scripts.inc"
+	.include "data/maps/FarawayIsland_Interior/scripts.inc"
+	.include "data/maps/BirthIsland_Exterior/scripts.inc"
+	.include "data/maps/BirthIsland_Harbor/scripts.inc"
+	.include "data/maps/TrainerHill_Entrance/scripts.inc"
+	.include "data/maps/TrainerHill_1F/scripts.inc"
+	.include "data/maps/TrainerHill_2F/scripts.inc"
+	.include "data/maps/TrainerHill_3F/scripts.inc"
+	.include "data/maps/TrainerHill_4F/scripts.inc"
+	.include "data/maps/TrainerHill_Roof/scripts.inc"
+	.include "data/maps/NavelRock_Exterior/scripts.inc"
+	.include "data/maps/NavelRock_Harbor/scripts.inc"
+	.include "data/maps/NavelRock_Entrance/scripts.inc"
+	.include "data/maps/NavelRock_B1F/scripts.inc"
+	.include "data/maps/NavelRock_Fork/scripts.inc"
+	.include "data/maps/NavelRock_Up1/scripts.inc"
+	.include "data/maps/NavelRock_Up2/scripts.inc"
+	.include "data/maps/NavelRock_Up3/scripts.inc"
+	.include "data/maps/NavelRock_Up4/scripts.inc"
+	.include "data/maps/NavelRock_Top/scripts.inc"
+	.include "data/maps/NavelRock_Down01/scripts.inc"
+	.include "data/maps/NavelRock_Down02/scripts.inc"
+	.include "data/maps/NavelRock_Down03/scripts.inc"
+	.include "data/maps/NavelRock_Down04/scripts.inc"
+	.include "data/maps/NavelRock_Down05/scripts.inc"
+	.include "data/maps/NavelRock_Down06/scripts.inc"
+	.include "data/maps/NavelRock_Down07/scripts.inc"
+	.include "data/maps/NavelRock_Down08/scripts.inc"
+	.include "data/maps/NavelRock_Down09/scripts.inc"
+	.include "data/maps/NavelRock_Down10/scripts.inc"
+	.include "data/maps/NavelRock_Down11/scripts.inc"
+	.include "data/maps/NavelRock_Bottom/scripts.inc"
+	.include "data/maps/TrainerHill_Elevator/scripts.inc"
+	.include "data/maps/Route104_Prototype/scripts.inc"
+	.include "data/maps/Route104_PrototypePrettyPetalFlowerShop/scripts.inc"
+	.include "data/maps/Route109_SeashoreHouse/scripts.inc"
+	.include "data/maps/Route110_TrickHouseEntrance/scripts.inc"
+	.include "data/maps/Route110_TrickHouseEnd/scripts.inc"
+	.include "data/maps/Route110_TrickHouseCorridor/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle1/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle2/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle3/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle4/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle5/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle6/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle7/scripts.inc"
+	.include "data/maps/Route110_TrickHousePuzzle8/scripts.inc"
+	.include "data/maps/Route110_SeasideCyclingRoadSouthEntrance/scripts.inc"
+	.include "data/maps/Route110_SeasideCyclingRoadNorthEntrance/scripts.inc"
+	.include "data/maps/Route113_GlassWorkshop/scripts.inc"
+	.include "data/maps/Route123_BerryMastersHouse/scripts.inc"
+	.include "data/maps/Route119_WeatherInstitute_1F/scripts.inc"
+	.include "data/maps/Route119_WeatherInstitute_2F/scripts.inc"
+	.include "data/maps/Route119_House/scripts.inc"
+	.include "data/maps/Route124_DivingTreasureHuntersHouse/scripts.inc"
+
+	.include "data/scripts/std_msgbox.inc"
+	.include "data/scripts/trainer_battle.inc"
+	.include "data/scripts/new_game.inc"
+	.include "data/scripts/hall_of_fame.inc"
+
+EventScript_WhiteOut::
+	call EverGrandeCity_HallOfFame_EventScript_ResetEliteFour
+	goto EventScript_ResetMrBriney
+	end
+
+EventScript_ResetMrBriney::
+	goto_if_eq VAR_BRINEY_LOCATION, 1, EventScript_MoveMrBrineyToHouse
+	goto_if_eq VAR_BRINEY_LOCATION, 2, EventScript_MoveMrBrineyToDewford
+	goto_if_eq VAR_BRINEY_LOCATION, 3, EventScript_MoveMrBrineyToRoute109
+	end
+
+EventScript_MoveMrBrineyToHouse::
+	setflag FLAG_HIDE_MR_BRINEY_DEWFORD_TOWN
+	setflag FLAG_HIDE_MR_BRINEY_BOAT_DEWFORD_TOWN
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY_BOAT
+	clearflag FLAG_HIDE_ROUTE_104_MR_BRINEY_BOAT
+	clearflag FLAG_HIDE_BRINEYS_HOUSE_MR_BRINEY
+	clearflag FLAG_HIDE_BRINEYS_HOUSE_PEEKO
+	end
+
+EventScript_MoveMrBrineyToDewford::
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY_BOAT
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY_BOAT
+	setflag FLAG_HIDE_BRINEYS_HOUSE_MR_BRINEY
+	setflag FLAG_HIDE_BRINEYS_HOUSE_PEEKO
+	clearflag FLAG_HIDE_MR_BRINEY_DEWFORD_TOWN
+	clearflag FLAG_HIDE_MR_BRINEY_BOAT_DEWFORD_TOWN
+	end
+
+EventScript_MoveMrBrineyToRoute109::
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY_BOAT
+	setflag FLAG_HIDE_BRINEYS_HOUSE_MR_BRINEY
+	setflag FLAG_HIDE_BRINEYS_HOUSE_PEEKO
+	setflag FLAG_HIDE_MR_BRINEY_DEWFORD_TOWN
+	setflag FLAG_HIDE_MR_BRINEY_BOAT_DEWFORD_TOWN
+	clearflag FLAG_HIDE_ROUTE_109_MR_BRINEY
+	clearflag FLAG_HIDE_ROUTE_109_MR_BRINEY_BOAT
+	end
+
+EverGrandeCity_HallOfFame_EventScript_ResetEliteFour::
+	clearflag FLAG_DEFEATED_ELITE_4_SIDNEY
+	clearflag FLAG_DEFEATED_ELITE_4_PHOEBE
+	clearflag FLAG_DEFEATED_ELITE_4_GLACIA
+	clearflag FLAG_DEFEATED_ELITE_4_DRAKE
+	setvar VAR_ELITE_4_STATE, 0
+	return
+
+Common_EventScript_UpdateBrineyLocation::
+	goto_if_unset FLAG_RECEIVED_POKENAV, Common_EventScript_NopReturn
+	goto_if_set FLAG_DEFEATED_PETALBURG_GYM, Common_EventScript_NopReturn
+	goto_if_unset FLAG_HIDE_ROUTE_104_MR_BRINEY_BOAT, EventScript_SetBrineyLocation_House
+	goto_if_unset FLAG_HIDE_MR_BRINEY_DEWFORD_TOWN, EventScript_SetBrineyLocation_Dewford
+	goto_if_unset FLAG_HIDE_ROUTE_109_MR_BRINEY, EventScript_SetBrineyLocation_Route109
+	return
+
+EventScript_SetBrineyLocation_House::
+	setvar VAR_BRINEY_LOCATION, 1
+	return
+
+EventScript_SetBrineyLocation_Dewford::
+	setvar VAR_BRINEY_LOCATION, 2
+	return
+
+EventScript_SetBrineyLocation_Route109::
+	setvar VAR_BRINEY_LOCATION, 3
+	return
+
+	.include "data/scripts/pkmn_center_nurse.inc"
+	.include "data/scripts/obtain_item.inc"
+	.include "data/scripts/record_mix.inc"
+	.include "data/scripts/pc.inc"
+
+@ scripts/notices.inc? signs.inc? See comment about text/notices.inc
+Common_EventScript_ShowPokemartSign::
+	msgbox gText_PokemartSign, MSGBOX_SIGN
+	end
+
+Common_EventScript_ShowPokemonCenterSign::
+	msgbox gText_PokemonCenterSign, MSGBOX_SIGN
+	end
+
+Common_ShowEasyChatScreen::
+	fadescreen FADE_TO_BLACK
+	special ShowEasyChatScreen
+	fadescreen FADE_FROM_BLACK
+	return
+
+Common_EventScript_ReadyPetalburgGymForBattle::
+	clearflag FLAG_HIDE_PETALBURG_GYM_GREETER
+	setflag FLAG_PETALBURG_MART_EXPANDED_ITEMS
+	return
+
+Common_EventScript_BufferTrendyPhrase::
+	dotimebasedevents
+	setvar VAR_0x8004, 0
+	special BufferTrendyPhraseString
+	return
+
+EventScript_BackupMrBrineyLocation::
+	copyvar VAR_0x8008, VAR_BRINEY_LOCATION
+	setvar VAR_BRINEY_LOCATION, 0
+	return
+
+	.include "data/scripts/surf.inc"
+	.include "data/scripts/rival_graphics.inc"
+	.include "data/scripts/set_gym_trainers.inc"
+
+Common_EventScript_ShowBagIsFull::
+	msgbox gText_TooBadBagIsFull, MSGBOX_DEFAULT
+	release
+	end
+
+Common_EventScript_BagIsFull::
+	msgbox gText_TooBadBagIsFull, MSGBOX_DEFAULT
+	return
+
+Common_EventScript_ShowNoRoomForDecor::
+	msgbox gText_NoRoomLeftForAnother, MSGBOX_DEFAULT
+	release
+	end
+
+Common_EventScript_NoRoomForDecor::
+	msgbox gText_NoRoomLeftForAnother, MSGBOX_DEFAULT
+	return
+
+Common_EventScript_SetAbnormalWeather::
+	setweather WEATHER_ABNORMAL
+	return
+
+Common_EventScript_PlayGymBadgeFanfare::
+	playfanfare MUS_OBTAIN_BADGE
+	waitfanfare
+	return
+
+Common_EventScript_OutOfCenterPartyHeal::
+	fadescreen FADE_TO_BLACK
+	playfanfare MUS_HEAL
+	waitfanfare
+	special HealPlayerParty
+	fadescreen FADE_FROM_BLACK
+	return
+
+EventScript_RegionMap::
+	lockall
+	msgbox Common_Text_LookCloserAtMap, MSGBOX_DEFAULT
+	fadescreen FADE_TO_BLACK
+	special FieldShowRegionMap
+	releaseall
+	end
+
+Common_EventScript_PlayBrineysBoatMusic::
+	setflag FLAG_DONT_TRANSITION_MUSIC
+	playbgm MUS_SAILING, FALSE
+	return
+
+Common_EventScript_StopBrineysBoatMusic::
+	clearflag FLAG_DONT_TRANSITION_MUSIC
+	fadedefaultbgm
+	return
+
+	.include "data/scripts/prof_birch.inc"
+
+@ Below could be split as ferry.inc aside from the Rusturf tunnel script
+Common_EventScript_FerryDepart::
+	delay 60
+	applywaitmovement VAR_0x8004, Movement_FerryDepart
+	return
+
+Movement_FerryDepart:
+	walk_slow_right
+	walk_slow_right
+	walk_slow_right
+	walk_right
+	walk_right
+	walk_right
+	walk_right
+	step_end
+
+EventScript_HideMrBriney::
+	setflag FLAG_HIDE_MR_BRINEY_DEWFORD_TOWN
+	setflag FLAG_HIDE_MR_BRINEY_BOAT_DEWFORD_TOWN
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_109_MR_BRINEY_BOAT
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY
+	setflag FLAG_HIDE_ROUTE_104_MR_BRINEY_BOAT
+	setflag FLAG_HIDE_BRINEYS_HOUSE_MR_BRINEY
+	setflag FLAG_HIDE_BRINEYS_HOUSE_PEEKO
+	setvar VAR_BRINEY_LOCATION, 0
+	return
+
+RusturfTunnel_EventScript_SetRusturfTunnelOpen::
+	removeobject LOCALID_RUSTURF_TUNNEL_WANDAS_BF
+	removeobject LOCALID_RUSTURF_TUNNEL_WANDA
+	clearflag FLAG_HIDE_VERDANTURF_TOWN_WANDAS_HOUSE_WANDAS_BOYFRIEND
+	clearflag FLAG_HIDE_VERDANTURF_TOWN_WANDAS_HOUSE_WANDA
+	setvar VAR_RUSTURF_TUNNEL_STATE, 6
+	setflag FLAG_RUSTURF_TUNNEL_OPENED
+	return
+
+EventScript_UnusedBoardFerry::
+	delay 30
+	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
+	showplayer
+	delay 30
+	applywaitmovement LOCALID_PLAYER, Movement_UnusedBoardFerry
+	delay 30
+	return
+
+Movement_UnusedBoardFerry:
+	walk_up
+	step_end
+
+Common_EventScript_FerryDepartIsland::
+	call_if_eq VAR_FACING, DIR_SOUTH, Ferry_EventScript_DepartIslandSouth
+	call_if_eq VAR_FACING, DIR_WEST, Ferry_EventScript_DepartIslandWest
+	delay 30
+	hideplayer
+	call Common_EventScript_FerryDepart
+	return
+
+	.include "data/scripts/cave_of_origin.inc"
+	.include "data/scripts/kecleon.inc"
+
+Common_EventScript_NameReceivedPartyMon::
+	fadescreen FADE_TO_BLACK
+	special ChangePokemonNickname
+	return
+
+Common_EventScript_PlayerHandedOverTheItem::
+	bufferitemname STR_VAR_1, VAR_0x8004
+	playfanfare MUS_OBTAIN_TMHM
+	message gText_PlayerHandedOverTheItem
+	waitmessage
+	waitfanfare
+	removeitem VAR_0x8004
+	return
+
+	.include "data/scripts/elite_four.inc"
+	.include "data/scripts/movement.inc"
+	.include "data/scripts/check_furniture.inc"
+	.include "data/text/record_mix.inc"
+	.include "data/text/pc.inc"
+	.include "data/text/pkmn_center_nurse.inc"
+	.include "data/text/mart_clerk.inc"
+	.include "data/text/obtain_item.inc"
+
+@ The below and surf.inc could be split into some text/notices.inc
+gText_PokemartSign::
+	.string "べんりなどうぐ　いろいろ　あります\n"
+	.string "‘フレンドリィショップ'$"
+
+gText_PokemonCenterSign::
+	.string "つかれた　ポケモンも　ひとやすみ！\n"
+	.string "‘ポケモンセンター'$"
+
+gText_MomOrDadMightLikeThisProgram::
+	.string "{STR_VAR_1}が　すきそうな　ばんぐみをやってる！\n"
+	.string "⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯⋯\p"
+	.string "さきを　いそがなきゃ！$"
+
+gText_WhichFloorWouldYouLike::
+	.string "ミナモ　デパートへ　ようこそ！\p"
+	.string "なんかいへ　いきますか？$"
+
+gText_SandstormIsVicious::
+	.string "さばくの　すなあらしが　ひどくて\n"
+	.string "さきに　すすめない！$"
+
+gText_SelectWithoutRegisteredItem::
+	.string "バッグに　いれてある　どうぐを\n"
+	.string "べんりボタンに　とうろく　できます$"
+
+gText_PokemonTrainerSchoolEmail::
+	.string "パソコンに\n"
+	.string "ポケモン　トレーナー　こうざの\l"
+	.string "メールが　きている！\p"
+	.string "⋯⋯　⋯⋯　⋯⋯\p"
+	.string "ポケモンが　おぼえられる　わざは　4つ！\p"
+	.string "どんな　わざを　おぼえさせるかで\n"
+	.string "トレーナーの　じつりょくが　とわれます！\p"
+	.string "⋯⋯　⋯⋯　⋯⋯$"
+
+gText_PlayerHouseBootPC::
+	.string "{PLAYER}は　パソコンの\nスイッチを　いれた！$"
+
+gText_PokeblockLinkCanceled::
+	.string "つうしんは　キャンセルされました$"
+
+gText_UnusedNicknameReceivedPokemon::
+	.string "もらった　{STR_VAR_2}に\n"
+	.string "ニックネームを　つけますか？$"
+
+gText_PlayerWhitedOut::
+	.string "{PLAYER}の　てもとには\n"
+	.string "たたかえるポケモンが　もういない！\p"
+	.string "{PLAYER}は\n"
+	.string "めのまえが　まっくらに　なった！$"
+
+gText_RegisteredTrainerinPokeNav::
+	.string "{STR_VAR_1}の　{STR_VAR_2}を\n"
+	.string "ポケナビに　とうろく　した！$"
+
+gText_ComeBackWithSecretPower::
+	.string "‘ひみつのちから'って\n"
+	.string "わざマシン　しってる？\p"
+	.string "おれら　わざマシン　‘ひみつのちから'が\n"
+	.string "だいすき　なんだ\p"
+	.string "おれらの　メンバーが　どこかで　くれるから\n"
+	.string "それを　もらったら　また　おいで！\p"
+	.string "きみも　メンバーとして\n"
+	.string "ひみつで　いいものを　うってあげるよ$"
+
+gText_PokerusExplanation::
+	.string "おあずかりした　ポケモンに\n"
+	.string "ポケルスが　ついて　いるようです\p"
+	.string "くわしいことは　わかって　いないのですが\n"
+	.string "ポケルスと　いうのは　ポケモンに　くっつく\l"
+	.string "ちいさな　せいめいたいで\l"
+	.string "これが　ついている　あいだ\l"
+	.string "ポケモンが　よく　そだつ　みたいです$"
+
+	.include "data/text/surf.inc"
+
+gText_DoorOpenedFarAway::
+	.string "どこか　とおくの　とびらが\n"
+	.string "ひらいたような　おとだ⋯⋯$"
+
+gText_BigHoleInTheWall::
+	.string "かべに　おおきな　あなが　あいている！$"
+
+gText_SorryWirelessClubAdjustments::
+	.string "もうしわけ　ございません\n"
+	.string "ポケモン　ワイヤレス　クラブは\l"
+	.string "ただいま　ちょうせいちゅう　です$"
+
+gText_UndergoingAdjustments::
+	.string "ちょうせいちゅうの　ようだ$"
+
+@ Unused
+gText_SorryTradeCenterInspections::
+	.string "もうしわけ　ございません\n"
+	.string "ただいま　こちらの　トレードセンターは\l"
+	.string "てんけんちゅう　です$"
+
+@ Unused
+gText_SorryRecordCornerPreparation::
+	.string "もうしわけ　ございません\n"
+	.string "ただいま　こちらの　レコードコーナーは\l"
+	.string "じゅんびちゅう　です$"
+
+gText_PlayerHandedOverTheItem::
+	.string "{PLAYER}は\n"
+	.string "{STR_VAR_1}を　わたした！$"
+
+gText_ThankYouForAccessingMysteryGift::
+	.string "ふしぎな　おくりものを　ごりよう\n"
+	.string "いただき　ありがとう　ございます！$"
+
+gText_PlayerFoundOneTMHM::
+	.string "{PLAYER}は　{STR_VAR_1}\n"
+	.string "‘{STR_VAR_2}'を　みつけた！$"
+
+gText_Sudowoodo_Attacked::
+	.string "おかしな　きは\n"
+	.string "ホエルコじょうろを　いやがっている！\p"
+	.string "おかしな　きが　おそいかかってきた！$"
+
+gText_LegendaryFlewAway::
+	.string "{STR_VAR_1}は\nどこかへ　とびさって　いった！$"
+
+	.include "data/text/pc_transfer.inc"
+	.include "data/text/questionnaire.inc"
+	.include "data/text/abnormal_weather.inc"
+
+EventScript_SelectWithoutRegisteredItem::
+	msgbox gText_SelectWithoutRegisteredItem, MSGBOX_SIGN
+	end
+
+	.include "data/scripts/field_poison.inc"
+
+Common_EventScript_NopReturn::
+	return
+
+@ Unused
+EventScript_CableClub_SetVarResult1::
+	setvar VAR_RESULT, 1
+	return
+
+EventScript_CableClub_SetVarResult0::
+	setvar VAR_RESULT, 0
+	return
+
+Common_EventScript_UnionRoomAttendant::
+	call CableClub_EventScript_UnionRoomAttendant
+	end
+
+Common_EventScript_WirelessClubAttendant::
+	call CableClub_EventScript_WirelessClubAttendant
+	end
+
+Common_EventScript_DirectCornerAttendant::
+	call CableClub_EventScript_DirectCornerAttendant
+	end
+
+Common_EventScript_RemoveStaticPokemon::
+	fadescreenswapbuffers FADE_TO_BLACK
+	removeobject VAR_LAST_TALKED
+	fadescreenswapbuffers FADE_FROM_BLACK
+	release
+	end
+
+Common_EventScript_LegendaryFlewAway::
+	fadescreenswapbuffers FADE_TO_BLACK
+	removeobject VAR_LAST_TALKED
+	fadescreenswapbuffers FADE_FROM_BLACK
+	bufferspeciesname STR_VAR_1, VAR_0x8004
+	msgbox gText_LegendaryFlewAway, MSGBOX_DEFAULT
+	release
+	end
+
+	.include "data/scripts/pc_transfer.inc"
+	.include "data/scripts/questionnaire.inc"
+	.include "data/scripts/abnormal_weather.inc"
+	.include "data/scripts/trainer_script.inc"
+	.include "data/scripts/berry_tree.inc"
+	.include "data/scripts/secret_base.inc"
+	.include "data/scripts/cable_club.inc"
+	.include "data/text/cable_club.inc"
+	.include "data/scripts/contest_hall.inc"
+	.include "data/text/contest_strings.inc"
+	.include "data/text/contest_link.inc"
+	.include "data/text/contest_painting.inc"
+	.include "data/text/trick_house_mechadolls.inc"
+	.include "data/scripts/tv.inc"
+	.include "data/text/tv.inc"
+	.include "data/scripts/interview.inc"
+	.include "data/scripts/gabby_and_ty.inc"
+	.include "data/text/pokemon_news.inc"
+	.include "data/scripts/mauville_man.inc"
+	.include "data/scripts/field_move_scripts.inc"
+	.include "data/scripts/item_ball_scripts.inc"
+	.include "data/scripts/profile_man.inc"
+	.include "data/scripts/day_care.inc"
+	.include "data/scripts/flash.inc"
+	.include "data/scripts/players_house.inc"
+	.include "data/scripts/berry_blender.inc"
+	.include "data/text/mauville_man.inc"
+	.include "data/text/trainers.inc"
+	.include "data/scripts/repel.inc"
+	.include "data/scripts/safari_zone.inc"
+	.include "data/scripts/roulette.inc"
+	.include "data/text/pokedex_rating.inc"
+	.include "data/text/lottery_corner.inc"
+	.include "data/text/event_ticket_1.inc"
+	.include "data/text/braille.inc"
+	.include "data/text/berries.inc"
+	.include "data/text/shoal_cave.inc"
+	.include "data/text/check_furniture.inc"
+	.include "data/scripts/cave_hole.inc"
+	.include "data/scripts/lilycove_lady.inc"
+	.include "data/text/match_call.inc"
+	.include "data/scripts/apprentice.inc"
+	.include "data/text/apprentice.inc"
+	.include "data/text/battle_dome.inc"
+	.include "data/scripts/battle_pike.inc"
+	.include "data/text/blend_master.inc"
+	.include "data/text/battle_tent.inc"
+	.include "data/text/event_ticket_2.inc"
+	.include "data/text/move_tutors.inc"
+	.include "data/scripts/move_tutors.inc"
+	.include "data/scripts/trainer_hill.inc"
+	.include "data/scripts/test_signpost.inc"
+	.include "data/text/frontier_brain.inc"
+	.include "data/text/save.inc"
+	.include "data/text/birch_speech.inc"

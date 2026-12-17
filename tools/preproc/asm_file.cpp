@@ -20,36 +20,152 @@
 
 #include <cstdio>
 #include <cstdarg>
+#include <map>
+#include <stdexcept>
+#include <vector>
 #include "preproc.h"
 #include "asm_file.h"
 #include "char_util.h"
 #include "utf8.h"
 #include "string_parser.h"
+#include "../../include/constants/characters.h"
+#include "io.h"
 
-AsmFile::AsmFile(std::string filename) : m_filename(filename)
+// The game's braille font stores cells in row-major dot order, whereas
+// Unicode Braille uses the conventional column-major dot order.  This lets
+// .braille accept U+2800--U+283F literals without changing the regular text
+// charmap or assuming a kana-to-byte mapping.
+static unsigned char EncodeUnicodeBrailleCell(std::int32_t codepoint)
 {
-    FILE *fp = std::fopen(filename.c_str(), "rb");
+    unsigned char dots = codepoint - 0x2800;
 
-    if (fp == NULL)
-        FATAL_ERROR("Failed to open \"%s\" for reading.\n", filename.c_str());
+    return (dots & 0x01)
+        | ((dots & 0x02) << 1)
+        | ((dots & 0x04) << 2)
+        | ((dots & 0x08) >> 2)
+        | ((dots & 0x10) >> 1)
+        | (dots & 0x20);
+}
 
-    std::fseek(fp, 0, SEEK_END);
+static std::int32_t NormalizeJapaneseKana(std::int32_t codepoint)
+{
+    if (codepoint >= 0x30A1 && codepoint <= 0x30F6)
+        return codepoint - 0x60;
 
-    m_size = std::ftell(fp);
+    return codepoint;
+}
 
-    if (m_size < 0)
-        FATAL_ERROR("File size of \"%s\" is less than zero.\n", filename.c_str());
+// The Japanese Braille source owner is written as readable kana. This is
+// intentionally a closed mapping for the characters covered by its ROM-backed
+// regression fixtures; unsupported Japanese text must remain a hard error.
+// Katakana is normalized to its hiragana counterpart so either conventional
+// phonetic spelling is accepted without changing the emitted cells.
+static const std::vector<unsigned char> *GetJapaneseBrailleCells(std::int32_t codepoint)
+{
+    static const std::map<std::int32_t, std::vector<unsigned char>> sEncoding =
+    {
+        { 0x3042, { EncodeUnicodeBrailleCell(0x2801) } }, // あ
+        { 0x3044, { EncodeUnicodeBrailleCell(0x2803) } }, // い
+        { 0x3046, { EncodeUnicodeBrailleCell(0x2809) } }, // う
+        { 0x3048, { EncodeUnicodeBrailleCell(0x280B) } }, // え
+        { 0x304A, { EncodeUnicodeBrailleCell(0x280A) } }, // お
+        { 0x304B, { EncodeUnicodeBrailleCell(0x2821) } }, // か
+        { 0x304D, { EncodeUnicodeBrailleCell(0x2823) } }, // き
+        { 0x304F, { EncodeUnicodeBrailleCell(0x2829) } }, // く
+        { 0x3051, { EncodeUnicodeBrailleCell(0x282B) } }, // け
+        { 0x3053, { EncodeUnicodeBrailleCell(0x282A) } }, // こ
+        { 0x3055, { EncodeUnicodeBrailleCell(0x2831) } }, // さ
+        { 0x3057, { EncodeUnicodeBrailleCell(0x2833) } }, // し
+        { 0x3059, { EncodeUnicodeBrailleCell(0x2839) } }, // す
+        { 0x305B, { EncodeUnicodeBrailleCell(0x283B) } }, // せ
+        { 0x305D, { EncodeUnicodeBrailleCell(0x283A) } }, // そ
+        { 0x305F, { EncodeUnicodeBrailleCell(0x2815) } }, // た
+        { 0x3061, { EncodeUnicodeBrailleCell(0x2817) } }, // ち
+        { 0x3064, { EncodeUnicodeBrailleCell(0x281D) } }, // つ
+        { 0x3066, { EncodeUnicodeBrailleCell(0x281F) } }, // て
+        { 0x3068, { EncodeUnicodeBrailleCell(0x281E) } }, // と
+        { 0x306A, { EncodeUnicodeBrailleCell(0x2805) } }, // な
+        { 0x306B, { EncodeUnicodeBrailleCell(0x2807) } }, // に
+        { 0x306C, { EncodeUnicodeBrailleCell(0x280D) } }, // ぬ
+        { 0x306D, { EncodeUnicodeBrailleCell(0x280F) } }, // ね
+        { 0x306E, { EncodeUnicodeBrailleCell(0x280E) } }, // の
+        { 0x306F, { EncodeUnicodeBrailleCell(0x2825) } }, // は
+        { 0x3072, { EncodeUnicodeBrailleCell(0x2827) } }, // ひ
+        { 0x3075, { EncodeUnicodeBrailleCell(0x282D) } }, // ふ
+        { 0x3078, { EncodeUnicodeBrailleCell(0x282F) } }, // へ
+        { 0x307B, { EncodeUnicodeBrailleCell(0x282E) } }, // ほ
+        { 0x307E, { EncodeUnicodeBrailleCell(0x2835) } }, // ま
+        { 0x307F, { EncodeUnicodeBrailleCell(0x2837) } }, // み
+        { 0x3080, { EncodeUnicodeBrailleCell(0x283D) } }, // む
+        { 0x3081, { EncodeUnicodeBrailleCell(0x283F) } }, // め
+        { 0x3082, { EncodeUnicodeBrailleCell(0x283E) } }, // も
+        { 0x3084, { EncodeUnicodeBrailleCell(0x280C) } }, // や
+        { 0x3086, { EncodeUnicodeBrailleCell(0x282C) } }, // ゆ
+        { 0x3088, { EncodeUnicodeBrailleCell(0x281C) } }, // よ
+        { 0x3089, { EncodeUnicodeBrailleCell(0x2811) } }, // ら
+        { 0x308A, { EncodeUnicodeBrailleCell(0x2813) } }, // り
+        { 0x308B, { EncodeUnicodeBrailleCell(0x2819) } }, // る
+        { 0x308C, { EncodeUnicodeBrailleCell(0x281B) } }, // れ
+        { 0x308D, { EncodeUnicodeBrailleCell(0x281A) } }, // ろ
+        { 0x308F, { EncodeUnicodeBrailleCell(0x2804) } }, // わ
+        { 0x3092, { EncodeUnicodeBrailleCell(0x2814) } }, // を
+        { 0x3093, { EncodeUnicodeBrailleCell(0x2834) } }, // ん
+        { 0x304C, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2821) } }, // が
+        { 0x304E, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2823) } }, // ぎ
+        { 0x3050, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2829) } }, // ぐ
+        { 0x3052, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x282B) } }, // げ
+        { 0x3054, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x282A) } }, // ご
+        { 0x3056, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2831) } }, // ざ
+        { 0x3058, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2833) } }, // じ
+        { 0x305A, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2839) } }, // ず
+        { 0x305C, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x283B) } }, // ぜ
+        { 0x305E, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x283A) } }, // ぞ
+        { 0x3060, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2815) } }, // だ
+        { 0x3062, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2817) } }, // ぢ
+        { 0x3065, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x281D) } }, // づ
+        { 0x3067, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x281F) } }, // で
+        { 0x3069, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x281E) } }, // ど
+        { 0x3070, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2825) } }, // ば
+        { 0x3073, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x2827) } }, // び
+        { 0x3076, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x282D) } }, // ぶ
+        { 0x3079, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x282F) } }, // べ
+        { 0x307C, { EncodeUnicodeBrailleCell(0x2810), EncodeUnicodeBrailleCell(0x282E) } }, // ぼ
+        { 0x3071, { EncodeUnicodeBrailleCell(0x2820), EncodeUnicodeBrailleCell(0x2825) } }, // ぱ
+        { 0x3074, { EncodeUnicodeBrailleCell(0x2820), EncodeUnicodeBrailleCell(0x2827) } }, // ぴ
+        { 0x3077, { EncodeUnicodeBrailleCell(0x2820), EncodeUnicodeBrailleCell(0x282D) } }, // ぷ
+        { 0x307A, { EncodeUnicodeBrailleCell(0x2820), EncodeUnicodeBrailleCell(0x282F) } }, // ぺ
+        { 0x307D, { EncodeUnicodeBrailleCell(0x2820), EncodeUnicodeBrailleCell(0x282E) } }, // ぽ
+        { 0x3063, { EncodeUnicodeBrailleCell(0x2802) } }, // っ
+        { 0x30FC, { EncodeUnicodeBrailleCell(0x2812) } }, // ー
+    };
 
-    m_buffer = new char[m_size + 1];
+    auto it = sEncoding.find(NormalizeJapaneseKana(codepoint));
+    if (it == sEncoding.end())
+        return nullptr;
 
-    std::rewind(fp);
+    return &it->second;
+}
 
-    if (std::fread(m_buffer, m_size, 1, fp) != 1)
-        FATAL_ERROR("Failed to read \"%s\".\n", filename.c_str());
+static const std::vector<unsigned char> *GetJapaneseBrailleDigraph(
+    std::int32_t firstCodepoint, std::int32_t secondCodepoint)
+{
+    static const std::vector<unsigned char> sSho =
+    {
+        EncodeUnicodeBrailleCell(0x2808),
+        EncodeUnicodeBrailleCell(0x283A),
+    };
 
-    m_buffer[m_size] = 0;
+    if (NormalizeJapaneseKana(firstCodepoint) == 0x3057
+     && NormalizeJapaneseKana(secondCodepoint) == 0x3087)
+        return &sSho;
 
-    std::fclose(fp);
+    return nullptr;
+}
+
+AsmFile::AsmFile(std::string filename, bool isStdin, bool doEnum) : m_filename(filename)
+{
+    m_buffer = ReadFileToBuffer(filename.c_str(), isStdin, &m_size);
+    m_doEnum = doEnum;
 
     m_pos = 0;
     m_lineNum = 1;
@@ -61,6 +177,7 @@ AsmFile::AsmFile(std::string filename) : m_filename(filename)
 AsmFile::AsmFile(AsmFile&& other) : m_filename(std::move(other.m_filename))
 {
     m_buffer = other.m_buffer;
+    m_doEnum = other.m_doEnum;
     m_pos = other.m_pos;
     m_size = other.m_size;
     m_lineNum = other.m_lineNum;
@@ -71,7 +188,7 @@ AsmFile::AsmFile(AsmFile&& other) : m_filename(std::move(other.m_filename))
 
 AsmFile::~AsmFile()
 {
-    delete[] m_buffer;
+    if (m_size > 0) delete[] m_buffer;
 }
 
 // Removes comments to simplify further processing.
@@ -170,6 +287,10 @@ Directive AsmFile::GetDirective()
         return Directive::String;
     else if (CheckForDirective(".braille"))
         return Directive::Braille;
+    else if (CheckForDirective("enum"))
+        return Directive::Enum;
+    else if (CheckForDirective(".macro"))
+        return Directive::Macro;
     else
         return Directive::Unknown;
 }
@@ -280,7 +401,7 @@ int AsmFile::ReadString(unsigned char* s)
 
         while (length < padLength)
         {
-            s[length++] = 0;
+            s[length++] = CHAR_SPACE;
         }
     }
 
@@ -289,40 +410,92 @@ int AsmFile::ReadString(unsigned char* s)
     return length;
 }
 
+void AsmFile::VerifyStringLength(int length)
+{
+    if (length == kMaxStringLength)
+        RaiseError("mapped string longer than %d bytes", kMaxStringLength);
+}
+
 int AsmFile::ReadBraille(unsigned char* s)
 {
     static std::map<char, unsigned char> encoding =
     {
-        { 'A', 0x01 },
-        { 'B', 0x05 },
-        { 'C', 0x03 },
-        { 'D', 0x0B },
-        { 'E', 0x09 },
-        { 'F', 0x07 },
-        { 'G', 0x0F },
-        { 'H', 0x0D },
-        { 'I', 0x06 },
-        { 'J', 0x0E },
-        { 'K', 0x11 },
-        { 'L', 0x15 },
-        { 'M', 0x13 },
-        { 'N', 0x1B },
-        { 'O', 0x19 },
-        { 'P', 0x17 },
-        { 'Q', 0x1F },
-        { 'R', 0x1D },
-        { 'S', 0x16 },
-        { 'T', 0x1E },
-        { 'U', 0x31 },
-        { 'V', 0x35 },
-        { 'W', 0x2E },
-        { 'X', 0x33 },
-        { 'Y', 0x3B },
-        { 'Z', 0x39 },
-        { ' ', 0x00 },
-        { ',', 0x04 },
-        { '.', 0x2C },
-        { '$', 0xFF },
+        { 'A', BRAILLE_CHAR_A },
+        { 'B', BRAILLE_CHAR_B },
+        { 'C', BRAILLE_CHAR_C },
+        { 'D', BRAILLE_CHAR_D },
+        { 'E', BRAILLE_CHAR_E },
+        { 'F', BRAILLE_CHAR_F },
+        { 'G', BRAILLE_CHAR_G },
+        { 'H', BRAILLE_CHAR_H },
+        { 'I', BRAILLE_CHAR_I },
+        { 'J', BRAILLE_CHAR_J },
+        { 'K', BRAILLE_CHAR_K },
+        { 'L', BRAILLE_CHAR_L },
+        { 'M', BRAILLE_CHAR_M },
+        { 'N', BRAILLE_CHAR_N },
+        { 'O', BRAILLE_CHAR_O },
+        { 'P', BRAILLE_CHAR_P },
+        { 'Q', BRAILLE_CHAR_Q },
+        { 'R', BRAILLE_CHAR_R },
+        { 'S', BRAILLE_CHAR_S },
+        { 'T', BRAILLE_CHAR_T },
+        { 'U', BRAILLE_CHAR_U },
+        { 'V', BRAILLE_CHAR_V },
+        { 'W', BRAILLE_CHAR_W },
+        { 'X', BRAILLE_CHAR_X },
+        { 'Y', BRAILLE_CHAR_Y },
+        { 'Z', BRAILLE_CHAR_Z },
+        { 'a', BRAILLE_CHAR_A },
+        { 'b', BRAILLE_CHAR_B },
+        { 'c', BRAILLE_CHAR_C },
+        { 'd', BRAILLE_CHAR_D },
+        { 'e', BRAILLE_CHAR_E },
+        { 'f', BRAILLE_CHAR_F },
+        { 'g', BRAILLE_CHAR_G },
+        { 'h', BRAILLE_CHAR_H },
+        { 'i', BRAILLE_CHAR_I },
+        { 'j', BRAILLE_CHAR_J },
+        { 'k', BRAILLE_CHAR_K },
+        { 'l', BRAILLE_CHAR_L },
+        { 'm', BRAILLE_CHAR_M },
+        { 'n', BRAILLE_CHAR_N },
+        { 'o', BRAILLE_CHAR_O },
+        { 'p', BRAILLE_CHAR_P },
+        { 'q', BRAILLE_CHAR_Q },
+        { 'r', BRAILLE_CHAR_R },
+        { 's', BRAILLE_CHAR_S },
+        { 't', BRAILLE_CHAR_T },
+        { 'u', BRAILLE_CHAR_U },
+        { 'v', BRAILLE_CHAR_V },
+        { 'w', BRAILLE_CHAR_W },
+        { 'x', BRAILLE_CHAR_X },
+        { 'y', BRAILLE_CHAR_Y },
+        { 'z', BRAILLE_CHAR_Z },
+        { '0', BRAILLE_CHAR_0 },
+        { '1', BRAILLE_CHAR_1 },
+        { '2', BRAILLE_CHAR_2 },
+        { '3', BRAILLE_CHAR_3 },
+        { '4', BRAILLE_CHAR_4 },
+        { '5', BRAILLE_CHAR_5 },
+        { '6', BRAILLE_CHAR_6 },
+        { '7', BRAILLE_CHAR_7 },
+        { '8', BRAILLE_CHAR_8 },
+        { '9', BRAILLE_CHAR_9 },
+        { ' ', BRAILLE_CHAR_SPACE },
+        { ',', BRAILLE_CHAR_COMMA },
+        { '.', BRAILLE_CHAR_PERIOD },
+        { '?', BRAILLE_CHAR_QUESTION_MARK },
+        { '!', BRAILLE_CHAR_EXCL_MARK },
+        { ':', BRAILLE_CHAR_COLON },
+        { ';', BRAILLE_CHAR_SEMICOLON },
+        { '-', BRAILLE_CHAR_HYPHEN },
+        { '/', BRAILLE_CHAR_SLASH },
+        { '(', BRAILLE_CHAR_PAREN },
+        { ')', BRAILLE_CHAR_PAREN },
+        { '\'', BRAILLE_CHAR_APOSTROPHE },
+        { '#', BRAILLE_CHAR_NUMBER },
+        { '$', EOS },
     };
 
     SkipWhitespace();
@@ -334,28 +507,81 @@ int AsmFile::ReadBraille(unsigned char* s)
 
     m_pos++;
 
+    bool inNumber = false;
     while (m_buffer[m_pos] != '"')
     {
-        if (length == kMaxStringLength)
-            RaiseError("mapped string longer than %d bytes", kMaxStringLength);
-
         if (m_buffer[m_pos] == '\\' && m_buffer[m_pos + 1] == 'n')
         {
-            s[length++] = 0xFE;
+            VerifyStringLength(length);
+            s[length++] = CHAR_NEWLINE;
             m_pos += 2;
         }
         else
         {
+            auto unicodeChar = DecodeUtf8(&m_buffer[m_pos]);
+            if (unicodeChar.code >= 0x2800 && unicodeChar.code <= 0x283F)
+            {
+                VerifyStringLength(length);
+                s[length++] = EncodeUnicodeBrailleCell(unicodeChar.code);
+                m_pos += unicodeChar.encodingLength;
+                continue;
+            }
+
+            auto nextUnicodeChar = DecodeUtf8(&m_buffer[m_pos + unicodeChar.encodingLength]);
+            const auto *japaneseDigraph = GetJapaneseBrailleDigraph(
+                unicodeChar.code, nextUnicodeChar.code);
+            if (japaneseDigraph != nullptr)
+            {
+                for (unsigned char cell : *japaneseDigraph)
+                {
+                    VerifyStringLength(length);
+                    s[length++] = cell;
+                }
+
+                m_pos += unicodeChar.encodingLength + nextUnicodeChar.encodingLength;
+                continue;
+            }
+
+            const auto *japaneseCells = GetJapaneseBrailleCells(unicodeChar.code);
+            if (japaneseCells != nullptr)
+            {
+                for (unsigned char cell : *japaneseCells)
+                {
+                    VerifyStringLength(length);
+                    s[length++] = cell;
+                }
+
+                m_pos += unicodeChar.encodingLength;
+                continue;
+            }
+
             char c = m_buffer[m_pos];
 
             if (encoding.count(c) == 0)
             {
+                if (unicodeChar.code > 0x7F)
+                    RaiseError("Unicode character U+%04X not valid in braille string", unicodeChar.code);
                 if (IsAsciiPrintable(c))
                     RaiseError("character '%c' not valid in braille string", m_buffer[m_pos]);
                 else
                     RaiseError("character '\\x%02X' not valid in braille string", m_buffer[m_pos]);
             }
 
+            if (!inNumber && c >= '0' && c <= '9' )
+            {
+                // Output number indicator at start of a number
+                inNumber = true;
+                VerifyStringLength(length);
+                s[length++] = BRAILLE_CHAR_NUMBER;
+            }
+            else if (inNumber && encoding[c] == BRAILLE_CHAR_SPACE)
+            {
+                // Number ends at a space.
+                // Non-number characters encountered before a space will simply be output as is.
+                inNumber = false;
+            }
+
+            VerifyStringLength(length);
             s[length++] = encoding[c];
             m_pos++;
         }
@@ -457,6 +683,103 @@ void AsmFile::OutputLine()
     }
 }
 
+// parses an assumed C `enum`. Returns false if `enum { ...` is not matched
+bool AsmFile::ParseEnum()
+{
+    if (!m_doEnum)
+        return false;
+
+    long fallbackPosition = m_pos;
+    std::string headerFilename = "";
+    long currentHeaderLine = SkipWhitespaceAndEol();
+    std::string enumName = ReadIdentifier();
+    currentHeaderLine += SkipWhitespaceAndEol();
+    std::string enumBase = "0";
+    long enumCounter = 0;
+    long symbolCount = 0;
+
+    if (m_buffer[m_pos] == ':') // : <type>
+    {
+        m_pos++;
+        std::string underlyingType;
+        do {
+            currentHeaderLine += SkipWhitespaceAndEol();
+            underlyingType = ReadIdentifier();
+        } while (!underlyingType.empty());
+        currentHeaderLine += SkipWhitespaceAndEol();
+    }
+
+    if (m_buffer[m_pos] != '{') // assume assembly macro, otherwise assume enum and report errors accordingly
+    {
+        m_pos = fallbackPosition - 4;
+        return false;
+    }
+
+    currentHeaderLine += FindLastLineNumber(headerFilename);
+    m_pos++;
+    for (;;)
+    {
+        currentHeaderLine += SkipWhitespaceAndEol();
+        std::string currentIdentName = ReadIdentifier();
+        if (!currentIdentName.empty())
+        {
+            std::printf("# %ld \"%s\"\n", currentHeaderLine, headerFilename.c_str());
+            currentHeaderLine += SkipWhitespaceAndEol();
+            if (m_buffer[m_pos] == '=')
+            {
+                m_pos++;
+                SkipWhitespace();
+                enumBase.clear();
+                for (;;)
+                {
+                    if (m_pos == m_size)
+                        RaiseError("unexpected EOF");
+                    if (m_buffer[m_pos] == ',')
+                        break;
+                    if (m_buffer[m_pos] == '\n')
+                    {
+                        currentHeaderLine++;
+                        enumBase.push_back(' ');
+                    }
+                    else
+                    {
+                        enumBase.push_back(m_buffer[m_pos]);
+                    }
+                    m_pos++;
+                }
+                enumCounter = 0;
+            }
+            std::printf(".equiv %s, (%s) + %ld\n", currentIdentName.c_str(), enumBase.c_str(), enumCounter);
+            enumCounter++;
+            symbolCount++;
+        }
+        else if (symbolCount == 0)
+        {
+            RaiseError("%s:%ld: empty enum is invalid", headerFilename.c_str(), currentHeaderLine);
+        }
+
+        if (m_buffer[m_pos] == '#')
+        {
+            currentHeaderLine = ParseLineSkipInEnum();
+        }
+        else if (m_buffer[m_pos] != ',')
+        {
+            currentHeaderLine += SkipWhitespaceAndEol();
+            if (m_buffer[m_pos++] == '}' && m_buffer[m_pos++] == ';')
+            {
+                ExpectEmptyRestOfLine();
+                break;
+            }
+            else
+            {
+                RaiseError("unterminated enum from included file %s:%ld", headerFilename.c_str(), currentHeaderLine);
+            }
+        }
+        m_pos++;
+    }
+    return true;
+}
+
 // Asserts that the rest of the line is empty and moves to the next one.
 void AsmFile::ExpectEmptyRestOfLine()
 {
@@ -475,9 +798,11 @@ void AsmFile::ExpectEmptyRestOfLine()
         m_lineStart = m_pos;
         m_lineNum++;
     }
-    else if (m_buffer[m_pos] == '\r')
+    else if (m_buffer[m_pos] == '\r' && m_buffer[m_pos + 1] == '\n')
     {
-        RaiseError("only Unix-style LF newlines are supported");
+        m_pos += 2;
+        m_lineStart = m_pos;
+        m_lineNum++;
     }
     else
     {
@@ -526,4 +851,175 @@ void AsmFile::RaiseError(const char* format, ...)
 void AsmFile::RaiseWarning(const char* format, ...)
 {
     DO_REPORT("warning");
+}
+
+// Skips Whitespace including newlines and returns the amount of newlines skipped
+int AsmFile::SkipWhitespaceAndEol()
+{
+    int newlines = 0;
+    while (m_buffer[m_pos] == '\t' || m_buffer[m_pos] == ' ' || m_buffer[m_pos] == '\r' || m_buffer[m_pos] == '\n')
+    {
+        if (m_buffer[m_pos] == '\n')
+            newlines++;
+        m_pos++;
+    }
+    return newlines;
+}
+
+int AsmFile::ParseLineSkipInEnum(void)
+{
+    m_pos++;
+    while (m_buffer[m_pos] == ' ' || m_buffer[m_pos] == '\t')
+        m_pos++;
+
+     if (!IsAsciiDigit(m_buffer[m_pos]))
+        RaiseError("malformatted line indicator found inside `enum`, expected line number");
+
+    unsigned n = 0;
+    int digit = 0;
+    while ((digit = ConvertDigit(m_buffer[m_pos++], 10)) != -1)
+        n = 10 * n + digit;
+
+    while (m_buffer[m_pos] == ' ' || m_buffer[m_pos] == '\t')
+        m_pos++;
+
+    if (m_buffer[m_pos++] != '"')
+        RaiseError("malformatted line indicator found before `enum`, expected filename");
+
+    while (m_buffer[m_pos] != '"')
+    {
+        unsigned char c = m_buffer[m_pos++];
+
+        if (c == 0)
+        {
+            if (m_pos >= m_size)
+                RaiseError("unexpected EOF in line indicator");
+            else
+                RaiseError("unexpected null character in line indicator");
+        }
+
+        if (!IsAsciiPrintable(c))
+            RaiseError("unexpected character '\\x%02X' in line indicator", c);
+
+        if (c == '\\')
+        {
+            c = m_buffer[m_pos];
+            RaiseError("unexpected escape '\\%c' in line indicator", c);
+        }
+    }
+    return n - 1;
+}
+
+// returns the last line indicator and its corresponding file name without modifying the token index
+int AsmFile::FindLastLineNumber(std::string& filename)
+{
+    long pos = m_pos;
+    long linebreaks = 0;
+    while (m_buffer[pos] != '#' && pos >= 0)
+    {
+        if (m_buffer[pos] == '\n')
+            linebreaks++;
+        pos--;
+    }
+
+    if (pos < 0)
+        RaiseError("line indicator for header file not found before `enum`");
+
+    pos++;
+    while (m_buffer[pos] == ' ' || m_buffer[pos] == '\t')
+        pos++;
+
+    if (!IsAsciiDigit(m_buffer[pos]))
+        RaiseError("malformatted line indicator found before `enum`, expected line number");
+
+    unsigned n = 0;
+    int digit = 0;
+    while ((digit = ConvertDigit(m_buffer[pos++], 10)) != -1)
+        n = 10 * n + digit;
+
+    while (m_buffer[pos] == ' ' || m_buffer[pos] == '\t')
+        pos++;
+
+    if (m_buffer[pos++] != '"')
+        RaiseError("malformatted line indicator found before `enum`, expected filename");
+
+    while (m_buffer[pos] != '"')
+    {
+        unsigned char c = m_buffer[pos++];
+
+        if (c == 0)
+        {
+            if (pos >= m_size)
+                RaiseError("unexpected EOF in line indicator");
+            else
+                RaiseError("unexpected null character in line indicator");
+        }
+
+        if (!IsAsciiPrintable(c))
+            RaiseError("unexpected character '\\x%02X' in line indicator", c);
+
+        if (c == '\\')
+        {
+            c = m_buffer[pos];
+            RaiseError("unexpected escape '\\%c' in line indicator", c);
+        }
+
+        filename += c;
+    }
+
+    return n + linebreaks - 1;
+}
+
+std::string AsmFile::ReadIdentifier()
+{
+    long start = m_pos;
+    if (!IsIdentifierStartingChar(m_buffer[m_pos]))
+        return std::string();
+
+    m_pos++;
+
+    while (IsIdentifierChar(m_buffer[m_pos]))
+        m_pos++;
+
+    return std::string(&m_buffer[start], m_pos - start);
+}
+
+long AsmFile::ReadInteger(std::string filename, long line)
+{
+    bool negate = false;
+    int radix = 10;
+    if (!IsAsciiDigit(m_buffer[m_pos]))
+    {
+        if (m_buffer[m_pos++] == '-')
+            negate = true;
+        else
+            RaiseError("expected number in included file %s:%ld", filename.c_str(), line);
+    }
+
+    if (m_buffer[m_pos] == '0' && m_buffer[m_pos + 1] == 'x')
+    {
+        radix = 16;
+        m_pos += 2;
+    }
+    else if (m_buffer[m_pos] == '0' && m_buffer[m_pos + 1] == 'b')
+    {
+        radix = 2;
+        m_pos += 2;
+    }
+    else if (m_buffer[m_pos] == '0' && IsAsciiDigit(m_buffer[m_pos+1]))
+    {
+        radix = 8;
+        m_pos++;
+    }
+
+    long n = 0;
+    int digit;
+
+    while ((digit = ConvertDigit(m_buffer[m_pos], radix)) != -1)
+    {
+        n = n * radix + digit;
+        m_pos++;
+    }
+
+    return negate ? -n : n;
 }

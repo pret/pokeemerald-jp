@@ -1,161 +1,168 @@
 @ commands
 	.macro attackcanceler
-	.byte 0x0
+	.byte B_SCR_OP_ATTACKCANCELER
 	.endm
 
-	.macro accuracycheck param0:req, param1:req
-	.byte 0x1
-	.4byte \param0
-	.2byte \param1
+	.macro accuracycheck failPtr:req, move:req
+	.byte B_SCR_OP_ACCURACYCHECK
+	.4byte \failPtr
+	.2byte \move
 	.endm
 
 	.macro attackstring
-	.byte 0x2
+	.byte B_SCR_OP_ATTACKSTRING
 	.endm
 
 	.macro ppreduce
-	.byte 0x3
+	.byte B_SCR_OP_PPREDUCE
 	.endm
 
 	.macro critcalc
-	.byte 0x4
+	.byte B_SCR_OP_CRITCALC
 	.endm
 
 	.macro damagecalc
-	.byte 0x5
+	.byte B_SCR_OP_DAMAGECALC
 	.endm
 
 	.macro typecalc
-	.byte 0x6
+	.byte B_SCR_OP_TYPECALC
 	.endm
 
 	.macro adjustnormaldamage
-	.byte 0x7
+	.byte B_SCR_OP_ADJUSTNORMALDAMAGE
 	.endm
 
 	.macro adjustnormaldamage2
-	.byte 0x8
+	.byte B_SCR_OP_ADJUSTNORMALDAMAGE2
 	.endm
 
 	.macro attackanimation
-	.byte 0x9
+	.byte B_SCR_OP_ATTACKANIMATION
 	.endm
 
 	.macro waitanimation
-	.byte 0xa
+	.byte B_SCR_OP_WAITANIMATION
 	.endm
 
 	.macro healthbarupdate battler:req
-	.byte 0xb
+	.byte B_SCR_OP_HEALTHBARUPDATE
 	.byte \battler
 	.endm
 
 	.macro datahpupdate battler:req
-	.byte 0xc
+	.byte B_SCR_OP_DATAHPUPDATE
 	.byte \battler
 	.endm
 
 	.macro critmessage
-	.byte 0xd
+	.byte B_SCR_OP_CRITMESSAGE
 	.endm
 
 	.macro effectivenesssound
-	.byte 0xe
+	.byte B_SCR_OP_EFFECTIVENESSSOUND
 	.endm
 
 	.macro resultmessage
-	.byte 0xf
+	.byte B_SCR_OP_RESULTMESSAGE
 	.endm
 
 	.macro printstring id:req
-	.byte 0x10
+	.byte B_SCR_OP_PRINTSTRING
 	.2byte \id
 	.endm
 
 	.macro printselectionstring id:req
-	.byte 0x11
+	.byte B_SCR_OP_PRINTSELECTIONSTRING
 	.2byte \id
 	.endm
 
-	.macro waitmessage param0:req
-	.byte 0x12
-	.2byte \param0
+	.macro waitmessage time:req
+	.byte B_SCR_OP_WAITMESSAGE
+	.2byte \time
 	.endm
 
 	.macro printfromtable ptr:req
-	.byte 0x13
+	.byte B_SCR_OP_PRINTFROMTABLE
 	.4byte \ptr
 	.endm
 
 	.macro printselectionstringfromtable ptr:req
-	.byte 0x14
+	.byte B_SCR_OP_PRINTSELECTIONSTRINGFROMTABLE
 	.4byte \ptr
 	.endm
 
 	.macro seteffectwithchance
-	.byte 0x15
+	.byte B_SCR_OP_SETEFFECTWITHCHANCE
 	.endm
 
 	.macro seteffectprimary
-	.byte 0x16
+	.byte B_SCR_OP_SETEFFECTPRIMARY
 	.endm
 
 	.macro seteffectsecondary
-	.byte 0x17
+	.byte B_SCR_OP_SETEFFECTSECONDARY
 	.endm
 
 	.macro clearstatusfromeffect battler:req
-	.byte 0x18
+	.byte B_SCR_OP_CLEARSTATUSFROMEFFECT
 	.byte \battler
 	.endm
 
-	.macro tryfaintmon battler:req, param1:req, ptr:req
-	.byte 0x19
+	.macro tryfaintmon battler:req
+	.byte B_SCR_OP_TRYFAINTMON
 	.byte \battler
-	.byte \param1
+	.byte FALSE
+	.4byte NULL
+	.endm
+
+	.macro tryfaintmon_spikes battler:req, ptr:req
+	.byte B_SCR_OP_TRYFAINTMON
+	.byte \battler
+	.byte TRUE
 	.4byte \ptr
 	.endm
 
 	.macro dofaintanimation battler:req
-	.byte 0x1a
+	.byte B_SCR_OP_DOFAINTANIMATION
 	.byte \battler
 	.endm
 
 	.macro cleareffectsonfaint battler:req
-	.byte 0x1b
+	.byte B_SCR_OP_CLEAREFFECTSONFAINT
 	.byte \battler
 	.endm
 
 	.macro jumpifstatus battler:req, status1:req, ptr:req
-	.byte 0x1c
+	.byte B_SCR_OP_JUMPIFSTATUS
 	.byte \battler
 	.4byte \status1
 	.4byte \ptr
 	.endm
 
 	.macro jumpifstatus2 battler:req, status2:req, ptr:req
-	.byte 0x1d
+	.byte B_SCR_OP_JUMPIFSTATUS2
 	.byte \battler
 	.4byte \status2
 	.4byte \ptr
 	.endm
 
-	.macro jumpifability param0:req, ability:req, ptr:req
-	.byte 0x1e
-	.byte \param0
+	.macro jumpifability battler:req, ability:req, ptr:req
+	.byte B_SCR_OP_JUMPIFABILITY
+	.byte \battler
 	.byte \ability
 	.4byte \ptr
 	.endm
 
 	.macro jumpifsideaffecting battler:req, sidestatus:req, ptr:req
-	.byte 0x1f
+	.byte B_SCR_OP_JUMPIFSIDEAFFECTING
 	.byte \battler
 	.2byte \sidestatus
 	.4byte \ptr
 	.endm
 
 	.macro jumpifstat battler:req, ifflag:req, stat:req, value:req, ptr
-	.byte 0x20
+	.byte B_SCR_OP_JUMPIFSTAT
 	.byte \battler
 	.byte \ifflag
 	.byte \stat
@@ -163,273 +170,273 @@
 	.4byte \ptr
 	.endm
 
-	.macro jumpifstatus3condition battler:req, status3:req, param2:req, ptr:req
-	.byte 0x21
+	.macro jumpifstatus3condition battler:req, status3:req, condition:req, ptr:req
+	.byte B_SCR_OP_JUMPIFSTATUS3CONDITION
 	.byte \battler
 	.4byte \status3
-	.byte \param2
+	.byte \condition
 	.4byte \ptr
 	.endm
 
 	.macro jumpiftype battler:req, type:req, ptr:req
-	.byte 0x22
+	.byte B_SCR_OP_JUMPIFTYPE
 	.byte \battler
 	.byte \type
 	.4byte \ptr
 	.endm
 
 	.macro getexp battler:req
-	.byte 0x23
+	.byte B_SCR_OP_GETEXP
 	.byte \battler
 	.endm
 
-	.macro atk24 ptr:req
-	.byte 0x24
+	.macro checkteamslost ptr:req
+	.byte B_SCR_OP_CHECKTEAMSLOST
 	.4byte \ptr
 	.endm
 
 	.macro movevaluescleanup
-	.byte 0x25
+	.byte B_SCR_OP_MOVEVALUESCLEANUP
 	.endm
 
 	.macro setmultihit value:req
-	.byte 0x26
+	.byte B_SCR_OP_SETMULTIHIT
 	.byte \value
 	.endm
 
 	.macro decrementmultihit value:req
-	.byte 0x27
+	.byte B_SCR_OP_DECREMENTMULTIHIT
 	.4byte \value
 	.endm
 
 	.macro goto ptr:req
-	.byte 0x28
+	.byte B_SCR_OP_GOTO
 	.4byte \ptr
 	.endm
 
-	.macro jumpifbyte ifflag:req, param1:req, param2:req, param3:req
-	.byte 0x29
+	.macro jumpifbyte ifflag:req, val:req, byte:req, ptr:req
+	.byte B_SCR_OP_JUMPIFBYTE
 	.byte \ifflag
-	.4byte \param1
-	.byte \param2
-	.4byte \param3
+	.4byte \val
+	.byte \byte
+	.4byte \ptr
 	.endm
 
-	.macro jumpifhalfword ifflag:req, param1:req, param2:req, param3:req
-	.byte 0x2a
+	.macro jumpifhalfword ifflag:req, val:req, hword:req, ptr:req
+	.byte B_SCR_OP_JUMPIFHALFWORD
 	.byte \ifflag
-	.4byte \param1
-	.2byte \param2
-	.4byte \param3
+	.4byte \val
+	.2byte \hword
+	.4byte \ptr
 	.endm
 
-	.macro jumpifword ifflag:req, param1:req, param2:req, param3:req
-	.byte 0x2b
+	.macro jumpifword ifflag:req, val:req, word:req, ptr:req
+	.byte B_SCR_OP_JUMPIFWORD
 	.byte \ifflag
-	.4byte \param1
-	.4byte \param2
-	.4byte \param3
-	.endm
-
-	.macro jumpifarrayequal param0:req, param1:req, param2:req, param3:req
-	.byte 0x2c
-	.4byte \param0
-	.4byte \param1
-	.byte \param2
-	.4byte \param3
-	.endm
-
-	.macro jumpifarraynotequal param0:req, param1:req, param2:req, param3:req
-	.byte 0x2d
-	.4byte \param0
-	.4byte \param1
-	.byte \param2
-	.4byte \param3
-	.endm
-
-	.macro setbyte ptr:req, param1:req
-	.byte 0x2e
+	.4byte \val
+	.4byte \word
 	.4byte \ptr
-	.byte \param1
 	.endm
 
-	.macro addbyte ptr:req, param1:req
-	.byte 0x2f
+	.macro jumpifarrayequal val1:req, val2:req, size:req, ptr:req
+	.byte B_SCR_OP_JUMPIFARRAYEQUAL
+	.4byte \val1
+	.4byte \val2
+	.byte \size
 	.4byte \ptr
-	.byte \param1
 	.endm
 
-	.macro subbyte ptr:req, param1:req
-	.byte 0x30
+	.macro jumpifarraynotequal val1:req, val2:req, size:req, ptr:req
+	.byte B_SCR_OP_JUMPIFARRAYNOTEQUAL
+	.4byte \val1
+	.4byte \val2
+	.byte \size
 	.4byte \ptr
-	.byte \param1
 	.endm
 
-	.macro copyarray param0:req, param1:req, param2:req
-	.byte 0x31
-	.4byte \param0
-	.4byte \param1
-	.byte \param2
-	.endm
-
-	.macro copyarraywithindex param0:req, param1:req, param2:req, param3:req
-	.byte 0x32
-	.4byte \param0
-	.4byte \param1
-	.4byte \param2
-	.byte \param3
-	.endm
-
-	.macro orbyte ptr:req, param1:req
-	.byte 0x33
+	.macro setbyte ptr:req, byte:req
+	.byte B_SCR_OP_SETBYTE
 	.4byte \ptr
-	.byte \param1
+	.byte \byte
 	.endm
 
-	.macro orhalfword ptr:req, param1:req
-	.byte 0x34
+	.macro addbyte ptr:req, byte:req
+	.byte B_SCR_OP_ADDBYTE
 	.4byte \ptr
-	.2byte \param1
+	.byte \byte
 	.endm
 
-	.macro orword ptr:req, param1:req
-	.byte 0x35
+	.macro subbyte ptr:req, byte:req
+	.byte B_SCR_OP_SUBBYTE
 	.4byte \ptr
-	.4byte \param1
+	.byte \byte
 	.endm
 
-	.macro bicbyte ptr:req, param1:req
-	.byte 0x36
+	.macro copyarray dest:req, src:req, size:req
+	.byte B_SCR_OP_COPYARRAY
+	.4byte \dest
+	.4byte \src
+	.byte \size
+	.endm
+
+	.macro copyarraywithindex dest:req, src:req, index:req, size:req
+	.byte B_SCR_OP_COPYARRAYWITHINDEX
+	.4byte \dest
+	.4byte \src
+	.4byte \index
+	.byte \size
+	.endm
+
+	.macro orbyte ptr:req, byte:req
+	.byte B_SCR_OP_ORBYTE
 	.4byte \ptr
-	.byte \param1
+	.byte \byte
 	.endm
 
-	.macro bichalfword ptr:req, param1:req
-	.byte 0x37
+	.macro orhalfword ptr:req, hword:req
+	.byte B_SCR_OP_ORHALFWORD
 	.4byte \ptr
-	.2byte \param1
+	.2byte \hword
 	.endm
 
-	.macro bicword ptr:req, param1:req
-	.byte 0x38
+	.macro orword ptr:req, word:req
+	.byte B_SCR_OP_ORWORD
 	.4byte \ptr
-	.4byte \param1
+	.4byte \word
 	.endm
 
-	.macro pause param0:req
-	.byte 0x39
-	.2byte \param0
+	.macro bicbyte ptr:req, byte:req
+	.byte B_SCR_OP_BICBYTE
+	.4byte \ptr
+	.byte \byte
+	.endm
+
+	.macro bichalfword ptr:req, hword:req
+	.byte B_SCR_OP_BICHALFWORD
+	.4byte \ptr
+	.2byte \hword
+	.endm
+
+	.macro bicword ptr:req, word:req
+	.byte B_SCR_OP_BICWORD
+	.4byte \ptr
+	.4byte \word
+	.endm
+
+	.macro pause time:req
+	.byte B_SCR_OP_PAUSE
+	.2byte \time
 	.endm
 
 	.macro waitstate
-	.byte 0x3a
+	.byte B_SCR_OP_WAITSTATE
 	.endm
 
 	.macro healthbar_update battler:req
-	.byte 0x3b
+	.byte B_SCR_OP_HEALTHBAR_UPDATE
 	.byte \battler
 	.endm
 
 	.macro return
-	.byte 0x3c
+	.byte B_SCR_OP_RETURN
 	.endm
 
 	.macro end
-	.byte 0x3d
+	.byte B_SCR_OP_END
 	.endm
 
 	.macro end2
-	.byte 0x3e
+	.byte B_SCR_OP_END2
 	.endm
 
 	.macro end3
-	.byte 0x3f
+	.byte B_SCR_OP_END3
 	.endm
 
 	.macro jumpifaffectedbyprotect ptr:req
-	.byte 0x40
+	.byte B_SCR_OP_JUMPIFAFFECTEDBYPROTECT
 	.4byte \ptr
 	.endm
 
 	.macro call ptr:req
-	.byte 0x41
+	.byte B_SCR_OP_CALL
 	.4byte \ptr
 	.endm
 
 	.macro jumpiftype2 battler:req, type:req, ptr:req
-	.byte 0x42
+	.byte B_SCR_OP_JUMPIFTYPE2
 	.byte \battler
 	.byte \type
 	.4byte \ptr
 	.endm
 
 	.macro jumpifabilitypresent ability:req, ptr:req
-	.byte 0x43
+	.byte B_SCR_OP_JUMPIFABILITYPRESENT
 	.byte \ability
 	.4byte \ptr
 	.endm
 
 	.macro endselectionscript
-	.byte 0x44
+	.byte B_SCR_OP_ENDSELECTIONSCRIPT
 	.endm
 
-	.macro playanimation battler:req, param1:req, param2:req
-	.byte 0x45
+	.macro playanimation battler:req, animType:req, arg=NULL
+	.byte B_SCR_OP_PLAYANIMATION
 	.byte \battler
-	.byte \param1
-	.4byte \param2
+	.byte \animType
+	.4byte \arg
 	.endm
 
-	.macro playanimation2 battler:req, param1:req, param2:req
-	.byte 0x46
+	.macro playanimation_var battler:req, animType:req, arg=NULL
+	.byte B_SCR_OP_PLAYANIMATION_VAR
 	.byte \battler
-	.4byte \param1
-	.4byte \param2
+	.4byte \animType
+	.4byte \arg
 	.endm
 
 	.macro setgraphicalstatchangevalues
-	.byte 0x47
+	.byte B_SCR_OP_SETGRAPHICALSTATCHANGEVALUES
 	.endm
 
-	.macro playstatchangeanimation battler:req, param1:req, param2:req
-	.byte 0x48
+	.macro playstatchangeanimation battler:req, stats:req, statchange:req
+	.byte B_SCR_OP_PLAYSTATCHANGEANIMATION
 	.byte \battler
-	.byte \param1
-	.byte \param2
+	.byte \stats
+	.byte \statchange
 	.endm
 
-	.macro moveend param0:req, param1:req
-	.byte 0x49
-	.byte \param0
-	.byte \param1
+	.macro moveend endMode:req, endState:req
+	.byte B_SCR_OP_MOVEEND
+	.byte \endMode
+	.byte \endState
 	.endm
-	
+
 	@ Help macros for 5 uses of moveend command
-	
+
 	@ All cases
 	.macro moveendall
 	setbyte sMOVEEND_STATE, 0
 	moveend 0, 0
 	.endm
-	
+
 	@ Chosen case
 	.macro moveendcase case:req
 	setbyte sMOVEEND_STATE, \case
 	moveend 1, 0
 	.endm
-	
+
 	@ All cases from (inclusive)
 	.macro moveendfrom from:req
 	setbyte sMOVEEND_STATE, \from
 	moveend 0, 0
 	.endm
-	
+
 	@ All cases from 0 to (not inclusive)
 	.macro moveendto to:req
 	setbyte sMOVEEND_STATE, 0
 	moveend 2, \to
 	.endm
-	
+
 	@ Cases from (inclusive) to (not inclusive)
 	.macro moveendfromto from:req, to:req
 	setbyte sMOVEEND_STATE, \from
@@ -437,973 +444,973 @@
 	.endm
 
 	.macro typecalc2
-	.byte 0x4a
+	.byte B_SCR_OP_TYPECALC2
 	.endm
 
 	.macro returnatktoball
-	.byte 0x4b
+	.byte B_SCR_OP_RETURNATKTOBALL
 	.endm
 
 	.macro getswitchedmondata battler:req
-	.byte 0x4c
+	.byte B_SCR_OP_GETSWITCHEDMONDATA
 	.byte \battler
 	.endm
 
 	.macro switchindataupdate battler:req
-	.byte 0x4d
+	.byte B_SCR_OP_SWITCHINDATAUPDATE
 	.byte \battler
 	.endm
 
 	.macro switchinanim battler:req, dontclearsubstitutebit:req
-	.byte 0x4e
+	.byte B_SCR_OP_SWITCHINANIM
 	.byte \battler
 	.byte \dontclearsubstitutebit
 	.endm
 
 	.macro jumpifcantswitch battler:req, ptr:req
-	.byte 0x4f
+	.byte B_SCR_OP_JUMPIFCANTSWITCH
 	.byte \battler
 	.4byte \ptr
 	.endm
 
-	.macro openpartyscreen param0:req, param1:req
-	.byte 0x50
-	.byte \param0
-	.4byte \param1
+	.macro openpartyscreen battler:req, ptr:req
+	.byte B_SCR_OP_OPENPARTYSCREEN
+	.byte \battler
+	.4byte \ptr
 	.endm
 
-	.macro switchhandleorder battler:req, param1:req
-	.byte 0x51
+	.macro switchhandleorder battler:req, state:req
+	.byte B_SCR_OP_SWITCHHANDLEORDER
 	.byte \battler
-	.byte \param1
+	.byte \state
 	.endm
 
 	.macro switchineffects battler:req
-	.byte 0x52
+	.byte B_SCR_OP_SWITCHINEFFECTS
 	.byte \battler
 	.endm
 
 	.macro trainerslidein battler:req
-	.byte 0x53
+	.byte B_SCR_OP_TRAINERSLIDEIN
 	.byte \battler
 	.endm
 
-	.macro playse param0:req
-	.byte 0x54
-	.2byte \param0
+	.macro playse song:req
+	.byte B_SCR_OP_PLAYSE
+	.2byte \song
 	.endm
 
-	.macro fanfare param0:req
-	.byte 0x55
-	.2byte \param0
+	.macro fanfare song:req
+	.byte B_SCR_OP_FANFARE
+	.2byte \song
 	.endm
 
 	.macro playfaintcry battler:req
-	.byte 0x56
+	.byte B_SCR_OP_PLAYFAINTCRY
 	.byte \battler
 	.endm
 
-	.macro atk57
-	.byte 0x57
+	.macro endlinkbattle
+	.byte B_SCR_OP_ENDLINKBATTLE
 	.endm
 
 	.macro returntoball battler:req
-	.byte 0x58
+	.byte B_SCR_OP_RETURNTOBALL
 	.byte \battler
 	.endm
 
-	.macro handlelearnnewmove param0:req, param1:req, param2:req
-	.byte 0x59
-	.4byte \param0
-	.4byte \param1
-	.byte \param2
+	.macro handlelearnnewmove learnedMovePtr:req, nothingToLearnPtr:req, isFirstMove:req
+	.byte B_SCR_OP_HANDLELEARNNEWMOVE
+	.4byte \learnedMovePtr
+	.4byte \nothingToLearnPtr
+	.byte \isFirstMove
 	.endm
 
-	.macro yesnoboxlearnmove param0:req
-	.byte 0x5a
-	.4byte \param0
+	.macro yesnoboxlearnmove forgotMovePtr:req
+	.byte B_SCR_OP_YESNOBOXLEARNMOVE
+	.4byte \forgotMovePtr
 	.endm
 
-	.macro yesnoboxstoplearningmove param0:req
-	.byte 0x5b
-	.4byte \param0
+	.macro yesnoboxstoplearningmove noPtr:req
+	.byte B_SCR_OP_YESNOBOXSTOPLEARNINGMOVE
+	.4byte \noPtr
 	.endm
 
 	.macro hitanimation battler:req
-	.byte 0x5c
+	.byte B_SCR_OP_HITANIMATION
 	.byte \battler
 	.endm
 
 	.macro getmoneyreward
-	.byte 0x5d
+	.byte B_SCR_OP_GETMONEYREWARD
 	.endm
 
-	.macro atk5E battler:req
-	.byte 0x5e
+	.macro updatebattlermoves battler:req
+	.byte B_SCR_OP_UPDATEBATTLERMOVES
 	.byte \battler
 	.endm
 
 	.macro swapattackerwithtarget
-	.byte 0x5f
+	.byte B_SCR_OP_SWAPATTACKERWITHTARGET
 	.endm
 
-	.macro incrementgamestat param0:req
-	.byte 0x60
-	.byte \param0
+	.macro incrementgamestat stat:req
+	.byte B_SCR_OP_INCREMENTGAMESTAT
+	.byte \stat
 	.endm
 
 	.macro drawpartystatussummary battler:req
-	.byte 0x61
+	.byte B_SCR_OP_DRAWPARTYSTATUSSUMMARY
 	.byte \battler
 	.endm
 
 	.macro hidepartystatussummary battler:req
-	.byte 0x62
+	.byte B_SCR_OP_HIDEPARTYSTATUSSUMMARY
 	.byte \battler
 	.endm
 
-	.macro jumptocalledmove param0:req
-	.byte 0x63
-	.byte \param0
+	.macro jumptocalledmove notChosenMove:req
+	.byte B_SCR_OP_JUMPTOCALLEDMOVE
+	.byte \notChosenMove
 	.endm
 
 	.macro statusanimation battler:req
-	.byte 0x64
+	.byte B_SCR_OP_STATUSANIMATION
 	.byte \battler
 	.endm
 
 	.macro status2animation battler:req, status2:req
-	.byte 0x65
+	.byte B_SCR_OP_STATUS2ANIMATION
 	.byte \battler
 	.4byte \status2
 	.endm
 
-	.macro chosenstatusanimation battler:req, param1:req, param2:req
-	.byte 0x66
+	.macro chosenstatusanimation battler:req, isStatus2:req, status:req
+	.byte B_SCR_OP_CHOSENSTATUSANIMATION
 	.byte \battler
-	.byte \param1
-	.4byte \param2
+	.byte \isStatus2
+	.4byte \status
 	.endm
 
 	.macro yesnobox
-	.byte 0x67
+	.byte B_SCR_OP_YESNOBOX
 	.endm
 
 	.macro cancelallactions
-	.byte 0x68
+	.byte B_SCR_OP_CANCELALLACTIONS
 	.endm
 
 	.macro adjustsetdamage
-	.byte 0x69
+	.byte B_SCR_OP_ADJUSTSETDAMAGE
 	.endm
 
 	.macro removeitem battler:req
-	.byte 0x6a
+	.byte B_SCR_OP_REMOVEITEM
 	.byte \battler
 	.endm
 
 	.macro atknameinbuff1
-	.byte 0x6b
+	.byte B_SCR_OP_ATKNAMEINBUFF1
 	.endm
 
 	.macro drawlvlupbox
-	.byte 0x6c
+	.byte B_SCR_OP_DRAWLVLUPBOX
 	.endm
 
 	.macro resetsentmonsvalue
-	.byte 0x6d
+	.byte B_SCR_OP_RESETSENTMONSVALUE
 	.endm
 
 	.macro setatktoplayer0
-	.byte 0x6e
+	.byte B_SCR_OP_SETATKTOPLAYER0
 	.endm
 
 	.macro makevisible battler:req
-	.byte 0x6f
+	.byte B_SCR_OP_MAKEVISIBLE
 	.byte \battler
 	.endm
 
 	.macro recordlastability battler:req
-	.byte 0x70
+	.byte B_SCR_OP_RECORDLASTABILITY
 	.byte \battler
 	.endm
 
 	.macro buffermovetolearn
-	.byte 0x71
+	.byte B_SCR_OP_BUFFERMOVETOLEARN
 	.endm
 
 	.macro jumpifplayerran ptr:req
-	.byte 0x72
+	.byte B_SCR_OP_JUMPIFPLAYERRAN
 	.4byte \ptr
 	.endm
 
 	.macro hpthresholds battler:req
-	.byte 0x73
+	.byte B_SCR_OP_HPTHRESHOLDS
 	.byte \battler
 	.endm
 
 	.macro hpthresholds2 battler:req
-	.byte 0x74
+	.byte B_SCR_OP_HPTHRESHOLDS2
 	.byte \battler
 	.endm
 
 	.macro useitemonopponent
-	.byte 0x75
+	.byte B_SCR_OP_USEITEMONOPPONENT
 	.endm
 
-	.macro various battler:req, param1:req
-	.byte 0x76
+	.macro various battler:req, id:req
+	.byte B_SCR_OP_VARIOUS
 	.byte \battler
-	.byte \param1
+	.byte \id
 	.endm
 
 	.macro setprotectlike
-	.byte 0x77
+	.byte B_SCR_OP_SETPROTECTLIKE
 	.endm
 
-	.macro faintifabilitynotdamp
-	.byte 0x78
+	.macro tryexplosion
+	.byte B_SCR_OP_TRYEXPLOSION
 	.endm
 
 	.macro setatkhptozero
-	.byte 0x79
+	.byte B_SCR_OP_SETATKHPTOZERO
 	.endm
 
 	.macro jumpifnexttargetvalid ptr:req
-	.byte 0x7a
+	.byte B_SCR_OP_JUMPIFNEXTTARGETVALID
 	.4byte \ptr
 	.endm
 
-	.macro tryhealhalfhealth param0:req, battler:req
-	.byte 0x7b
-	.4byte \param0
+	.macro tryhealhalfhealth ptr:req, battler:req
+	.byte B_SCR_OP_TRYHEALHALFHEALTH
+	.4byte \ptr
 	.byte \battler
 	.endm
 
 	.macro trymirrormove
-	.byte 0x7c
+	.byte B_SCR_OP_TRYMIRRORMOVE
 	.endm
 
 	.macro setrain
-	.byte 0x7d
+	.byte B_SCR_OP_SETRAIN
 	.endm
 
 	.macro setreflect
-	.byte 0x7e
+	.byte B_SCR_OP_SETREFLECT
 	.endm
 
 	.macro setseeded
-	.byte 0x7f
+	.byte B_SCR_OP_SETSEEDED
 	.endm
 
-	.macro manipulatedamage param0:req
-	.byte 0x80
-	.byte \param0
+	.macro manipulatedamage mode:req
+	.byte B_SCR_OP_MANIPULATEDAMAGE
+	.byte \mode
 	.endm
 
-	.macro trysetrest param0:req
-	.byte 0x81
-	.4byte \param0
+	.macro trysetrest ptr:req
+	.byte B_SCR_OP_TRYSETREST
+	.4byte \ptr
 	.endm
 
 	.macro jumpifnotfirstturn ptr:req
-	.byte 0x82
+	.byte B_SCR_OP_JUMPIFNOTFIRSTTURN
 	.4byte \ptr
 	.endm
 
 	.macro nop
-	.byte 0x83
+	.byte B_SCR_OP_NOP
 	.endm
 
-	.macro jumpifcantmakeasleep param0:req
-	.byte 0x84
-	.4byte \param0
+	.macro jumpifcantmakeasleep ptr:req
+	.byte B_SCR_OP_JUMPIFCANTMAKEASLEEP
+	.4byte \ptr
 	.endm
 
 	.macro stockpile
-	.byte 0x85
+	.byte B_SCR_OP_STOCKPILE
 	.endm
 
-	.macro stockpiletobasedamage param0:req
-	.byte 0x86
-	.4byte \param0
+	.macro stockpiletobasedamage ptr:req
+	.byte B_SCR_OP_STOCKPILETOBASEDAMAGE
+	.4byte \ptr
 	.endm
 
-	.macro stockpiletohpheal param0:req
-	.byte 0x87
-	.4byte \param0
+	.macro stockpiletohpheal ptr:req
+	.byte B_SCR_OP_STOCKPILETOHPHEAL
+	.4byte \ptr
 	.endm
 
 	.macro negativedamage
-	.byte 0x88
+	.byte B_SCR_OP_NEGATIVEDAMAGE
 	.endm
 
-	.macro statbuffchange param0:req, param1:req
-	.byte 0x89
-	.byte \param0
-	.4byte \param1
+	.macro statbuffchange flags:req, jumpptr:req
+	.byte B_SCR_OP_STATBUFFCHANGE
+	.byte \flags
+	.4byte \jumpptr
 	.endm
 
 	.macro normalisebuffs
-	.byte 0x8a
+	.byte B_SCR_OP_NORMALISEBUFFS
 	.endm
 
 	.macro setbide
-	.byte 0x8b
+	.byte B_SCR_OP_SETBIDE
 	.endm
 
 	.macro confuseifrepeatingattackends
-	.byte 0x8c
+	.byte B_SCR_OP_CONFUSEIFREPEATINGATTACKENDS
 	.endm
 
-	.macro setmultihitcounter param0:req
-	.byte 0x8d
-	.byte \param0
+	.macro setmultihitcounter val:req
+	.byte B_SCR_OP_SETMULTIHITCOUNTER
+	.byte \val
 	.endm
 
 	.macro initmultihitstring
-	.byte 0x8e
+	.byte B_SCR_OP_INITMULTIHITSTRING
 	.endm
 
-	.macro forcerandomswitch param0:req
-	.byte 0x8f
-	.4byte \param0
+	.macro forcerandomswitch ptr:req
+	.byte B_SCR_OP_FORCERANDOMSWITCH
+	.4byte \ptr
 	.endm
 
-	.macro tryconversiontypechange param0:req
-	.byte 0x90
-	.4byte \param0
+	.macro tryconversiontypechange ptr:req
+	.byte B_SCR_OP_TRYCONVERSIONTYPECHANGE
+	.4byte \ptr
 	.endm
 
 	.macro givepaydaymoney
-	.byte 0x91
+	.byte B_SCR_OP_GIVEPAYDAYMONEY
 	.endm
 
 	.macro setlightscreen
-	.byte 0x92
+	.byte B_SCR_OP_SETLIGHTSCREEN
 	.endm
 
-	.macro tryKO param0:req
-	.byte 0x93
-	.4byte \param0
+	.macro tryKO ptr:req
+	.byte B_SCR_OP_TRYKO
+	.4byte \ptr
 	.endm
 
 	.macro damagetohalftargethp
-	.byte 0x94
+	.byte B_SCR_OP_DAMAGETOHALFTARGETHP
 	.endm
 
 	.macro setsandstorm
-	.byte 0x95
+	.byte B_SCR_OP_SETSANDSTORM
 	.endm
 
 	.macro weatherdamage
-	.byte 0x96
+	.byte B_SCR_OP_WEATHERDAMAGE
 	.endm
 
-	.macro tryinfatuating param0:req
-	.byte 0x97
-	.4byte \param0
+	.macro tryinfatuating ptr:req
+	.byte B_SCR_OP_TRYINFATUATING
+	.4byte \ptr
 	.endm
 
 	.macro updatestatusicon battler:req
-	.byte 0x98
+	.byte B_SCR_OP_UPDATESTATUSICON
 	.byte \battler
 	.endm
 
 	.macro setmist
-	.byte 0x99
+	.byte B_SCR_OP_SETMIST
 	.endm
 
 	.macro setfocusenergy
-	.byte 0x9a
+	.byte B_SCR_OP_SETFOCUSENERGY
 	.endm
 
 	.macro transformdataexecution
-	.byte 0x9b
+	.byte B_SCR_OP_TRANSFORMDATAEXECUTION
 	.endm
 
 	.macro setsubstitute
-	.byte 0x9c
+	.byte B_SCR_OP_SETSUBSTITUTE
 	.endm
 
-	.macro mimicattackcopy param0:req
-	.byte 0x9d
-	.4byte \param0
+	.macro mimicattackcopy ptr:req
+	.byte B_SCR_OP_MIMICATTACKCOPY
+	.4byte \ptr
 	.endm
 
 	.macro metronome
-	.byte 0x9e
+	.byte B_SCR_OP_METRONOME
 	.endm
 
 	.macro dmgtolevel
-	.byte 0x9f
+	.byte B_SCR_OP_DMGTOLEVEL
 	.endm
 
 	.macro psywavedamageeffect
-	.byte 0xa0
+	.byte B_SCR_OP_PSYWAVEDAMAGEEFFECT
 	.endm
 
-	.macro counterdamagecalculator param0:req
-	.byte 0xa1
-	.4byte \param0
+	.macro counterdamagecalculator ptr:req
+	.byte B_SCR_OP_COUNTERDAMAGECALCULATOR
+	.4byte \ptr
 	.endm
 
-	.macro mirrorcoatdamagecalculator param0:req
-	.byte 0xa2
-	.4byte \param0
+	.macro mirrorcoatdamagecalculator ptr:req
+	.byte B_SCR_OP_MIRRORCOATDAMAGECALCULATOR
+	.4byte \ptr
 	.endm
 
-	.macro disablelastusedattack param0:req
-	.byte 0xa3
-	.4byte \param0
+	.macro disablelastusedattack ptr:req
+	.byte B_SCR_OP_DISABLELASTUSEDATTACK
+	.4byte \ptr
 	.endm
 
-	.macro trysetencore param0:req
-	.byte 0xa4
-	.4byte \param0
+	.macro trysetencore ptr:req
+	.byte B_SCR_OP_TRYSETENCORE
+	.4byte \ptr
 	.endm
 
-	.macro painsplitdmgcalc param0:req
-	.byte 0xa5
-	.4byte \param0
+	.macro painsplitdmgcalc ptr:req
+	.byte B_SCR_OP_PAINSPLITDMGCALC
+	.4byte \ptr
 	.endm
 
-	.macro settypetorandomresistance param0:req
-	.byte 0xa6
-	.4byte \param0
+	.macro settypetorandomresistance ptr:req
+	.byte B_SCR_OP_SETTYPETORANDOMRESISTANCE
+	.4byte \ptr
 	.endm
 
 	.macro setalwayshitflag
-	.byte 0xa7
+	.byte B_SCR_OP_SETALWAYSHITFLAG
 	.endm
 
-	.macro copymovepermanently param0:req
-	.byte 0xa8
-	.4byte \param0
+	.macro copymovepermanently ptr:req
+	.byte B_SCR_OP_COPYMOVEPERMANENTLY
+	.4byte \ptr
 	.endm
 
-	.macro trychoosesleeptalkmove param0:req
-	.byte 0xa9
-	.4byte \param0
+	.macro trychoosesleeptalkmove ptr:req
+	.byte B_SCR_OP_TRYCHOOSESLEEPTALKMOVE
+	.4byte \ptr
 	.endm
 
 	.macro setdestinybond
-	.byte 0xaa
+	.byte B_SCR_OP_SETDESTINYBOND
 	.endm
 
 	.macro trysetdestinybondtohappen
-	.byte 0xab
+	.byte B_SCR_OP_TRYSETDESTINYBONDTOHAPPEN
 	.endm
 
 	.macro remaininghptopower
-	.byte 0xac
+	.byte B_SCR_OP_REMAININGHPTOPOWER
 	.endm
 
-	.macro tryspiteppreduce param0:req
-	.byte 0xad
-	.4byte \param0
+	.macro tryspiteppreduce ptr:req
+	.byte B_SCR_OP_TRYSPITEPPREDUCE
+	.4byte \ptr
 	.endm
 
 	.macro healpartystatus
-	.byte 0xae
+	.byte B_SCR_OP_HEALPARTYSTATUS
 	.endm
 
-	.macro cursetarget param0:req
-	.byte 0xaf
-	.4byte \param0
+	.macro cursetarget ptr:req
+	.byte B_SCR_OP_CURSETARGET
+	.4byte \ptr
 	.endm
 
-	.macro trysetspikes param0:req
-	.byte 0xb0
-	.4byte \param0
+	.macro trysetspikes ptr:req
+	.byte B_SCR_OP_TRYSETSPIKES
+	.4byte \ptr
 	.endm
 
 	.macro setforesight
-	.byte 0xb1
+	.byte B_SCR_OP_SETFORESIGHT
 	.endm
 
-	.macro trysetperishsong param0:req
-	.byte 0xb2
-	.4byte \param0
+	.macro trysetperishsong ptr:req
+	.byte B_SCR_OP_TRYSETPERISHSONG
+	.4byte \ptr
 	.endm
 
 	.macro rolloutdamagecalculation
-	.byte 0xb3
+	.byte B_SCR_OP_ROLLOUTDAMAGECALCULATION
 	.endm
 
 	.macro jumpifconfusedandstatmaxed stat:req, ptr:req
-	.byte 0xb4
+	.byte B_SCR_OP_JUMPIFCONFUSEDANDSTATMAXED
 	.byte \stat
 	.4byte \ptr
 	.endm
 
 	.macro furycuttercalc
-	.byte 0xb5
+	.byte B_SCR_OP_FURYCUTTERCALC
 	.endm
 
-	.macro happinesstodamagecalculation
-	.byte 0xb6
+	.macro friendshiptodamagecalculation
+	.byte B_SCR_OP_FRIENDSHIPTODAMAGECALCULATION
 	.endm
 
 	.macro presentdamagecalculation
-	.byte 0xb7
+	.byte B_SCR_OP_PRESENTDAMAGECALCULATION
 	.endm
 
 	.macro setsafeguard
-	.byte 0xb8
+	.byte B_SCR_OP_SETSAFEGUARD
 	.endm
 
 	.macro magnitudedamagecalculation
-	.byte 0xb9
+	.byte B_SCR_OP_MAGNITUDEDAMAGECALCULATION
 	.endm
 
-	.macro jumpifnopursuitswitchdmg param0:req
-	.byte 0xba
-	.4byte \param0
+	.macro jumpifnopursuitswitchdmg ptr:req
+	.byte B_SCR_OP_JUMPIFNOPURSUITSWITCHDMG
+	.4byte \ptr
 	.endm
 
 	.macro setsunny
-	.byte 0xbb
+	.byte B_SCR_OP_SETSUNNY
 	.endm
 
-	.macro maxattackhalvehp param0:req
-	.byte 0xbc
-	.4byte \param0
+	.macro maxattackhalvehp ptr:req
+	.byte B_SCR_OP_MAXATTACKHALVEHP
+	.4byte \ptr
 	.endm
 
-	.macro copyfoestats param0:req
-	.byte 0xbd
-	.4byte \param0
+	.macro copyfoestats ptr:req
+	.byte B_SCR_OP_COPYFOESTATS
+	.4byte \ptr
 	.endm
 
 	.macro rapidspinfree
-	.byte 0xbe
+	.byte B_SCR_OP_RAPIDSPINFREE
 	.endm
 
 	.macro setdefensecurlbit
-	.byte 0xbf
+	.byte B_SCR_OP_SETDEFENSECURLBIT
 	.endm
 
-	.macro recoverbasedonsunlight param0:req
-	.byte 0xc0
-	.4byte \param0
+	.macro recoverbasedonsunlight ptr:req
+	.byte B_SCR_OP_RECOVERBASEDONSUNLIGHT
+	.4byte \ptr
 	.endm
 
 	.macro hiddenpowercalc
-	.byte 0xc1
+	.byte B_SCR_OP_HIDDENPOWERCALC
 	.endm
 
 	.macro selectfirstvalidtarget
-	.byte 0xc2
+	.byte B_SCR_OP_SELECTFIRSTVALIDTARGET
 	.endm
 
-	.macro trysetfutureattack param0:req
-	.byte 0xc3
-	.4byte \param0
+	.macro trysetfutureattack ptr:req
+	.byte B_SCR_OP_TRYSETFUTUREATTACK
+	.4byte \ptr
 	.endm
 
-	.macro trydobeatup param0:req, param1:req
-	.byte 0xc4
-	.4byte \param0
-	.4byte \param1
+	.macro trydobeatup endPtr:req, failPtr:req
+	.byte B_SCR_OP_TRYDOBEATUP
+	.4byte \endPtr
+	.4byte \failPtr
 	.endm
 
 	.macro setsemiinvulnerablebit
-	.byte 0xc5
+	.byte B_SCR_OP_SETSEMIINVULNERABLEBIT
 	.endm
 
 	.macro clearsemiinvulnerablebit
-	.byte 0xc6
+	.byte B_SCR_OP_CLEARSEMIINVULNERABLEBIT
 	.endm
 
 	.macro setminimize
-	.byte 0xc7
+	.byte B_SCR_OP_SETMINIMIZE
 	.endm
 
 	.macro sethail
-	.byte 0xc8
+	.byte B_SCR_OP_SETHAIL
 	.endm
 
-	.macro jumpifattackandspecialattackcannotfall ptr:req
-	.byte 0xc9
+	.macro trymemento ptr:req
+	.byte B_SCR_OP_TRYMEMENTO
 	.4byte \ptr
 	.endm
 
 	.macro setforcedtarget
-	.byte 0xca
+	.byte B_SCR_OP_SETFORCEDTARGET
 	.endm
 
 	.macro setcharge
-	.byte 0xcb
+	.byte B_SCR_OP_SETCHARGE
 	.endm
 
-	.macro callterrainattack
-	.byte 0xcc
+	.macro callenvironmentattack
+	.byte B_SCR_OP_CALLENVIRONMENTATTACK
 	.endm
 
-	.macro cureifburnedparalysedorpoisoned param0:req
-	.byte 0xcd
-	.4byte \param0
+	.macro cureifburnedparalyzedorpoisoned ptr:req
+	.byte B_SCR_OP_CUREIFBURNEDPARALYZEDORPOISONED
+	.4byte \ptr
 	.endm
 
-	.macro settorment param0:req
-	.byte 0xce
-	.4byte \param0
+	.macro settorment ptr:req
+	.byte B_SCR_OP_SETTORMENT
+	.4byte \ptr
 	.endm
 
-	.macro jumpifnodamage param0:req
-	.byte 0xcf
-	.4byte \param0
+	.macro jumpifnodamage ptr:req
+	.byte B_SCR_OP_JUMPIFNODAMAGE
+	.4byte \ptr
 	.endm
 
-	.macro settaunt param0:req
-	.byte 0xd0
-	.4byte \param0
+	.macro settaunt ptr:req
+	.byte B_SCR_OP_SETTAUNT
+	.4byte \ptr
 	.endm
 
-	.macro trysethelpinghand param0:req
-	.byte 0xd1
-	.4byte \param0
+	.macro trysethelpinghand ptr:req
+	.byte B_SCR_OP_TRYSETHELPINGHAND
+	.4byte \ptr
 	.endm
 
-	.macro tryswapitems param0:req
-	.byte 0xd2
-	.4byte \param0
+	.macro tryswapitems ptr:req
+	.byte B_SCR_OP_TRYSWAPITEMS
+	.4byte \ptr
 	.endm
 
-	.macro trycopyability param0:req
-	.byte 0xd3
-	.4byte \param0
+	.macro trycopyability ptr:req
+	.byte B_SCR_OP_TRYCOPYABILITY
+	.4byte \ptr
 	.endm
 
-	.macro trywish param0:req, param1:req
-	.byte 0xd4
-	.byte \param0
-	.4byte \param1
+	.macro trywish turnNumber:req, ptr:req
+	.byte B_SCR_OP_TRYWISH
+	.byte \turnNumber
+	.4byte \ptr
 	.endm
 
-	.macro trysetroots param0:req
-	.byte 0xd5
-	.4byte \param0
+	.macro trysetroots ptr:req
+	.byte B_SCR_OP_TRYSETROOTS
+	.4byte \ptr
 	.endm
 
 	.macro doubledamagedealtifdamaged
-	.byte 0xd6
+	.byte B_SCR_OP_DOUBLEDAMAGEDEALTIFDAMAGED
 	.endm
 
-	.macro setyawn param0:req
-	.byte 0xd7
-	.4byte \param0
+	.macro setyawn ptr:req
+	.byte B_SCR_OP_SETYAWN
+	.4byte \ptr
 	.endm
 
-	.macro setdamagetohealthdifference param0:req
-	.byte 0xd8
-	.4byte \param0
+	.macro setdamagetohealthdifference ptr:req
+	.byte B_SCR_OP_SETDAMAGETOHEALTHDIFFERENCE
+	.4byte \ptr
 	.endm
 
 	.macro scaledamagebyhealthratio
-	.byte 0xd9
+	.byte B_SCR_OP_SCALEDAMAGEBYHEALTHRATIO
 	.endm
 
-	.macro tryswapabilities param0:req
-	.byte 0xda
-	.4byte \param0
+	.macro tryswapabilities ptr:req
+	.byte B_SCR_OP_TRYSWAPABILITIES
+	.4byte \ptr
 	.endm
 
-	.macro tryimprison param0:req
-	.byte 0xdb
-	.4byte \param0
+	.macro tryimprison ptr:req
+	.byte B_SCR_OP_TRYIMPRISON
+	.4byte \ptr
 	.endm
 
-	.macro trysetgrudge param0:req
-	.byte 0xdc
-	.4byte \param0
+	.macro trysetgrudge ptr:req
+	.byte B_SCR_OP_TRYSETGRUDGE
+	.4byte \ptr
 	.endm
 
 	.macro weightdamagecalculation
-	.byte 0xdd
+	.byte B_SCR_OP_WEIGHTDAMAGECALCULATION
 	.endm
 
-	.macro assistattackselect param0:req
-	.byte 0xde
-	.4byte \param0
+	.macro assistattackselect ptr:req
+	.byte B_SCR_OP_ASSISTATTACKSELECT
+	.4byte \ptr
 	.endm
 
-	.macro trysetmagiccoat param0:req
-	.byte 0xdf
-	.4byte \param0
+	.macro trysetmagiccoat ptr:req
+	.byte B_SCR_OP_TRYSETMAGICCOAT
+	.4byte \ptr
 	.endm
 
-	.macro trysetsnatch param0:req
-	.byte 0xe0
-	.4byte \param0
+	.macro trysetsnatch ptr:req
+	.byte B_SCR_OP_TRYSETSNATCH
+	.4byte \ptr
 	.endm
 
-	.macro trygetintimidatetarget param0:req
-	.byte 0xe1
-	.4byte \param0
+	.macro trygetintimidatetarget ptr:req
+	.byte B_SCR_OP_TRYGETINTIMIDATETARGET
+	.4byte \ptr
 	.endm
 
 	.macro switchoutabilities battler:req
-	.byte 0xe2
+	.byte B_SCR_OP_SWITCHOUTABILITIES
 	.byte \battler
 	.endm
 
-	.macro jumpifhasnohp battler:req, param1:req
-	.byte 0xe3
+	.macro jumpifhasnohp battler:req, ptr:req
+	.byte B_SCR_OP_JUMPIFHASNOHP
 	.byte \battler
-	.4byte \param1
+	.4byte \ptr
 	.endm
 
 	.macro getsecretpowereffect
-	.byte 0xe4
+	.byte B_SCR_OP_GETSECRETPOWEREFFECT
 	.endm
 
 	.macro pickup
-	.byte 0xe5
+	.byte B_SCR_OP_PICKUP
 	.endm
 
 	.macro docastformchangeanimation
-	.byte 0xe6
+	.byte B_SCR_OP_DOCASTFORMCHANGEANIMATION
 	.endm
 
 	.macro trycastformdatachange
-	.byte 0xe7
+	.byte B_SCR_OP_TRYCASTFORMDATACHANGE
 	.endm
 
-	.macro settypebasedhalvers param0:req
-	.byte 0xe8
-	.4byte \param0
+	.macro settypebasedhalvers ptr:req
+	.byte B_SCR_OP_SETTYPEBASEDHALVERS
+	.4byte \ptr
 	.endm
 
 	.macro setweatherballtype
-	.byte 0xe9
+	.byte B_SCR_OP_SETWEATHERBALLTYPE
 	.endm
 
-	.macro tryrecycleitem param0:req
-	.byte 0xea
-	.4byte \param0
+	.macro tryrecycleitem ptr:req
+	.byte B_SCR_OP_TRYRECYCLEITEM
+	.4byte \ptr
 	.endm
 
-	.macro settypetoterrain param0:req
-	.byte 0xeb
-	.4byte \param0
+	.macro settypetoenvironment ptr:req
+	.byte B_SCR_OP_SETTYPETOENVIRONMENT
+	.4byte \ptr
 	.endm
 
-	.macro pursuitrelated param0:req
-	.byte 0xec
-	.4byte \param0
+	.macro pursuitdoubles ptr:req
+	.byte B_SCR_OP_PURSUITDOUBLES
+	.4byte \ptr
 	.endm
 
 	.macro snatchsetbattlers
-	.byte 0xed
+	.byte B_SCR_OP_SNATCHSETBATTLERS
 	.endm
 
 	.macro removelightscreenreflect
-	.byte 0xee
+	.byte B_SCR_OP_REMOVELIGHTSCREENREFLECT
 	.endm
 
 	.macro handleballthrow
-	.byte 0xef
+	.byte B_SCR_OP_HANDLEBALLTHROW
 	.endm
 
 	.macro givecaughtmon
-	.byte 0xf0
+	.byte B_SCR_OP_GIVECAUGHTMON
 	.endm
 
-	.macro trysetcaughtmondexflags param0:req
-	.byte 0xf1
-	.4byte \param0
+	.macro trysetcaughtmondexflags ptr:req
+	.byte B_SCR_OP_TRYSETCAUGHTMONDEXFLAGS
+	.4byte \ptr
 	.endm
 
 	.macro displaydexinfo
-	.byte 0xf2
+	.byte B_SCR_OP_DISPLAYDEXINFO
 	.endm
 
-	.macro trygivecaughtmonnick param0:req
-	.byte 0xf3
-	.4byte \param0
+	.macro trygivecaughtmonnick ptr:req
+	.byte B_SCR_OP_TRYGIVECAUGHTMONNICK
+	.4byte \ptr
 	.endm
 
 	.macro subattackerhpbydmg
-	.byte 0xf4
+	.byte B_SCR_OP_SUBATTACKERHPBYDMG
 	.endm
 
 	.macro removeattackerstatus1
-	.byte 0xf5
+	.byte B_SCR_OP_REMOVEATTACKERSTATUS1
 	.endm
 
 	.macro finishaction
-	.byte 0xf6
+	.byte B_SCR_OP_FINISHACTION
 	.endm
 
 	.macro finishturn
-	.byte 0xf7
+	.byte B_SCR_OP_FINISHTURN
 	.endm
 
-	.macro trainerslideout param0:req
-	.byte 0xf8
-	.byte \param0
+	.macro trainerslideout position:req
+	.byte B_SCR_OP_TRAINERSLIDEOUT
+	.byte \position
 	.endm
-	
+
 @ various command changed to more readable macros
 	.macro cancelmultiturnmoves battler:req
 	various \battler, VARIOUS_CANCEL_MULTI_TURN_MOVES
 	.endm
-	
+
 	.macro setmagiccoattarget battler:req
 	various \battler, VARIOUS_SET_MAGIC_COAT_TARGET
 	.endm
-	
+
 	.macro getifcantrunfrombattle battler:req
 	various \battler, VARIOUS_IS_RUNNING_IMPOSSIBLE
 	.endm
-	
+
 	.macro getmovetarget battler:req
 	various \battler, VARIOUS_GET_MOVE_TARGET
 	.endm
-	
-	.macro various4 battler:req
-	various \battler, 4
+
+	.macro getbattlerfainted battler:req
+	various \battler, VARIOUS_GET_BATTLER_FAINTED
 	.endm
-	
-	.macro resetintrimidatetracebits battler:req
+
+	.macro resetintimidatetracebits battler:req
 	various \battler, VARIOUS_RESET_INTIMIDATE_TRACE_BITS
 	.endm
-	
+
 	.macro updatechoicemoveonlvlup battler:req
 	various \battler, VARIOUS_UPDATE_CHOICE_MOVE_ON_LVL_UP
 	.endm
-	
-	.macro various7 battler:req
-	various \battler, 7
+
+	.macro resetplayerfainted
+	various BS_ATTACKER, VARIOUS_RESET_PLAYER_FAINTED
 	.endm
-	
-	.macro various8 battler:req
-	various \battler, 8
+
+	.macro palaceflavortext battler:req
+	various \battler, VARIOUS_PALACE_FLAVOR_TEXT
 	.endm
-	
+
 	.macro arenajudgmentwindow
 	various BS_ATTACKER, VARIOUS_ARENA_JUDGMENT_WINDOW
 	.endm
-	
+
 	.macro arenaopponentmonlost
 	various BS_ATTACKER, VARIOUS_ARENA_OPPONENT_MON_LOST
 	.endm
-	
+
 	.macro arenaplayermonlost
 	various BS_ATTACKER, VARIOUS_ARENA_PLAYER_MON_LOST
 	.endm
-	
+
 	.macro arenabothmonlost
 	various BS_ATTACKER, VARIOUS_ARENA_BOTH_MONS_LOST
 	.endm
-	
+
 	.macro forfeityesnobox battler:req
 	various \battler, VARIOUS_EMIT_YESNOBOX
 	.endm
-	
-	.macro various14 battler:req
-	various \battler, 14
+
+	.macro arenadrawreftextbox
+	various BS_ATTACKER, VARIOUS_DRAW_ARENA_REF_TEXT_BOX
 	.endm
-	
-	.macro various15 battler:req
-	various \battler, 15
+
+	.macro arenaerasereftextbox
+	various BS_ATTACKER, VARIOUS_ERASE_ARENA_REF_TEXT_BOX
 	.endm
-	
-	.macro arenajudmengtstring id:req
+
+	.macro arenajudgmentstring id:req
 	various \id, VARIOUS_ARENA_JUDGMENT_STRING
 	.endm
-	
+
 	.macro arenawaitmessage id:req
 	various \id, VARIOUS_ARENA_WAIT_STRING
 	.endm
-	
+
 	.macro waitcry battler:req
 	various \battler, VARIOUS_WAIT_CRY
 	.endm
-	
+
 	.macro returnopponentmon1toball battler:req
 	various \battler, VARIOUS_RETURN_OPPONENT_MON1
 	.endm
-	
+
 	.macro returnopponentmon2toball battler:req
 	various \battler, VARIOUS_RETURN_OPPONENT_MON2
 	.endm
-	
+
 	.macro volumedown
 	various BS_ATTACKER, VARIOUS_VOLUME_DOWN
 	.endm
-	
+
 	.macro volumeup
 	various BS_ATTACKER, VARIOUS_VOLUME_UP
 	.endm
-	
+
 	.macro setalreadystatusedmoveattempt battler:req
-	various \battler, 23
+	various \battler, VARIOUS_SET_ALREADY_STATUS_MOVE_ATTEMPT
 	.endm
-	
-	.macro various24 battler:req
-	various \battler, 24
+
+	.macro palacetryescapestatus battler:req
+	various \battler, VARIOUS_PALACE_TRY_ESCAPE_STATUS
 	.endm
-	
+
 	.macro setoutcomeonteleport battler:req
 	various \battler, VARIOUS_SET_TELEPORT_OUTCOME
 	.endm
-	
+
 	.macro playtrainerdefeatbgm battler:req
 	various \battler, VARIOUS_PLAY_TRAINER_DEFEATED_MUSIC
 	.endm
-	
+
 @ helpful macros
 	.macro setstatchanger stat:req, stages:req, down:req
-	setbyte sSTATCHANGER \stat | \stages << 4 | \down << 7
+	setbyte sSTATCHANGER, \stat | \stages << 4 | \down << 7
 	.endm
-	
+
 	.macro setmoveeffect effect:req
-	setbyte cEFFECT_CHOOSER \effect
+	setbyte cEFFECT_CHOOSER, \effect
 	.endm
-	
+
 	.macro chosenstatus1animation battler:req, status:req
-	chosenstatusanimation \battler 0x0 \status
+	chosenstatusanimation \battler, 0x0, \status
 	.endm
-	
+
 	.macro chosenstatus2animation battler:req, status:req
-	chosenstatusanimation \battler 0x1 \status
+	chosenstatusanimation \battler, 0x1, \status
 	.endm
-	
+
 	.macro sethword dst:req, value:req
 	setbyte \dst, (\value) & 0xFF
 	setbyte \dst + 1, ((\value) >> 8) & 0xFF
 	.endm
-	
+
 	.macro setword dst:req, value:req
 	setbyte \dst, (\value) & 0xFF
 	setbyte \dst + 1, ((\value) >> 8) & 0xFF
 	setbyte \dst + 2, ((\value) >> 16) & 0xFF
 	setbyte \dst + 3, ((\value) >> 24) & 0xFF
 	.endm
-	
+
 	.macro copybyte dst:req, src:req
 	copyarray \dst, \src, 0x1
 	.endm
-	
+
 	.macro copyhword dst:req, src:req
 	copyarray \dst, \src, 0x2
 	.endm
-	
+
 	.macro copyword dst:req, src:req
 	copyarray \dst, \src, 0x4
 	.endm
-	
+
 	.macro jumpifbytenotequal byte1:req, byte2:req, jumpptr:req
 	jumpifarraynotequal \byte1, \byte2, 0x1, \jumpptr
 	.endm
-	
+
 	.macro jumpifbyteequal byte1:req, byte2:req, jumpptr:req
 	jumpifarrayequal \byte1, \byte2, 0x1, \jumpptr
 	.endm
-	
+
 	.macro jumpifmove move:req, jumpptr:req
 	jumpifhalfword CMP_EQUAL, gCurrentMove, \move, \jumpptr
 	.endm
@@ -1411,23 +1418,23 @@
 	.macro jumpifnotmove move:req, jumpptr:req
 	jumpifhalfword CMP_NOT_EQUAL, gCurrentMove, \move, \jumpptr
 	.endm
-	
+
 	.macro jumpifstatus3 battler:req, status:req, jumpptr:req
-	jumpifstatus3condition \battler, \status, 0x0, \jumpptr
+	jumpifstatus3condition \battler, \status, FALSE, \jumpptr
 	.endm
-	
+
 	.macro jumpifnostatus3 battler:req, status:req, jumpptr:req
-	jumpifstatus3condition \battler, \status, 0x1, \jumpptr
+	jumpifstatus3condition \battler, \status, TRUE, \jumpptr
 	.endm
-	
+
 	.macro jumpifmovehadnoeffect jumpptr:req
 	jumpifbyte CMP_COMMON_BITS, gMoveResultFlags, MOVE_RESULT_NO_EFFECT, \jumpptr
 	.endm
-	
+
 	.macro jumpifbattletype flags:req, jumpptr:req
 	jumpifword CMP_COMMON_BITS, gBattleTypeFlags, \flags, \jumpptr
 	.endm
-	
+
 	.macro jumpifnotbattletype flags:req, jumpptr:req
 	jumpifword CMP_NO_COMMON_BITS, gBattleTypeFlags, \flags, \jumpptr
 	.endm

@@ -1,0 +1,627 @@
+MossdeepCity_Gym_MapScripts::
+	map_script MAP_SCRIPT_ON_LOAD, MossdeepCity_Gym_OnLoad
+	.byte 0
+
+@ NOTE: Mossdeep Gym was redesigned between R/S and E. Leftover (and now functionally unused) scripts are commented below
+
+@ All the below checks are leftover from RS. FLAG_MOSSDEEP_GYM_SWITCH_X is never set
+MossdeepCity_Gym_OnLoad:
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_1, MossdeepCity_Gym_EventScript_SetSwitch1Metatiles
+	goto MossdeepCity_Gym_EventScript_CheckSwitch2
+	end
+
+MossdeepCity_Gym_EventScript_CheckSwitch2::
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_2, MossdeepCity_Gym_EventScript_SetSwitch2Metatiles
+	goto MossdeepCity_Gym_EventScript_CheckSwitch3
+	end
+
+MossdeepCity_Gym_EventScript_CheckSwitch3::
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_3, MossdeepCity_Gym_EventScript_SetSwitch3Metatiles
+	goto MossdeepCity_Gym_EventScript_CheckSwitch4
+	end
+
+MossdeepCity_Gym_EventScript_CheckSwitch4::
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_4, MossdeepCity_Gym_EventScript_SetSwitch4Metatiles
+	end
+
+@ All the below set metatile scripts are leftover from RS and are functionally unused
+MossdeepCity_Gym_EventScript_SetSwitch1Metatiles::
+	setmetatile 5, 5, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 2, 7, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_CheckSwitch2
+	end
+
+MossdeepCity_Gym_EventScript_SetSwitch2Metatiles::
+	setmetatile 8, 14, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 8, 10, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_CheckSwitch3
+	end
+
+MossdeepCity_Gym_EventScript_SetSwitch3Metatiles::
+	setmetatile 15, 17, METATILE_RSMossdeepGym_RedArrow_Left, FALSE
+	setmetatile 17, 15, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_CheckSwitch4
+	end
+
+MossdeepCity_Gym_EventScript_SetSwitch4Metatiles::
+	setmetatile 1, 23, METATILE_RSMossdeepGym_RedArrow_Up, FALSE
+	setmetatile 5, 24, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	end
+
+MossdeepCity_Gym_EventScript_TateAndLiza::
+	trainerbattle_double TRAINER_TATE_AND_LIZA_1, MossdeepCity_Gym_Text_TateAndLizaIntro, MossdeepCity_Gym_Text_TateAndLizaDefeat, MossdeepCity_Gym_Text_TateAndLizaNeedTwoMons, MossdeepCity_Gym_EventScript_TateAndLizaDefeated, NO_MUSIC
+	specialvar VAR_RESULT, ShouldTryRematchBattle
+	goto_if_eq VAR_RESULT, TRUE, MossdeepCity_Gym_EventScript_TateAndLizaRematch
+	goto_if_unset FLAG_RECEIVED_TM_CALM_MIND, MossdeepCity_Gym_EventScript_GiveCalmMind2
+	msgbox MossdeepCity_Gym_Text_TateAndLizaPostBattle, MSGBOX_DEFAULT
+	release
+	end
+
+MossdeepCity_Gym_EventScript_TateAndLizaDefeated::
+	message MossdeepCity_Gym_Text_ReceivedMindBadge
+	waitmessage
+	call Common_EventScript_PlayGymBadgeFanfare
+	msgbox MossdeepCity_Gym_Text_ExplainMindBadgeTakeThis, MSGBOX_DEFAULT
+	setflag FLAG_DEFEATED_MOSSDEEP_GYM
+	setflag FLAG_BADGE07_GET
+	setflag FLAG_HIDE_AQUA_HIDEOUT_GRUNTS
+	clearflag FLAG_HIDE_SLATEPORT_CITY_STERNS_SHIPYARD_MR_BRINEY
+	clearflag FLAG_UNKNOWN_0x393
+	setvar VAR_0x8008, 7
+	call Common_EventScript_SetGymTrainers
+	clearflag FLAG_HIDE_SLATEPORT_CITY_HARBOR_PATRONS
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_1F_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_2F_TEAM_MAGMA
+	clearflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_2F_STEVEN
+	setvar VAR_MOSSDEEP_CITY_STATE, 1
+	setflag FLAG_HIDE_MOSSDEEP_CITY_SPACE_CENTER_1F_STEVEN
+	setvar VAR_MOSSDEEP_SPACE_CENTER_STATE, 1
+	call MossdeepCity_Gym_EventScript_GiveCalmMind
+	closemessage
+	delay 30
+	playfanfare MUS_REGISTER_MATCH_CALL
+	msgbox MossdeepCity_Gym_Text_RegisteredTateAndLiza, MSGBOX_DEFAULT
+	waitfanfare
+	closemessage
+	delay 30
+	setflag FLAG_ENABLE_TATE_AND_LIZA_MATCH_CALL
+	release
+	end
+
+MossdeepCity_Gym_EventScript_GiveCalmMind2::
+	giveitem ITEM_TM_CALM_MIND
+	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
+	msgbox MossdeepCity_Gym_Text_ExplainCalmMind, MSGBOX_DEFAULT
+	setflag FLAG_RECEIVED_TM_CALM_MIND
+	release
+	end
+
+MossdeepCity_Gym_EventScript_GiveCalmMind::
+	giveitem ITEM_TM_CALM_MIND
+	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_BagIsFull
+	msgbox MossdeepCity_Gym_Text_ExplainCalmMind, MSGBOX_DEFAULT
+	setflag FLAG_RECEIVED_TM_CALM_MIND
+	return
+
+MossdeepCity_Gym_EventScript_TateAndLizaRematch::
+	trainerbattle_rematch_double TRAINER_TATE_AND_LIZA_1, MossdeepCity_Gym_Text_TateAndLizaPreRematch, MossdeepCity_Gym_Text_TateAndLizaRematchDefeat, MossdeepCity_Gym_Text_TateAndLizaRematchNeedTwoMons
+	msgbox MossdeepCity_Gym_Text_TateAndLizaPostRematch, MSGBOX_AUTOCLOSE
+	end
+
+@ All the below switch scripts are leftover from RS and are functionally unused
+MossdeepCity_Gym_EventScript_Switch1::
+	lockall
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_1, MossdeepCity_Gym_EventScript_ClearSwitch1
+	setflag FLAG_MOSSDEEP_GYM_SWITCH_1
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 5, 5, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 2, 7, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed::
+	special DrawWholeMapView
+	playse SE_CLICK
+	releaseall
+	end
+
+MossdeepCity_Gym_EventScript_ClearSwitch1::
+	clearflag FLAG_MOSSDEEP_GYM_SWITCH_1
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 5, 5, METATILE_RSMossdeepGym_RedArrow_Left, FALSE
+	setmetatile 2, 7, METATILE_RSMossdeepGym_Switch_Up, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_Switch2::
+	lockall
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_2, MossdeepCity_Gym_EventScript_ClearSwitch2
+	setflag FLAG_MOSSDEEP_GYM_SWITCH_2
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 8, 14, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 8, 10, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_ClearSwitch2::
+	clearflag FLAG_MOSSDEEP_GYM_SWITCH_2
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 8, 14, METATILE_RSMossdeepGym_RedArrow_Down, FALSE
+	setmetatile 8, 10, METATILE_RSMossdeepGym_Switch_Up, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_Switch3::
+	lockall
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_3, MossdeepCity_Gym_EventScript_ClearSwitch3
+	setflag FLAG_MOSSDEEP_GYM_SWITCH_3
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 15, 17, METATILE_RSMossdeepGym_RedArrow_Left, FALSE
+	setmetatile 17, 15, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_ClearSwitch3::
+	clearflag FLAG_MOSSDEEP_GYM_SWITCH_3
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 15, 17, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 17, 15, METATILE_RSMossdeepGym_Switch_Up, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_Switch4::
+	lockall
+	goto_if_set FLAG_MOSSDEEP_GYM_SWITCH_4, MossdeepCity_Gym_EventScript_ClearSwitch4
+	setflag FLAG_MOSSDEEP_GYM_SWITCH_4
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 1, 23, METATILE_RSMossdeepGym_RedArrow_Up, FALSE
+	setmetatile 5, 24, METATILE_RSMossdeepGym_Switch_Down, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_ClearSwitch4::
+	clearflag FLAG_MOSSDEEP_GYM_SWITCH_4
+	applywaitmovement LOCALID_PLAYER, MossdeepCity_Gym_Movement_WaitAfterSwitchUse
+	setmetatile 1, 23, METATILE_RSMossdeepGym_RedArrow_Right, FALSE
+	setmetatile 5, 24, METATILE_RSMossdeepGym_Switch_Up, TRUE
+	goto MossdeepCity_Gym_EventScript_DrawMapAfterSwitchUsed
+	end
+
+MossdeepCity_Gym_EventScript_WarpToEntrance::
+	lockall
+	warpmossdeepgym MAP_MOSSDEEP_CITY_GYM, 7, 30
+	waitstate
+	releaseall
+	end
+
+MossdeepCity_Gym_EventScript_Preston::
+	trainerbattle_single TRAINER_PRESTON, MossdeepCity_Gym_Text_PrestonIntro, MossdeepCity_Gym_Text_PrestonDefeat
+	msgbox MossdeepCity_Gym_Text_PrestonPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Virgil::
+	trainerbattle_single TRAINER_VIRGIL, MossdeepCity_Gym_Text_VirgilIntro, MossdeepCity_Gym_Text_VirgilDefeat
+	msgbox MossdeepCity_Gym_Text_VirgilPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Blake::
+	trainerbattle_single TRAINER_BLAKE, MossdeepCity_Gym_Text_BlakeIntro, MossdeepCity_Gym_Text_BlakeDefeat
+	msgbox MossdeepCity_Gym_Text_BlakePostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Hannah::
+	trainerbattle_single TRAINER_HANNAH, MossdeepCity_Gym_Text_HannahIntro, MossdeepCity_Gym_Text_HannahDefeat
+	msgbox MossdeepCity_Gym_Text_HannahPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Samantha::
+	trainerbattle_single TRAINER_SAMANTHA, MossdeepCity_Gym_Text_SamanthaIntro, MossdeepCity_Gym_Text_SamanthaDefeat
+	msgbox MossdeepCity_Gym_Text_SamanthaPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Maura::
+	trainerbattle_single TRAINER_MAURA, MossdeepCity_Gym_Text_MauraIntro, MossdeepCity_Gym_Text_MauraDefeat
+	msgbox MossdeepCity_Gym_Text_MauraPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Sylvia::
+	trainerbattle_single TRAINER_SYLVIA, MossdeepCity_Gym_Text_SylviaIntro, MossdeepCity_Gym_Text_SylviaDefeat
+	msgbox MossdeepCity_Gym_Text_SylviaPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Nate::
+	trainerbattle_single TRAINER_NATE, MossdeepCity_Gym_Text_NateIntro, MossdeepCity_Gym_Text_NateDefeat
+	msgbox MossdeepCity_Gym_Text_NatePostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Macey::
+	trainerbattle_single TRAINER_MACEY, MossdeepCity_Gym_Text_MaceyIntro, MossdeepCity_Gym_Text_MaceyDefeat
+	msgbox MossdeepCity_Gym_Text_MaceyPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Clifford::
+	trainerbattle_single TRAINER_CLIFFORD, MossdeepCity_Gym_Text_CliffordIntro, MossdeepCity_Gym_Text_CliffordDefeat
+	msgbox MossdeepCity_Gym_Text_CliffordPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Nicholas::
+	trainerbattle_single TRAINER_NICHOLAS, MossdeepCity_Gym_Text_NicholasIntro, MossdeepCity_Gym_Text_NicholasDefeat
+	msgbox MossdeepCity_Gym_Text_NicholasPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_Kathleen::
+	trainerbattle_single TRAINER_KATHLEEN, MossdeepCity_Gym_Text_KathleenIntro, MossdeepCity_Gym_Text_KathleenDefeat
+	msgbox MossdeepCity_Gym_Text_KathleenPostBattle, MSGBOX_AUTOCLOSE
+	end
+
+MossdeepCity_Gym_EventScript_GymGuide::
+	lock
+	faceplayer
+	goto_if_set FLAG_DEFEATED_MOSSDEEP_GYM, MossdeepCity_Gym_EventScript_GymGuidePostVictory
+	msgbox MossdeepCity_Gym_Text_GymGuideAdvice, MSGBOX_DEFAULT
+	release
+	end
+
+MossdeepCity_Gym_EventScript_GymGuidePostVictory::
+	msgbox MossdeepCity_Gym_Text_GymGuidePostVictory, MSGBOX_DEFAULT
+	release
+	end
+
+@ Leftover from RS, functionally unused
+MossdeepCity_Gym_Movement_WaitAfterSwitchUse:
+	delay_16
+	delay_16
+	step_end
+
+MossdeepCity_Gym_EventScript_LeftGymStatue::
+	lockall
+	goto_if_set FLAG_BADGE07_GET, MossdeepCity_Gym_EventScript_GymStatueCertified
+	goto MossdeepCity_Gym_EventScript_GymStatue
+	end
+
+MossdeepCity_Gym_EventScript_RightGymStatue::
+	lockall
+	goto_if_set FLAG_BADGE07_GET, MossdeepCity_Gym_EventScript_GymStatueCertified
+	goto MossdeepCity_Gym_EventScript_GymStatue
+	end
+
+MossdeepCity_Gym_EventScript_GymStatueCertified::
+	msgbox MossdeepCity_Gym_Text_GymStatueCertified, MSGBOX_DEFAULT
+	releaseall
+	end
+
+MossdeepCity_Gym_EventScript_GymStatue::
+	msgbox MossdeepCity_Gym_Text_GymStatue, MSGBOX_DEFAULT
+	releaseall
+	end
+
+MossdeepCity_Gym_EventScript_YellowFloorSwitch::
+	playse SE_SWITCH
+	waitse
+	playse SE_REPEL
+	initrotatingtilepuzzle FALSE
+	moverotatingtileobjects 0
+	turnrotatingtileobjects
+	freerotatingtilepuzzle
+	end
+
+MossdeepCity_Gym_EventScript_BlueFloorSwitch::
+	playse SE_SWITCH
+	waitse
+	playse SE_REPEL
+	initrotatingtilepuzzle FALSE
+	moverotatingtileobjects 1
+	turnrotatingtileobjects
+	freerotatingtilepuzzle
+	end
+
+MossdeepCity_Gym_EventScript_GreenFloorSwitch::
+	playse SE_SWITCH
+	waitse
+	playse SE_REPEL
+	initrotatingtilepuzzle FALSE
+	moverotatingtileobjects 2
+	turnrotatingtileobjects
+	freerotatingtilepuzzle
+	end
+
+MossdeepCity_Gym_EventScript_PurpleFloorSwitch::
+	playse SE_SWITCH
+	waitse
+	playse SE_REPEL
+	initrotatingtilepuzzle FALSE
+	moverotatingtileobjects 3
+	turnrotatingtileobjects
+	freerotatingtilepuzzle
+	end
+
+MossdeepCity_Gym_EventScript_RedFloorSwitch::
+	playse SE_SWITCH
+	waitse
+	playse SE_REPEL
+	initrotatingtilepuzzle FALSE
+	moverotatingtileobjects 4
+	turnrotatingtileobjects
+	freerotatingtilepuzzle
+	end
+
+MossdeepCity_Gym_Text_GymGuideAdvice:
+	.string "げんき　しとぉや！！\n"
+	.string "チャンピオンを　めざす　{PLAYER}！！\p"
+	.string "このジムの　ジムリーダーは\n"
+	.string "エスパータイプの　ポケモンつかい！\p"
+	.string "かくとうタイプや　どくタイプの\n"
+	.string "ポケモンで　いどむと\l"
+	.string "ものすごい　ダメージを　くらうぞ！\p"
+	.string "しかも　ばつぐんの\n"
+	.string "コンビネーションで　せめてくる！\p"
+	.string "だから　きみも　かつために　ポケモンとの\n"
+	.string "きずなを　きばって　みせて　やれ！$"
+
+MossdeepCity_Gym_Text_GymGuidePostVictory:
+	.string "こりゃあ　たまげた！！\n"
+	.string "きみは　すごか　トレーナーだ！$"
+
+MossdeepCity_Gym_Text_PrestonIntro:
+	.string "しょうぶは　こころの　つよさで　きまる\n"
+	.string "こころ　よわき　ものは　かてない！$"
+
+MossdeepCity_Gym_Text_PrestonDefeat:
+	.string "まけたか！\n"
+	.string "オレも　きたえ　なおさねばっ！$"
+
+MossdeepCity_Gym_Text_PrestonPostBattle:
+	.string "まよった　ほうが　まける\n"
+	.string "オレからの　ちゅうこくだ！$"
+
+MossdeepCity_Gym_Text_VirgilIntro:
+	.string "キミの　さいのうを　みせて　もらおうか！$"
+
+MossdeepCity_Gym_Text_VirgilDefeat:
+	.string "すばらしい　さいのうの　もちぬしだ！$"
+
+MossdeepCity_Gym_Text_VirgilPostBattle:
+	.string "よのなかに　てんさいが　いるならば\n"
+	.string "ここの　ジムリーダーが　そうだ⋯⋯\p"
+	.string "だが　もしかすると　キミの　ほうが\n"
+	.string "さいのうは　うえかも　しれない⋯⋯$"
+
+MossdeepCity_Gym_Text_BlakeIntro:
+	.string "ふふふ⋯⋯\n"
+	.string "ねんりきで　モンスターボールを\l"
+	.string "くうちゅうに　うかせて　みせよう⋯⋯\p"
+	.string "うおおぉぉぉぉぉ⋯⋯！\p"
+	.string "⋯⋯　⋯⋯　⋯⋯\n"
+	.string "⋯⋯　⋯⋯　⋯⋯\p"
+	.string "ちょうしの　わるい　ときも　ある⋯⋯$"
+
+MossdeepCity_Gym_Text_BlakeDefeat:
+	.string "ポケモン　しょうぶも\n"
+	.string "ちょうし　わりーっ！$"
+
+MossdeepCity_Gym_Text_BlakePostBattle:
+	.string "モンスターボールは　おおきすぎた\n"
+	.string "この　わたぼこり　なら　ぜったいに⋯⋯\p"
+	.string "ふううううううっ⋯⋯！\p"
+	.string "⋯⋯　⋯⋯　⋯⋯\n"
+	.string "⋯⋯　⋯⋯　⋯⋯\p"
+	.string "ちがうぞ！\n"
+	.string "はないきで　とばして　なんか　いないぞ！$"
+
+MossdeepCity_Gym_Text_HannahIntro:
+	.string "あなたが　アタシに　まけた　としても\n"
+	.string "おちこまない　ことね！\p"
+	.string "あなたが　よわい　わけじゃ　なくて\n"
+	.string "アタシが　つよすぎる　からよ！$"
+
+MossdeepCity_Gym_Text_HannahDefeat:
+	.string "あなたは　さらに　つよすぎた！$"
+
+MossdeepCity_Gym_Text_HannahPostBattle:
+	.string "まけたから　って　クヨクヨ　しないわ\n"
+	.string "もっと　しゅぎょう　すれば　いいんだもの！\p"
+	.string "まえむきな　ところが　アタシの　とりえ！$"
+
+MossdeepCity_Gym_Text_SamanthaIntro:
+	.string "みえる⋯⋯\n"
+	.string "あなたの　みらいが　みえる⋯⋯\p"
+	.string "わたくしに　かてたら\n"
+	.string "あなたの　みらいを　おしえて　あげる！$"
+
+MossdeepCity_Gym_Text_SamanthaDefeat:
+	.string "まいりました⋯⋯！$"
+
+MossdeepCity_Gym_Text_SamanthaPostBattle:
+	.string "あなたと　ジムリーダーさまの　しょうぶ⋯⋯\n"
+	.string "ものすごく　はげしい　てんかい⋯⋯\p"
+	.string "けっかは⋯⋯\n"
+	.string "わたくしの　くちからは　いえない⋯⋯！$"
+
+MossdeepCity_Gym_Text_MauraIntro:
+	.string "あなたが　これまで　あゆんできた　みちのり\n"
+	.string "あなたが　けいけん　してきた　ことがら\p"
+	.string "すべてを　ぶつけて　きなさい！$"
+
+MossdeepCity_Gym_Text_MauraDefeat:
+	.string "すばらしい　みちのり　だわ⋯⋯！$"
+
+MossdeepCity_Gym_Text_MauraPostBattle:
+	.string "がんばった　ものには　あかるい　みらいが\n"
+	.string "なまけた　ものには　ぜつぼうの　あしたが\p"
+	.string "いんがおうほう⋯⋯\n"
+	.string "すべては　じぶんに　はねかえる　ものよ⋯⋯$"
+
+MossdeepCity_Gym_Text_SylviaIntro:
+	.string "いのちを　けずって　でも\n"
+	.string "この　しょうぶ　かってみせるわ⋯⋯！$"
+
+MossdeepCity_Gym_Text_SylviaDefeat:
+	.string "あなたは\n"
+	.string "おそろしい　ことを⋯⋯$"
+
+MossdeepCity_Gym_Text_SylviaPostBattle:
+	.string "あたしに　かったわね⋯⋯\n"
+	.string "なにが　おきても　しらないわよ⋯⋯！$"
+
+MossdeepCity_Gym_Text_NateIntro:
+	.string "ほっほっほ\p"
+	.string "エスパータイプの　てごわさを\n"
+	.string "あなたに　おしえて　さしあげましょう$"
+
+MossdeepCity_Gym_Text_NateDefeat:
+	.string "こ　これは　これは！\n"
+	.string "すばらしい　たたかいかた　ですな$"
+
+MossdeepCity_Gym_Text_NatePostBattle:
+	.string "わ　わたくしは　どんなに　まけても\n"
+	.string "とりみだしは　しませんから$"
+
+MossdeepCity_Gym_Text_KathleenIntro:
+	.string "おそろしいめに　あわせて　やろうかーっ！$"
+
+MossdeepCity_Gym_Text_KathleenDefeat:
+	.string "いやあああーっ！$"
+
+MossdeepCity_Gym_Text_KathleenPostBattle:
+	.string "あなたの　げんきが　うつるわ\n"
+	.string "はやく　いっちゃいなさいよ！$"
+
+MossdeepCity_Gym_Text_CliffordIntro:
+	.string "としより　だからと　いって\n"
+	.string "あまく　みて　もらっては　こまりますよ$"
+
+MossdeepCity_Gym_Text_CliffordDefeat:
+	.string "あふれる　わかさを　かんじる！$"
+
+MossdeepCity_Gym_Text_CliffordPostBattle:
+	.string "この　ジムの　リーダーも　そりゃもう！\n"
+	.string "わかくて　げんき　はつらつ　ですぞ$"
+
+MossdeepCity_Gym_Text_MaceyIntro:
+	.string "まだよ\n"
+	.string "まだ　ジムリーダーには　あわせないわよ！$"
+
+MossdeepCity_Gym_Text_MaceyDefeat:
+	.string "ちょっと！　なんなの　その　つよさ！$"
+
+MossdeepCity_Gym_Text_MaceyPostBattle:
+	.string "フン　あんたは　つよいけど\n"
+	.string "エスパーむき　では　ないわ！\l"
+	.string "なんだか　たたかいかたが　がさつ　だもん！$"
+
+MossdeepCity_Gym_Text_NicholasIntro:
+	.string "うぉーっし！　おれの\n"
+	.string "スーパーポケモンしょうぶつよいパワー　を\l"
+	.string "うけて　みろーっ！$"
+
+MossdeepCity_Gym_Text_NicholasDefeat:
+	.string "やられたあああ！$"
+
+MossdeepCity_Gym_Text_NicholasPostBattle:
+	.string "よし！　つぎは\n"
+	.string "スペシャルポケモンまけないパワー　でも\l"
+	.string "かいはつ　するかな？$"
+
+MossdeepCity_Gym_Text_TateAndLizaIntro:
+	.string "フウ“へへへ⋯⋯　ジムリーダーが\p"
+	.string "ラン“ふふふ⋯⋯　ジムリーダーが\p"
+	.string "フウ“ふたりも　いるんで　おどろいた？\n"
+	.string "ラン“ふたりも　いるんで　おどろいた？\p"
+	.string "フウ“ぼくたち　ふたご！\n"
+	.string "ラン“あたしたち　ふたご！\p"
+	.string "フウ“なにも　ことばに　しなくても\n"
+	.string "ラン“おたがいの　かんがえて　いることが\p"
+	.string "フウ“あたまの　なかに　うかぶから\n"
+	.string "ラン“つうじあうことが　できるのヨ！\p"
+	.string "フウ“そんな　ぼくたちの　コンビネーション\n"
+	.string "ラン“きみに　やぶることが　できる？$"
+
+MossdeepCity_Gym_Text_TateAndLizaDefeat:
+	.string "フウ“ぼっ　ぼくたちの\n"
+	.string "ラン“コンビネーションが⋯⋯！\p"
+	.string "フウ“やぶれた　からには　しかたない\n"
+	.string "ラン“まけを　みとめて　これを　あげるヨ！$"
+
+MossdeepCity_Gym_Text_ReceivedMindBadge:
+	.string "{PLAYER}は　フウと　ランから\n"
+	.string "マインドバッジを　もらった！$"
+
+MossdeepCity_Gym_Text_ExplainMindBadgeTakeThis:
+	.string "フウ“マインドバッジには　ポケモンの\n"
+	.string "とくこうと　とくぼうを　たかめる\l"
+	.string "こうかが　ひめられている！\p"
+	.string "ラン“それから　ダイビング　という\n"
+	.string "ひでんわざも　つかえるように　なるヨ！\p"
+	.string "フウ“あと　これも　もっていきなよ！$"
+
+MossdeepCity_Gym_Text_ExplainCalmMind:
+	.string "フウ“その　わざマシン04には\n"
+	.string "ラン“めいそうが　はいってるヨ！\p"
+	.string "フウ“ポケモンの　とくこうと\n"
+	.string "ラン“ポケモンの　とくぼうを\p"
+	.string "フウ“たかめてくれる　わざ　なんだ！\n"
+	.string "ラン“エスパーポケモンに　ぴったりだヨ！\p"
+	.string "⋯⋯　⋯⋯　⋯⋯$"
+
+MossdeepCity_Gym_Text_RegisteredTateAndLiza:
+	.string "ジムリーダー　フウとランを\n"
+	.string "ポケナビに　とうろく　した！$"
+
+MossdeepCity_Gym_Text_TateAndLizaPostBattle:
+	.string "フウ“きょうだいの　きずな　より\n"
+	.string "きみと　ポケモンとの　きずなの　ほうが\l"
+	.string "はるかに　つよかった　みたいだね⋯⋯\p"
+	.string "ラン“あなたなら　もっと　つよくなれる！\n"
+	.string "たたかった　あたしたちには　わかるわ！$"
+
+MossdeepCity_Gym_Text_TateAndLizaNeedTwoMons:
+	.string "フウ“へへへ⋯⋯　ジムリーダーが\p"
+	.string "ラン“ふたりも　いるんで　おどろいた？\p"
+	.string "フウ“あら？　たたかえる　ポケモンが\n"
+	.string "ラン“いっぴき　しか　いないヨ！\p"
+	.string "フウ“それでは　たたかえないね！\n"
+	.string "ラン“しょうぶを　たのしみたいから\l"
+	.string "もっと　ポケモン　つれてきてヨ！$"
+
+MossdeepCity_Gym_Text_GymStatue:
+	.string "トクサネシティ　ポケモンジム$"
+
+MossdeepCity_Gym_Text_GymStatueCertified:
+	.string "トクサネシティ　ポケモンジム\p"
+	.string "フウ　ラン　にんてい　トレーナー！\n"
+	.string "{PLAYER}$"
+
+MossdeepCity_Gym_Text_TateAndLizaPreRematch:
+	.string "フウ“ポケモンは⋯⋯\n"
+	.string "ラン“ポケモンは⋯⋯\p"
+	.string "フウ“くみあわせを　かえると\n"
+	.string "ラン“たたかいかたも　かわるよね\p"
+	.string "フウ“でも　ぼくは⋯⋯\n"
+	.string "ラン“でも　あたしは⋯⋯\p"
+	.string "フウ“いつでも　ランと　いっしょ！\n"
+	.string "ラン“いつでも　フウと　いっしょ！\p"
+	.string "フウ“ぼくたちの　コンビネーション\n"
+	.string "ラン“なんどでも　みせて　あげるわ！$"
+
+MossdeepCity_Gym_Text_TateAndLizaRematchDefeat:
+	.string "フウ“きみと　ポケモンって\n"
+	.string "ラン“まるで　きょうだい　みたい！$"
+
+MossdeepCity_Gym_Text_TateAndLizaPostRematch:
+	.string "フウ“なんど　たおされたって\n"
+	.string "また　たちなおって　みせるからね！\p"
+	.string "ラン“だって　あたしたち　ふたり\n"
+	.string "ちからを　あわせて　がんばれるもの！$"
+
+MossdeepCity_Gym_Text_TateAndLizaRematchNeedTwoMons:
+	.string "フウ“また　ぼくたちと⋯⋯\n"
+	.string "ラン“また　あたしたちと⋯⋯\p"
+	.string "フウ“しょうぶを　しに　きてくれたんだね\n"
+	.string "ラン“しょうぶを　しに　きてくれたんだね\p"
+	.string "フウ“でも⋯⋯\n"
+	.string "ラン“あなた　たたかえる　ポケモンを\p"
+	.string "フウ“1ひきしか　もって　いないよ！\n"
+	.string "ラン“1ひきしか　もって　いないわ！\p"
+	.string "フウ“できれば　2ひき　いじょうの\n"
+	.string "ラン“ポケモンを　もって　また　きてね！$"
