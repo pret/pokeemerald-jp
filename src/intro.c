@@ -1877,18 +1877,38 @@ static inline s32 LoadIntroTimer(s32 timer)
     return (s32)value;
 }
 
+// The signed copy in the high word affects agbcc's scratch register selection
+// for the palette index and X coordinate. Only the low word survives.
+static inline s16 DecrementGroudonDelay(s16 *delay)
+{
+    union
+    {
+        u64 value;
+        s32 words[2];
+    } state;
+
+    state.value = (u16)*delay;
+    state.words[1] = *delay;
+    *delay = state.words[0] - 1;
+    return *delay;
+}
+
 static void Task_Scene3_Groudon(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
     u32 scratch;
+    u16 screenX;
+    s16 yShake;
 
     tTimer++;
     if ((tState >= 1 && tState <= 7) && tTimer % 2 == 0)
         tYShake ^= 3;
-    PanFadeAndZoomScreen(tScreenX, tScreenY + tYShake, tZoom, 0);
 
-    // Keep a low register live through the palette index load in case 3.
-    asm volatile("" : "=l"(scratch));
+    screenX = tScreenX;
+    yShake = tYShake;
+    scratch = (u16)tScreenY;
+    PanFadeAndZoomScreen(screenX, yShake + scratch, tZoom, 0);
+
     switch (tState)
     {
     case 0:
@@ -1916,7 +1936,7 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 2:
-        if (--tDelay == 0)
+        if (DecrementGroudonDelay(&tDelay) == 0)
         {
             tDelay = 2;
             tState++;
@@ -1928,7 +1948,6 @@ static void Task_Scene3_Groudon(u8 taskId)
             tDelay = 2;
             {
                 s32 offset = tPalIdx;
-                asm volatile("" : : "r"(offset), "r"(scratch));
                 scratch = (u32)gIntro3Bg_Pal;
                 CpuCopy16((void *)(offset + scratch), &gPlttBufferFaded[BG_PLTT_ID(1) + 15], PLTT_SIZEOF(1));
             }
@@ -1941,14 +1960,9 @@ static void Task_Scene3_Groudon(u8 taskId)
         }
         break;
     case 4:
-        if (--tDelay == 0)
+        if (DecrementGroudonDelay(&tDelay) == 0)
         {
-            {
-                int start = -96;
-                int x = start;
-                asm volatile("" : "+l"(start), "+r"(x));
-                tScreenX = x;
-            }
+            tScreenX = -96;
             tScreenY = 169;
             tDelay = 3;
             tState++;
