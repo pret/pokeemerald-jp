@@ -2021,10 +2021,11 @@ static void BufferMovesString(u8 *str, u8 whichParty, u8 partyIdx)
     }
 }
 
-static void PrintPartyMonNickname(u8 whichParty, u8 windowIdOffset, u8 *nickname)
+static void PrintPartyMonNickname(u8 whichParty, u8 windowId, u8 *nickname)
 {
-    s8 signedOffset = windowIdOffset;
-    u8 windowId = (u8)(signedOffset + ((whichParty * PARTY_SIZE) + 2));
+    s8 signedOffset = windowId;
+
+    windowId = (u8)(signedOffset + ((whichParty * PARTY_SIZE) + 2));
 
     AddTextPrinterParameterized3(windowId, FONT_NORMAL, 0, 0, sTradeTextColors, 0, nickname);
     PutWindowTilemap(windowId);

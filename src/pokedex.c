@@ -1007,11 +1007,11 @@ const u32 gPokedexSearchMenuNational_Tilemap[] = INCGFX_U32("graphics/pokedex/se
 const u32 gPokedexSearchMenuHoenn_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_hoenn.bin", ".lz");
 
 #define LETTER_IN_RANGE_FIRST(letter, range) \
-    ((letter) >= sLetterSearchRanges[range][0] \
+    ((letter) >= sLetterSearchRanges[range][0]                                  \
   && (letter) < sLetterSearchRanges[range][0] + sLetterSearchRanges[range][1])
 
 #define LETTER_IN_RANGE_SECOND(letter, range) \
-    ((letter) >= sLetterSearchRanges[range][2] \
+    ((letter) >= sLetterSearchRanges[range][2]                                  \
   && (letter) < sLetterSearchRanges[range][2] + sLetterSearchRanges[range][3])
 
 // Each row holds two pairs of starting kana and character count.

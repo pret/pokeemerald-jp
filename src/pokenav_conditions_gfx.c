@@ -645,7 +645,7 @@ static void SpriteCB_PartyPokeball(struct Sprite *sprite)
         StartSpriteAnim(sprite, CONDITION_ICON_UNSELECTED);
 }
 
-static void HighlightCurrentPartyIndexPokeball(struct Sprite *sprite)
+void HighlightCurrentPartyIndexPokeball(struct Sprite *sprite)
 {
     if (GetConditionGraphCurrentListIndex() == GetMonListCount() - 1)
         sprite->oam.paletteNum = IndexOfSpritePaletteTag(TAG_CONDITION_BALL);
@@ -653,7 +653,7 @@ static void HighlightCurrentPartyIndexPokeball(struct Sprite *sprite)
         sprite->oam.paletteNum = IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL);
 }
 
-static void MonMarkingsCallback(struct Sprite *sprite)
+void MonMarkingsCallback(struct Sprite *sprite)
 {
     StartSpriteAnim(sprite, TryGetMonMarkId());
 }
@@ -799,7 +799,7 @@ void FreeConditionGraphMenuSubstruct2(void)
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
 }
 
-static void MonPicGfxSpriteCallback(struct Sprite *sprite)
+void MonPicGfxSpriteCallback(struct Sprite *sprite)
 {
     struct Pokenav_ConditionMenuGfx *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
     sprite->x = menu->monTransitionX + 38;

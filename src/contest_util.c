@@ -1303,7 +1303,7 @@ static void DrawResultsTextWindow(const u8 *text, u8 spriteId)
     CpuCopy32(src, dst, 0x20);
     CpuCopy32(src + 128, dst + 0x100, 0x20);
     CpuCopy32(src + 128, dst + 0x200, 0x20);
-    CpuCopy32(src + 64, dst + 0x300, 0x20);
+    CpuCopy32(src + 64,  dst + 0x300, 0x20);
 
     for (i = 0; i < (int)ARRAY_COUNT(spriteTilePtrs); i++)
         RequestDma3Copy(sContestResults->textWindowTiles + i * 0x400, spriteTilePtrs[i], 0x400, 1);

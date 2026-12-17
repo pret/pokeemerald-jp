@@ -557,7 +557,8 @@ static const u8 sCaseToggleTable[CHAR_z + 1] = {
 // Excludes UNION_ROOM_KB_PAGE_REGISTER, the text for which is chosen by the player
 static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNION_ROOM_KB_ROW_COUNT] =
 {
-    [UNION_ROOM_KB_PAGE_HIRAGANA] = {
+    [UNION_ROOM_KB_PAGE_HIRAGANA] =
+    {
         gText_UnionRoomChatKeyboard_Hiragana1,
         gText_UnionRoomChatKeyboard_Hiragana2,
         gText_UnionRoomChatKeyboard_Hiragana3,
@@ -567,9 +568,10 @@ static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNIO
         gText_UnionRoomChatKeyboard_Hiragana7,
         gText_UnionRoomChatKeyboard_Hiragana8,
         gText_UnionRoomChatKeyboard_Hiragana9,
-        gText_UnionRoomChatKeyboard_Hiragana10,
+        gText_UnionRoomChatKeyboard_Hiragana10
     },
-    [UNION_ROOM_KB_PAGE_KATAKANA] = {
+    [UNION_ROOM_KB_PAGE_KATAKANA] =
+    {
         gText_UnionRoomChatKeyboard_Katakana1,
         gText_UnionRoomChatKeyboard_Katakana2,
         gText_UnionRoomChatKeyboard_Katakana3,
@@ -579,9 +581,10 @@ static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNIO
         gText_UnionRoomChatKeyboard_Katakana7,
         gText_UnionRoomChatKeyboard_Katakana8,
         gText_UnionRoomChatKeyboard_Katakana9,
-        gText_UnionRoomChatKeyboard_Katakana10,
+        gText_UnionRoomChatKeyboard_Katakana10
     },
-    [UNION_ROOM_KB_PAGE_UPPER] = {
+    [UNION_ROOM_KB_PAGE_UPPER] =
+    {
         gText_UnionRoomChatKeyboard_ABCDE,
         gText_UnionRoomChatKeyboard_FGHIJ,
         gText_UnionRoomChatKeyboard_KLMNO,
@@ -591,9 +594,10 @@ static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNIO
         gText_UnionRoomChatKeyboard_01234Upper,
         gText_UnionRoomChatKeyboard_56789Upper,
         NULL,
-        NULL,
+        NULL
     },
-    [UNION_ROOM_KB_PAGE_EMOJI] = {
+    [UNION_ROOM_KB_PAGE_EMOJI] =
+    {
         gText_UnionRoomChatKeyboard_Emoji1,
         gText_UnionRoomChatKeyboard_Emoji2,
         gText_UnionRoomChatKeyboard_Emoji3,
@@ -603,8 +607,8 @@ static const u8 *const sUnionRoomKeyboardText[UNION_ROOM_KB_PAGE_COUNT - 1][UNIO
         gText_UnionRoomChatKeyboard_Emoji7,
         gText_UnionRoomChatKeyboard_Emoji8,
         gText_UnionRoomChatKeyboard_Emoji9,
-        gText_UnionRoomChatKeyboard_Emoji10,
-    },
+        gText_UnionRoomChatKeyboard_Emoji10
+    }
 };
 
 const u16 gUnionRoomChat_Keyboard_Pal[] = INCGFX_U16("graphics/union_room_chat/keyboard.png", ".gbapal");
@@ -830,12 +834,12 @@ static const struct MessageWindowInfo sDisplayStdMessages[] = {
 };
 
 static const struct MenuAction sKeyboardPageTitleTexts[UNION_ROOM_KB_PAGE_COUNT + 1] = {
-    { gText_Hiragana, NULL },
-    { gText_Katakana, NULL },
-    { gText_ABC, NULL },
-    { gText_Symbols, NULL },
-    { gText_Register2, NULL },
-    { gText_Exit2, NULL },
+    [UNION_ROOM_KB_PAGE_HIRAGANA] = {gText_Hiragana, {NULL}},
+    [UNION_ROOM_KB_PAGE_KATAKANA] = {gText_Katakana, {NULL}},
+    [UNION_ROOM_KB_PAGE_UPPER]    = {gText_ABC, {NULL}},
+    [UNION_ROOM_KB_PAGE_EMOJI]    = {gText_Symbols, {NULL}},
+    [UNION_ROOM_KB_PAGE_REGISTER] = {gText_Register2, {NULL}},
+    [UNION_ROOM_KB_PAGE_COUNT]    = {gText_Exit2, {NULL}},
 };
 
 static const u16 sUnionRoomChatInterfacePal[] = INCGFX_U16("graphics/union_room_chat/interface.pal", ".gbapal");

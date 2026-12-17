@@ -1600,7 +1600,7 @@ static void PrintTextCentered(u8 windowId, u8 left, u8 colorId, const u8 *string
     AddTextPrinterParameterized3(windowId, FONT_NORMAL, left, 0, sTextColorTable[colorId], 0, string);
 }
 
-static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 baseX, u8 baseY)
+static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 sp14, u8 baseY)
 {
     u8 i = 0, j;
     u8 playerId = 0;
@@ -1619,7 +1619,7 @@ static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 baseX, u8 
             if (i != 0 && results->stats[page][i] != results->stats[page][i - 1])
                 ranking = i;
             ConvertIntToDecimalStringN(gStringVar1, results->stats[page][i], STR_CONV_MODE_RIGHT_ALIGN, 4);
-            x = baseX - GetStringWidth(FONT_NORMAL, sResultsTexts[page], -1) - 4;
+            x = sp14 - GetStringWidth(FONT_NORMAL, sResultsTexts[page], -1) - 4;
             AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, x, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, sResultsTexts[page]);
             AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, x - 33, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, gStringVar1);
             break;
@@ -1636,7 +1636,7 @@ static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 baseX, u8 
             x = xOffset / 1000000u;
             ConvertIntToDecimalStringN(gStringVar2, x, STR_CONV_MODE_LEADING_ZEROS, 2);
             StringExpandPlaceholders(gStringVar4, sResultsTexts[page]);
-            AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, baseX - 52, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+            AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_SMALL, sp14 - 52, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
             break;
         case RESULTS_PAGE_CRUSHING:
             playerId = i;
@@ -1646,7 +1646,7 @@ static void PrintResultsText(struct BerryCrushGame *game, u8 page, u8 baseX, u8 
                 j = 0;
             StringCopy(gStringVar1, gBerries[j].name);
             StringExpandPlaceholders(gStringVar4, sResultsTexts[page]);
-            AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, baseX - GetStringWidth(FONT_NORMAL, gStringVar4, -1) - 4, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
+            AddTextPrinterParameterized3(game->gfx.resultsWindowId, FONT_NORMAL, sp14 - GetStringWidth(FONT_NORMAL, gStringVar4, -1) - 4, baseY + 13 * i, sTextColorTable[COLORID_GRAY], 0, gStringVar4);
             break;
         }
         if (playerId == game->localId)
